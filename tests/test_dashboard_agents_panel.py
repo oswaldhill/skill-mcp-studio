@@ -68,7 +68,7 @@ def _render_list_view(agents):
     esc = re.search(r'const escapeHtml = \(v\) =>.*?&#39;"\);', src, re.S).group(0)
     js = "\n".join(
         [
-            "const SNAP = " + json.dumps({"agents": agents, "mcp": {"endpoint_status": {}}}) + ";",
+            "const SNAP = " + json.dumps({"agents": agents, "mcp": {"endpoint_status": {}, "endpoint_keys": ["K8s", "hermes-home"]}}) + ";",
             esc,
             "const dotFor = () => 'ok';",
             "const linkFormText = () => '统一目录';",
@@ -85,6 +85,8 @@ def _render_list_view(agents):
             _fn("_supportsMcp"),
             _fn("_autoConfigurable"),
             _fn("_manualOnly"),
+            # MCP 列计数口径（分母 = 端点库全集，见 _mcpEndpointScope 的注释）
+            _fn("_mcpEndpointScope"),
             _fn("renderHomeListView"),
             "renderHomeListView('');",
             "process.stdout.write(holder._v);",

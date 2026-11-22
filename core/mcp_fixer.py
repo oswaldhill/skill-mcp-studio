@@ -461,6 +461,11 @@ def fix_mcp_clients(
         if not detect_installation(tool)["installed"]:
             results.append(_result(tool, "not-installed", "客户端未安装，跳过"))
             continue
+        # 记录「哪些端点本次确实落地」，供随后的申报同步使用。
+        # fix_mcp_tool 的返回体不含端点标识（只有 name/path/status/message），
+        # 因此必须在这里按端点逐个记录，不能事后从 results 反推——
+        # 事后反推会把「某个端点失败」误判成「全部端点都成功」。
+        ready_keys: List[str] = []
         for _ep_key, expected in endpoint_pairs:
             # 只有统一端点（端点库 key == active_profile）才用 unified_name 别名；
             # 其余端点按各自的正典名写入，避免所有端点挤进同一个 key 互相覆盖。
@@ -471,6 +476,8 @@ def fix_mcp_clients(
                 use_unified_name=(_ep_key == active_key),
             )
             results.append(result)
+            if result.get("status") in ("updated", "unchanged"):
+                ready_keys.append(_ep_key)
             ops_log(
                 "fix_mcp_result",
                 name=tool.get("name"),
@@ -480,8 +487,89 @@ def fix_mcp_clients(
                 path=result.get("path"),
                 message=result.get("message"),
             )
+        # ---- 申报同步（纳管）----
+        #
+        # 背景（2026-11-22 用户实测）：Codex 申报 mcp_attach=['K8s']，但配置里
+        # 实际还挂着 hermes-home。修复逻辑只看「客户端配置文件里有没有这个端点」，
+        # 看到已有便报 unchanged，**从不回写申报**。于是修复后：
+        #   配置文件 hermes 在 ✓ / 申报仍只有 K8s ✗ / 面板显示 1/1 ✗
+        # 三者长期脱节，用户点多少次「修复 MCP」都不会把漏申报的端点纳管进来。
+        #
+        # 这里在修复完成后，把「本次确实落地的端点」写回 client_mcp_attach，
+        # 使申报、配置与面板三处收敛到同一事实。
+        synced = _sync_client_attach(
+            config, tool, ready_keys, dry_run=dry_run,
+        )
+        if synced:
+            ops_log(
+                "fix_mcp_attach_sync",
+                name=tool.get("name"),
+                normalized=tool_key,
+                added=synced.get("added"),
+                attach=synced.get("attach"),
+                status=synced.get("status"),
+            )
     ops_log("fix_mcp_end", wanted=wanted, total=len(results))
     return results
+
+
+def _sync_client_attach(
+    config: Dict[str, Any],
+    tool: Dict[str, Any],
+    ready_keys: List[str],
+    *,
+    dry_run: bool,
+) -> Optional[Dict[str, Any]]:
+    """把已就绪的端点补进该客户端的 ``mcp_attach`` 申报。
+
+    ``ready_keys`` 由调用方按端点逐个记录（status=updated/unchanged），
+    不从事后结果反推。返回 ``{"added", "attach", "status"}``，无变化返回 ``None``。
+
+    设计约束：
+
+    * **只增不减**：只把缺的端点补进去，绝不因为某端点没挂上就把它从申报里删除。
+      申报表达「期望挂哪些」，删除会让用户明确要求的端点静默消失。
+    * **未申报者不凭空改为显式列表**：端点库语义是「未声明 mcp_attach = 挂全部
+      端点」。若客户端原本没有 mcp_attach，就不补一份与全集等价的显式列表 ——
+      那会把它从「自动」变成「手动」，收窄了未来新增端点的自动挂载。
+    * **dry_run 不写盘**：只回报打算纳管什么，供用户预览。
+    * 写盘复用 ``endpoint_store.set_client_attach``，不新增写路径。
+    """
+    if not ready_keys:
+        return None
+
+    declared = tool.get("mcp_attach")
+    if not declared:
+        # 未显式声明 = 默认挂全部；不改写成显式列表（见函数头约束）。
+        return None
+
+    current = [k for k in (declared or []) if isinstance(k, str) and k]
+    # 按端点库顺序排，避免申报列表因修复顺序不同而抖动。
+    # 端点库读取失败时退回 ready_keys 的原始顺序：申报同步是「锦上添花」，
+    # 不能因为读不到端点库就把用户已请求的端点漏掉。
+    try:
+        from endpoint_library import list_endpoints
+
+        library_order = [k for k in list_endpoints(config) if k in ready_keys]
+    except Exception:  # noqa: BLE001 - 端点库不可读时不让纳管整个失效
+        library_order = list(ready_keys)
+    if not library_order:
+        library_order = list(ready_keys)
+    added = [k for k in library_order if k not in current]
+    if not added:
+        return None
+    new_attach = current + added
+    if dry_run:
+        return {"added": added, "attach": new_attach, "status": "dry-run"}
+
+    from endpoint_store import set_client_attach
+
+    outcome = set_client_attach(config, tool.get("name", ""), new_attach, dry_run=False)
+    status = outcome.get("status", "error")
+    if status != "error":
+        # 就地更新内存中的 tool，避免同一进程内后续读取仍看到旧申报
+        tool["mcp_attach"] = new_attach
+    return {"added": added, "attach": new_attach, "status": status}
 
 
 def remove_mcp_entries_tool(
