@@ -23,16 +23,26 @@ from auth_secret import resolve_auth
 from config_codec import parse_cordis_yaml, iter_cordis_mcp_entries
 from file_atomic import atomic_write
 from native_evidence import collect_evidence, compare_conversations
-from native_patch import native_patch_spec
+from native_patch import (baseline_for, is_supported_version, native_patch_spec,
+                          probe_baseline, supported_versions)
 
 HOSTS = {
     'workbuddy': {'name': 'WorkBuddy', 'app': 'WorkBuddy.app', 'version': '5.9.3',
         'config': '.workbuddy/mcp.json', 'skills': '.workbuddy/skills',
         'conversation_source': 'native_skill_substitution'},
     'deepseek-harness': {'name': 'DeepSeek Harness', 'app': 'DeepSeek Harness.app',
-        'version': '0.2.2-rc.1', 'config': '.dsh/profiles/desktop/cordis.patch.yml',
+        # 受支持版本由 native_patch.SUPPORTED_BASELINES 定义；这里的 version
+        # 仅表示"首选基线"，实际判定走 _supported_versions() 的双重校验。
+        'version': '0.2.2-rc.5', 'config': '.dsh/profiles/desktop/cordis.patch.yml',
         'skills': '.dsh/skills', 'conversation_source': 'runtime_env_single_read'},
 }
+
+# 版本 + 入口基线的双白名单。两者必须同时命中：
+#   * Info.plist 的版本号在白名单里；
+#   * app.asar 里入口文件的 SHA-256 与该版本登记的基线一致。
+# 只校验版本号不足以证明内部结构未变（同版本号也可能是被替换过的构建），
+# 只校验 SHA 又无法给出人类可读的版本判断。未知版本/未知基线一律拒绝。
+DSH_SUPPORTED_VERSIONS = supported_versions()
 
 
 class NativeIdentityError(ValueError):
@@ -188,17 +198,42 @@ class NativeIdentityService:
             return data, entry, entry['config']
         return data, None, {}
 
+    def _native_baseline(self, spec):
+        """探测受支持的原生基线；返回 ``(baseline_version, sha)`` 或 ``(None, sha)``。
+
+        只读，不写盘、不改 App。任何一个环节失败都返回 None 而不是抛异常：
+        调用方 ``inspect`` 需要据此把 supported_version 判成 False 并给出原因，
+        而不是让整个 --native-identity 崩掉。
+        """
+        try:
+            probe = probe_baseline(self.apps / spec['app'])
+        except (ValueError, OSError, KeyError, struct.error):
+            return None, None
+        version, _ = baseline_for(probe['entry_sha256'])
+        return version, probe['entry_sha256']
+
     def inspect(self, host, endpoint=None):
         key, spec, path = self._host(host)
         installed, version = self._version(spec)
         out = {'adapter_id': key, 'name': spec['name'], 'installed': installed,
             'app_version': version or None,
-            'supported_version': self.system == 'Darwin' and version == spec['version'],
+            'supported_version': False,
             'config_path': str(path), 'config_state': 'absent', 'client_name_state': 'unchecked',
             'authentication': 'unchecked', 'conversation': 'unchecked', 'trust': 'unknown',
             'conversation_source': spec['conversation_source'],
             'reporting_mode': 'explicit_session_tool_argument',
             'all_call_propagation_verified': False}
+        if key == 'deepseek-harness':
+            # 双重校验：版本号在白名单里 **且** 入口 SHA 命中该版本基线。
+            baseline_version, entry_sha = self._native_baseline(spec)
+            out['supported_versions'] = list(DSH_SUPPORTED_VERSIONS)
+            out['native_baseline_version'] = baseline_version
+            out['native_entry_sha256'] = entry_sha
+            out['supported_version'] = bool(
+                self.system == 'Darwin' and installed
+                and is_supported_version(version) and baseline_version == version)
+        else:
+            out['supported_version'] = self.system == 'Darwin' and version == spec['version']
         if endpoint is not None:
             try:
                 _, selected, _ = self._config(key, self._read(path), endpoint)
@@ -287,11 +322,18 @@ class NativeIdentityService:
                 patch = native_patch_spec(self.apps / spec['app'])
             except (ValueError, OSError, KeyError, struct.error):
                 raise NativeIdentityError('unsupported_native_plugin_baseline') from None
-            module_path = self.state_root / 'plugins/deepseek-0.2.2-rc.1/lib/index.js'
+            # 副本路径按**实际适配的版本**生成，不再硬编码 rc.1。
+            # 升级宿主后旧副本仍留在原处，新版本写到新目录，互不覆盖，
+            # 回滚时也各自独立。
+            patch_version = patch['manifest']['version']
+            module_path = self.state_root / ('plugins/deepseek-' + patch_version + '/lib/index.js')
             if selected:
                 existing = Path(selected['name'])
                 safe_roots = (self.home / '.dsh/native-plugins', self.state_root / 'plugins')
                 if any(existing.is_relative_to(p) for p in safe_roots) and existing.is_file():
+                    # 内容与本次适配结果完全一致才复用原位置，避免把同一个副本
+                    # 搬来搬去产生无意义变更；内容不同（例如旧版本残留）则改用
+                    # 新版本路径，保证配置里指向的是当前 App 的真适配结果。
                     if existing.read_text() == patch['content']:
                         module_path = existing
                 if selected['name'] != str(module_path):
