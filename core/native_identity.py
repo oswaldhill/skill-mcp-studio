@@ -26,23 +26,28 @@ from native_evidence import collect_evidence, compare_conversations
 from native_patch import (baseline_for, is_supported_version, native_patch_spec,
                           probe_baseline, supported_versions)
 
-HOSTS = {
-    'workbuddy': {'name': 'WorkBuddy', 'app': 'WorkBuddy.app', 'version': '5.9.3',
-        'config': '.workbuddy/mcp.json', 'skills': '.workbuddy/skills',
-        'conversation_source': 'native_skill_substitution'},
-    'deepseek-harness': {'name': 'DeepSeek Harness', 'app': 'DeepSeek Harness.app',
-        # 受支持版本由 native_patch.SUPPORTED_BASELINES 定义；这里的 version
-        # 仅表示"首选基线"，实际判定走 _supported_versions() 的双重校验。
-        'version': '0.2.2-rc.5', 'config': '.dsh/profiles/desktop/cordis.patch.yml',
-        'skills': '.dsh/skills', 'conversation_source': 'runtime_env_single_read'},
-}
-
-# 版本 + 入口基线的双白名单。两者必须同时命中：
+# DeepSeek 的受支持版本来自 native_patch 的基线表。它必须与入口 SHA 双命中：
 #   * Info.plist 的版本号在白名单里；
 #   * app.asar 里入口文件的 SHA-256 与该版本登记的基线一致。
 # 只校验版本号不足以证明内部结构未变（同版本号也可能是被替换过的构建），
 # 只校验 SHA 又无法给出人类可读的版本判断。未知版本/未知基线一律拒绝。
 DSH_SUPPORTED_VERSIONS = supported_versions()
+
+HOSTS = {
+    # ``versions`` 是受支持版本的显式白名单；未知版本一律拒写，不做范围匹配。
+    # WorkBuddy 不走 app.asar 补丁（它用 mcp.json + 固定连接键 WorkBuddy），
+    # 因此只需校验版本号。5.11.3 的配置形态与 5.9.3 一致（2026-11-22 实测：
+    # mcpServers 字典 / WorkBuddy 连接键 / headers.Authorization / 0600 权限），
+    # 故可共用同一套适配逻辑。
+    'workbuddy': {'name': 'WorkBuddy', 'app': 'WorkBuddy.app',
+        'versions': ('5.9.3', '5.11.3'),
+        'config': '.workbuddy/mcp.json', 'skills': '.workbuddy/skills',
+        'conversation_source': 'native_skill_substitution'},
+    'deepseek-harness': {'name': 'DeepSeek Harness', 'app': 'DeepSeek Harness.app',
+        'versions': DSH_SUPPORTED_VERSIONS,
+        'config': '.dsh/profiles/desktop/cordis.patch.yml',
+        'skills': '.dsh/skills', 'conversation_source': 'runtime_env_single_read'},
+}
 
 
 class NativeIdentityError(ValueError):
@@ -223,17 +228,19 @@ class NativeIdentityService:
             'conversation_source': spec['conversation_source'],
             'reporting_mode': 'explicit_session_tool_argument',
             'all_call_propagation_verified': False}
+        out['supported_versions'] = list(spec['versions'])
         if key == 'deepseek-harness':
             # 双重校验：版本号在白名单里 **且** 入口 SHA 命中该版本基线。
             baseline_version, entry_sha = self._native_baseline(spec)
-            out['supported_versions'] = list(DSH_SUPPORTED_VERSIONS)
             out['native_baseline_version'] = baseline_version
             out['native_entry_sha256'] = entry_sha
             out['supported_version'] = bool(
                 self.system == 'Darwin' and installed
                 and is_supported_version(version) and baseline_version == version)
         else:
-            out['supported_version'] = self.system == 'Darwin' and version == spec['version']
+            # WorkBuddy 不补丁 App，无需基线校验；版本号命中白名单即可。
+            out['supported_version'] = bool(
+                self.system == 'Darwin' and installed and version in spec['versions'])
         if endpoint is not None:
             try:
                 _, selected, _ = self._config(key, self._read(path), endpoint)

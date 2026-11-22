@@ -8,7 +8,7 @@
 
 | 宿主 | 受支持版本 | 说明 |
 |---|---|---|
-| WorkBuddy | 5.9.3 | 连接键固定 `WorkBuddy`；信任走宿主正常面板 |
+| WorkBuddy | 5.9.3、5.11.3 | 连接键固定 `WorkBuddy`；信任走宿主正常面板。不走 App 补丁，只校验版本号 |
 | DeepSeek Harness | 0.2.2-rc.1、0.2.2-rc.5 | 版本 + 入口基线双白名单（见下） |
 
 **不在范围内**：OpenCode、Cursor、Claude Code、TRAE、VS Code 及其他未明确配置的 IDE/Agent。它们仍可使用通用 `--fix-mcp`，但不进入原生适配器、不被原生验收覆盖，也不因其配置文件存在而被自动纳管。
@@ -57,7 +57,7 @@ flowchart LR
 
 ## 宿主适配
 
-**WorkBuddy**：连接键使用 `WorkBuddy`，从而保留其原生 Agent 名称。5.9.3 不按根 env 声明替换 Authorization，因此只在明确 apply 且缺失有效 Header 时内部解析既有安全凭据，写入 0600 配置；输出不含凭据。已有有效 Header 原样保留。信任操作走宿主正常面板，不修改信任账本。当前会话 ID 由原生 Skill 加载时替换 `${CODEBUDDY_SESSION_ID}`，普通文件读取不算证明。
+**WorkBuddy**：连接键使用 `WorkBuddy`，从而保留其原生 Agent 名称。不走 app.asar 补丁，因此只校验 `Info.plist` 版本号是否在 `HOSTS['workbuddy']['versions']` 白名单内（当前 5.9.3、5.11.3）。5.11.3 的配置形态与 5.9.3 一致（`mcpServers` 字典、`WorkBuddy` 连接键、`headers.Authorization`、0600 权限），可共用同一套适配逻辑。5.9.3 不按根 env 声明替换 Authorization，因此只在明确 apply 且缺失有效 Header 时内部解析既有安全凭据，写入 0600 配置；输出不含凭据。已有有效 Header 原样保留。信任操作走宿主正常面板，不修改信任账本。当前会话 ID 由原生 Skill 加载时替换 `${CODEBUDDY_SESSION_ID}`，普通文件读取不算证明。
 
 **DeepSeek**：主配置为 `~/.dsh/profiles/desktop/cordis.patch.yml`，识别 `insert` 及禁用父节点。保留原生 HTTP 插件、Cordis 表达式和原有 Header。当前固定版本使用外置原生插件适配副本，仅替换 clientInfo.name；9 个依赖引用回原 App 的同一模块实例，避免重复加载 scope 状态。原 App ASAR 不修改，不复制依赖、不运行桥接、不构建第三方源码。适配前校验原始入口 SHA-256，保存补丁清单；未知基线停止。当前会话 ID 只允许原生终端读取一个非凭据变量 `DSH_SESSION_ID`，终端不连接 MCP。
 

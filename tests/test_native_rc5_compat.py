@@ -302,3 +302,58 @@ class NativePatchSpecGuardTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class WorkBuddyVersionTest(unittest.TestCase):
+    """WorkBuddy 版本白名单：5.9.3 与 5.11.3 支持，其余拒绝。
+
+    2026-11-22：宿主实际已升到 5.11.3，适配器原先只认 5.9.3，
+    supported_version=false。实测两版配置形态一致（mcpServers 字典 /
+    WorkBuddy 连接键 / headers.Authorization / 0600 权限），故纳入白名单。
+    """
+
+    def _svc(self, version):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        home = Path(temp.name) / 'home'
+        apps = Path(temp.name) / 'apps'
+        home.mkdir()
+        contents = apps / 'WorkBuddy.app/Contents'
+        contents.mkdir(parents=True)
+        (contents / 'Info.plist').write_bytes(
+            plistlib.dumps({'CFBundleShortVersionString': version}))
+        return NativeIdentityService(home=home, app_root=apps, system='Darwin')
+
+    def test_supported_versions_listed(self):
+        from native_identity import HOSTS
+        self.assertEqual(HOSTS['workbuddy']['versions'], ('5.9.3', '5.11.3'))
+
+    def test_both_supported_versions_accepted(self):
+        for version in ('5.9.3', '5.11.3'):
+            row = self._svc(version).inspect('workbuddy')
+            self.assertTrue(row['supported_version'], version)
+            self.assertEqual(row['app_version'], version)
+            self.assertIn(version, row['supported_versions'])
+
+    def test_unknown_version_rejected(self):
+        for bogus in ('5.11.2', '5.12.0', '6.0.0', ''):
+            row = self._svc(bogus).inspect('workbuddy')
+            self.assertFalse(row['supported_version'], bogus)
+
+    def test_supported_versions_exposed_even_when_unsupported(self):
+        """不支持的版本也要回显白名单，便于用户知道该升/降到哪里。"""
+        row = self._svc('5.12.0').inspect('workbuddy')
+        self.assertEqual(row['supported_versions'], ['5.9.3', '5.11.3'])
+
+    def test_non_darwin_never_supported(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        home = Path(temp.name) / 'home'
+        apps = Path(temp.name) / 'apps'
+        home.mkdir()
+        contents = apps / 'WorkBuddy.app/Contents'
+        contents.mkdir(parents=True)
+        (contents / 'Info.plist').write_bytes(
+            plistlib.dumps({'CFBundleShortVersionString': '5.11.3'}))
+        svc = NativeIdentityService(home=home, app_root=apps, system='Linux')
+        self.assertFalse(svc.inspect('workbuddy')['supported_version'])
