@@ -1,6 +1,35 @@
 # 原生 MCP 接入与身份治理
 
-本能力把原生接入整改抽象为可预览、可回滚、可复核的宿主适配器。首批支持 macOS WorkBuddy 5.9.3、DeepSeek Harness 0.2.2-rc.1；版本不匹配时停止写入。入口位于管理台「MCP → 原生 MCP 接入与身份治理」。
+本能力把原生接入整改抽象为可预览、可回滚、可复核的宿主适配器。版本不匹配时停止写入。入口位于管理台「MCP → 原生 MCP 接入与身份治理」。
+
+## 本轮支持范围（2026-11-22 起）
+
+原生适配器**只**支持下述宿主。范围之外的客户端即使本机存在配置文件，也不自动注册、修复或纳入原生验收。
+
+| 宿主 | 受支持版本 | 说明 |
+|---|---|---|
+| WorkBuddy | 5.9.3 | 连接键固定 `WorkBuddy`；信任走宿主正常面板 |
+| DeepSeek Harness | 0.2.2-rc.1、0.2.2-rc.5 | 版本 + 入口基线双白名单（见下） |
+
+**不在范围内**：OpenCode、Cursor、Claude Code、TRAE、VS Code 及其他未明确配置的 IDE/Agent。它们仍可使用通用 `--fix-mcp`，但不进入原生适配器、不被原生验收覆盖，也不因其配置文件存在而被自动纳管。
+
+### DeepSeek Harness 版本兼容表
+
+版本判定要求**两个条件同时成立**，缺一即判 `supported_version=false`：
+
+1. `Info.plist` 的 `CFBundleShortVersionString` 在白名单内；
+2. `app.asar` 内入口 `dsh/node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js` 的 SHA-256 命中该版本登记的基线。
+
+| 版本 | 入口字节数 | 入口 SHA-256（前 16 位） | import 说明符 |
+|---|---|---|---|
+| 0.2.2-rc.1 | 36,113 | `64dfc9127a47d9d4…` | — |
+| 0.2.2-rc.5 | 59,920 | `879b2364e2856362…` | 9 个外部包 |
+
+**未知版本一律拒绝**，不做通配放行。新增版本必须先在 `core/native_patch.py` 的 `SUPPORTED_BASELINES` 里登记实测的入口 SHA、字节数与锚点次数，并确认全部依赖可从原 App 解析成功。
+
+rc.5 实测结论：入口比 rc.1 增长 23,807 字节、SHA 全变，但 clientInfo 注入点形态未变——仍是 `new Client({ name: "dsh-mcp-client", version: "0.0.1" })`，锚点 `name: "dsh-mcp-client",` 恰好出现 1 次；9 个外部依赖逐个解析 `package.json` 的 `exports` 全部命中原 App 内文件。因此 rc.1 的替换策略可直接复用，但**必须按版本分别校验入口 SHA**，不能只改版本号字符串。
+
+适配副本按实际版本分目录存放（`plugins/deepseek-<version>/`），升级宿主后旧副本保留在原处、互不覆盖，回滚各自独立。
 
 ## 身份与权限
 

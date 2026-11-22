@@ -16,6 +16,10 @@ from config_codec import iter_cordis_mcp_entries, parse_cordis_yaml
 from mcp_fixer import fix_mcp_tool
 from tests.test_native_identity import native_records, REPO, URL
 
+# 受支持的 DeepSeek 基线版本。测试夹具必须同时满足"版本号在白名单"与
+# "入口基线命中"，否则会停在校验阶段，跑不到真正的适配逻辑。
+SUPPORTED_DSH_VERSION = '0.2.2-rc.1'
+
 
 class NativeAdapterTests(unittest.TestCase):
     def setUp(self):
@@ -26,7 +30,7 @@ class NativeAdapterTests(unittest.TestCase):
         self.home.mkdir()
         info = self.apps / 'DeepSeek Harness.app/Contents'
         info.mkdir(parents=True)
-        (info / 'Info.plist').write_bytes(plistlib.dumps({'CFBundleShortVersionString': '0.2.2-rc.1'}))
+        (info / 'Info.plist').write_bytes(plistlib.dumps({'CFBundleShortVersionString': SUPPORTED_DSH_VERSION}))
         self.svc = NativeIdentityService(home=self.home, app_root=self.apps, system='Darwin')
         self.endpoint = {'name': 'hermes', 'url': URL, 'auth_mode': 'keychain', 'auth_keychain': 'fixture'}
 
@@ -38,7 +42,8 @@ class NativeAdapterTests(unittest.TestCase):
             '        url: ' + URL + '\n        headers:\n          Authorization: !!js "runtimeReference()"\n'
             '    - id: unrelated\n      name: unrelated-plugin\n      config: {unchanged: true}\n')
         path.write_text(before)
-        with patch('native_identity.native_patch_spec', return_value={'content': 'native fixture', 'manifest': {}}):
+        with patch('native_identity.native_patch_spec', return_value={'content': 'native fixture', 'manifest': {'version': SUPPORTED_DSH_VERSION}}), \
+                patch.object(NativeIdentityService, '_native_baseline', return_value=(SUPPORTED_DSH_VERSION, 'fixture')):
             plan = self.svc.plan('dsh', self.endpoint)
             self.assertEqual(plan['status'], 'ready')
             with patch('native_identity.resolve_auth', side_effect=AssertionError('must not read credential')):
@@ -49,7 +54,8 @@ class NativeAdapterTests(unittest.TestCase):
             self.assertEqual(path.read_text(), before)
 
     def test_deepseek_unsupported_plugin_baseline_blocks_before_writes(self):
-        with patch('native_identity.native_patch_spec', side_effect=ValueError('unknown baseline')):
+        with patch('native_identity.native_patch_spec', side_effect=ValueError('unknown baseline')), \
+                patch.object(NativeIdentityService, '_native_baseline', return_value=(SUPPORTED_DSH_VERSION, 'fixture')):
             plan = self.svc.plan('dsh', self.endpoint)
         self.assertEqual(plan['error_code'], 'unsupported_native_plugin_baseline')
         self.assertFalse(self.svc.state_root.exists())
