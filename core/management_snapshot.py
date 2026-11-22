@@ -666,6 +666,15 @@ def build_management_snapshot(
     if everything or "mcp" in only_set:
         payload["mcp"] = {
             "endpoints": endpoints,
+            # 端点库全集（仅 key）。GUI 用「已配置 / 端点库总数」作为 MCP 列的
+            # 计数口径，而不是「已配置 / 客户端申报数」—— 后者在客户端漏申报时
+            # 分母会跟着缩小，把漏挂伪装成满分（2026-11-22 Codex 1/1 事故）。
+            # 显式给出扁平 key 列表，避免前端再去猜 endpoints 的元素结构。
+            "endpoint_keys": [
+                str(e.get("key"))
+                for e in (endpoints or [])
+                if isinstance(e, dict) and e.get("key")
+            ],
             "clients": mcp_clients,
             "endpoint_status": endpoint_status,
         }
