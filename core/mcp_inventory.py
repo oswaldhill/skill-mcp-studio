@@ -204,3 +204,58 @@ def inventory_client(
         canonical_name=canonical_name or tool.get("unified_name"),
         canonical_endpoint_key=canonical_endpoint_key,
     )
+
+
+def duplicate_endpoint_entries(
+    entries: List[McpEntry],
+    *,
+    canonical_endpoint_key: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """找出同一 URL 被多个条目重复声明的冗余条目，返回**可安全删除的那些**。
+
+    背景（2026-11-22 用户实测 Codex）：配置里同时存在
+        [mcp_servers.hermes]          url=https://hermes-mcp.pd-h.top/mcp
+        [mcp_servers.hermes-unified]  url=https://hermes-mcp.pd-h.top/mcp
+    两者指向同一端点。``hermes`` 是端点库的正典名，被正常归类为 attached；
+    ``hermes-unified`` 因为名字对不上任何端点而落进 unmanaged，长期显示
+    「未纳管」，用户点修复也不会消失（修复只补缺失端点，不去重）。
+
+    判定规则（保守，宁可不删也不误删）：
+
+    * 只比较 **http URL 完全相同** 的条目；command 型（stdio）条目一律不参与，
+      因为同一命令可以用不同参数起多个不同服务，无法靠 command 判重。
+    * 一组里必须有**且只有一个** attached 条目作为「保留者」；没有 attached 的
+      组不动（无法判断哪个是对的），有多个 attached 的组也不动（同样无法判断）。
+    * 保留者优先取 endpoint_key == canonical_endpoint_key（统一端点）的那一个；
+      否则取分类为 attached 的第一个。
+    * 其余同 URL 的 **unmanaged** 条目即为冗余，可删。legacy 条目不在候选内：
+      它们有独立的退役流程，混进来会让"清理重复"变成"清理旧通道"。
+
+    返回 ``[{"url":..., "keep": <key>, "remove": [<key>, ...]}, ...]``。
+    """
+    by_url: Dict[str, List[McpEntry]] = {}
+    for entry in entries:
+        url = (entry.url or "").strip()
+        if not url or entry.command:
+            continue          # 无 URL 或 stdio 型：无法判重
+        by_url.setdefault(url, []).append(entry)
+
+    groups: List[Dict[str, Any]] = []
+    for url, group in by_url.items():
+        if len(group) < 2:
+            continue
+        attached = [e for e in group if e.classification == "attached"]
+        if len(attached) != 1:
+            continue          # 0 个或 >1 个 attached：无法安全判定保留者
+        keep = attached[0]
+        if canonical_endpoint_key and keep.endpoint_key != canonical_endpoint_key:
+            # 唯一 attached 不是统一端点时仍然保留它，不做二次猜测；
+            # 这里不 return，保持"有一个明确 attached 就认它"的简单规则。
+            pass
+        removable = [
+            e.key for e in group
+            if e is not keep and e.classification == "unmanaged"
+        ]
+        if removable:
+            groups.append({"url": url, "keep": keep.key, "remove": removable})
+    return groups
