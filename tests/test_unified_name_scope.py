@@ -234,12 +234,34 @@ class CurrentConfigUniformKeyTest(unittest.TestCase):
 
     def test_no_client_declares_profile_level_legacy_names(self):
         # unified_name 的伴生物：本地桥以端点 name 存在时的 legacy 声明。
-        offenders = [
-            (t.get("name"), t.get("legacy_names"))
-            for t in self.config.get("mcp_tools") or []
-            if t.get("legacy_names")
-        ]
-        self.assertEqual(offenders, [], f"仍有客户端声明 legacy_names：{offenders}")
+        #
+        # 2026-11-22 收窄判据：本用例原意是防「unified_name 时代为避开本地桥而
+        # 声明的 legacy」（那种声明会让同一端点在配置里出现两个并存的名字）。
+        # 但 legacy_names 本身是清理**已退役残留**的正当机制 —— Codex 的
+        # hermes-unified 就是 unified_name 移除后遗留的孤儿条目，必须靠它清掉。
+        # 因此允许声明「端点自身的 name 之外、且已明确退役的旧键」，仍禁止：
+        #   * 声明端点正典 name 本身（那等于把正典条目当残留删掉）；
+        #   * 声明仍被 unified_name 使用的名字。
+        canonical = {
+            (p or {}).get("name")
+            for p in (self.config.get("profiles") or {}).values()
+            if isinstance(p, dict)
+        }
+        canonical.discard(None)
+        offenders = []
+        for t in self.config.get("mcp_tools") or []:
+            legacy = t.get("legacy_names") or []
+            if not legacy:
+                continue
+            bad = [n for n in legacy if n in canonical]
+            if bad:
+                offenders.append((t.get("name"), bad))
+        self.assertEqual(
+            offenders,
+            [],
+            "不允许把端点正典 name 声明为 legacy（会误删正典条目）："
+            f"{offenders}",
+        )
 
     def test_active_endpoint_writes_the_endpoint_name_everywhere(self):
         """统一端点写入每个客户端时都用端点 name，与是否设置了 active_profile 无关。

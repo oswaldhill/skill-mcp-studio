@@ -132,6 +132,13 @@ mcp_tools:
   #
   # 改名的副作用：先前写入的 hermes-unified 段会变成残留，切换必须按
   # 「先写新名字、再删旧名字」的顺序进行。
+  #
+  # 2026-11-22 补记：上面那句「副作用」此前只是注释，没有对应实现 ——
+  # hermes-unified 残留在 Codex 配置里长期存在，被 GUI 显示为「未纳管」，
+  # 且与 hermes 指向同一 URL，属重复条目。这里显式声明 legacy_names，
+  # 让 --remove-legacy-mcp 能按既有安全链（解析→备份→重序列化→重解析校验→
+  # 原子写）把它清掉。声明为 legacy 只影响「清理候选」，不影响写入路径。
+  legacy_names: [hermes-unified]
   fix_supported: true
 - name: Reasonix
   aliases: [reasonix]
