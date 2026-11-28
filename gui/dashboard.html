@@ -4431,11 +4431,19 @@ function syncCell(upd, meta) {
   // 后端标记 stale = 本轮没拉到真实远端，结论基于可能过期的本地基准
   const staleNote = upd.stale ? "\n注意：本轮未拉到真实远端，基准可能过期" : "";
   const tip = `本地：${localText}\n${what}：${remoteText}${staleNote}${upd.note ? "\n" + upd.note : ""}`;
-  // 框内文字：优先版本号，其次提交日期（短格式 MM/DD，完整时间在 title 里）
+  // 框内文字：优先版本号，其次提交日期。
+  //
+  // 日期**不能**用 MM/DD（2026-11-28 评审 U1）：该格式与「启用」列的 `N/M`
+  // 比分**同形不同义**。实测中 `11/17` 被读成「17 个客户端里 11 个已启用」，
+  // 而它其实是上游提交日期（11 月 17 日）。这与 v0.50 之前「本地 07/17、远端
+  // 11/02 并排被读成新旧」是同一类误解（见 test_dashboard_no_toast 的用例说明）。
+  //
+  // 改为中文「月-日」并前置中性标记，既保留「无版本号时看得见提交时间」的
+  // 信息量，又与分数形态拉开距离。完整时间仍在 title 里。
   const shortDate = upd.remoteTime
-    ? new Date(upd.remoteTime).toLocaleDateString("zh-CN", { month: "2-digit", day: "2-digit" })
+    ? new Date(upd.remoteTime).toLocaleDateString("zh-CN", { month: "long", day: "numeric" })
     : "";
-  const label = upd.remote || shortDate || "未知";
+  const label = upd.remote || (shortDate ? `提交 ${shortDate}` : "未知");
   if (upd.state === "outdated") {
     return `<span class="tag warn tag-upgradable" data-skill-upgrade="${escapeHtml((meta && meta.name) || "")}" role="button" tabindex="0" title="${escapeHtml(tip + "\n远端有新提交，点击升级")}">${escapeHtml(label)}</span>`;
   }

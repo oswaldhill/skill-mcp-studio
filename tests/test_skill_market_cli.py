@@ -8,6 +8,11 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+# A1：引擎源码由多个模块构成，统一经 tests/_engine_source.py 读取。
+# 显式插入本目录，保证 `python -m unittest tests.xxx` 单独运行时也能导入
+# （discover 模式下 tests/ 已在 sys.path，单独运行时不一定）。
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
+from _engine_source import engine_src
 
 ROOT = Path(__file__).resolve().parents[1]
 SCAN = ROOT / "scan.py"
@@ -121,7 +126,7 @@ class PruneCacheInvalidationTest(unittest.TestCase):
     """
 
     def test_prune_deletes_check_cache(self):
-        src = (ROOT / "scan.py").read_text(encoding="utf-8")
+        src = engine_src()
         start = src.index("def _run_prune_skill_lock")
         end = src.index("\ndef ", start + 10)
         body = src[start:end]
@@ -139,7 +144,7 @@ class MarketWriteCacheInvalidationTest(unittest.TestCase):
     """
 
     def test_market_write_invalidates_check_cache(self):
-        src = (ROOT / "scan.py").read_text(encoding="utf-8")
+        src = engine_src()
         start = src.index("def _run_market_write")
         end = src.index("\ndef ", start + 10)
         body = src[start:end]
@@ -161,7 +166,7 @@ class SkillWriteCacheInvalidationTest(unittest.TestCase):
              "_run_market_write", "_run_prune_skill_lock")
 
     def test_every_skill_write_invalidates_cache(self):
-        src = (ROOT / "scan.py").read_text(encoding="utf-8")
+        src = engine_src()
         missing = []
         for fn in self.FUNCS:
             start = src.index(f"def {fn}(")

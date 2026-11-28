@@ -23,10 +23,16 @@
 
 import json
 import re
+import sys
 import unittest
 from pathlib import Path
 from tests._gui_source import page_source
 from tests._js_fn import extract_function
+# A1：引擎源码由多个模块构成，统一经 tests/_engine_source.py 读取。
+# 显式插入本目录，保证 `python -m unittest tests.xxx` 单独运行时也能导入
+# （discover 模式下 tests/ 已在 sys.path，单独运行时不一定）。
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
+from _engine_source import engine_src
 
 ROOT = Path(__file__).resolve().parents[1]
 HTML = ROOT / "gui" / "dashboard.html"
@@ -131,7 +137,7 @@ class CancelAndProgressPlumbingTest(unittest.TestCase):
         self.assertIn("total", body, "有总量时才能显示准确进度")
 
     def test_scan_flag_is_forwarded_to_cli(self):
-        src = ROOT.joinpath("scan.py").read_text(encoding="utf-8")
+        src = engine_src()
         self.assertIn('"--progress-file"', src)
         self.assertIn("progress_path=getattr(args", src)
 
