@@ -7,9 +7,72 @@
 
 ## [Unreleased]
 
+## [v0.51.0] - 2026-11
+
+当前发布版本（build 229）。
+
+### 新增：DeepSeek Harness 0.2.2-rc.5 原生适配
+
+原生插件基线改为**显式白名单**，每个受支持版本登记入口 SHA-256、字节数与锚点次数：
+
+| 版本 | 入口 SHA-256（前 12 位） | 入口字节数 |
+|---|---|---|
+| `0.2.2-rc.1` | `64dfc9127a47` | 36113 |
+| `0.2.2-rc.5` | `879b2364e285` | 59920 |
+
+版本判定改为**版本号与入口 SHA 双命中**：Info.plist 的版本号必须在白名单里，且 `app.asar`
+内入口文件的 SHA-256 必须与登记基线一致。只校验版本号无法证明内部结构未变（同版本号也可能是
+被替换过的构建），只校验 SHA 又给不出人类可读的版本判断。未知版本或未知基线一律拒绝写入。
+
+本机实测（rc.5）：入口 `dsh/node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js`，
+`entry_sha256 = 879b2364e28563626697dd5e3dcf64dcae61dd215dc8f21b283cb7616a672bde`，
+`entry_size = 59920`，反查基线命中 `0.2.2-rc.5`。
+
+### 新增：WorkBuddy 5.11.3 纳入受支持版本
+
+WorkBuddy 不走 `app.asar` 补丁（它以 `mcp.json` + 固定连接键 `WorkBuddy` 接入），
+只需校验版本号。5.11.3 的配置形态与 5.9.3 一致（`mcpServers` 字典 / `WorkBuddy` 连接键 /
+`headers.Authorization` / `0600` 权限），故共用同一套适配逻辑。
+
+### 修复：MCP 计数分母取「申报数」导致漏报反而满分
+
+两个独立缺陷一并修复：
+
+1. **分母取自申报数**。GUI 用 `mcpTotal = attachKeys.length` 当分母，客户端只申报 1 个端点时
+   分母被缩成 1、分子也是 1，于是显示绿色 `1/1` —— **漏报会让分母自己缩小，从而骗过检查**。
+   现改为取端点库全集（`SNAP.mcp.endpoint_keys`）；快照缺该字段时退回申报列表，
+   避免分母变 0 把所有客户端显示成「无端点」。
+2. **「修复 MCP」不补申报**。修复完成后把本次实际落地的端点写回 `client_mcp_attach`；
+   原本未声明 `mcp_attach` 的客户端不凭空改成显式列表（未声明语义即「挂全部端点」），
+   且只增不减。
+
+同时新增同 URL 重复端点识别（`duplicate_endpoint_entries`），并区分「真没挂上」与
+「挂了但没申报」两种未配满，提示文案分别处置。
+
+### 修复：Codex 声明 `hermes-unified` 为旧通道
+
+`config.yaml` 将 `hermes-unified` 声明为 legacy 通道，落实残留清理，避免它同时被当作
+「未纳管端点」重复计数。
+
+### 改进：pre-push 加入完整门禁
+
+`scripts/git-hooks/pre-push` 按**由快到慢**排列三道检查（文本卫生 → 静态检查/单元测试 →
+干净环境自检），把 CI 等价基线前移到推送前，避免「推上去才发现红」。
+
+### 文档
+
+- README 按 v0.50.5 现状更新，重做管理台截图与架构图
+- 修正 `core/cloud_backup.py` docstring 中过期的备份保留份数
+- `docs/NATIVE-MCP-IDENTITY.md` 同步原生身份适配的版本白名单与双命中判据
+
+### 构建流程
+
+本次发布同时修正一处流程遗漏：此前本机构建未按 `scripts/bump_version.py` 的约定递增 build 号
+（`build` 应「每次构建必增」），导致同版本号的两个构建无法区分。本次 bump 一并推进。
+
 ## [v0.50.5] - 2026-11-16
 
-当前发布版本（build 228）。
+历史发布版本（build 228）。
 
 ### 改进：全站常驻说明按 §3a 收敛（用户要求「32 处都需要处理」）
 
@@ -6696,7 +6759,8 @@ build 96。
 - README 增加 badges、仓库结构树、文档索引与管理台 UI 截图；
 - README「开发」章节补充 CI/发布说明与 Apple 签名 secrets 配置表。
 
-[Unreleased]: https://github.com/oswaldhill/skill-mcp-studio/compare/v0.50.5...HEAD
+[Unreleased]: https://github.com/oswaldhill/skill-mcp-studio/compare/v0.51.0...HEAD
+[v0.51.0]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.51.0
 [v0.50.5]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.50.5
 [v0.50.4]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.50.4
 [v0.50.3]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.50.3
