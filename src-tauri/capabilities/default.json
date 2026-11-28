@@ -5,6 +5,12 @@
     "main",
     "popover"
   ],
+  "remote": {
+    "urls": [
+      "http://127.0.0.1:*",
+      "http://localhost:*"
+    ]
+  },
   "permissions": [
     "core:default",
     "core:window:allow-set-size",
@@ -13,6 +19,13 @@
     "core:window:allow-set-focus",
     "notification:default",
     "dialog:default",
-    "dialog:allow-open"
+    "dialog:allow-open",
+    "allow-run-audit",
+    "allow-run-cli",
+    "allow-cancel-cli",
+    "allow-read-scan-progress",
+    "allow-open-url",
+    "allow-home-dir",
+    "allow-show-main-window"
   ]
 }
