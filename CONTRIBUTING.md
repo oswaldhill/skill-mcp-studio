@@ -144,8 +144,9 @@ cargo tauri build              # 产出 target/release/bundle/macos/skill-mcp-st
 生产构建会把 `gui/` 整体嵌入二进制（`tauri.conf.json` 的 `frontendDist`），
 所以默认情况下改一行 `dashboard.html` 都要重新 build + 重装。
 
-开发时可以设 `SMS_GUI_DEV=1`：桌面壳启动后会把主窗口导航到**源树里的**
-`gui/dashboard.html`，于是改完只需在窗口里刷新（macOS 上 `Cmd+R`）。
+开发时可以设 `SMS_GUI_DEV=1`：桌面壳启动后在 `127.0.0.1` 的随机端口起一个**只读**
+静态服务，并把主窗口导航到 `http://127.0.0.1:<port>/dashboard.html`（源树里的那份），
+于是改完只需在窗口里刷新（macOS 上 `Cmd+R`）。
 
 ```bash
 cd src-tauri
@@ -153,8 +154,17 @@ SMS_GUI_DEV=1 cargo tauri dev
 ```
 
 - 不设该变量时完全走原有嵌入资源路径，**生产行为不变**。
-- 三处异常（未找到窗口 / 路径无法转为 `file://` URL / 导航失败）都会在 stderr
-  打印 `[SMS_GUI_DEV]` 前缀的告警，便于排查。
+- **为什么不用 `file://`**：`file://` 页面的 `Origin` 是 `null`，Tauri 2 的 IPC 校验
+  要求 Origin 是合法 URL，所有 `invoke` 都会被拒（界面报「Origin header is not a
+  valid URL」），表现为「能看见页面、看不见数据」。改用回环 HTTP 后 Origin 合法，
+  IPC 恢复正常。实现见 `src-tauri/src/dev_server.rs`。
+- **为什么还要改 ACL**：回环地址属 **remote** 上下文，自定义命令默认不可见。
+  命令须在 `src-tauri/build.rs` 里用 `AppManifest::commands` 登记，并在
+  `src-tauri/capabilities/default.json` 中以 `allow-<command>` 引用（连字符形式），
+  同时用 `remote.urls` 放行回环地址。三者缺一，命令会被拒。
+- 异常（未找到窗口 / 静态服务启动失败 / 地址解析失败 / 导航失败）都会在 stderr
+  打印 `[SMS_GUI_DEV]` 前缀的告警并回退嵌入资源，便于排查。
+- 服务仅绑定回环、只服务 `gui/` 目录下的文件、拒绝路径穿越、只响应 GET/HEAD。
 - 这是「直读磁盘」，不是文件监听：改完仍需手动刷新一次，但无需重新编译。
 
 
