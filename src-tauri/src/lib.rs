@@ -32,6 +32,9 @@ use tauri::{Manager, RunEvent, WindowEvent};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
+/// 开发态静态服务（`SMS_GUI_DEV=1`）。见 `dev_server.rs` 顶部说明。
+mod dev_server;
+
 /// 置位后表示应用正在退出（Cmd+Q / ExitRequested），此时放行窗口关闭；
 /// 否则单窗口的 CloseRequested（Cmd+W / 红色关闭钮）只隐藏窗口，不退出。
 static EXITING: AtomicBool = AtomicBool::new(false);
@@ -833,29 +836,46 @@ pub fn run() {
         //
         // 生产构建把 gui/ 整个嵌入二进制（tauri.conf.json 的 frontendDist），
         // 因此改一行 HTML 都要 cargo build + 重装。设置环境变量 SMS_GUI_DEV 后，
-        // 启动时把主窗口导航到源树里的 dashboard.html：改完只需刷新（Cmd+R）。
+        // 启动时把主窗口导航到源树里的 gui/dashboard.html：改完只需刷新（Cmd+R）。
         // 不设该变量则完全走原有嵌入资源路径，生产行为不变。
+        //
+        // v0.51.0 修复（issue #26）：原先直接导航到 `file://`，该方案的 Origin 是
+        // `null`，Tauri 2 的 IPC 校验要求 Origin 为合法 URL，于是开发态下所有
+        // `invoke` 全被拒绝（界面报「Origin header is not a valid URL」），
+        // 变成「能看见页面、看不见数据」。现改为起一个只回环、随机端口的只读
+        // 静态服务，导航到 `http://127.0.0.1:<port>/dashboard.html`，Origin 合法，
+        // IPC 恢复正常。细节与安全边界见 dev_server.rs。
         .setup(|app| {
             if std::env::var_os("SMS_GUI_DEV").is_some() {
                 match app.get_webview_window("main") {
                     Some(window) => {
                         // CARGO_MANIFEST_DIR 是编译期常量，指向 src-tauri/；
                         // 其同级即仓库根的 gui/，正是开发时要读的那份文件。
-                        let dev_html = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                            .join("../gui/dashboard.html");
-                        match tauri::Url::from_file_path(&dev_html) {
-                            Ok(url) => {
+                        let gui_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                            .join("../gui");
+                        match dev_server::start(gui_dir) {
+                            Ok(server) => {
+                                let url = server.url();
                                 eprintln!(
-                                    "[SMS_GUI_DEV] 开发态直读磁盘：{}",
-                                    dev_html.display()
+                                    "[SMS_GUI_DEV] 开发态静态服务已启动：{}（根目录 {}）",
+                                    url,
+                                    server.root.display()
                                 );
-                                if let Err(e) = window.navigate(url) {
-                                    eprintln!("[SMS_GUI_DEV] 导航失败，回退嵌入资源：{e}");
+                                match tauri::Url::parse(&url) {
+                                    Ok(parsed) => {
+                                        if let Err(e) = window.navigate(parsed) {
+                                            eprintln!(
+                                                "[SMS_GUI_DEV] 导航失败，回退嵌入资源：{e}"
+                                            );
+                                        }
+                                    }
+                                    Err(e) => eprintln!(
+                                        "[SMS_GUI_DEV] 地址无法解析，回退嵌入资源：{e}"
+                                    ),
                                 }
                             }
-                            Err(_) => eprintln!(
-                                "[SMS_GUI_DEV] 路径无法转为 file:// URL：{}",
-                                dev_html.display()
+                            Err(e) => eprintln!(
+                                "[SMS_GUI_DEV] 静态服务启动失败，回退嵌入资源：{e}"
                             ),
                         }
                     }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-scan-progress"
+description = "Enables the read_scan_progress command without any pre-configured scope."
+commands.allow = ["read_scan_progress"]
+
+[[permission]]
+identifier = "deny-read-scan-progress"
+description = "Denies the read_scan_progress command without any pre-configured scope."
+commands.deny = ["read_scan_progress"]
