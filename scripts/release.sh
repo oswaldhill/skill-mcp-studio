@@ -115,17 +115,16 @@ else
   note "· 无 upstream（跳过远端同步性检查）"
 fi
 
-# 4) 全量测试 —— 发布前必须绿。门槛与 CI 完全一致。
-step "全量测试（scripts/ci_parity.sh）"
-if [ ! -x scripts/ci_parity.sh ]; then
-  die "找不到可执行的 scripts/ci_parity.sh"
-fi
-if ! scripts/ci_parity.sh; then
-  die "测试未通过 —— 发布中止"
-fi
-note "✓ 测试通过"
-
-# 5) bump 预演 —— 先看清版本会从多少变成多少，再决定是否 --apply。
+# 4) bump 预演 —— 先看清版本会从多少变成多少，再决定是否 --apply。
+#
+# 注意顺序：全量测试**不在**这里跑。
+# 原因（v0.51.0 发布时实测踩到）：tests/test_version_consistency.py 的
+# test_changelog_header_matches 断言「CHANGELOG 首个版本标题 == version.json」，
+# 而本脚本又要求发布前 CHANGELOG 已经写好新版本段落。二者在 bump 之前**互斥**：
+#   · 先写 CHANGELOG 新段落 → version.json 还是旧版 → 测试必红
+#   · 不写              → bump 之后必然「段落缺失」而中止
+# 因此顺序改为：bump 落盘 → 校验 CHANGELOG → 此时两者已一致 → 再跑全量测试。
+# bump 之后测试若失败，回滚 bump 的改动（见下方 rollback_bump）。
 step "版本变更预演"
 BEFORE_JSON="$(cat version.json)"
 "$PY" scripts/bump_version.py --bump "$BUMP" --dry-run || die "bump_version.py --dry-run 失败"
@@ -150,6 +149,16 @@ NEW_VERSION="$("$PY" -c 'import json;print(json.load(open("version.json"))["vers
 NEW_TAG="v${NEW_VERSION}"
 note "✓ 新版本: ${NEW_VERSION}（tag 将为 ${NEW_TAG}）"
 
+# bump 之后任何一步失败，都必须把 bump 的落盘改动回滚干净，
+# 否则会留下「版本号已升、但没发布」的半成品状态等下一次发布踩坑。
+rollback_bump() {
+  git checkout -- version.json pyproject.toml src-tauri/Cargo.toml src-tauri/Cargo.lock \
+    src-tauri/tauri.conf.json README.md SECURITY.md CHANGELOG.md \
+    skill-mcp-studio-architecture.svg gui/dashboard.html \
+    .github/ISSUE_TEMPLATE/bug_report.md 2>/dev/null || true
+  warn "  已回滚 bump 产生的改动（工作区恢复原状）"
+}
+
 # CHANGELOG 正文必须由人写 —— 这里只做「有没有」的硬校验。
 step "校验 CHANGELOG 段落"
 if ! grep -q "^## \[v${NEW_VERSION}\]" CHANGELOG.md; then
@@ -157,6 +166,7 @@ if ! grep -q "^## \[v${NEW_VERSION}\]" CHANGELOG.md; then
   warn "  bump_version.py 刻意不生成变更正文（内容需要人写），请补上后再发布："
   warn "    1) 把 [Unreleased] 下的条目移入新的 '## [v${NEW_VERSION}] - YYYY-MM' 段"
   warn "    2) 重新运行本脚本（改动会被一并提交）"
+  rollback_bump
   die "CHANGELOG 段落缺失"
 fi
 
@@ -170,9 +180,25 @@ print(len([ln for ln in (m.group(1) if m else "").splitlines() if ln.strip()]))
 INNER
 )"
 if [ "${SECTION_LINES:-0}" -lt 1 ]; then
+  rollback_bump
   die "CHANGELOG 的 v${NEW_VERSION} 段落是空的 —— 变更正文不能留白"
 fi
 note "✓ CHANGELOG 有 v${NEW_VERSION} 段落（$SECTION_LINES 行实质内容）"
+
+# ---------------------------------------------------------------------------
+step "全量测试（scripts/ci_parity.sh）"
+# ---------------------------------------------------------------------------
+# 放在 bump 与 CHANGELOG 校验之后：此时 version.json 与 CHANGELOG 已经一致，
+# test_version_consistency 才有意义（见步骤 4 处的顺序说明）。
+if [ ! -x scripts/ci_parity.sh ]; then
+  rollback_bump
+  die "找不到可执行的 scripts/ci_parity.sh"
+fi
+if ! scripts/ci_parity.sh; then
+  rollback_bump
+  die "测试未通过 —— 发布中止"
+fi
+note "✓ 测试通过"
 
 # 编码合规：与 CI 的 text-hygiene 同源，避免推上去才红。
 step "文本编码校验"
