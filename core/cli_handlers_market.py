@@ -1,0 +1,951 @@
+"""Skill / 市场域的命令处理器（A1：从 scan.py 抽出）。
+
+拆分动机：这些 ``_run_*`` 处理器原先与其余 40 余个处理器挤在 ``scan.py``
+（4744 行）里，``main`` 的分发难以审阅。抽出后 ``scan.py`` 只保留分发与
+跨域共享的辅助。
+
+约定：
+- 所有函数签名保持 ``(args, config, config_path)`` 或既有形态，不改变调用方；
+- 本模块只依赖 ``core/`` 内的模块，**不 import scan.py**（避免循环依赖）；
+- 行为由 ``tests/`` 下的既有用例覆盖，拆分不改逻辑。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from typing import Any, Dict, List
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "core"))
+
+from scanner import run_scan
+from combined_checker import check_agents, format_combined_report
+from skill_state import repo_skill_names, skill_link_form
+from skill_toggle import disable_skill, enable_skill
+from skill_link_migrator import migrate_client_links
+from skill_state_auditor import verify_disable_effective, verify_rollback_idempotent
+from tool_registry import find_tool, normalized_name
+from profile_loader import load_profile
+
+
+def _run_skill_backup(args, config, config_path) -> int:
+    from skill_ops import backup_skill
+
+    result = backup_skill(_unified_dir_from(args, config), args.backup_skill, dry_run=args.dry_run)
+    _print_skill_op(result)
+    return 0 if result["status"] in ("ok", "dry-run") else 2
+
+
+def _run_skill_export(args, config, config_path) -> int:
+    from skill_ops import export_skill
+
+    result = export_skill(_unified_dir_from(args, config), args.export_skill, dry_run=args.dry_run)
+    _print_skill_op(result)
+    return 0 if result["status"] in ("ok", "dry-run") else 2
+
+
+def _run_skill_rename(args, config, config_path) -> int:
+    from skill_ops import rename_skill_meta
+
+    if not (args.new_name or args.new_description):
+        print("  ❌ --rename-skill 需要配合 --new-name 或 --new-description")
+        return 2
+    result = rename_skill_meta(
+        _unified_dir_from(args, config),
+        args.rename_skill,
+        new_name=args.new_name,
+        new_description=args.new_description,
+        dry_run=args.dry_run,
+    )
+    _print_skill_op(result)
+    return 0 if result["status"] in ("ok", "dry-run", "unchanged") else 2
+
+
+def _run_skill_delete(args, config, config_path) -> int:
+    from skill_ops import soft_delete_skill
+    from skill_state import invalidate_repo_skill_names
+
+    result = soft_delete_skill(_unified_dir_from(args, config), args.delete_skill, dry_run=args.dry_run)
+    # 软删除把技能目录移入 _trash/，仓库清单已变；repo_skill_names 带进程内缓存，
+    # 同进程内后续枚举（如紧随其后的校验/矩阵）必须看到最新清单。dry-run 未动盘。
+    if result["status"] == "ok":
+        invalidate_repo_skill_names()
+        from skill_market import invalidate_check_cache
+        invalidate_check_cache()
+    _print_skill_op(result)
+    return 0 if result["status"] in ("ok", "dry-run") else 2
+
+
+def _run_prune_skill_lock(args) -> int:
+    """清理来源登记表里「统一库已无目录」的残留登记（写操作，支持 --dry-run）。
+
+    这是「检查更新」弹框里那句「可在技能行删除」的正确出口：残留行在技能表
+    里根本不渲染（列表按磁盘目录生成），``--delete-skill`` 又要求目录存在，
+    所以必须由登记表自己提供清理入口。
+    """
+    from skill_market import invalidate_check_cache, prune_missing_registrations
+
+    result = prune_missing_registrations(dry_run=bool(getattr(args, "dry_run", False)))
+    # 清理成功后必须让「检查更新」的缓存失效（v0.47.1）。
+    # 缓存 TTL 1 小时，不清的话用户清理完立刻点「检查更新」，命中的还是清理前
+    # 的快照 —— missing 仍显示 N，看起来像「清理没生效」（用户实测反馈）。
+    if result["status"] == "ok" and result.get("removed"):
+        invalidate_check_cache()
+    if getattr(args, "format", None) == "json":
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0 if result["status"] in ("ok", "dry-run", "nothing-to-prune") else 2
+
+    status = result["status"]
+    icon = {"ok": "  ✅", "dry-run": "  🔍", "nothing-to-prune": "  ⏭️ "}.get(status, "  ❌ ")
+    print(f"{icon} {status}: {result['message']}")
+    if result.get("names"):
+        shown = result["names"][:10]
+        print(f"      待清理 {len(result['names'])} 条：{', '.join(shown)}"
+              + (" …" if len(result["names"]) > len(shown) else ""))
+    if result.get("backup"):
+        print(f"      备份: {result['backup']}")
+    return 0 if status in ("ok", "dry-run", "nothing-to-prune") else 2
+
+
+def _run_merge_skills(args, config, config_path) -> int:
+    """写操作：按整理建议执行合并（FEAT-12）。
+
+    执行前由 core.skill_merge_exec 重算判据，拒绝照过期建议动盘。
+    """
+    import json as _json
+
+    from skill_merge_exec import merge_all, merge_group
+
+    unified = _unified_dir_from(args, config)
+    fold_raw = (getattr(args, "merge_fold", None) or "").strip()
+
+    if fold_raw == "all":
+        result = merge_all(skills_dir=unified, dry_run=args.dry_run)
+    else:
+        fold = [x for x in fold_raw.split(",") if x.strip()]
+        result = merge_group(
+            getattr(args, "merge_keep", None) or "",
+            fold,
+            skills_dir=unified,
+            dry_run=args.dry_run,
+        )
+
+    if result.get("status") == "ok":
+        from skill_market import invalidate_check_cache
+        invalidate_check_cache()
+    if getattr(args, "format", None) == "json":
+        print(_json.dumps(result, ensure_ascii=False))
+    else:
+        _print_skill_op(result)
+    return 0 if result.get("status") in ("ok", "dry-run") else 2
+
+
+def _run_list_skill_states(args, config, config_path) -> int:
+    """Read-only: print the per-client skill enable/disable matrix (design §7)."""
+    try:
+        scan_result = run_scan(config_path=config_path, auto_discover=args.discover)
+        bundle = load_profile(config, getattr(args, "profile", None), config_path=config_path)
+        result = check_agents(config, scan_result, live_probe=False, profile=bundle["profile"])
+    except Exception as e:
+        print(f"  ❌ 审计失败: {e}")
+        return 2
+
+    records = [r for r in result.get("records", []) if r.get("installed")]
+    if getattr(args, "client", None):
+        wanted = normalized_name(args.client)
+        records = [r for r in records if normalized_name(r.get("name", "")) == wanted]
+        if not records:
+            print(f"  ❌ 客户端 {args.client!r} 未找到或未安装")
+            return 2
+
+    skills = sorted({s for r in records for s in (r.get("skill_states") or {})})
+    print("")
+    print("=" * 78)
+    print("  技能启停状态矩阵（L5）")
+    print("=" * 78)
+    if not records or not skills:
+        print("  （无可展示的客户端技能状态：没有已安装客户端或仓库无技能）")
+        print("")
+        return 0
+    name_w = max([len("Skill")] + [len(s) for s in skills]) + 2
+    col_widths = [max(len(r["name"]), len("state")) + 2 for r in records]
+    header = f"  {'Skill':<{name_w}}" + "".join(
+        f"{r['name']:>{w}}" for r, w in zip(records, col_widths)
+    )
+    print(header)
+    print("  " + "-" * (name_w + sum(col_widths)))
+    for skill in skills:
+        cells = ""
+        for record, width in zip(records, col_widths):
+            state = (record.get("skill_states") or {}).get(skill, "")
+            token = {"enabled": "on", "disabled": "off"}.get(state, "-")
+            cells += f"{token:>{width}}"
+        print(f"  {skill:<{name_w}}{cells}")
+    print("")
+    print(f"  （on=enabled off=disabled -=未审计；{len(records)} 个客户端 × {len(skills)} 个仓库技能）")
+    print("")
+    return 0
+
+
+def _run_skill_audit(args, config, config_path) -> int:
+    """Read-only audit (ADR-19): drift + disable-effective + rollback gate."""
+    unified = args.unified_dir or config.get("unified_skills_dir", "~/.skills")
+    try:
+        scan_result = run_scan(config_path=config_path, auto_discover=args.discover)
+        bundle = load_profile(config, getattr(args, "profile", None), config_path=config_path)
+        result = check_agents(config, scan_result, live_probe=False, profile=bundle["profile"])
+    except Exception as e:
+        print(f"  ❌ 审计失败: {e}")
+        return 2
+
+    dirs_by_client = _stage4_client_skills_dirs(scan_result)
+    drift = result.get("skill_state_drift", [])
+    consistent = result.get("summary", {}).get("skill_state_consistent", True)
+
+    ineffective = []
+    gates = []
+    for record in result.get("records", []):
+        if not record.get("installed"):
+            continue
+        states = record.get("skill_states") or {}
+        if not states:
+            continue
+        client_dirs = dirs_by_client.get(normalized_name(record.get("name", "")), [])
+        if not client_dirs:
+            continue
+        cdir = client_dirs[0]
+        native = set(record.get("native_disabled_skills") or [])
+        for skill, state in states.items():
+            # 原生禁用项由客户端运行时管理：链接仍在属正常，不做残留检查。
+            if state == "disabled" and skill not in native and not verify_disable_effective(cdir, unified, skill):
+                ineffective.append((record["name"], skill))
+        # Rollback-idempotence gate: sandboxed, non-destructive; proves the
+        # client's toggle mechanism is reversible (design §6.2 step 4).
+        if record.get("skill_link_form") == "per_skill" and states:
+            first_skill = sorted(states)[0]
+            tool = {"name": record["name"], "skills_paths": [cdir], "fix_supported": True}
+            gate = verify_rollback_idempotent(tool, first_skill, unified)
+            gates.append((record["name"], gate["ok"], gate["message"]))
+
+    print("")
+    print("=" * 78)
+    print("  启停一致性审计（L5，只读）")
+    print("=" * 78)
+    print(f"  启停状态一致性: {'✅ 一致' if consistent else '❌ 存在漂移'}")
+    for d in drift:
+        print(f"    ⚠️ 技能 {d['skill']}: {d['states']} → 漂移客户端 {', '.join(d['drift_clients'])}")
+    if ineffective:
+        print(f"  禁用生效验证: ❌ {len(ineffective)} 项未生效")
+        for name, skill in ineffective:
+            print(f"    ⚠️ {name}/{skill}: symlink 仍存在，禁用未生效")
+    else:
+        print("  禁用生效验证: ✅ 全部生效")
+    gate_fail = [(n, m) for n, ok, m in gates if not ok]
+    if gate_fail:
+        print(f"  回滚幂等 gate: ❌ {len(gate_fail)} 个客户端失败")
+        for name, msg in gate_fail:
+            print(f"    ⚠️ {name}: {msg}")
+    elif gates:
+        print("  回滚幂等 gate: ✅ 全部通过")
+    else:
+        print("  回滚幂等 gate: ⏭️ 无 per_skill 形态客户端，无需运行（root 形态仅整体审计）")
+    print("")
+
+    # 漂移 / 禁用未生效 / 回滚 gate 失败任一即为不合规（§9）。
+    # --strict-skill-state 对审计通道是内建的：一致性已包含在 ok 判定里。
+    ok = consistent and not ineffective and not gate_fail
+    return 0 if ok else 1
+
+
+def _run_skill_toggle(args, config, config_path) -> int:
+    """Enable/disable one skill across per_skill-form clients (design §6.1)."""
+    action = "enable" if args.enable_skill else "disable"
+    skill = args.enable_skill or args.disable_skill
+    unified = args.unified_dir or config.get("unified_skills_dir", "~/.skills")
+
+    # Gate: skill must exist in the unified repo (exit 2, config error, §9).
+    if skill not in repo_skill_names(unified):
+        print(f"  ❌ 技能 {skill!r} 不在统一仓库 {unified} 中")
+        return 2
+    try:
+        scan_result = run_scan(config_path=config_path, auto_discover=args.discover)
+    except Exception as e:
+        print(f"  ❌ 扫描失败: {e}")
+        return 2
+
+    dirs_by_client = _stage4_client_skills_dirs(scan_result)
+    if getattr(args, "client", None):
+        wanted = normalized_name(args.client)
+        targets = {k: v for k, v in dirs_by_client.items() if k == wanted}
+        if not targets:
+            print(f"  ❌ 客户端 {args.client!r} 未找到或未安装")
+            return 2
+    else:
+        targets = dirs_by_client
+    if not targets:
+        print("  ❌ 没有可操作的已安装客户端")
+        return 2
+
+    mcp_registry = config.get("mcp_tools", [])
+    toggle_results = []
+    exit_code = 0
+    for key in sorted(targets):
+        dirs = targets[key]
+        display_name = key
+        for row in scan_result.get("results", []):
+            if normalized_name(row.get("tool_name", "")) == key:
+                display_name = row.get("tool_name", key)
+                break
+        registry_entry = find_tool(mcp_registry, display_name)
+        tool = {
+            "name": display_name,
+            "skills_paths": dirs,
+            "fix_supported": registry_entry.get("fix_supported", True) if registry_entry else True,
+        }
+        form = skill_link_form(dirs[0], unified)
+        if form != "per_skill":
+            if getattr(args, "client", None):
+                print(f"  ❌ 客户端 {display_name} 为 {form} 形态，不支持单技能启停（见设计 §14.1）")
+                return 2
+            print(f"  ⏭️ 跳过 {display_name}: {form} 形态不支持单技能启停")
+            continue
+        fn = enable_skill if action == "enable" else disable_skill
+        res = fn(tool, skill, unified, dry_run=args.dry_run)
+        toggle_results.append(res)
+        if res["status"] == "error":
+            if "rollback failed" in res["message"]:
+                print(f"  ❌ {res['name']}: {res['message']}")
+                return 2
+            exit_code = 1
+
+    marks = {"updated": "✅", "unchanged": "✅", "dry-run": "🔍", "skip": "⏭️", "unsupported": "⏭️", "error": "❌"}
+    print("")
+    for res in toggle_results:
+        print(f"  {marks.get(res['status'], '•')} {action} {skill} @ {res['name']}: {res['status']} - {res['message']}")
+
+    # 复检闭环（design §6.1 step 7）：非 dry-run 时重扫并重跑 check_agents 展示
+    # 最新启停状态；退出码由启停自身状态决定（§9），不受 MCP 配置态牵连。
+    if not args.dry_run and toggle_results:
+        try:
+            rescan = run_scan(config_path=config_path, auto_discover=args.discover)
+            bundle = load_profile(config, getattr(args, "profile", None), config_path=config_path)
+            combined = check_agents(config, rescan, live_probe=args.probe_mcp, profile=bundle["profile"])
+            print(format_combined_report(combined))
+        except Exception as e:
+            print(f"\n  ⚠️ 复检失败: {e}")
+    print("")
+    return exit_code
+
+
+def _run_market(args) -> int:
+    """`--market` 只读出口。
+
+    全量禁止写操作：安装/升级由 core/skill_market_ops.py 另行处理。
+    **不调用 `npx skills check`** —— 该命令名为检查、实为升级。
+    """
+    from skill_market import check_updates, list_installed, read_sources, search
+
+    want_json = getattr(args, "format", None) == "json"
+    try:
+        if args.market == "sources":
+            payload = read_sources()
+        elif args.market == "list":
+            payload = list_installed()
+        elif args.market == "search":
+            if not args.market_query:
+                print("  ❌ --market search 需要 --market-query <词>")
+                return 2
+            payload = search(args.market_query)
+        elif args.market == "check":
+            payload = check_updates(force=bool(getattr(args, "force", False)))
+        else:
+            print(f"  ❌ 未知的 --market 子命令: {args.market}")
+            return 2
+    except Exception as exc:                      # 市场不可用不应中断其他流程
+        payload = {"error": str(exc)}
+
+    if want_json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    else:
+        _print_market(payload, args.market)
+    return 0
+
+
+def _run_skill_provenance(args) -> int:
+    """只读：按来源仓库分组列出已安装技能。
+
+    数据源是 `npx skills` 的 lock（`~/.agents/.skill-lock.json`），只做投影
+    不写回。缺失的覆盖度如实报出（unrecorded），绝不把「没记录」当成「没问题」。
+    """
+    from skill_provenance import provenance_payload
+    from skill_market_ops import _skills_dir
+
+    try:
+        total = sum(1 for d in _skills_dir().iterdir() if d.is_dir())
+    except OSError:
+        total = None
+
+    payload = provenance_payload(installed_total=total)
+
+    if getattr(args, "format", None) == "json":
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+
+    s = payload["summary"]
+    print(f"  已安装来源视图：{s['recorded']} 个技能有来源记录"
+          f"（共 {s['sources']} 个来源）")
+    if s["installed_total"] is not None:
+        print(f"  统一库共 {s['installed_total']} 个技能，"
+              f"{s['unrecorded']} 个没有来源记录（手工拷入或整仓库形态）")
+    print()
+    for g in payload["groups"]:
+        print(f"  ── {g['source']}（{g['count']} 个）")
+        for item in g["skills"]:
+            when = (item.get("installed_at") or "")[:10]
+            print(f"      {item['name']}" + (f"   [{when}]" if when else ""))
+        print()
+    return 0
+
+
+def _run_market_preview(args) -> int:
+    """预览 GitHub 仓库内有哪些技能（只读）。
+
+    为什么不直接装：一个仓库常含多个技能，直接 `add` 会把它们全部装进统一库。
+    先 `add -l` 列出来，让用户勾选后再装。
+
+    本出口会**真的执行** `npx skills add <url> -l`（联网读取仓库清单），
+    但 `-l` 保证只列不装；解析交给 `parse_preview_skills`。
+    """
+    from skill_market_ops import _run_npx, parse_preview_skills, plan_repo_preview
+
+    plan = plan_repo_preview(args.market_preview)
+    if not plan.get("ok"):
+        print(f"  ❌ {plan.get('reason')}")
+        return 2
+
+    res = _run_npx(plan["argv"], timeout=180)
+    combined = (res.get("stdout") or "") + "\n" + (res.get("stderr") or "")
+    parsed = parse_preview_skills(combined)
+
+    payload = {
+        "action": "preview",
+        "source": plan["source"],
+        "argv": plan["argv"],
+        "ok": parsed["ok"],
+        "skills": parsed["skills"],
+        "declared_count": parsed["declared_count"],
+        "parsed_count": parsed["parsed_count"],
+        "count_mismatch": parsed["count_mismatch"],
+        "installed_count": parsed.get("installed_count", 0),
+        "new_count": parsed.get("new_count", 0),
+        "reason": parsed["reason"] or ("" if res.get("code") == 0 else
+                                       (res.get("stderr") or "仓库读取失败")[:300]),
+    }
+
+    if getattr(args, "format", None) == "json":
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0 if payload["ok"] else 2
+
+    if not payload["ok"]:
+        print(f"  ❌ {payload['reason']}")
+        return 2
+
+    print(f"  预览仓库：{payload['source']}")
+    installed_n = payload.get("installed_count", 0)
+    suffix = f"（已安装 {installed_n}，未安装 {payload['new_count']}）" if installed_n else ""
+    print(f"  共 {payload['parsed_count']} 个技能{suffix}：")
+    for item in payload["skills"]:
+        mark = " [已安装]" if item.get("installed") else ""
+        print(f"    - {item['name']}{mark}")
+        if item.get("description"):
+            desc = item["description"]
+            print(f"        {desc[:100]}{'…' if len(desc) > 100 else ''}")
+    if payload["count_mismatch"]:
+        print(f"  ⚠️ 仓库声明 {payload['declared_count']} 个，只解析出"
+              f" {payload['parsed_count']} 个，清单可能不完整")
+    print()
+    print("  安装示例：--market-install <URL> --market-skills 名字1,名字2 --yes")
+    return 0
+
+
+def _run_market_source_cmds(args) -> int:
+    """市场源 CRUD（v0.31.0 #4）：独立早返回出口，读写 data/market_sources.yaml。"""
+    from market_sources import list_sources, remove_source, set_source
+
+    as_json = getattr(args, "format", None) == "json"
+    try:
+        if getattr(args, "list_market_sources", False):
+            sources, fallback, invalid = list_sources()
+            payload = {"kind": "market-sources", "sources": sources,
+                       "fallback": fallback, "invalid": invalid}
+            if as_json:
+                print(json.dumps(payload, ensure_ascii=False, indent=2))
+                return 0
+            tag = "（默认回落，未配置）" if fallback else ""
+            print(f"  市场源 {len(sources)} 个{tag}:")
+            for s in sources:
+                state = "启用" if s.get("enabled", True) else "停用"
+                url = f" · {s['url']}" if s.get("url") else ""
+                print(f"    - {s['id']}（{s['label']} · {s['type']} · {state}{url}）")
+            for i in invalid:
+                print(f"    ! 无效条目 {i['id']}: {i['reason']}")
+            return 0
+
+        spec = getattr(args, "set_market_source", None)
+        if spec:
+            parts = list(spec)
+            sid = parts[0]
+            kv = " ".join(parts[1:])
+            fields = {}
+            for part in kv.split():
+                if "=" in part:
+                    k, v = part.split("=", 1)
+                    fields[k] = v
+            label = fields.get("label") or sid
+            stype = fields.get("type") or "skills-sh"
+            url = fields.get("url") or ""
+            enabled = fields.get("enabled", "true").lower() not in ("false", "0", "no")
+            result = set_source(sid, label=label, stype=stype, url=url, enabled=enabled)
+            if as_json:
+                print(json.dumps(result, ensure_ascii=False, indent=2))
+                return 0 if result["status"] == "ok" else 2
+            print(f"  ✅ {result['message']}")
+            if result.get("backup"):
+                print(f"  备份: {result['backup']}")
+            return 0
+
+        rid = getattr(args, "remove_market_source", None)
+        if rid:
+            result = remove_source(rid)
+            if as_json:
+                print(json.dumps(result, ensure_ascii=False, indent=2))
+                return 0 if result["status"] in ("ok", "unchanged") else 2
+            mark = "✅" if result["status"] == "ok" else "ℹ️"
+            print(f"  {mark} {result['message']}")
+            if result.get("backup"):
+                print(f"  备份: {result['backup']}")
+            return 0
+    except ValueError as exc:
+        print(json.dumps({"error": str(exc)}, ensure_ascii=False) if as_json
+              else f"  ❌ {exc}")
+        return 2
+    return -1  # 未命中任何命令（不应到达）
+
+
+def _run_market_write(args) -> int:
+    """市场写操作出口（安装 / 升级）。
+
+    必须先 --yes：市场技能来自第三方仓库，静默安装是供应链风险。
+    """
+    from skill_market_ops import (
+        classify_install_source,
+        execute_plan,
+        plan_install,
+        plan_install_repo,
+        plan_upgrade,
+    )
+
+    if args.market_install and args.market_upgrade:
+        print("  ❌ --market-install 与 --market-upgrade 互斥")
+        return 2
+
+    if args.market_install:
+        raw = args.market_install
+        cls = classify_install_source(raw)
+        if not cls["ok"]:
+            print(f"  ❌ {cls['reason']}")
+            return 2
+        if cls["kind"] == "github":
+            # 从 GitHub 仓库安装：必须显式指定技能（或 * 表示全部）。
+            # 不接受「不给选择」——那会让一次误点把整仓库技能装进统一库。
+            sel = (getattr(args, "market_skills", None) or "").strip()
+            names = [s for s in sel.split(",") if s.strip()]
+            all_skills = names == ["*"]
+            agents = [a for a in
+                      (getattr(args, "market_agents", None) or "").split(",")
+                      if a.strip()]
+            plan = plan_install_repo(
+                raw,
+                skills=None if all_skills else names,
+                all_skills=all_skills,
+                agents=agents,
+            )
+            what = f"从 {cls['owner']}/{cls['repo']} 安装技能"
+        else:
+            plan = plan_install(raw)
+            what = f"安装 {raw}"
+    else:
+        names = [n for n in str(args.market_upgrade).split(",") if n.strip()]
+        plan = plan_upgrade(names)
+        what = "升级 " + "、".join(plan.get("names") or names)
+
+    if not plan.get("ok"):
+        print(f"  ❌ {plan.get('reason')}")
+        return 2
+
+    if not getattr(args, "yes", False):
+        print(f"  待执行：{what}")
+        print(f"  命令：npx skills {' '.join(plan['argv'])}")
+        print("  这是写操作，确认后请加 --yes 重跑。")
+        return 2  # 非 0：本次未执行任何写操作
+
+    result = execute_plan(plan)
+    # 安装/升级成功后必须让「检查更新」缓存失效（v0.47.2）。
+    # 否则用户升级完立刻点「检查更新」，命中的还是升级前的快照 ——
+    # 弹框显示「N 可升级」，而实际已经升到最新（用户实测反馈）。
+    if result.get("ok"):
+        from skill_market import invalidate_check_cache
+        invalidate_check_cache()
+    want_json = getattr(args, "format", None) == "json"
+    if want_json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        mark = "完成" if result["ok"] else "失败"
+        print(f"  {what} {mark}")
+        if result.get("verify"):
+            v = result["verify"]
+            print(f"  已确认在统一库: {len(v.get('present') or [])} 个"
+                  f"，缺失 {len(v.get('missing') or [])} 个")
+        if not result["ok"] and result.get("stderr"):
+            print(f"  {result['stderr'][:300]}")
+    return 0 if result["ok"] else 1
+
+
+def _run_skill_rollback(args) -> int:
+    """技能回滚出口（只读列表 / 写回滚）。
+
+    回滚只认**本工具自己产生的备份**（data/skill_backups/<技能名>/<时间戳>），
+    不猜、不去别处找——避免把用户手动放的目录当成备份还原。
+    """
+    from skill_market_ops import list_skill_backups, restore_skill_backup
+
+    name = args.skill_rollback
+    want_json = getattr(args, "format", None) == "json"
+
+    # 只读：列出备份
+    if getattr(args, "list_skill_backups", None):
+        name = args.list_skill_backups
+        backups = list_skill_backups(name)
+        if want_json:
+            print(json.dumps({"kind": "skill-backups", "name": name,
+                              "backups": backups}, ensure_ascii=False, indent=2))
+        else:
+            if not backups:
+                print(f"  {name}：暂无升级前备份")
+            else:
+                print(f"  {name} 的升级前备份（{len(backups)} 份，新到旧）：")
+                for b in backups:
+                    print(f"    {b['mtime_text']}  {b['size']} B  {b['path']}")
+        return 0
+
+    target = getattr(args, "rollback_to", None)
+    if not target:
+        backups = list_skill_backups(name)
+        if not backups:
+            print(f"  ❌ {name} 没有可回滚的备份（升级前未备份或已清理）")
+            return 1
+        target = backups[0]["path"]
+        if not want_json:
+            print(f"  使用最近一次备份：{target}")
+
+    if not getattr(args, "yes", False):
+        print(f"  待执行：把 {name} 回滚到 {target}")
+        print("  这是写操作（会先用当前版本另存一份），确认后请加 --yes 重跑。")
+        return 2
+
+    result = restore_skill_backup(name, target)
+    if result.get("ok"):
+        from skill_market import invalidate_check_cache
+        invalidate_check_cache()
+    if want_json:
+        print(json.dumps({"kind": "skill-rollback", "name": name, **result},
+                         ensure_ascii=False, indent=2))
+    else:
+        if result["ok"]:
+            print(f"  {name} 已回滚到备份版本")
+            if result.get("previous_saved_at"):
+                print(f"  回滚前的版本已另存：{result['previous_saved_at']}")
+        else:
+            print(f"  ❌ 回滚失败：{result.get('reason')}")
+    return 0 if result["ok"] else 1
+
+
+def _run_skill_backup_maintenance(args) -> int:
+    """升级备份的只读统计与写清理（v0.37.6）。
+
+    清理规则见 ``skill_market_ops.prune_skill_backups``：内容去重（同内容只留
+    最新一份）+ 每技能保留最近 N 份。用户实测 find-skills 攒了 327 份、其中
+    326 份字节完全一致——升级每次都无条件备份，纯粹占盘。
+    """
+    from skill_market_ops import DEFAULT_BACKUP_KEEP, backup_stats, prune_skill_backups
+
+    want_json = getattr(args, "format", None) == "json"
+
+    if getattr(args, "skill_backup_stats", False):
+        stats = backup_stats()
+        if want_json:
+            print(json.dumps(stats, ensure_ascii=False, indent=2))
+        else:
+            mb = stats["bytes"] / 1024 / 1024
+            print("\n  升级备份：")
+            print(f"    技能 {stats['skills']} 个 · 备份 {stats['snapshots']} 份"
+                  f" · 占用 {mb:.1f} MB")
+            print(f"    可清理 {stats['duplicates']} 份（重复内容或超过每技能 "
+                  f"{stats['keep']} 份上限）")
+            print(f"    位置：{stats['root']}\n")
+        return 0
+
+    dry = bool(getattr(args, "dry_run", False))
+    res = prune_skill_backups(keep=DEFAULT_BACKUP_KEEP, dry_run=dry)
+    if want_json:
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+    else:
+        icon = {"ok": "  ✅", "dry-run": "  🔍", "nothing-to-prune": "  ⏭️ "}.get(
+            res["status"], "  ❌ ")
+        print(f"{icon} {res['status']}: {res['message']}")
+        if res.get("names"):
+            print(f"      涉及技能：{'、'.join(res['names'])}")
+    return 0 if res["status"] in ("ok", "dry-run", "nothing-to-prune") else 2
+
+
+def _run_skill_usage(args) -> int:
+    """`--skill-usage` 只读出口：技能使用统计。
+
+    数据源是各客户端落盘的会话日志（当前仅 Codex 可靠），全程只读、不写盘。
+    判据只认工具调用记录（function_call / custom_tool_call）里的技能路径，
+    会话注入的技能清单与工具返回内容都不算使用，否则命中数会虚高到全量误报。
+    """
+    from skill_usage import scan_usage, summarize_text
+
+    want_json = getattr(args, "format", None) == "json"
+    try:
+        payload = scan_usage(
+            since=getattr(args, "usage_since", None),
+            progress_path=getattr(args, "progress_file", None),
+        )
+    except Exception as exc:                      # 日志缺失/损坏不应中断其他流程
+        payload = {"error": str(exc)}
+
+    if want_json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    elif payload.get("error"):
+        print(f"  ❌ {payload['error']}")
+    else:
+        print(summarize_text(payload))
+    return 0
+
+
+def _run_merge_advice(args) -> int:
+    """`--merge-advice` 只读出口：技能整理建议（FEAT-11）。
+
+    全程只读：判据在 `skill_merge_advisor` 内，本函数不写盘、不移动、不删除。
+    `--usage-since` 复用于窗口过滤，因为 `load`/`sessions` 参与保留者打分。
+    """
+    from skill_merge_advisor import scan_advice, summarize_text
+
+    want_json = getattr(args, "format", None) == "json"
+    try:
+        payload = scan_advice(since=getattr(args, "usage_since", None))
+    except Exception as exc:                      # 库缺失等异常不中断其他流程
+        payload = {"error": str(exc)}
+
+    if want_json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    elif payload.get("error"):
+        print(f"  ❌ {payload['error']}")
+    else:
+        print(summarize_text(payload))
+    return 0
+
+
+def _run_skill_insight(args) -> int:
+    """`--skill-insight` 只读出口：一次扫描同时产出使用统计与整理建议。
+
+    这两个结论共用同一份会话日志汇总（整理建议的保留者打分依赖 load/sessions，
+    零触达判定也来自它），拆成两次调用等于把同一份上千个日志文件的扫描做两遍。
+    这里只扫一次 `scan_usage`，把结果注入 `scan_advice`（该参数本就是为此预留的），
+    两份结论一起返回，GUI 打开面板即可直接展示，不需要用户等待重算。
+    """
+    from skill_usage import scan_usage
+    from skill_merge_advisor import scan_advice
+
+    want_json = getattr(args, "format", None) == "json"
+    since = getattr(args, "usage_since", None)
+    payload: Dict[str, Any] = {}
+    try:
+        usage = scan_usage(
+            since=since,
+            progress_path=getattr(args, "progress_file", None),
+        )
+        payload["usage"] = usage
+        if usage.get("error"):
+            # 会话日志读不了时，整理建议也拿不到触达数据，如实透出而不是给空结论。
+            payload["advice"] = {"error": usage["error"]}
+        else:
+            payload["advice"] = scan_advice(since=since, usage=usage)
+    except Exception as exc:                      # 库缺失等异常不中断其他流程
+        payload = {"error": str(exc)}
+
+    if want_json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    elif payload.get("error"):
+        print(f"  ❌ {payload['error']}")
+    else:
+        print(summarize_insight_text(payload))
+    return 0
+
+
+def _run_skill_migrate(args, config, config_path) -> int:
+    """Migrate root-form clients to per-skill symlinks (design §14.1 P2).
+
+    Unlocks single-skill enable/disable: root-form clients only support
+    whole-repo visibility. Exit codes follow §9: 0 all migrated/unchanged,
+    1 a migration failed but rolled back cleanly, 2 config/tool error
+    (unknown client, explicit client not migratable, rollback failure).
+    """
+    unified = args.unified_dir or config.get("unified_skills_dir", "~/.skills")
+    try:
+        scan_result = run_scan(config_path=config_path, auto_discover=args.discover)
+    except Exception as e:
+        print(f"  ❌ 扫描失败: {e}")
+        return 2
+
+    dirs_by_client = _stage4_client_skills_dirs(scan_result)
+    if getattr(args, "client", None):
+        wanted = normalized_name(args.client)
+        targets = {k: v for k, v in dirs_by_client.items() if k == wanted}
+        if not targets:
+            print(f"  ❌ 客户端 {args.client!r} 未找到或未安装")
+            return 2
+    else:
+        targets = dirs_by_client
+    if not targets:
+        print("  ❌ 没有可迁移的已安装客户端")
+        return 2
+
+    mcp_registry = config.get("mcp_tools", [])
+    migrate_results = []
+    exit_code = 0
+    for key in sorted(targets):
+        dirs = targets[key]
+        display_name = key
+        for row in scan_result.get("results", []):
+            if normalized_name(row.get("tool_name", "")) == key:
+                display_name = row.get("tool_name", key)
+                break
+        registry_entry = find_tool(mcp_registry, display_name)
+        tool = {
+            "name": display_name,
+            "skills_paths": dirs,
+            "fix_supported": registry_entry.get("fix_supported", True) if registry_entry else True,
+        }
+        res = migrate_client_links(tool, unified, dry_run=args.dry_run)
+        # 显式 --client 时，不可迁移的结果按配置错误退出（§9）；
+        # 缺省全量模式下仅跳过并提示。
+        if getattr(args, "client", None) and res["status"] in ("skip", "unsupported", "error"):
+            print(f"  ❌ 客户端 {display_name}: {res['status']} - {res['message']}")
+            return 2
+        migrate_results.append(res)
+        if res["status"] == "error":
+            if "rollback failed" in res["message"]:
+                print(f"  ❌ {res['name']}: {res['message']}")
+                return 2
+            exit_code = 1
+
+    marks = {"migrated": "✅", "unchanged": "✅", "dry-run": "🔍", "skip": "⏭️", "unsupported": "⏭️", "error": "❌"}
+    print("")
+    for res in migrate_results:
+        print(f"  {marks.get(res['status'], '•')} migrate @ {res['name']}: {res['status']} - {res['message']}")
+
+    # 复检闭环：非 dry-run 时重扫并展示最新形态/启停状态。
+    if not args.dry_run and migrate_results:
+        try:
+            rescan = run_scan(config_path=config_path, auto_discover=args.discover)
+            bundle = load_profile(config, getattr(args, "profile", None), config_path=config_path)
+            combined = check_agents(config, rescan, live_probe=False, profile=bundle["profile"])
+            print(format_combined_report(combined))
+        except Exception as e:
+            print(f"\n  ⚠️ 复检失败: {e}")
+    print("")
+    return exit_code
+
+
+def _unified_dir_from(args, config) -> str:
+    """Resolve the operative unified skills dir for skill-level file ops."""
+    return args.unified_dir or config.get("unified_skills_dir") or "~/.skills-manager/skills"
+
+
+def _print_skill_op(result) -> None:
+    status = result.get("status", "error")
+    icon = {"ok": "  ✅", "dry-run": "  🔍", "unchanged": "  ⏭️ "}.get(status, "  ❌ ")
+    print(f"{icon} {status}: {result.get('message', '')}")
+    for step in result.get("steps") or []:
+        print(f"      [{step.get('status', '?')}] {step.get('step')}: {step.get('message', '')}")
+    if result.get("backup"):
+        print(f"      备份: {result['backup']}")
+    if result.get("path") and status in ("ok", "dry-run"):
+        print(f"      位置: {result['path']}")
+
+
+def _stage4_client_skills_dirs(scan_result) -> Dict[str, List[str]]:
+    """Map normalized client name -> its scanned skills dirs (installed rows only)."""
+    dirs: Dict[str, List[str]] = {}
+    for row in scan_result.get("results", []):
+        if not row.get("is_installed"):
+            continue
+        key = normalized_name(row.get("tool_name", ""))
+        path = row.get("expanded_path")
+        if key and path:
+            dirs.setdefault(key, []).append(path)
+    return dirs
+
+
+def _print_market(payload: dict, kind: str) -> None:
+    """人读输出。与 --format json 同源，避免两套口径。"""
+    if payload.get("error"):
+        print(f"  ❌ {payload['error']}")
+        return
+    if kind == "sources":
+        # v0.31.0：sources 从 dict 改为可配置源列表（market_sources 模型）
+        for s in payload.get("sources") or []:
+            mark = "可用" if s.get("available") else "不可用"
+            state = "启用" if s.get("enabled", True) else "停用"
+            line = f"  {s['label']}: {mark} · {state}"
+            if s.get("reason"):
+                line += f"（{s['reason']}）"
+            print(line)
+    elif kind == "list":
+        rows = payload.get("installed") or []
+        print(f"  已装 {len(rows)} 个技能")
+        for r in rows:
+            print(f"    {r['name']:32} {r.get('source') or '-'}")
+    elif kind == "search":
+        for r in payload.get("results") or []:
+            print(f"    {r['package']:56} {r['installs']}")
+        if not payload.get("results"):
+            print(f"  {payload.get('reason') or '无结果'}")
+    elif kind == "check":
+        s = payload.get("summary") or {}
+        print(f"  共 {s.get('total', 0)}：有更新 {s.get('outdated', 0)} / "
+              f"已最新 {s.get('current', 0)} / 无法检测 {s.get('unknown', 0)}")
+        for r in payload.get("updates") or []:
+            if r["state"] == "outdated":
+                print(f"    {r['name']:32} 远端 {r.get('remote_commit')}")
+
+
+def summarize_insight_text(payload: Dict[str, Any]) -> str:
+    """文本出口：两段结论拼在一起，保持各自的原有摘要格式。"""
+    from skill_usage import summarize_text as usage_text
+    from skill_merge_advisor import summarize_text as advice_text
+
+    usage = payload.get("usage") or {}
+    advice = payload.get("advice") or {}
+    lines = []
+    if usage.get("error") or advice.get("error"):
+        lines.append(f"  ❌ {usage.get('error') or advice.get('error')}")
+        return "\n".join(lines)
+    lines.append(usage_text(usage))
+    lines.append("")
+    lines.append(advice_text(advice).rstrip())
+    return "\n".join(lines)

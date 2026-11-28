@@ -33,27 +33,35 @@ sys.path.insert(0, str(CORE))
 
 
 def _extract_argparse_flags() -> set:
-    """Parse scan.py's argparse ``add_argument`` first-arg flag names via AST."""
-    src = (ROOT / "scan.py").read_text(encoding="utf-8")
-    tree = ast.parse(src)
+    """Parse the argparse ``add_argument`` first-arg flag names via AST.
+
+    A1（v0.51.0 之后）把 ``build_parser``（803 行）从 ``scan.py`` 抽到了
+    ``core/cli_parser.py``。这里**两个文件都扫**：既兼容拆分前的布局，也让
+    今后再挪动解析器位置时测试不至于假红——测试关心的是「flag 全集是否与
+    Rust 白名单 / GUI 调用一致」，而不是「代码写在哪个文件」。
+    """
     flags: set = set()
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
+    for path in (ROOT / "scan.py", CORE / "cli_parser.py"):
+        if not path.exists():
             continue
-        func = node.func
-        # parser.add_argument("--flag", ...) or add_argument("--flag", ...)
-        name = ""
-        if isinstance(func, ast.Attribute) and func.attr == "add_argument":
-            name = "add_argument"
-        elif isinstance(func, ast.Name) and func.id == "add_argument":
-            name = "add_argument"
-        if name != "add_argument" or not node.args:
-            continue
-        first = node.args[0]
-        if isinstance(first, ast.Constant) and isinstance(first.value, str):
-            bare = first.value.split("=")[0]
-            if bare.startswith("--"):
-                flags.add(bare)
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            # parser.add_argument("--flag", ...) or add_argument("--flag", ...)
+            name = ""
+            if isinstance(func, ast.Attribute) and func.attr == "add_argument":
+                name = "add_argument"
+            elif isinstance(func, ast.Name) and func.id == "add_argument":
+                name = "add_argument"
+            if name != "add_argument" or not node.args:
+                continue
+            first = node.args[0]
+            if isinstance(first, ast.Constant) and isinstance(first.value, str):
+                bare = first.value.split("=")[0]
+                if bare.startswith("--"):
+                    flags.add(bare)
     return flags
 
 

@@ -15,6 +15,20 @@ ROOT = Path(__file__).resolve().parents[1]
 HTML = ROOT / "gui" / "dashboard.html"
 RS = ROOT / "src-tauri" / "src" / "lib.rs"
 SCAN = ROOT / "scan.py"
+
+# A1（v0.51.0 之后）：build_parser 与 Skill/市场域处理器已从 scan.py 抽出到
+# core/cli_parser.py 与 core/cli_handlers_market.py。断言的是「引擎表面」
+# 而不是「代码在哪一行」，故把三者拼起来读，避免搬家导致假红。
+_ENGINE_PARTS = (
+    ROOT / "scan.py",
+    ROOT / "core" / "cli_parser.py",
+    ROOT / "core" / "cli_handlers_market.py",
+)
+
+
+def _engine_src() -> str:
+    return "\n".join(p.read_text(encoding="utf-8")
+                     for p in _ENGINE_PARTS if p.exists())
 ADVISOR = ROOT / "core" / "skill_merge_advisor.py"
 
 
@@ -173,10 +187,10 @@ class LegacyButtonRenameTest(unittest.TestCase):
 
 class AdviceCliContractTest(unittest.TestCase):
     def test_argparse_declares_flag(self):
-        self.assertIn('"--skill-insight"', SCAN.read_text(encoding="utf-8"))
+        self.assertIn('"--skill-insight"', _engine_src())
 
     def test_dispatched_before_generic_snapshot(self):
-        src = SCAN.read_text(encoding="utf-8")
+        src = _engine_src()
         route = src.index('args, "merge_advice"')
         snapshot = src.index("return _run_single_profile_snapshot(")
         self.assertLess(route, snapshot,
@@ -190,7 +204,7 @@ class AdviceCliContractTest(unittest.TestCase):
                       "--merge-advice 不在白名单，GUI 调用会被安全边界拒绝")
 
     def test_cli_export_is_read_only(self):
-        src = SCAN.read_text(encoding="utf-8")
+        src = _engine_src()
         m = re.search(r"def _run_merge_advice\(args\) -> int:.*?\n\ndef ", src, re.S)
         self.assertIsNotNone(m, "未找到 _run_merge_advice")
         body = m.group(0)

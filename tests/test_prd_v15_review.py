@@ -16,6 +16,11 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+# A1：引擎源码由多个模块构成，统一经 tests/_engine_source.py 读取。
+# 显式插入本目录，保证 `python -m unittest tests.xxx` 单独运行时也能导入
+# （discover 模式下 tests/ 已在 sys.path，单独运行时不一定）。
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
+from _engine_source import engine_src
 
 ROOT = Path(__file__).resolve().parents[1]
 PRD = ROOT / "docs" / "product" / "PRD-产品需求文档.md"
@@ -122,7 +127,7 @@ class ClaimsMatchCodeTest(unittest.TestCase):
     )
 
     def test_all_claimed_flags_exist_in_cli(self):
-        scan = (ROOT / "scan.py").read_text(encoding="utf-8")
+        scan = engine_src()
         missing = [f for f in self.FLAGS if f not in scan]
         self.assertEqual([], missing, f"PRD 声称但 CLI 未实现: {missing}")
 

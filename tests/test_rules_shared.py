@@ -14,6 +14,11 @@ from pathlib import Path
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core"))
 
 import rules_shared as rs  # noqa: E402
+# A1：引擎源码由多个模块构成，统一经 tests/_engine_source.py 读取。
+# 显式插入本目录，保证 `python -m unittest tests.xxx` 单独运行时也能导入
+# （discover 模式下 tests/ 已在 sys.path，单独运行时不一定）。
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
+from _engine_source import engine_src
 
 
 class MarkBlockTest(unittest.TestCase):
@@ -578,7 +583,7 @@ class SemanticMatchTest(unittest.TestCase):
 class WiringTest(unittest.TestCase):
     def test_cli_and_gui_and_rust(self):
         root = Path(__file__).resolve().parents[1]
-        scan = (root / "scan.py").read_text(encoding="utf-8")
+        scan = engine_src()
         for flag in ("--shared-rules-audit", "--shared-rules-get",
                      "--shared-rules-set", "--shared-rules-apply"):
             self.assertIn(flag, scan, f"CLI 缺 {flag}")
