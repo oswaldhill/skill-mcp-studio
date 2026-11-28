@@ -9,6 +9,8 @@
 
 ## [v0.51.0] - 2026-11
 
+当前发布版本（build 229）。
+
 ### 新增：DeepSeek Harness 0.2.2-rc.5 原生适配
 
 原生插件基线改为**显式白名单**，每个受支持版本登记入口 SHA-256、字节数与锚点次数：
@@ -70,7 +72,7 @@ WorkBuddy 不走 `app.asar` 补丁（它以 `mcp.json` + 固定连接键 `WorkBu
 
 ## [v0.50.5] - 2026-11-16
 
-当前发布版本（build 228）。
+历史发布版本（build 228）。
 
 ### 改进：全站常驻说明按 §3a 收敛（用户要求「32 处都需要处理」）
 
@@ -6757,7 +6759,8 @@ build 96。
 - README 增加 badges、仓库结构树、文档索引与管理台 UI 截图；
 - README「开发」章节补充 CI/发布说明与 Apple 签名 secrets 配置表。
 
-[Unreleased]: https://github.com/oswaldhill/skill-mcp-studio/compare/v0.50.5...HEAD
+[Unreleased]: https://github.com/oswaldhill/skill-mcp-studio/compare/v0.51.0...HEAD
+[v0.51.0]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.51.0
 [v0.50.5]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.50.5
 [v0.50.4]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.50.4
 [v0.50.3]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.50.3
