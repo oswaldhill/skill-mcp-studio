@@ -44,8 +44,20 @@ BUDGET = {
     "duplicate_functions": 0,   # 不允许同名覆盖
 }
 
-# 显式解构是允许的顶层变量（计划 §三 批次 8 的例外）
-ALLOWED_TOP_LEVEL = {"SMS"}
+# 允许的顶层例外（G1 迁移期间的垫片，批次 8 统一收敛为显式解构）。
+#
+# 为什么允许：这批符号被 817 处调用点引用，一次性替换是「失败静默」的高危操作。
+# 垫片让「结构搬迁」与「引用改写」解耦，可分批验证 —— 这是从 S2 的失败里学的。
+# 批次 8 会把它们收敛为 `const { $, escapeHtml } = SMS.dom;` 两行显式解构，
+# 届时本清单收缩到 {SMS}，并由 test_js_namespace_budget.py 锁定。
+# 命名空间本体（不是垫片，单独计数）
+SMS_ROOT = "SMS"
+
+ALLOWED_TOP_LEVEL = {
+    SMS_ROOT,
+    # ── 批次 1 垫片（L0）──
+    "$", "escapeHtml", "stripAnsi", "loadStore", "saveStore",
+}
 
 
 def _script_body(src: str) -> str:
@@ -61,6 +73,7 @@ def collect(src: str) -> dict:
     top_funcs: list[str] = []
     top_vars: list[str] = []
     destructured: list[str] = []
+    padding: list[str] = []      # 迁移垫片（已登记的例外）
 
     for line in lines:
         if not line or line[0].isspace():
@@ -71,7 +84,13 @@ def collect(src: str) -> dict:
             continue
         m = re.match(r"(?:let|const|var)\s+([A-Za-z_$][\w$]*)\s*=", line)
         if m:
-            top_vars.append(m.group(1))
+            name = m.group(1)
+            if name in ALLOWED_TOP_LEVEL and name != SMS_ROOT:
+                padding.append(name)
+            elif name == SMS_ROOT:
+                pass                       # 本体单独计数，不算垫片
+            else:
+                top_vars.append(name)
             continue
         # const { a, b } = SMS.xxx;   ← 显式解构，记为允许项
         m = re.match(r"(?:let|const|var)\s+\{([^}]*)\}\s*=", line)
@@ -99,11 +118,13 @@ def collect(src: str) -> dict:
     return {
         "top_level_functions": [f for f in top_funcs if f not in ALLOWED_TOP_LEVEL],
         "top_level_variables": top_vars,
+        "padding_aliases": padding,
         "destructured": destructured,
         "duplicate_functions": dict(dup),
         "counts": {
             "top_level_functions": len([f for f in top_funcs if f not in ALLOWED_TOP_LEVEL]),
             "top_level_variables": len(top_vars) + len(destructured),
+            "padding_aliases": len(padding),
             "duplicate_functions": len(dup),
         },
     }
@@ -132,6 +153,8 @@ def main(argv: list[str]) -> int:
               f"   （预算 {BUDGET['top_level_variables']}，含显式解构 {len(data['destructured'])}）")
         print(f"同名覆盖        {c['duplicate_functions']:3d}"
               f"   （预算 {BUDGET['duplicate_functions']}）")
+        print(f"迁移垫片        {c['padding_aliases']:3d}"
+              f"   （已登记例外，批次 8 收敛）")
         if data["duplicate_functions"]:
             print("\n  ⚠ 同名覆盖（后定义会静默覆盖前定义）：")
             for name, n in data["duplicate_functions"].items():

@@ -2836,10 +2836,64 @@
 
 <script>
 "use strict";
-const $ = (id) => document.getElementById(id);
-const escapeHtml = (v) => String(v == null ? "" : v)
-  .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-  .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+/* ═══════════════════════════════════════════════════════════════════════
+   SMS 命名空间（G1）
+
+   目标：把原先散落的顶层函数与变量收进 `SMS.<域>`，消除全局污染与
+   「同名静默覆盖」。验收标准见 docs/reviews/G1-实施计划-JS命名空间化.md。
+
+   批次 1（本批）：L0 基础设施 —— 纯函数与 localStorage 包装。
+   垫片说明：本批先在顶层保留同名别名（`const $ = SMS.dom.$`），
+   使 817 处既有调用点**零改动**。别名将在批次 8 统一收敛为显式解构，
+   并由 tests/test_js_namespace_budget.py 锁定「顶层符号只减不增」。
+   ═══════════════════════════════════════════════════════════════════════ */
+const SMS = (() => {
+  /* ── L0-a dom：DOM 查询与转义（纯函数，无状态）── */
+  const dom = (() => {
+    const $ = (id) => document.getElementById(id);
+    const escapeHtml = (v) => String(v == null ? "" : v)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    return { $, escapeHtml };
+  })();
+
+  /* ── L0-b text：终端输出清洗（纯函数）── */
+  const text = (() => {
+    /** 去掉 ANSI 颜色/控制序列与回车符，供把 CLI 输出贴进 DOM 前使用。 */
+    function stripAnsi(s) {
+      if (s == null) return "";
+      return String(s)
+        .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "")
+        .replace(/\x1b\][^\x07]*(?:\x07|\x1b\\)/g, "")
+        .replace(/\r/g, "");
+    }
+    return { stripAnsi };
+  })();
+
+  /* ── L0-c store：localStorage 包装（隐私模式下静默降级）── */
+  const store = (() => {
+    /** 读；不可用或未设置时返回 def。 */
+    function loadStore(key, def) {
+      try { const v = localStorage.getItem(key); return v == null ? def : v; }
+      catch (e) { return def; }
+    }
+    /** 写；隐私模式抛异常时忽略（持久化失败不该中断交互）。 */
+    function saveStore(key, val) {
+      try { localStorage.setItem(key, val); }
+      catch (e) { /* 隐私模式忽略 */ }
+    }
+    return { loadStore, saveStore };
+  })();
+
+  return { dom, text, store };
+})();
+
+/* ── 批次 1 垫片：既有调用点无需改动（批次 8 收敛）── */
+const $ = SMS.dom.$;
+const escapeHtml = SMS.dom.escapeHtml;
+const stripAnsi = SMS.text.stripAnsi;
+const loadStore = SMS.store.loadStore;
+const saveStore = SMS.store.saveStore;
 
 let SNAP = null;
   // GitHub 仓库预览结果（2026-11-15）：来源 + 技能清单，供勾选安装使用。
@@ -3261,14 +3315,6 @@ function confirmTypedKeyModal(title, message, keyName) {
  * 结束后调用 refresh 刷新快照。**调用点必须显式传入精确的 refreshBlocks([...])**；
  * 省略时的兜底也不再做全量审计（见下方 doRefresh），只做一次局部状态刷新。
  */
-function stripAnsi(s) {
-  if (s == null) return "";
-  return String(s)
-    .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "")
-    .replace(/\x1b\][^\x07]*(?:\x07|\x1b\\)/g, "")
-    .replace(/\r/g, "");
-}
-
 function cliErrDetail(res) {
   if (!res) return "run_cli 无返回";
   const err = stripAnsi(res.stderr || "").trim();
@@ -3409,8 +3455,6 @@ const ICONS = {
 const iconForKind = (kind) => `<span class="pi-ico">${ICONS.grid}</span>`;
 
 // ---------------- 本地存储辅助 ----------------
-function loadStore(key, def) { try { const v = localStorage.getItem(key); return v == null ? def : v; } catch (e) { return def; } }
-function saveStore(key, val) { try { localStorage.setItem(key, val); } catch (e) { /* 隐私模式忽略 */ } }
 
 // 每页条数选项（全站统一，2026-11-06 用户要求「每一页显示几个这种配置」）。
 //

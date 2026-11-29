@@ -30,10 +30,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / "tools" / "check_top_level_symbols.py"
 
-# 2026-11-29 实测基线（只许下调，不许上调）。
+# 实测基线（只许下调，不许上调）。每次批次完成后同步下调。
+#   G1 批次 0（b51678f）：204 / 78 / 2
+#   G1 批次 1（本批）   ：201 / 76 / 2
+#     · 函数 204→201：stripAnsi / loadStore / saveStore 进了 SMS
+#     · 变量 78→76：$ 与 escapeHtml 进了 SMS.dom（其中 2 个变为 6 个垫片）
 BASELINE = {
-    "top_level_functions": 204,
-    "top_level_variables": 78,
+    "top_level_functions": 201,
+    "top_level_variables": 76,
     "duplicate_functions": 2,
 }
 
@@ -75,6 +79,42 @@ class TopLevelBudgetTest(unittest.TestCase):
             self.counts["duplicate_functions"], BASELINE["duplicate_functions"],
             "新增了同名函数覆盖。后定义会静默覆盖前定义，"
             "功能不生效但测试可能全绿（参见 commit c7b4309 的事故）",
+        )
+
+
+class PaddingAliasTest(unittest.TestCase):
+    """迁移垫片必须被显式登记，且数量只减不增。
+
+    垫片是「先搬实现、顶层留别名」的产物（见 G1 计划 §三 批次 1）。
+    它们让 817 处调用点零改动，但也意味着**两套访问路径并存** ——
+    必须防止它们永久留下：批次 8 要求收敛为显式解构。
+    """
+
+    # 已登记的垫片（批次 8 应收缩到 0 个，改为 const { … } = SMS.dom 解构）
+    ALLOWED = {"$", "escapeHtml", "stripAnsi", "loadStore", "saveStore"}
+    MAX_COUNT = len(ALLOWED)
+
+    def test_padding_aliases_are_registered(self):
+        data = json.loads(subprocess.run(
+            [sys.executable, str(TOOL), "--json"],
+            capture_output=True, text=True, cwd=ROOT, timeout=60,
+        ).stdout)
+        pads = set(data["padding_aliases"])
+        unexpected = pads - self.ALLOWED
+        self.assertEqual(
+            unexpected, set(),
+            f"出现了未登记的顶层垫片: {sorted(unexpected)}。"
+            "新增垫片需先加进本测试的 ALLOWED 并说明理由",
+        )
+
+    def test_padding_alias_count_does_not_grow(self):
+        data = json.loads(subprocess.run(
+            [sys.executable, str(TOOL), "--json"],
+            capture_output=True, text=True, cwd=ROOT, timeout=60,
+        ).stdout)
+        self.assertLessEqual(
+            data["counts"]["padding_aliases"], self.MAX_COUNT,
+            "垫片数量增长。迁移应把符号搬进 SMS 而不是新增别名",
         )
 
 
