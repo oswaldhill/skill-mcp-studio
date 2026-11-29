@@ -70,7 +70,38 @@ def main(argv: list[str]) -> int:
     problems: list[str] = []
     hints: list[str] = []
 
-    print("== 1. App 与产物 ==")
+    print("== 0. 屏幕锁定状态（最高优先级，先排除这一项）==")
+    # 锁屏时：应用窗口不参与屏幕合成 ⟹ 截图看不到；辅助功能树不返回窗口内容
+    # ⟹ AX 读不到；但进程、WKWebView、JS 全都照常运行（WebContent 仍有内存）。
+    # 这与「页面渲染失败」的表现几乎一样，是最容易误判的一项 ——
+    # 2026-11-30 就在这上面误判了十几轮，把锁屏当成了 WKWebView 故障。
+    locked = None
+    cg = Path("/tmp/_dsh_cgsession.swift")
+    cg.write_text(
+        "import CoreGraphics\n"
+        "if let d = CGSessionCopyCurrentDictionary() as? [String: Any] {\n"
+        "  print(d[\"CGSSessionScreenIsLocked\"] ?? \"nil\")\n"
+        "} else { print(\"nil\") }\n",
+        encoding="utf-8",
+    )
+    code, out = run(["swift", str(cg)])
+    cg.unlink(missing_ok=True)
+    if code == 0 and out.strip():
+        locked = out.strip()
+
+    if locked == "1":
+        print("  ⛔ 屏幕已锁定（CGSSessionScreenIsLocked = 1）")
+        problems.append("屏幕处于锁定状态 —— 此时任何窗口验证都不可信")
+        hints.append(
+            "解锁屏幕后重新运行本工具：锁屏时窗口不参与合成，"
+            "截图看不到、AX 读不到，但页面其实已正常加载"
+        )
+    elif locked == "0":
+        print("  ✓ 屏幕未锁定")
+    else:
+        print(f"  · 无法读取锁屏状态（{locked!r}）")
+
+    print("\n== 1. App 与产物 ==")
     if APP.exists():
         print(f"  ✓ {APP}")
         exe = APP / "Contents/MacOS/skill-mcp-studio"
@@ -185,6 +216,7 @@ def main(argv: list[str]) -> int:
         for h in hints:
             print(f"    · {h}")
     print("\n  如何区分「代码问题」与「环境问题」：")
+    print("    · 屏幕锁定   ⟹ 先解锁。锁屏时窗口不可见是正常行为，不是故障")
     print("    · 代码侧健康 ⟹ python3 tools/dist_render_check.py 通过")
     print("    · 环境故障   ⟹ 上面的检查有 WebKit 孤儿进程 / XPC 错误，")
     print("                   且「最小静态页也白屏」")
