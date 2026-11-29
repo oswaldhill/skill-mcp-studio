@@ -10,6 +10,7 @@ G1 的验证手段散在多个工具里，各有边界：
 | L1 结构 | `check_top_level_symbols.py` | 源码静态分析 | 顶层符号数 / 同名覆盖 / 整包包裹 | 否 |
 | L2 引擎 | `jsc_smoke.py` | JavaScriptCore | 脚本能解析并执行到结束 | 否 |
 | L3 渲染 | `dist_render_check.py` | Blink（Chrome） | DOM 渲染 + 无未捕获错误 | 否 |
+| L3.6 数据 | （内联） | CLI | `--management` 产出正确结构 | 否 |
 | L4 真机 | `app_visual_check.py` | WKWebView | 六页视觉 + 真实数据 + IPC | **是** |
 
 本脚本按序执行，**区分「通过 / 失败 / 不可用」三种结果**，不把「不可用」
@@ -110,6 +111,59 @@ def layer_install_fresh() -> tuple[str, str]:
     )
 
 
+def layer_data_chain() -> tuple[str, str]:
+    """验证「App 会调用的 CLI」能在本机产出正确的真实数据。
+
+    ## 它补的是什么
+
+    L4 真机验证要检查「界面显示的数据与 CLI 一致」，但那需要屏幕。
+    本层退一步验证**数据源头**：App 通过 `run_cli` 调用的正是这条 CLI
+    （见 `src-tauri/src/lib.rs` 的 `cli_candidates`），若它能产出正确数字，
+    那么「数据不对」就不是 G1 改动造成的。
+
+    它**不能**替代 L4 —— 界面渲染、IPC 通路仍需真机确认。
+
+    ## 期望值从哪来
+
+    不写死任何数字：直接读 CLI 的 `--management` 输出，只断言「结构完整且非空」。
+    具体数值（21 受管 / 172 技能等）属于环境事实，写死在脚本里会在别的
+    机器上误报。
+    """
+    import json
+    import shutil
+
+    cli = None
+    for cand in ("skill-mcp-studio", str(Path.home() / ".local/bin/skill-mcp-studio")):
+        found = shutil.which(cand) or (cand if Path(cand).is_file() else None)
+        if found:
+            cli = found
+            break
+    if not cli:
+        return SKIP, "本机未安装 CLI（App 也就无法取到数据）"
+
+    try:
+        p = subprocess.run([cli, "--management", "--format", "json"],
+                           capture_output=True, text=True, timeout=300)
+    except subprocess.TimeoutExpired:
+        return FAIL, "CLI --management 超时（>300s）"
+    if p.returncode != 0:
+        return FAIL, f"CLI 执行失败 exit={p.returncode}: {(p.stderr or '')[:200]}"
+
+    try:
+        d = json.loads(p.stdout or "{}")
+    except json.JSONDecodeError as e:
+        return FAIL, f"CLI 输出不是合法 JSON: {e}"
+
+    agents = d.get("agents") or []
+    skills = (d.get("skills") or {}).get("skills") or []
+    if not agents or not skills:
+        return FAIL, f"数据结构不完整：agents={len(agents)} skills={len(skills)}"
+
+    installed = sum(1 for a in agents if a.get("installed"))
+    return PASS, (f"{len(agents)} 客户端 / {len(skills)} 技能 / "
+                  f"{installed} 已安装（CLI: {Path(cli).name}）")
+
+
 def layer_real_app(shots: str | None) -> tuple[str, str]:
     cmd = [sys.executable, "tools/app_visual_check.py"]
     if shots:
@@ -135,6 +189,7 @@ def main(argv: list[str]) -> int:
         ("L2 引擎", "JavaScriptCore 执行（WKWebView 同引擎）", layer_engine),
         ("L3 渲染", "Blink 渲染 + 无未捕获错误", layer_render),
         ("L3.5 安装", "/Applications 里的 App 是否由当前 HEAD 构建", layer_install_fresh),
+        ("L3.6 数据", "App 会调用的 CLI 能否产出真实数据", layer_data_chain),
         ("L4 真机", "WKWebView 六页 + 真实数据 + IPC",
          lambda: layer_real_app(args.shots)),
     ]
