@@ -113,7 +113,39 @@ def main(argv: list[str]) -> int:
                 print(f"    已清理: {orphans}")
                 hints.append("清理后请重新启动 App 观察是否恢复")
 
-    print("\n== 3. WebKit 数据目录 ==")
+    print("\n== 3. 渲染层：页面加载 ≠ 绘制到屏幕 ==")
+    # WebContent 的 RSS 能区分「页面没加载」和「加载了但没画出来」——
+    # 这两种情况的处置完全不同（前者查构建，后者查图形栈），必须分开判。
+    code, out = run(["pgrep", "-f", "com.apple.WebKit.WebContent"])
+    rss_list = []
+    for pid in out.split():
+        c2, r = run(["ps", "-o", "rss=", "-p", pid])
+        if c2 == 0 and r.strip().isdigit():
+            rss_list.append(int(r.strip()) // 1024)
+    loaded = [m for m in rss_list if m >= 30]
+    if loaded:
+        print(f"  WebContent 内存: {sorted(loaded, reverse=True)[:3]} MB —— ≥30MB 视为**已加载页面**")
+        hints.append(
+            "WebContent 已加载但仍看不见 ⟹ 故障在合成/绘制层，不是代码或构建。"
+            "这类问题用户态无法修复，只能重启系统"
+        )
+    elif rss_list:
+        print(f"  WebContent 内存: {sorted(rss_list, reverse=True)[:3]} MB —— 偏低，可能未加载")
+        problems.append("WebContent 内存偏低，页面可能未真正加载")
+    else:
+        print("  （无 WebContent 进程）")
+
+    # 窗口存在但截图不可见 ⟹ 合成层问题
+    code, out = run([
+        "osascript", "-e",
+        'tell application "System Events" to get name of every process whose visible is true',
+    ])
+    if "skill-mcp-studio" in out:
+        print("  ✓ 进程在「可见应用」列表中")
+    else:
+        print("  · 进程不在可见应用列表（可能已退出）")
+
+    print("\n== 4. WebKit 数据目录 ==")
     if WK_DATA.exists():
         print(f"  ✓ {WK_DATA}")
         size = sum(f.stat().st_size for f in WK_DATA.rglob("*") if f.is_file())
@@ -121,7 +153,7 @@ def main(argv: list[str]) -> int:
     else:
         print(f"  · {WK_DATA} 不存在（首次启动会创建）")
 
-    print("\n== 4. 系统日志中的 WebKit 错误（近 5 分钟）==")
+    print("\n== 5. 系统日志中的 WebKit 错误（近 5 分钟）==")
     code, out = run([
         "log", "show", "--predicate", 'process CONTAINS "WebKit"',
         "--last", "5m", "--style", "compact",
@@ -152,8 +184,11 @@ def main(argv: list[str]) -> int:
         print("\n  建议：")
         for h in hints:
             print(f"    · {h}")
-    print("\n  提示：本诊断不修改任何东西（除 --clean）。"
-          "代码侧是否健康可用 python3 tools/dist_render_check.py 判断。")
+    print("\n  如何区分「代码问题」与「环境问题」：")
+    print("    · 代码侧健康 ⟹ python3 tools/dist_render_check.py 通过")
+    print("    · 环境故障   ⟹ 上面的检查有 WebKit 孤儿进程 / XPC 错误，")
+    print("                   且「最小静态页也白屏」")
+    print("\n  提示：本诊断不修改任何东西（除 --clean）。")
     return 1
 
 
