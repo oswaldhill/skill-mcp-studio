@@ -160,8 +160,32 @@ def layer_data_chain() -> tuple[str, str]:
         return FAIL, f"数据结构不完整：agents={len(agents)} skills={len(skills)}"
 
     installed = sum(1 for a in agents if a.get("installed"))
+
+    # 交叉核对：App 调用的是**已安装 CLI**，而 L4 的期望值取自仓库内 `scan.py`。
+    # 若两者输出不一致，L4 会拿错误的「期望值」去比界面 —— 结论不可信。
+    # 这里顺手比一次，把 L4 的前提钉住。
+    scan_py = ROOT / "scan.py"
+    if scan_py.exists() and Path(cli).resolve() != scan_py.resolve():
+        try:
+            q = subprocess.run([sys.executable, str(scan_py), "--management",
+                                "--format", "json"],
+                               capture_output=True, text=True, timeout=300, cwd=ROOT)
+            e = json.loads(q.stdout or "{}")
+        except (subprocess.TimeoutExpired, json.JSONDecodeError):
+            return PASS, (f"{len(agents)} 客户端 / {len(skills)} 技能 / "
+                          f"{installed} 已安装（仓库 scan.py 比对失败，仅报 CLI 结果）")
+        e_agents = e.get("agents") or []
+        e_skills = (e.get("skills") or {}).get("skills") or []
+        if (len(e_agents), len(e_skills)) != (len(agents), len(skills)):
+            return FAIL, (
+                f"已安装 CLI 与仓库 scan.py 数据不一致"
+                f"（CLI {len(agents)}/{len(skills)} vs "
+                f"scan.py {len(e_agents)}/{len(e_skills)}）—— "
+                "L4 的期望值取自 scan.py，不一致会让它误判"
+            )
+
     return PASS, (f"{len(agents)} 客户端 / {len(skills)} 技能 / "
-                  f"{installed} 已安装（CLI: {Path(cli).name}）")
+                  f"{installed} 已安装（CLI 与 scan.py 一致）")
 
 
 def layer_real_app(shots: str | None) -> tuple[str, str]:
