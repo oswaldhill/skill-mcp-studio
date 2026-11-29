@@ -176,6 +176,40 @@ def collect(src: str) -> dict:
     }
 
 
+def _domain_progress() -> tuple[list[tuple[str, int]], int]:
+    """统计 SMS 各域的函数数与仍平铺的函数数。
+
+    只用于报告进度，不参与预算判定 —— 域切分是代码组织质量指标，
+    与「全局污染」这个缺陷指标是两回事，不该混在一个门禁里。
+    """
+    src = DASHBOARD.read_text(encoding="utf-8")
+    body = _script_body(src)
+    all_fns = re.findall(r'^(?:async )?function ([A-Za-z_$][\w$]*)\(', body, re.M)
+
+    doms: list[tuple[str, int]] = []
+    covered: set[str] = set()
+    for m in re.finditer(r'^  const ([A-Za-z_$][\w$]*) = \(\(\) => \{', body, re.M):
+        name = m.group(1)
+        start = m.start()
+        depth, i = 0, start
+        while i < len(body):
+            if body[i] == '{':
+                depth += 1
+            elif body[i] == '}':
+                depth -= 1
+                if depth == 0:
+                    i += 1
+                    break
+            i += 1
+        fns = re.findall(r'function ([A-Za-z_$][\w$]*)\(', body[start:i])
+        if fns:
+            doms.append((name, len(fns)))
+            covered |= set(fns)
+
+    flat = len([f for f in all_fns if f not in covered])
+    return doms, flat
+
+
 def _find_duplicate_functions(lines: list[str]) -> dict:
     """同名函数覆盖检测（独立出来，供整包与非整包两条路径共用）。"""
     by_name: dict[str, list[int]] = defaultdict(list)
@@ -234,6 +268,15 @@ def main(argv: list[str]) -> int:
               f"   （已登记例外，批次 8 收敛）")
         if data.get("whole_file_iife"):
             print("整包包裹        YES  （整个 script 在一个 IIFE 内 ⟹ 全局零污染）")
+            # 域切分进度：整包只解决「零污染」，域切分是另一维度的工作量指标。
+            # 报告它能让「还剩多少」可机器追踪，而不是每次靠人搜。
+            doms, flat = _domain_progress()
+            if doms:
+                print()
+                print("域切分进度（G1 的第二个维度，非缺陷项）：")
+                for name, cnt in doms:
+                    print(f"  SMS.{name:<12} {cnt:3d} 个函数")
+                print(f"  平铺未划分      {flat:3d} 个函数")
         if data["duplicate_functions"]:
             print("\n  ⚠ 同名覆盖（后定义会静默覆盖前定义）：")
             for name, n in data["duplicate_functions"].items():
