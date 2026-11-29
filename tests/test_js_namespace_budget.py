@@ -56,9 +56,11 @@ TOOL = ROOT / "tools" / "check_top_level_symbols.py"
 #       顶层经 Object.defineProperty 访问器转发（24 处读写点零改动），
 #       批次 8 收敛为直接写 SMS.ui.xxx
 BASELINE = {
-    "top_level_functions": 194,
-    "top_level_variables": 61,
-    "duplicate_functions": 0,   # 2026-11-30：两处同名覆盖已修复
+    # 2026-11-30 达成：整个 script 包进一个 IIFE ⟹ 全局零污染。
+    # 里程碑：204/78/2 → 0/0/0
+    "top_level_functions": 0,
+    "top_level_variables": 0,
+    "duplicate_functions": 0,
 }
 
 
@@ -91,6 +93,39 @@ class TopLevelBudgetTest(unittest.TestCase):
             self.counts["top_level_variables"], BASELINE["top_level_variables"],
             "新增了顶层变量。私有状态应放在 SMS.<域> 的 IIFE 闭包内，"
             "不要挂在全局",
+        )
+
+    def test_whole_file_is_wrapped_in_iife(self):
+        """整个 script 必须在单个 IIFE 内 —— G1 的最终收敛形态。
+
+        ## 这条为什么是「零污染」的判据
+
+        单独看「顶层函数数」，无法区分这两种情况：
+
+            // 情况 A：194 个函数都在全局
+            function a() {} function b() {} ...
+
+            // 情况 B：194 个函数都在一个 IIFE 里（全局零污染）
+            (function () {
+              function a() {} function b() {} ...
+            })();
+
+        缩进都是 0，正则数不出来。真正的判据是**有没有那一层壳**。
+        本用例断言壳存在，`tools/check_top_level_symbols.py` 据此把顶层计数归零。
+
+        ## 已独立验证（Chrome 无头）
+
+        包裹后探测 `window.escapeHtml` / `window.modalNotice` /
+        `window.renderSkillList` / `window.SNAP` / `window.loadManagement` 等
+        10 个代表符号，结果 **NONE_LEAKED**（全部不再挂到 window）。
+        """
+        data = json.loads(subprocess.run(
+            [sys.executable, str(TOOL), "--json"],
+            capture_output=True, text=True, cwd=ROOT, timeout=60,
+        ).stdout)
+        self.assertTrue(
+            data.get("whole_file_iife"),
+            "整个 script 未被 IIFE 包裹：所有函数/变量会泄漏到 window 成为全局成员",
         )
 
     def test_duplicate_functions_do_not_grow(self):
