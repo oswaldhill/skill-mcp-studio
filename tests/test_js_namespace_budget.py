@@ -36,6 +36,10 @@ TOOL = ROOT / "tools" / "check_top_level_symbols.py"
 #   G1 批次 1（6c789e1）：201 / 76 / 2
 #     · 函数 204→201：stripAnsi / loadStore / saveStore 进了 SMS
 #     · 变量 78→76：$ 与 escapeHtml 进了 SMS.dom（2 个变为 5 个垫片）
+#   G1 批次 3           ：194 / 61 / 0
+#     · 变量 71→61：10 个 skills 状态位（SKILL_SEG/VIEW/CAT/PAGE/UPDATES/
+#       UPDATES_STORE/UPDATES_CHECKED_AT/CATEGORIES/CAT_ORDER/STATUS）
+#       迁入 SMS.skillsState 闭包，顶层以 Object.defineProperty 访问器转发
 #   G1 批次 2-func      ：194 / 71 / 0
 #     · 函数 203→194：9 个 L1 UI 原语（modalNotice/showBanner/confirmModal/
 #       closeModal/mountModal/cliErrDetail/cliFailLines/setBusyProgress/hideBusy）
@@ -53,7 +57,7 @@ TOOL = ROOT / "tools" / "check_top_level_symbols.py"
 #       批次 8 收敛为直接写 SMS.ui.xxx
 BASELINE = {
     "top_level_functions": 194,
-    "top_level_variables": 71,
+    "top_level_variables": 61,
     "duplicate_functions": 0,   # 2026-11-30：两处同名覆盖已修复
 }
 
