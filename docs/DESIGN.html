@@ -618,6 +618,7 @@
     <a href="#s2-3c2b" class="sub">2.3c-2b 路径覆盖</a>
     <a href="#s2-3d" class="sub">2.3d 图例的放置与对齐</a>
     <a href="#s2-3e" class="sub">2.3e 技能表列</a>
+    <a href="#s2-3h" class="sub">2.3h DSH 插件表</a>
     <a href="#s2-3f" class="sub">2.3f 技能启用状态</a>
     <a href="#s2-3g" class="sub">2.3g DSH 插件页</a>
     <a href="#s2-4" class="sub">2.4 元信息与数字</a>
@@ -2639,6 +2640,51 @@ sharedRow.state === "current"      → ok
       <p>唯一保留的<strong>页面内常驻提示块</strong>是 <code>.agent-notice</code>（如「自动发现 N 个新客户端」）：
         它不是结果通知，而是一条必须一直可见的待办状态，所以放在页面里。</p>
       </section>
+
+    <!-- ═══ 2.3h ═══ -->
+    <section id="s2-3h">
+      <h3 id="s2-3h">2.3h DSH 插件表（<code>.dsh-table</code>，v0.51.0 新增）<a class="anchor" href="#s2-3h" aria-label="锚点">#</a></h3>
+
+      <p>DSH 插件页的清单表。复用 <code>.mcp-table</code> 的行高与分隔线，但<strong>列宽单独定义</strong>：
+        <code>table-layout: fixed</code> + 五列百分比（26 / 28 / 13 / 13 / 20）。</p>
+
+      <h4>为什么必须单独定义列宽</h4>
+      <p>实测（2026-11-29 视觉检查，真实 App + 真实数据）1280 宽屏下仍出现横向滚动条，
+        最后一列 PROFILE 的胶囊右缘被截。根因有两条：</p>
+      <ol>
+        <li>「类型」列里的<strong>本地源码路径</strong>原先用内联 <code>max-width:18rem</code>。
+          但表格是 <code>table-layout: fixed</code>，内联 <code>max-width</code> 约束的是
+          <code>&lt;span&gt;</code> 自身，<strong>约束不了 <code>&lt;td&gt;</code> 的最小内容宽度</strong>
+          —— 长路径把该列撑开，与末列一起溢出容器。</li>
+        <li>PROFILE 列可能渲染<strong>多个</strong> profile 标签（实测 <code>dsh-base</code> 同时属于
+          <code>desktop</code> / <code>headless</code> / <code>web-worker</code>）。
+          固定窄宽会把第二、三个标签挤出可视区。</li>
+      </ol>
+
+      <h4>定案</h4>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>项</th><th>做法</th><th>为什么</th></tr></thead>
+          <tbody>
+            <tr><td>源码路径</td><td>专用类 <code>.dsh-src</code>：<code>inline-block</code> + <code>max-width: calc(100% - 5rem)</code> + 省略号</td><td>完整路径保留在 <code>title</code>；给同格的类型标签留位</td></tr>
+            <tr><td>PROFILE 列</td><td><code>white-space: normal</code>，多标签换行，间距 <code>var(--sp-0a) var(--sp-0b)</code></td><td>一个插件可被多个 profile 引用，不能截断</td></tr>
+            <tr><td>插件列</td><td>单行省略</td><td>长包名如 <code>@deepseek-ai/dsh-experimental-auto-review</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>不得协商的数字</h4>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>项</th><th>值</th><th>理由</th></tr></thead>
+          <tbody>
+            <tr><td>五列宽度</td><td>26 / 28 / 13 / 13 / 20 %</td><td>合计 100%，避免定宽导致溢出（同 §2.3d 的教训）</td></tr>
+            <tr><td>路径省略留白</td><td><code>calc(100% - 5rem)</code></td><td>给同格的类型标签（「本地源码」）留位</td></tr>
+            <tr><td>PROFILE 标签间距</td><td><code>var(--sp-0a) var(--sp-0b)</code></td><td>换行后两行不粘连；用 token 不用字面 px</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
 
     <!-- ═══ 2.9 ═══ -->
     <section id="s2-9">
