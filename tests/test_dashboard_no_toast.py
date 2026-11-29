@@ -150,7 +150,12 @@ class ProgressModalTest(unittest.TestCase):
         src = _src()
         i = src.find("function progressFinish")
         self.assertGreater(i, 0)
-        body = src[i:src.find("\nfunction ", i + 10)]
+        # G1 后这些函数缩进 4 格位于 SMS.notice 域内，
+        # 同级边界既可能是 "\nfunction "（顶层）也可能是 "\n    function "（域内）。
+        # 取两者中更近的那个；都没有则到文件尾。
+        cands = [x for x in (src.find("\nfunction ", i + 10),
+                             src.find("\n    function ", i + 10)) if x > 0]
+        body = src[i:min(cands)] if cands else src[i:]
         self.assertEqual(
             body.count("closeModal"), 1,
             "progressFinish 出现多处 closeModal —— 流程里先关再开会闪两下",
