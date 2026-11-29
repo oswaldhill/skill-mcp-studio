@@ -7908,8 +7908,8 @@ function renderEndpointStatus() {
    *  除了重启 App 没有别的刷新途径——实测踩到过。先铺缓存可避免空白闪一下。 */
   function refreshMarketSources() {
     if (MARKET_DATA.loading) return;
-    if (MARKET_DATA.sources) renderMarketSources({ sources: MARKET_DATA.sources }, "");
-    loadMarketSources();
+    if (MARKET_DATA.sources) renderProbeMarketSources({ sources: MARKET_DATA.sources }, "");
+    loadProbeMarketSources();
   }
 
   // ---------------- Git 技能源（2026-11-07）----------------
@@ -8347,13 +8347,17 @@ function renderEndpointStatus() {
     }, () => refreshBlocks(["skills", "agents"]));
   }
 
-  async function loadMarketSources() {
+  /** 「全量检查」区的市场源探测（区别于设置页的「市场源」卡片）。
+      2026-11-30 修：本函数与设置页的同名函数冲突，同作用域下被后者覆盖，
+      导致这块区域永远不渲染。现改名为 loadProbeMarketSources，
+      与 renderProbeMarketSources 配套。 */
+  async function loadProbeMarketSources() {
     if (MARKET_DATA.loading) return;
     MARKET_DATA.loading = true;
     try {
       const res = await runCli(["--market", "sources", "--format", "json"]);
       if (!res || res.code !== 0) {
-        renderMarketSources(null, (res && res.stderr)
+        renderProbeMarketSources(null, (res && res.stderr)
           || "没能读取市场来源：桌面 App 内才能访问外部市场（浏览器预览模式下不执行）");
         return;
       }
@@ -8361,17 +8365,17 @@ function renderEndpointStatus() {
       try {
         data = JSON.parse(res.stdout || "{}");
       } catch (e) {
-        renderMarketSources(null, "返回数据无法解析");
+        renderProbeMarketSources(null, "返回数据无法解析");
         return;
       }
       MARKET_DATA.sources = data.sources || {};
-      renderMarketSources(data, "");
+      renderProbeMarketSources(data, "");
     } finally {
       MARKET_DATA.loading = false;
     }
   }
 
-  function renderMarketSources(data, err) {
+  function renderProbeMarketSources(data, err) {
     const el = $("market-sources");
     if (!el) return;
     el.innerHTML = "";
