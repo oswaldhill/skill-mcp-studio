@@ -37,7 +37,19 @@
 所以「去掉 script-src 的 'unsafe-inline'」这件事，**前置条件是把内联 style 属性清零**，
 而不是只把 `<script>` 外置。这一点清单没有写清楚。
 
-## 2026-11-29 的实测补充（S2 定案）
+## 2026-11-29 的实测补充（含一次线上事故）
+
+### script-src 收紧是**错的**（2026-11-29 事故，已回退）
+
+一度把 `script-src` 收成 `'self'`，因为产物确实已无内联 `<script>`。
+结果 App **完全失去 IPC**：数据全 0、版本号 `…`、点刷新无反应、不弹错误。
+根因是 Tauri 注入 `withGlobalTauri` 桥时用内联 `<script>`，而 `flag=true`
+不做 nonce 改写 —— 只能靠 `'unsafe-inline'` 放行。
+
+结论：**在本项目当前配置下，`script-src` 必须保留 `'unsafe-inline'`。**
+由 `test_script_src_keeps_unsafe_inline_for_tauri_ipc_bridge` 守护。
+
+### S2 定案
 
 `script-src` 已收紧为 `'self'`（见本文件下面的断言）。
 `style-src` **实测收紧失败并已回退**，原因值得后来人记住：
@@ -129,7 +141,14 @@ class CspInlineCouplingTest(unittest.TestCase):
             re.search(r"<script(?![^>]*\bsrc=)[^>]*>\s*\S", self.html)
         )
         if not has_inline_script:
-            self.skipTest("已无内联 <script>：此时才允许收紧 script-src")
+            # 注意：产物无内联 <script> **并不**等于可以收紧 script-src ——
+            # Tauri 自己会注入内联桥脚本，见
+            # test_script_src_keeps_unsafe_inline_for_tauri_ipc_bridge。
+            # 本用例只覆盖「我们自己的产物」这个维度，故此处 skip。
+            self.skipTest(
+                "产物已无内联 <script>（本维度通过）；"
+                "但 script-src 的收紧约束来自 Tauri 桥，见 IPC 桥用例"
+            )
         self.assertIs(self.flag, True, "flag 非 true 时内联 script 依赖 nonce，需一并改造")
         self.assertIn(
             "'unsafe-inline'",
@@ -186,6 +205,52 @@ class CspInlineCouplingTest(unittest.TestCase):
         self.assertGreaterEqual(
             len(blocks), 1,
             "内联 <style> 元素消失：style-src 或许可以收紧，请重新评估 CSP 并更新本文档",
+        )
+
+    def test_script_src_keeps_unsafe_inline_for_tauri_ipc_bridge(self):
+        """`script-src` 必须保留 `'unsafe-inline'` —— 否则 Tauri 的 IPC 桥注入失败。
+
+        ## 这条是用一个真实的线上事故换来的（2026-11-29）
+
+        当时我（Agent）按 S1 计划把 `script-src` 收成 `'self'`，理由是「构建产物
+        已无内联 <script>」。文本层面确实成立，**但 App 因此完全失去 IPC**：
+
+        Tauri 2 注入 `withGlobalTauri` 的桥脚本时，是 `createElement('script')`
+        + 内联内容。`flag=true` 表示不做 nonce 改写，于是该内联脚本只能靠
+        `'unsafe-inline'` 放行。去掉后：
+
+            window.__TAURI__ 不存在 → tauriInvoke = null
+            → 所有 runCli/runAudit 静默返回 null
+            → 数据全 0、版本号显示 `…`、点刷新无反应、且**不弹任何错误**
+
+        表现极像「没数据」，实际是「桥没注入」。当时连「最小 HTML」都测不出内容，
+        我把原因误判成环境问题，绕了很久。
+
+        ## 为什么现有用例没能拦住
+
+        本文件其余用例检查的是「产物里有没有内联 *资源*」，而这里检查的是
+        「CSP 是否允许 *Tauri 自己注入* 的内联脚本」——两者是不同的东西。
+        前者可以为零，后者永远需要放行。
+
+        ## 何时才可以去掉
+
+        仅当 `dangerousDisableAssetCspModification` 改为 `false`
+        （Tauri 注入 nonce）**且** 真机验证 `__TAURI__` 存在、六页数据正常。
+        两者缺一不可，不能只看配置。
+        """
+        sources = _csp_sources(self.csp, "script-src")
+        if self.flag is not True:
+            # flag 非 true 时 Tauri 会注入 nonce，内联桥脚本可被 nonce 覆盖
+            self.assertIn(
+                "nonce", sources + self.csp,
+                "flag 非 true 时应由 Tauri 注入 nonce；若未注入，内联桥脚本仍会失败",
+            )
+            return
+        self.assertIn(
+            "'unsafe-inline'", sources,
+            "flag=true（不做 nonce 改写）时，script-src 必须保留 'unsafe-inline'，"
+            "否则 Tauri 的 IPC 桥（内联 <script>）被 CSP 拒绝，"
+            "App 会表现为「界面正常但数据全 0、版本号 ...、点刷新无反应」",
         )
 
     def test_csp_does_not_gain_unsafe_eval_or_network(self):
