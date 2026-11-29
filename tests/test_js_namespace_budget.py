@@ -36,6 +36,11 @@ TOOL = ROOT / "tools" / "check_top_level_symbols.py"
 #   G1 批次 1（6c789e1）：201 / 76 / 2
 #     · 函数 204→201：stripAnsi / loadStore / saveStore 进了 SMS
 #     · 变量 78→76：$ 与 escapeHtml 进了 SMS.dom（2 个变为 5 个垫片）
+#   G1 批次 2-func      ：194 / 71 / 0
+#     · 函数 203→194：9 个 L1 UI 原语（modalNotice/showBanner/confirmModal/
+#       closeModal/mountModal/cliErrDetail/cliFailLines/setBusyProgress/hideBusy）
+#       迁入 SMS.ui 闭包，顶层留同名垫片
+#     · 重名 2→0：市场源两套同名函数已拆分（第一套改名 *ProbeMarketSources）
 #   G1 批次 2-fix       ：203 / 71 / 2
 #     · 函数 201→203：openOverlay / closeOverlay **提升到顶层**（不是新增）
 #       它们原定义在 renderEndpointStatus() 闭包内，却被顶层 closeModal() /
@@ -47,7 +52,7 @@ TOOL = ROOT / "tools" / "check_top_level_symbols.py"
 #       顶层经 Object.defineProperty 访问器转发（24 处读写点零改动），
 #       批次 8 收敛为直接写 SMS.ui.xxx
 BASELINE = {
-    "top_level_functions": 203,
+    "top_level_functions": 194,
     "top_level_variables": 71,
     "duplicate_functions": 0,   # 2026-11-30：两处同名覆盖已修复
 }
@@ -101,8 +106,14 @@ class PaddingAliasTest(unittest.TestCase):
     必须防止它们永久留下：批次 8 要求收敛为显式解构。
     """
 
-    # 已登记的垫片（批次 8 应收缩到 0 个，改为 const { … } = SMS.dom 解构）
-    ALLOWED = {"$", "escapeHtml", "stripAnsi", "loadStore", "saveStore"}
+    # 已登记的垫片。批次 8 应收敛为显式解构 / 直接访问 SMS.xxx。
+    ALLOWED = {
+        # 批次 1（L0）
+        "$", "escapeHtml", "stripAnsi", "loadStore", "saveStore",
+        # 批次 2（L1 函数，体已迁入 SMS.ui）
+        "showBanner", "mountModal", "closeModal", "modalNotice", "confirmModal",
+        "cliErrDetail", "cliFailLines", "setBusyProgress", "hideBusy",
+    }
     MAX_COUNT = len(ALLOWED)
 
     def test_padding_aliases_are_registered(self):

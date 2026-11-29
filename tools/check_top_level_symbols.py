@@ -57,6 +57,11 @@ ALLOWED_TOP_LEVEL = {
     SMS_ROOT,
     # ── 批次 1 垫片（L0）──
     "$", "escapeHtml", "stripAnsi", "loadStore", "saveStore",
+    # ── 批次 2 垫片（L1 函数）──
+    # 函数体已迁入 SMS.ui 闭包，顶层只留同名别名；调用点 340+ 处零改动。
+    # 批次 8 收敛为 SMS.ui.xxx 直接调用后删除。
+    "showBanner", "mountModal", "closeModal", "modalNotice", "confirmModal",
+    "cliErrDetail", "cliFailLines", "setBusyProgress", "hideBusy",
 }
 
 

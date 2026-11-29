@@ -2894,6 +2894,137 @@ const SMS = (() => {
     let busyTimer = null;
     let busyPoll = null;
     let busyCancelled = false;
+    function showBanner(kind, text) {
+      const k = NOTICE_META[kind] ? kind : "info";
+      modalNotice(k, NOTICE_META[k].label, text);
+    }
+
+    function mountModal(html) {
+      const modal = $("modal-root");
+      modal.innerHTML = html;
+      _normalizeFormModal(modal);
+      _ensureDialogA11y(modal);
+      _bindBackdropClose(modal);
+      // 必须走 showModal()：结果面板（使用分析）本身是 top layer 的 <dialog>，
+      // 而 top layer 内的元素一律绘制在所有普通浮层之上。确认框若还留在普通文档流里，
+      // 被面板整个盖住——用户点了按钮却"什么都没发生"。
+      openOverlay(modal);
+      const focusEl = modal.querySelector("input, select, textarea, button");
+      if (focusEl) focusEl.focus();
+    }
+
+    function closeModal() {
+      if (_pendingConfirm) { const settle = _pendingConfirm; _pendingConfirm = null; settle(); }
+      const modal = $("modal-root");
+      modal.innerHTML = "";
+      closeOverlay(modal);
+    }
+
+    function modalNotice(kind, title, message, opts) {
+      const meta = NOTICE_META[kind] || NOTICE_META.info;
+      const safeTitle = escapeHtml(title || meta.label);
+      const body = message == null ? "" : String(message);
+      const o = opts || {};
+      // 结论 / 下一步分开渲染（见 _splitNotice）
+      const parts = _splitNotice(body);
+      const splitHtml = parts.next
+        ? `<div class="notice-action"><span class="notice-action-icon" aria-hidden="true">›</span>${escapeHtml(parts.next)}</div>`
+        : "";
+      const statsHtml = _noticeStatsHtml(o.stats);
+      const actionHtml = o.action
+        ? `<div class="notice-action"><span class="notice-action-icon" aria-hidden="true">›</span>${escapeHtml(String(o.action))}</div>`
+        : "";
+      // 可点的附加动作：o.action 只是文字，用户常照着找却找不到入口。
+      const ex = o.extraAction;
+      const extra = ex && ex.action
+        ? `<div class="notice-extra"><button class="btn-soft" data-action="${escapeHtml(ex.action)}">${escapeHtml(ex.label || "处理")}</button></div>`
+        : "";
+      mountModal(`<div class="modal-backdrop"><div class="modal cfm-card notice-card notice-${kind}" role="dialog" aria-modal="true" aria-label="${safeTitle}" tabindex="-1">
+        <div class="cfm-icon notice-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">${meta.path}</svg></div>
+        <div class="cfm-title">${safeTitle}</div>
+        ${parts.lead ? `<div class="cfm-msg notice-msg">${renderNoticeBody(parts.lead)}</div>` : ""}
+        ${splitHtml}
+        ${statsHtml}
+        ${actionHtml}
+        ${extra}
+        <div class="actions">
+          <button class="cfm-btn-cancel" id="notice-ok">关闭</button>
+        </div>
+      </div></div>`);
+      const btn = $("notice-ok");
+      if (btn) {
+        btn.onclick = closeModal;
+        // 焦点落到出口按钮：键盘用户按回车即可关闭，不必先 Tab 过去
+        try { btn.focus(); } catch (e) {}
+      }
+    }
+
+    function confirmModal(title, message, danger, confirmText) {
+      return new Promise((resolve) => {
+        let settled = false;
+        const settle = (val) => { if (!settled) { settled = true; _pendingConfirm = null; resolve(val); } };
+        _pendingConfirm = () => settle(false);
+        // 图标统一走 NOTICE_META 的描边 SVG（与 modalNotice 同一套），
+        // 不再用字面 "!" 字符——各系统字体下磅值不一，且与通知弹框的图标风格割裂。
+        const iconPath = danger ? NOTICE_META.warn.path : NOTICE_META.info.path;
+        const iconHtml = `<div class="cfm-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">${iconPath}</svg></div>`;
+        // v0.31.0：danger 只是视觉强调（红色按钮），确认文案可自定义——
+        // 升级是覆盖性写操作该用红色，但按钮写死「确认删除」会误导
+        // （用户截图反馈「升级服务为什么是确认删除」）。
+        const yesText = confirmText || (danger ? "删除" : "确定");
+        // 走 mountModal 而不是直接写 innerHTML：必须 showModal() 进入 top layer，
+        // 否则会被同为 top layer 的结果面板整个盖住（用户看不到确认框）。
+        mountModal(`<div class="modal-backdrop"><div class="modal cfm-card ${danger ? "cfm-danger" : "cfm-info"}" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}" tabindex="-1">
+          ${iconHtml}
+          <div class="cfm-title">${escapeHtml(title)}</div>
+          <div class="cfm-msg">${escapeHtml(message)}</div>
+          <div class="actions">
+            <button class="cfm-btn-cancel" id="cfm-no">取消</button>
+            <button class="${danger ? "cfm-btn-danger" : "cfm-btn-primary"}" id="cfm-yes">${escapeHtml(yesText)}</button>
+          </div>
+        </div></div>`);
+        $("cfm-no").onclick = () => { settle(false); closeModal(); };
+        $("cfm-yes").onclick = () => { settle(true); closeModal(); };
+      });
+    }
+
+    function cliErrDetail(res) {
+      if (!res) return "run_cli 无返回";
+      const err = stripAnsi(res.stderr || "").trim();
+      if (err) return err;
+      const out = stripAnsi(res.stdout || "").trim();
+      return out ? out.slice(0, 1600) : `退出码 ${res.code}`;
+    }
+
+    function cliFailLines(res) {
+      // 从 stdout 里挑出仅有的失败/拒绝行，去掉符号噪音，供失败态精简展示。
+      if (!res) return "";
+      const out = stripAnsi(res.stdout || "");
+      if (!out.trim()) return stripAnsi(res.stderr || "").trim();
+      const lines = out.split("\n")
+        .map((l) => l.trim())
+        .filter((l) => l && /❌|Refused|failed|error|失败|拒绝/i.test(l))
+        .map((l) => l.replace(/[\u2600-\u27BF\uFE0F\uD83C-\uDBFF\uDC00-\uDFFF]/g, "").trim());
+      return lines.join("\n").slice(0, 1600) || stripAnsi(res.stderr || "").trim().slice(0, 1600);
+    }
+
+    function setBusyProgress(p) {
+      const wrap = $("busy-progress");
+      const fill = $("busy-bar-fill");
+      const pctEl = $("busy-pct");
+      if (!wrap) return;
+      if (!p || !p.total) { wrap.classList.add("hidden"); return; }
+      wrap.classList.remove("hidden");
+      if (fill) fill.style.width = (p.pct || 0) + "%";
+      if (pctEl) pctEl.textContent = `${p.phase || "处理中"} ${p.done}/${p.total} · ${p.pct || 0}%`;
+    }
+
+    function hideBusy() {
+      clearInterval(_busyTimer); _busyTimer = null;
+      clearInterval(_busyPoll); _busyPoll = null;
+      const el = $("busy-root"); if (el) closeOverlay(el);
+    }
+
     return {
       get pendingConfirm() { return pendingConfirm; },
       set pendingConfirm(v) { pendingConfirm = v; },
@@ -2905,6 +3036,9 @@ const SMS = (() => {
       set busyPoll(v) { busyPoll = v; },
       get busyCancelled() { return busyCancelled; },
       set busyCancelled(v) { busyCancelled = v; },
+
+      showBanner, mountModal, closeModal, modalNotice, confirmModal,
+      cliErrDetail, cliFailLines, setBusyProgress, hideBusy,
     };
   })();
 
@@ -2917,6 +3051,15 @@ const escapeHtml = SMS.dom.escapeHtml;
 const stripAnsi = SMS.text.stripAnsi;
 const loadStore = SMS.store.loadStore;
 const saveStore = SMS.store.saveStore;
+const showBanner = SMS.ui.showBanner;
+const mountModal = SMS.ui.mountModal;
+const closeModal = SMS.ui.closeModal;
+const modalNotice = SMS.ui.modalNotice;
+const confirmModal = SMS.ui.confirmModal;
+const cliErrDetail = SMS.ui.cliErrDetail;
+const cliFailLines = SMS.ui.cliFailLines;
+const setBusyProgress = SMS.ui.setBusyProgress;
+const hideBusy = SMS.ui.hideBusy;
 
 /* ── 弹层开合（原为 renderEndpointStatus() 的内部函数，v0.51.0 提到顶层）──
    为什么必须提上来：`closeModal()` 与 `hideBusy()` 在**顶层**调用
@@ -3027,10 +3170,6 @@ applyScale(currentScale(), false);
 //
 // 为什么不再用顶部横幅：它是页面里的常驻元素，会顶开标题、在滚动时留在视野外，
 // 而且没有关闭动作；规范里结果类反馈只有弹框一种形态（DESIGN.md §2.5b-2）。
-function showBanner(kind, text) {
-  const k = NOTICE_META[kind] ? kind : "info";
-  modalNotice(k, NOTICE_META[k].label, text);
-}
 
 // 通知正文拆分（v0.41.0）：把「发生了什么」与「接下来做什么」分开。
 // 用户截图「信息太乱」的根源是两者写在同一句里，靠一个句号分隔——
@@ -3110,27 +3249,8 @@ function _bindBackdropClose(root) {
   });
 }
 
-function mountModal(html) {
-  const modal = $("modal-root");
-  modal.innerHTML = html;
-  _normalizeFormModal(modal);
-  _ensureDialogA11y(modal);
-  _bindBackdropClose(modal);
-  // 必须走 showModal()：结果面板（使用分析）本身是 top layer 的 <dialog>，
-  // 而 top layer 内的元素一律绘制在所有普通浮层之上。确认框若还留在普通文档流里，
-  // 被面板整个盖住——用户点了按钮却"什么都没发生"。
-  openOverlay(modal);
-  const focusEl = modal.querySelector("input, select, textarea, button");
-  if (focusEl) focusEl.focus();
-}
 
 // U-5: Esc/backdrop 关闭确认框时须结算挂起的 confirm Promise，避免调用方 await 永久悬空。
-function closeModal() {
-  if (_pendingConfirm) { const settle = _pendingConfirm; _pendingConfirm = null; settle(); }
-  const modal = $("modal-root");
-  modal.innerHTML = "";
-  closeOverlay(modal);
-}
 
 /**
  * Custom confirmation dialog — replaces browser window.confirm().
@@ -3194,44 +3314,6 @@ function _noticeStatsHtml(stats) {
      </div>`).join("")}</div>`;
 }
 
-function modalNotice(kind, title, message, opts) {
-  const meta = NOTICE_META[kind] || NOTICE_META.info;
-  const safeTitle = escapeHtml(title || meta.label);
-  const body = message == null ? "" : String(message);
-  const o = opts || {};
-  // 结论 / 下一步分开渲染（见 _splitNotice）
-  const parts = _splitNotice(body);
-  const splitHtml = parts.next
-    ? `<div class="notice-action"><span class="notice-action-icon" aria-hidden="true">›</span>${escapeHtml(parts.next)}</div>`
-    : "";
-  const statsHtml = _noticeStatsHtml(o.stats);
-  const actionHtml = o.action
-    ? `<div class="notice-action"><span class="notice-action-icon" aria-hidden="true">›</span>${escapeHtml(String(o.action))}</div>`
-    : "";
-  // 可点的附加动作：o.action 只是文字，用户常照着找却找不到入口。
-  const ex = o.extraAction;
-  const extra = ex && ex.action
-    ? `<div class="notice-extra"><button class="btn-soft" data-action="${escapeHtml(ex.action)}">${escapeHtml(ex.label || "处理")}</button></div>`
-    : "";
-  mountModal(`<div class="modal-backdrop"><div class="modal cfm-card notice-card notice-${kind}" role="dialog" aria-modal="true" aria-label="${safeTitle}" tabindex="-1">
-    <div class="cfm-icon notice-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">${meta.path}</svg></div>
-    <div class="cfm-title">${safeTitle}</div>
-    ${parts.lead ? `<div class="cfm-msg notice-msg">${renderNoticeBody(parts.lead)}</div>` : ""}
-    ${splitHtml}
-    ${statsHtml}
-    ${actionHtml}
-    ${extra}
-    <div class="actions">
-      <button class="cfm-btn-cancel" id="notice-ok">关闭</button>
-    </div>
-  </div></div>`);
-  const btn = $("notice-ok");
-  if (btn) {
-    btn.onclick = closeModal;
-    // 焦点落到出口按钮：键盘用户按回车即可关闭，不必先 Tab 过去
-    try { btn.focus(); } catch (e) {}
-  }
-}
 
 // 「正在执行…」的过程反馈入口（DESIGN.md §2.5b-2 的例外项）。
 //
@@ -3313,34 +3395,6 @@ function progressFinish(title, ok, detail, detailHtml) {
   if (btn) { btn.onclick = closeModal; try { btn.focus(); } catch (e) {} }
 }
 
-function confirmModal(title, message, danger, confirmText) {
-  return new Promise((resolve) => {
-    let settled = false;
-    const settle = (val) => { if (!settled) { settled = true; _pendingConfirm = null; resolve(val); } };
-    _pendingConfirm = () => settle(false);
-    // 图标统一走 NOTICE_META 的描边 SVG（与 modalNotice 同一套），
-    // 不再用字面 "!" 字符——各系统字体下磅值不一，且与通知弹框的图标风格割裂。
-    const iconPath = danger ? NOTICE_META.warn.path : NOTICE_META.info.path;
-    const iconHtml = `<div class="cfm-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">${iconPath}</svg></div>`;
-    // v0.31.0：danger 只是视觉强调（红色按钮），确认文案可自定义——
-    // 升级是覆盖性写操作该用红色，但按钮写死「确认删除」会误导
-    // （用户截图反馈「升级服务为什么是确认删除」）。
-    const yesText = confirmText || (danger ? "删除" : "确定");
-    // 走 mountModal 而不是直接写 innerHTML：必须 showModal() 进入 top layer，
-    // 否则会被同为 top layer 的结果面板整个盖住（用户看不到确认框）。
-    mountModal(`<div class="modal-backdrop"><div class="modal cfm-card ${danger ? "cfm-danger" : "cfm-info"}" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}" tabindex="-1">
-      ${iconHtml}
-      <div class="cfm-title">${escapeHtml(title)}</div>
-      <div class="cfm-msg">${escapeHtml(message)}</div>
-      <div class="actions">
-        <button class="cfm-btn-cancel" id="cfm-no">取消</button>
-        <button class="${danger ? "cfm-btn-danger" : "cfm-btn-primary"}" id="cfm-yes">${escapeHtml(yesText)}</button>
-      </div>
-    </div></div>`);
-    $("cfm-no").onclick = () => { settle(false); closeModal(); };
-    $("cfm-yes").onclick = () => { settle(true); closeModal(); };
-  });
-}
 
 /**
  * 高风险条目强确认：必须逐字手输条目 key 才解锁删除按钮。
@@ -3373,25 +3427,7 @@ function confirmTypedKeyModal(title, message, keyName) {
  * 结束后调用 refresh 刷新快照。**调用点必须显式传入精确的 refreshBlocks([...])**；
  * 省略时的兜底也不再做全量审计（见下方 doRefresh），只做一次局部状态刷新。
  */
-function cliErrDetail(res) {
-  if (!res) return "run_cli 无返回";
-  const err = stripAnsi(res.stderr || "").trim();
-  if (err) return err;
-  const out = stripAnsi(res.stdout || "").trim();
-  return out ? out.slice(0, 1600) : `退出码 ${res.code}`;
-}
 
-function cliFailLines(res) {
-  // 从 stdout 里挑出仅有的失败/拒绝行，去掉符号噪音，供失败态精简展示。
-  if (!res) return "";
-  const out = stripAnsi(res.stdout || "");
-  if (!out.trim()) return stripAnsi(res.stderr || "").trim();
-  const lines = out.split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l && /❌|Refused|failed|error|失败|拒绝/i.test(l))
-    .map((l) => l.replace(/[\u2600-\u27BF\uFE0F\uD83C-\uDBFF\uDC00-\uDFFF]/g, "").trim());
-  return lines.join("\n").slice(0, 1600) || stripAnsi(res.stderr || "").trim().slice(0, 1600);
-}
 
 async function runTaskModal(title, run, refresh) {
   // 单步任务的一体化弹框：过程与结果**同一个框**，结束后原地转态。
@@ -6832,16 +6868,6 @@ const tauriInvoke = window.__TAURI__ && (
 // 进度条宽度一律走 CSSOM（el.style.width）：CSP 的 style-src 只管 HTML 里的
 // style 属性，不管 CSSOM 赋值。反过来写 style="width:.." 会被静默丢掉，
 // 表现就是"所有条一样长"——这个坑踩过一次，不再踩第二次。
-function setBusyProgress(p) {
-  const wrap = $("busy-progress");
-  const fill = $("busy-bar-fill");
-  const pctEl = $("busy-pct");
-  if (!wrap) return;
-  if (!p || !p.total) { wrap.classList.add("hidden"); return; }
-  wrap.classList.remove("hidden");
-  if (fill) fill.style.width = (p.pct || 0) + "%";
-  if (pctEl) pctEl.textContent = `${p.phase || "处理中"} ${p.done}/${p.total} · ${p.pct || 0}%`;
-}
 
 function pollScanProgress() {
   if (!tauriInvoke) return;
@@ -6873,11 +6899,6 @@ function showBusy(label) {
   clearInterval(_busyPoll);
   _busyPoll = setInterval(pollScanProgress, 400);
   pollScanProgress();
-}
-function hideBusy() {
-  clearInterval(_busyTimer); _busyTimer = null;
-  clearInterval(_busyPoll); _busyPoll = null;
-  const el = $("busy-root"); if (el) closeOverlay(el);
 }
 
 // 关闭/取消进度框 = 立刻终止正在运行的子进程（不是"眼不见为净"）。
