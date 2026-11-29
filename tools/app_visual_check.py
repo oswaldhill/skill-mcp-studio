@@ -153,6 +153,30 @@ def capture(window_id: str, dest: Path) -> None:
                    check=False)
 
 
+def _screen_locked():
+    """屏幕是否锁定。锁屏时窗口不参与屏幕合成，任何视觉/AX 验证都不可信。
+
+    2026-11-30 的教训：当时把锁屏导致的「截图看不到窗口、AX 读不到内容」
+    误判成 WKWebView 合成层故障，排查了十几轮才发现真相。此检查用于避免重蹈。
+    """
+    import os
+    import tempfile
+    src = (
+        "import CoreGraphics\n"
+        "if let d = CGSessionCopyCurrentDictionary() as? [String: Any] {\n"
+        "  print(d[\"CGSSessionScreenIsLocked\"] ?? \"nil\")\n"
+        "} else { print(\"nil\") }\n"
+    )
+    fd, path = tempfile.mkstemp(suffix=".swift")
+    try:
+        with os.fdopen(fd, "w") as fh:
+            fh.write(src)
+        out = subprocess.run(["swift", path], capture_output=True, text=True, timeout=120)
+    finally:
+        os.unlink(path)
+    return {"1": True, "0": False}.get((out.stdout or "").strip())
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--keep-open", action="store_true", help="检查后不退出 App")
@@ -161,6 +185,16 @@ def main(argv: list[str]) -> int:
 
     if not PROBE.exists():
         raise SystemExit(f"✗ 缺少 AX 探针：{PROBE}")
+
+    locked = _screen_locked()
+    if locked is True:
+        print("⛔ 屏幕已锁定（CGSSessionScreenIsLocked = 1）")
+        print("   锁屏时应用窗口不参与屏幕合成：截图看不到、AX 读不到内容，")
+        print("   但进程与页面其实正常。此时做视觉验证会得到误导性结论。")
+        print("   请解锁屏幕后重跑。")
+        return 2
+    if locked is None:
+        print("· 无法判定锁屏状态，继续（结果可能不可信）")
 
     pid = ensure_running()
     print(f"真实 App PID={pid}  版本文件={ROOT / 'version.json'}")
