@@ -69,6 +69,47 @@ def layer_render() -> tuple[str, str]:
     return FAIL, out[-500:]
 
 
+APP = Path("/Applications/skill-mcp-studio.app/Contents/MacOS/skill-mcp-studio")
+
+
+def layer_install_fresh() -> tuple[str, str]:
+    """检查 `/Applications` 里的 App 是否由**当前 HEAD** 构建。
+
+    ## 为什么需要这一层
+
+    真机验证（L4）跑的是 `/Applications` 里的那个 App，**不是** `target/` 下的
+    构建产物。若忘了重新安装，看到的会是旧代码 —— 那种「验证通过」是假的。
+
+    2026-11-30 实测踩到：`/Applications` 里的 App 是 02:32 构建的，
+    此后已有 6 个提交改了 `gui/dashboard.html`。
+
+    判据：已安装二进制的 sha256 必须等于 `target/` 下构建产物的 sha256。
+    （比时间戳可靠：ditto 会保留原 mtime，时间对比会误判。）
+    """
+    built = ROOT / "src-tauri/target/release/bundle/macos/skill-mcp-studio.app/Contents/MacOS/skill-mcp-studio"
+    if not APP.exists():
+        return SKIP, "未安装到 /Applications"
+    if not built.exists():
+        return SKIP, "尚无构建产物（先跑 cargo tauri build）"
+
+    import hashlib
+
+    def sha(p: Path) -> str:
+        h = hashlib.sha256()
+        with p.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        return h.hexdigest()
+
+    a, b = sha(APP), sha(built)
+    if a == b:
+        return PASS, f"已安装与构建产物一致（{a[:12]}）"
+    return FAIL, (
+        f"已安装的 App 不是当前构建（装上 {a[:12]} / 构建 {b[:12]}）—— "
+        "真机验证会看到旧代码。请 ditto 重新安装"
+    )
+
+
 def layer_real_app(shots: str | None) -> tuple[str, str]:
     cmd = [sys.executable, "tools/app_visual_check.py"]
     if shots:
@@ -93,6 +134,7 @@ def main(argv: list[str]) -> int:
         ("L1 结构", "顶层符号 / 同名覆盖 / 整包包裹", layer_struct),
         ("L2 引擎", "JavaScriptCore 执行（WKWebView 同引擎）", layer_engine),
         ("L3 渲染", "Blink 渲染 + 无未捕获错误", layer_render),
+        ("L3.5 安装", "/Applications 里的 App 是否由当前 HEAD 构建", layer_install_fresh),
         ("L4 真机", "WKWebView 六页 + 真实数据 + IPC",
          lambda: layer_real_app(args.shots)),
     ]
