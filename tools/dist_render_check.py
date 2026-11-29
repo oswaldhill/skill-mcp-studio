@@ -146,6 +146,26 @@ def check(dom: str) -> dict:
     else:
         findings["errors"].append("渲染后的 DOM 里找不到版本号：页脚未渲染")
 
+    # 六页的 DOM 锚点：证明六个页面容器与关键节点都在产物里。
+    # 这**不是** L4 真机验证的替代 —— 它只证明「结构在」，不证明
+    # 「渲染正确、数据填对」。但它能在不使用屏幕的情况下发现
+    # 「某页容器被误删 / id 改名」这类回归。
+    PAGES = {
+        "概览": ["page-overview", "count-agents", "count-skills"],
+        "IDE/Agent": ["page-agents", "agents-list"],
+        "Skills": ["page-skills", "skills-list", "skill-filter-count"],
+        "MCP": ["page-mcp", "mcp-clients"],
+        "DSH": ["page-dsh", "dsh-body"],
+        "设置": ["page-settings", "settings-tabs"],
+    }
+    findings["pages"] = {}
+    for name, ids in PAGES.items():
+        hit = [i for i in ids if f'id="{i}"' in dom]
+        findings["pages"][name] = f"{len(hit)}/{len(ids)}"
+        if len(hit) != len(ids):
+            missing = [i for i in ids if i not in hit]
+            findings["errors"].append(f"页面「{name}」缺少 DOM 锚点：{missing}")
+
     for marker in ERROR_MARKERS:
         if marker in dom:
             findings["errors"].append(f"DOM 中出现错误文案「{marker}」")
@@ -199,6 +219,9 @@ def main(argv: list[str]) -> int:
         for cls, n in findings["sections"].items():
             print(f"  .{cls:<14} {n:4d} 处")
         print(f"  版本号渲染: {findings['version'] or '(未找到)'}")
+        if findings.get("pages"):
+            parts = " ".join(f"{k}{v}" for k, v in findings["pages"].items())
+            print(f"  六页 DOM 锚点: {parts}")
         print()
         if findings["errors"]:
             print(f"✗ {len(findings['errors'])} 项未通过：")
