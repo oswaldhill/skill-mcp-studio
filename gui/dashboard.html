@@ -1532,6 +1532,29 @@
   .agent-list-table th:nth-child(9),  .agent-list-table td:nth-child(9)  { width: 8%; }     /* MCP */
   .agent-list-table th:nth-child(10), .agent-list-table td:nth-child(10) { width: 5%; }    /* 操作：只剩「⋯」 */
 
+  /* 窄屏（v0.51.0，评审 P1）：隐藏 APP / CLI / CONFIG 三列。
+     实测 900×600（窗口最小值）下，这三列把「约束」「MCP」挤到列头只显示
+     `CONFI…`，用户要横向滚动才看得全 —— 而它们的职责边界本来就有重叠
+     （都是「这个客户端有没有对应的配置文件」），合并取舍比保留三列更值。
+
+     为什么是这三列而不是别的：技能目录 / 约束 / MCP 是四大状态的结论列，
+     安装列是总判据，都不可省；APP/CLI/CONFIG 是可下钻的明细维度，悬停与
+     详情弹框里仍能查到（`title` 未受影响）。
+
+     920px 而不是 900px：窗口最小 900，但侧栏 200 + 内边距会先吃掉几十像素，
+     实际表格可用宽度低于窗口宽度，留一点余量避免边界闪烁。 */
+  @media (max-width: 920px) {
+    .agent-list-table th:nth-child(4),  .agent-list-table td:nth-child(4),
+    .agent-list-table th:nth-child(5),  .agent-list-table td:nth-child(5),
+    .agent-list-table th:nth-child(6),  .agent-list-table td:nth-child(6) { display: none; }
+    /* 隐藏后把腾出的宽度补给名称列（最需要空间的一列）。 */
+    .agent-list-table th:nth-child(1),  .agent-list-table td:nth-child(1)  { width: 30%; }
+    .agent-list-table th:nth-child(2),  .agent-list-table td:nth-child(2)  { width: 18%; }
+    /* 表头的 `?` 帮助图标在这种宽度下会把「安装」挤成「安装 (`」——
+       文字是主信息、图标只是补充（且悬停 title 仍在）。窄屏下先保文字。 */
+    .agent-list-table th .th-help { display: none; }
+  }
+
      **按比例摊到所有列**，于是「定宽」变成比例值（实测名称 220→243.6、操作 128→141.8），
      列与列的分隔线看起来松松垮垮。把「类型」列改成吸收剩余的那一列（其余保持真定宽），
      既让紧列钉死，又不会右侧留一大块空。 */

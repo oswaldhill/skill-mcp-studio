@@ -43,8 +43,17 @@ CI_PATTERN='test_*.py'
 #   容器里逐条复核；若你在 CI 形态下运行发现不一致，用 CI_BASELINE_SKIPPED 覆盖。
 #
 # 环境变量 CI_BASELINE_SKIPPED 仍可覆盖（新增/移除可选依赖时用）。
+#
+# 2026-11-29 更新：双远端基线 2 → 3。来源是 CspInlineCouplingTest 的
+# test_inline_script_present_requires_unsafe_inline_in_script_src —— CSP 收紧
+# （script-src 去掉 'unsafe-inline'）后，运行时产物 gui/dist/dashboard.html 已无
+# 内联 <script>，该用例按其自身设计进入 skip 分支（「已无内联 <script>：此时才
+# 允许收紧 script-src」）。这是**有意为之的通过**，不是遗漏：同一文件里新增的
+# test_runtime_artifact_has_no_inline_script 与
+# test_source_file_still_inline_for_test_tooling 把该前提双向钉住，删掉护栏会
+# 立刻在别处红。
 if git remote 2>/dev/null | grep -qx 'github'; then
-  _DEFAULT_SKIP_BASELINE=2
+  _DEFAULT_SKIP_BASELINE=3
 else
   _DEFAULT_SKIP_BASELINE=10
 fi
