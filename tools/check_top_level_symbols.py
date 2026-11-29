@@ -97,6 +97,7 @@ def _strip_whole_file_iife(body: str) -> tuple[str, bool]:
     if not inner.endswith("})();"):
         return body, False
     inner = inner[:-len("})();")]
+
     # 把 "use strict" 留在内部（它作用于被包裹的代码）
     return prefix + inner, True
 
@@ -159,11 +160,20 @@ def collect(src: str) -> dict:
 
     dup = _find_duplicate_functions(lines)
 
-    for name, indents in by_name.items():
-        # 同缩进出现 >1 次 = 同层覆盖（真问题）
-        if any(v > 1 for v in Counter(indents).values()):
-            dup[name] = len(indents)
-    return dict(dup)
+    return {
+        "whole_file_iife": False,
+        "top_level_functions": top_funcs,
+        "top_level_variables": top_vars,
+        "padding_aliases": padding,
+        "destructured": destructured,
+        "duplicate_functions": dup,
+        "counts": {
+            "top_level_functions": len([f for f in top_funcs if f not in ALLOWED_TOP_LEVEL]),
+            "top_level_variables": len(top_vars) + len(destructured),
+            "padding_aliases": len(padding),
+            "duplicate_functions": len(dup),
+        },
+    }
 
 
 def _find_duplicate_functions(lines: list[str]) -> dict:
