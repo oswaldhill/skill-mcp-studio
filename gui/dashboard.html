@@ -3251,7 +3251,47 @@ const SMS = (() => {
     };
   })();
 
-  return { dom, text, store, ui, skillsState, skills };
+  /* ── L2-b appearance：主题与缩放（批次 4）──
+     原先这 4 个函数与 3 个常量散落在文件各处；收进同一个域后，
+     「外观」相关的读写集中在一处，`THEME_KEY` / `SCALE_KEY` 也只在本域可见。 */
+  const appearance = (() => {
+    const THEME_KEY = "sms-theme";
+    const SCALE_KEY = "sms-scale";
+    const SCALE_OPTIONS = [0.9, 1, 1.1, 1.25];
+
+    function applyTheme(mode, persist) {
+      try { if (persist) localStorage.setItem(THEME_KEY, mode); } catch (e) { /* 隐私模式忽略 */ }
+      const dark = mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.classList.toggle("dark", dark);
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", dark ? "#0C0C0F" : "#FAFAFA");
+      document.querySelectorAll("[data-theme-btn]").forEach((b) => b.classList.toggle("active", b.dataset.themeBtn === mode));
+    }
+
+    function currentThemeMode() {
+      try { return localStorage.getItem(THEME_KEY) || "system"; } catch (e) { return "system"; }
+    }
+
+    function applyScale(scale, persist) {
+      try { if (persist) localStorage.setItem(SCALE_KEY, String(scale)); } catch (e) { /* 隐私模式忽略 */ }
+      document.documentElement.style.zoom = String(scale);
+      document.querySelectorAll("[data-scale-btn]").forEach((b) => b.classList.toggle("active", parseFloat(b.dataset.scaleBtn) === scale));
+    }
+
+    function currentScale() {
+      try {
+        const v = parseFloat(localStorage.getItem(SCALE_KEY));
+        return SCALE_OPTIONS.includes(v) ? v : 1;
+      } catch (e) { return 1; }
+    }
+
+    return {
+      applyTheme, currentThemeMode, applyScale, currentScale,
+      THEME_KEY, SCALE_KEY, SCALE_OPTIONS,
+    };
+  })();
+
+  return { dom, text, store, ui, skillsState, skills, appearance };
 })();
 
 /* ── 批次 1 垫片：既有调用点无需改动（批次 8 收敛）── */
@@ -3285,6 +3325,14 @@ const skillStateFor = SMS.skills.skillStateFor;
 const skillTriggers = SMS.skills.skillTriggers;
 const skillUsage = SMS.skills.skillUsage;
 const skillView = SMS.skills.skillView;
+/* 批次 4：appearance 域垫片 */
+const applyTheme = SMS.appearance.applyTheme;
+const currentThemeMode = SMS.appearance.currentThemeMode;
+const applyScale = SMS.appearance.applyScale;
+const currentScale = SMS.appearance.currentScale;
+const THEME_KEY = SMS.appearance.THEME_KEY;
+const SCALE_KEY = SMS.appearance.SCALE_KEY;
+const SCALE_OPTIONS = SMS.appearance.SCALE_OPTIONS;
 
 
 /* 批次 3 状态垫片（试点：4 个）*/
@@ -3403,37 +3451,12 @@ let SNAPSHOT_DIFF_CACHE = null;
 let ENDPOINT_CHECKED_AT = 0;
 
 // ---------------- theme（Light / Dark / System，参考 skills-manager 设置页） ----------------
-const THEME_KEY = "sms-theme";
-function currentThemeMode() {
-  try { return localStorage.getItem(THEME_KEY) || "system"; } catch (e) { return "system"; }
-}
-function applyTheme(mode, persist) {
-  try { if (persist) localStorage.setItem(THEME_KEY, mode); } catch (e) { /* 隐私模式忽略 */ }
-  const dark = mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.classList.toggle("dark", dark);
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", dark ? "#0C0C0F" : "#FAFAFA");
-  document.querySelectorAll("[data-theme-btn]").forEach((b) => b.classList.toggle("active", b.dataset.themeBtn === mode));
-}
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
   if (currentThemeMode() === "system") applyTheme("system", false);
 });
 applyTheme(currentThemeMode(), false);
 
 // ---------------- 界面缩放（scale）----------------
-const SCALE_KEY = "sms-scale";
-const SCALE_OPTIONS = [0.9, 1, 1.1, 1.25];
-function currentScale() {
-  try {
-    const v = parseFloat(localStorage.getItem(SCALE_KEY));
-    return SCALE_OPTIONS.includes(v) ? v : 1;
-  } catch (e) { return 1; }
-}
-function applyScale(scale, persist) {
-  try { if (persist) localStorage.setItem(SCALE_KEY, String(scale)); } catch (e) { /* 隐私模式忽略 */ }
-  document.documentElement.style.zoom = String(scale);
-  document.querySelectorAll("[data-scale-btn]").forEach((b) => b.classList.toggle("active", parseFloat(b.dataset.scaleBtn) === scale));
-}
 applyScale(currentScale(), false);
 
 // 结果通知一律用弹框（v0.40.9 用户定案）：「整个项目都不允许使用这种吐司，
