@@ -2578,7 +2578,6 @@
 
   <main>
 
-
     <!-- ===== 概览 ===== -->
     <section id="page-overview">
       <div class="page-head">
@@ -3118,6 +3117,12 @@ const SMS = (() => {
   })();
 
   /* ── L2-a skills：技能页纯整形函数（批次 3 续）──
+     原先散在「Skills」分区里的三个纯整形函数现集中于此：
+       · skillCategory —— 按目录名前缀确定性映射到大类（无分类字段，前缀是唯一可靠信号；
+         未命中任何前缀的归入「通用」，不靠描述关键字硬猜）
+       · skillDisplayName —— 提取「一句话用途」，去掉触发词尾巴与标题前缀，
+         清洗 em-dash/en-dash 为 hyphen
+       · skillTriggers —— 从 SKILL.md 描述里提取引号/书名号内的短语（仅详情页展示）
      只迁「不依赖 runCli / refreshBlocks」的纯函数；
      涉及写操作与跨域刷新的仍在包裹内，后续批次处理。
 
@@ -3458,7 +3463,6 @@ const progressFinish = SMS.notice.progressFinish;
 const _progressInner = SMS.notice._progressInner;
 const NOTICE_META = SMS.notice.NOTICE_META;
 
-
 /* 批次 3 状态垫片（试点：4 个）*/
 Object.defineProperty(globalThis, "SKILL_SEG", {
   get() { return SMS.skillsState.SKILL_SEG; },
@@ -3510,7 +3514,6 @@ Object.defineProperty(globalThis, "SKILL_STATUS", {
   set(x) { SMS.skillsState.SKILL_STATUS = x; },
   configurable: true, enumerable: false,
 });
-
 
 /* ── 弹层开合（原为 renderEndpointStatus() 的内部函数，v0.51.0 提到顶层）──
    为什么必须提上来：`closeModal()` 与 `hideBusy()` 在**顶层**调用
@@ -3661,7 +3664,6 @@ function _bindBackdropClose(root) {
   });
 }
 
-
 // U-5: Esc/backdrop 关闭确认框时须结算挂起的 confirm Promise，避免调用方 await 永久悬空。
 
 /**
@@ -3720,7 +3722,6 @@ function _noticeStatsHtml(stats) {
      </div>`).join("")}</div>`;
 }
 
-
 // 「正在执行…」的过程反馈入口（DESIGN.md §2.5b-2 的例外项）。
 //
 // 不复用 toast：吐司会自动消失，长任务里用户既看不到进度也无法取消。
@@ -3748,12 +3749,8 @@ function setInlineBusy(label) {
 //   progressFinish(标题, ok, 明细) → **原地**把内容换成结果，同一个框，不关不重开
 // 用户点「关掉」才关闭，所以「完整结束之后再关闭」成立。
 
-
-
-
 // 结束：**原地**替换内容（progress-replace 是这条替换的落点标记），
 // 绝不 closeModal 后再 mountModal —— 那样会闪两下，也违背「完整结束后再关闭」。
-
 
 /**
  * 高风险条目强确认：必须逐字手输条目 key 才解锁删除按钮。
@@ -3786,7 +3783,6 @@ function confirmTypedKeyModal(title, message, keyName) {
  * 结束后调用 refresh 刷新快照。**调用点必须显式传入精确的 refreshBlocks([...])**；
  * 省略时的兜底也不再做全量审计（见下方 doRefresh），只做一次局部状态刷新。
  */
-
 
 async function runTaskModal(title, run, refresh) {
   // 单步任务的一体化弹框：过程与结果**同一个框**，结束后原地转态。
@@ -4190,10 +4186,6 @@ function bindSharedRulesBox() {
   box.addEventListener("input", () => { box.dataset.dirty = "1"; });
   loadSharedRules();
 }
-
-
-
-
 
 // ---------------- IDE / Agent ----------------
 function renderAgents() {
@@ -4818,12 +4810,6 @@ function bindHomeCardEvents() {
 }
 
 // ---------------- Skills ----------------
-
-// 技能分类：按目录名前缀确定性映射到大类（无分类字段，前缀是唯一可靠信号）。
-// 未命中任何前缀的归入「通用」，不靠描述关键字硬猜。
-// 提取「一句话用途」：去掉触发词尾巴与标题前缀，清洗 em-dash/en-dash 为 hyphen。
-
-// 从 SKILL.md 描述中提取「触发关键词」（引号/书名号内的短语）。仅用于详情页展示。
 
 // 打开官网链接：桌面 App 走 open_url 命令，浏览器预览回退 window.open。
 async function openExternal(url) {
@@ -6906,7 +6892,6 @@ function renderSettings() {
     <div id="settings-agents-table" style="margin-top:var(--sp-4)"></div>
   </div>`;
 
-
   // 「MCP」：活动端点 + 自动发现 + 端点库 CRUD
   // PRD §10 #1：此前仅有只读展示，缺少 --set-active-profile / --set-auto-discover
   // 后端写命令与 GUI 编辑。现补齐（2026-10-15）。
@@ -7563,7 +7548,6 @@ function renderEndpointStatus() {
   }
 
 }
-
 
   // ---------------- 技能使用统计（FEAT-10） ----------------
   // 判据全部在后端（core/skill_usage.py）：只认工具调用记录里的技能路径。
@@ -9021,7 +9005,6 @@ function renderEndpointStatus() {
       }
     }
 
-
     function renderGithubInstallList(plan) {
       const list = $("github-install-list");
       if (!list) return;
@@ -9064,7 +9047,6 @@ function renderEndpointStatus() {
         list.appendChild(row);
       });
     }
-
 
     function selectedGithubRepoNames() {
       return Array.from(document.querySelectorAll(".github-install-cb:checked"))
@@ -9229,9 +9211,6 @@ function renderEndpointStatus() {
         list.appendChild(head);
       });
     }
-
-
-
 
     function renderMarketResults(data) {
       renderMarketProgress([]);
@@ -9495,7 +9474,6 @@ function renderEndpointStatus() {
     try { data = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { data = null; }
     applyRulesPayload(data, res);
   }
-
 
   async function openRulesModal(client, index) {
     const res = await runCli(["--read-rules", client, "--rules-index", String(index), "--format", "json"]);
@@ -11033,7 +11011,6 @@ function renderMergePreview(data) {
 
     ${renderMergeChanges(data)}
 
-
     <div class="form-actions">
       <button class="btn-cancel" id="mg-cancel">取消</button>
       <button id="mg-apply" class="btn-save" ${needAction === 0 ? "disabled" : ""}>
@@ -11841,7 +11818,6 @@ document.addEventListener("keydown", (e) => {
 function linkFormText(f) {
   return f === "root" ? "整目录链接" : (f === "per_skill" ? "逐技能链接" : (f === "mixed" ? "未链接（独立目录）" : "无数据"));
 }
-
 
 // 「约束」列待处理判定（v0.44.1，用户：「前面黄色的约束我怎么进行修复？」）。
 //
