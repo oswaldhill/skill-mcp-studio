@@ -32,12 +32,17 @@ TOOL = ROOT / "tools" / "check_top_level_symbols.py"
 
 # 实测基线（只许下调，不许上调）。每次批次完成后同步下调。
 #   G1 批次 0（b51678f）：204 / 78 / 2
-#   G1 批次 1（本批）   ：201 / 76 / 2
+#   G1 批次 1（6c789e1）：201 / 76 / 2
 #     · 函数 204→201：stripAnsi / loadStore / saveStore 进了 SMS
-#     · 变量 78→76：$ 与 escapeHtml 进了 SMS.dom（其中 2 个变为 6 个垫片）
+#     · 变量 78→76：$ 与 escapeHtml 进了 SMS.dom（2 个变为 5 个垫片）
+#   G1 批次 2（本批）   ：201 / 71 / 2
+#     · 变量 76→71：_pendingConfirm / _progressSteps / _busyTimer /
+#       _busyPoll / _busyCancelled 迁入 SMS.ui 闭包。数据已在闭包内，
+#       顶层经 Object.defineProperty 访问器转发（24 处读写点零改动），
+#       批次 8 收敛为直接写 SMS.ui.xxx
 BASELINE = {
     "top_level_functions": 201,
-    "top_level_variables": 76,
+    "top_level_variables": 71,
     "duplicate_functions": 2,
 }
 
