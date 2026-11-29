@@ -195,6 +195,27 @@ try { require(process.argv[1]); } catch (e) { /* 顶层异常不影响泄漏判�
 const leaked = names.filter((n) => typeof global[n] !== 'undefined');
 console.log(leaked.length ? 'LEAKED:' + leaked.join(',') : 'NONE_LEAKED');
 """
+        # 静态扫描：IIFE 内不允许出现 `window.xxx = ` / `globalThis.xxx = `
+        # 运行时探测只能查「已知名字」，新增的任意泄漏名查不到 —— 两者互补。
+        src = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+        # 剥掉注释再扫 —— 文档/注释里出现 `window.x = ...` 这类示例是正常的
+        code = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
+        code = re.sub(r"(?m)^\s*//.*$", "", code)
+        code = re.sub(r"(?m)//\s.*$", "", code)
+        assigns = re.findall(
+            r'\b(?:window|globalThis)\.([A-Za-z_$][\w$]*)\s*=(?!=)', code
+        )
+        # Object.defineProperty(globalThis, "NAME", ...) 是允许的显式导出形态
+        defined = re.findall(
+            r'Object\.defineProperty\(\s*(?:window|globalThis)\s*,\s*["\']([^"\']+)["\']', code
+        )
+        unexpected = sorted(set(assigns) - set(defined))
+        self.assertEqual(
+            unexpected, [],
+            f"脚本里出现了对 window/globalThis 的直接赋值: {unexpected}。"
+            "IIFE 的意义就是不往外挂东西；若确需暴露，用 Object.defineProperty 并在此登记",
+        )
+
         out = subprocess.run(
             [node, "-e", probe, str(dist)],
             capture_output=True, text=True, timeout=120, cwd=ROOT,
