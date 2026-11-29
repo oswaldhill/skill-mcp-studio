@@ -2128,7 +2128,12 @@
   /* 操作列右侧留白与左侧（展开箭头占位 36px）对称（v0.47.6）。
      列宽 4%→6%：36px padding 之后仍要放得下 22px 的 ⋯。 */
   .skill-table th.st-ops { width: 6%; padding-right: var(--sp-9e); }
-  .skill-table td.st-sync { white-space: nowrap; }
+  /* 同步列的标签必须被列宽约束住（2026-11-29 用户截图：标签溢出压住「用途」列）。
+     为什么必须显式写：table-layout 是 fixed，但 `white-space: nowrap` 的标签
+     在**内容比列宽**时仍会溢出到相邻列 —— fixed 只决定列宽，不裁剪内容。
+     完整时间在 title 里，这里用省略号兜底，宁可比原文短也不能压到别列。 */
+  .skill-table td.st-sync { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .skill-table td.st-sync .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   /* 统一升级模态（v0.31.0 三阶段：确认 → 进度 → 完成；2026-10-23
    * taste-skill 重设计——视觉锚点（display 字体技能名/大数字）+ 层次
    * 分层（主句 text / 次要 muted）+ 留白节奏，取值全 token） */
@@ -4502,7 +4507,10 @@ function syncCell(upd, meta) {
   const shortDate = upd.remoteTime
     ? new Date(upd.remoteTime).toLocaleDateString("zh-CN", { month: "long", day: "numeric" })
     : "";
-  const label = upd.remote || (shortDate ? `提交 ${shortDate}` : "未知");
+  // "11月17日" 本身就与「启用」列的 `5/5` 形态完全不同，无需再加前缀词。
+  // 早先加过「提交 」两字，实测使标签超出 10% 的列宽约 12px，把「用途」列的开头
+  // 文字压住（2026-11-29 用户截图报障）—— 语义足够时不该用长度换。
+  const label = upd.remote || shortDate || "未知";
   if (upd.state === "outdated") {
     return `<span class="tag warn tag-upgradable" data-skill-upgrade="${escapeHtml((meta && meta.name) || "")}" role="button" tabindex="0" title="${escapeHtml(tip + "\n远端有新提交，点击升级")}">${escapeHtml(label)}</span>`;
   }
