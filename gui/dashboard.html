@@ -2918,6 +2918,27 @@ const stripAnsi = SMS.text.stripAnsi;
 const loadStore = SMS.store.loadStore;
 const saveStore = SMS.store.saveStore;
 
+/* ── 弹层开合（原为 renderEndpointStatus() 的内部函数，v0.51.0 提到顶层）──
+   为什么必须提上来：`closeModal()` 与 `hideBusy()` 在**顶层**调用
+   `closeOverlay()`，而它此前只定义在 `renderEndpointStatus()` 的闭包里 ——
+   顶层不可见，一调用就 `ReferenceError: closeOverlay is not defined`。
+
+   后果很隐蔽：关闭弹框时 `modal.innerHTML = ""` 已执行，视觉上「关掉了」，
+   随后抛错被全局 error 兜底捕获，用户只看到一条「操作失败」提示。
+   单测查的是源码字符串、不执行代码，所以一直没暴露。
+
+   这两个函数只依赖传入的 `el`，无外部状态，提到顶层是纯搬迁。 */
+function openOverlay(el) {
+  if (!el) return;
+  if (typeof el.showModal === "function" && !el.open) el.showModal();
+  el.classList.remove("hidden");
+}
+function closeOverlay(el) {
+  if (!el) return;
+  el.classList.add("hidden");
+  if (typeof el.close === "function" && el.open) el.close();
+}
+
 /* ── 批次 2 状态垫片：以访问器形式把 5 个交互状态转发到 SMS.ui ──
    为什么用访问器而不是直接改名：既有的 `clearInterval(_busyTimer)` /
    `_progressSteps.push(...)` 等 24 处读写点**全部无需改动**，
@@ -7340,17 +7361,6 @@ function renderEndpointStatus() {
   // 层级"永远在最前端"由规范保证，不依赖任何祖先的层叠上下文（.shell / main 都带 z-index）。
   // 没有 showModal 的环境（离线校验用的 DOM 桩）退回 .hidden 类切换；
   // .hidden 始终与 [open] 同步，两套路径行为一致。
-  function openOverlay(el) {
-    if (!el) return;
-    if (typeof el.showModal === "function" && !el.open) el.showModal();
-    el.classList.remove("hidden");
-  }
-  function closeOverlay(el) {
-    if (!el) return;
-    el.classList.add("hidden");
-    if (typeof el.close === "function" && el.open) el.close();
-  }
-
   // 使用统计与整理建议合并为一个面板：两者的结论共用同一份会话日志汇总
   // （整理建议的保留者打分与零触达判定都来自它），拆成两个按钮等于把同一份
   // 上千个日志文件的扫描做两遍。现在只有一个入口、一个出口、一次扫描。
