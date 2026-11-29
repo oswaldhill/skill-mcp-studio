@@ -2641,6 +2641,33 @@ sharedRow.state === "current"      → ok
         它不是结果通知，而是一条必须一直可见的待办状态，所以放在页面里。</p>
       </section>
 
+    <!-- ═══ 2.3g-1 ═══ -->
+    <section id="s2-3g1">
+      <h3 id="s2-3g1">2.3g-1 面板间距修饰（<code>.panel-gap</code>，v0.51.0）<a class="anchor" href="#s2-3g1" aria-label="锚点">#</a></h3>
+      <p><code>.panel</code> 之间的纵向节奏。<strong>只在需要额外上间距时叠加</strong>，不改 <code>.panel</code> 本身。</p>
+      <div class="spec-block">
+        <div class="spec-head"><b>用法</b><span>复合选择器，只对面板生效</span></div>
+        <div class="spec-body"><pre><code>.panel.panel-gap { margin-top: var(--sp-6); }</code></pre></div>
+      </div>
+      <h4>为什么单独成类</h4>
+      <p>概览页两块面板（「最近变更」「全量检查」）原先各写一处内联
+        <code>margin-top:var(--sp-6)</code>。内联样式有两个问题：</p>
+      <ol>
+        <li><strong>不可审计</strong> —— 规范测试扫的是类名，属性里的值不在检查范围；</li>
+        <li><strong>与 CSP 方向相悖</strong> —— 属性形态的内联样式最终要靠
+          <code>style-src 'unsafe-inline'</code> 豁免，写成类才能逐步摆脱它。</li>
+      </ol>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>项</th><th>值</th><th>理由</th></tr></thead>
+          <tbody>
+            <tr><td>上间距</td><td><code>var(--sp-6)</code>（12px）</td><td>与既有两块面板的视觉一致，不引入新档位</td></tr>
+            <tr><td>作用方式</td><td><code>.panel.panel-gap</code> 复合选择器</td><td>只对面板生效，避免与其它组件的 margin 相互覆盖</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <!-- ═══ 2.3h ═══ -->
     <section id="s2-3h">
       <h3 id="s2-3h">2.3h DSH 插件表（<code>.dsh-table</code>，v0.51.0 新增）<a class="anchor" href="#s2-3h" aria-label="锚点">#</a></h3>
