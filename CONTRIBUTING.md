@@ -120,6 +120,26 @@ cargo tauri build              # 产出 target/release/bundle/macos/skill-mcp-st
 
 详细步骤见 [`src-tauri/BUILD.md`](src-tauri/BUILD.md)。
 
+### 磁盘占用：`src-tauri/target/` 会长到 ~10 GB
+
+实测（2026-11-29）：`target/` **9.8 GB**，而源码本体仅约 13 MB。
+
+| 子目录 | 体积 | 说明 |
+|---|---|---|
+| `target/debug` | 7.0 GB | `cargo build`（非 `--release`）的调试产物 |
+| `target/release` | 2.2 GB | `cargo tauri build` 的发布产物 |
+| `target/aarch64-apple-darwin` | 682 MB | 交叉编译目标缓存 |
+
+它已在 `.gitignore` 里（不会进版本库），只占本机磁盘。需要回收时：
+
+```bash
+cargo clean --manifest-path src-tauri/Cargo.toml   # 全清，下次构建会重新编译（约 30 秒起）
+rm -rf src-tauri/target/debug                      # 只清调试产物，保留已构建的 App
+```
+
+> 只跑 `cargo tauri build`（不带 `--debug`）时，`target/debug` 的 7 GB 是历史遗留 ——
+> 它来自早前某次 `cargo build` / `cargo test`。清掉不影响 App 构建产物。
+
 > ⚠️ **构建前必须跑 `scripts/bump_version.py`** —— 包括只是本地验证用的构建。
 >
 > `version.json` 是版本单一真源，bump 会同步 11 处（`tauri.conf.json` /
