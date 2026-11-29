@@ -3042,7 +3042,51 @@ const SMS = (() => {
     };
   })();
 
-  return { dom, text, store, ui };
+  /* ── L2-b skillsState（批次 3 试点：4 个筛选状态）── */
+  const skillsState = (() => {
+    let SKILL_SEG = null;
+    let SKILL_VIEW = null;
+    let SKILL_CAT = null;
+    let SKILL_PAGE = null;
+    let SKILL_UPDATES = null;
+    const SKILL_UPDATES_STORE = "sms-skill-updates";
+    let SKILL_UPDATES_CHECKED_AT = "";
+    const SKILL_CATEGORIES = [
+  { re: /^(lark|feishu|wecom|wecomcli|weixin|tencent|ima|qw|tencent-docs)/, label: "办公协同" },
+  { re: /^(grafana|prometheus|docker|k8s|kubernetes|safeline|trim-cli|verify-dns)/, label: "可观测运维" },
+  { re: /^(apple|macos|findmy|imessage|imsg|homebrew|terminal)/, label: "macOS" },
+  { re: /^(agent-browser|xbrowser|playwright|browser)/, label: "浏览器自动化" },
+  { re: /^(api|code|codebase|codeql|code-intelligence|code-simplifier|python|maven|gradle|database|test-driven|systematic|sensteed|understand|subagent|executing-plans|writing-plans|finishing-a|receiving-code|requesting-code|claude-code|tdd)/, label: "开发代码" },
+  { re: /^(email|imap|himalaya|agent-email)/, label: "邮件" },
+  { re: /^(docx|pptx|xlsx|pdf|notion|aippt|ardot|doc-coauthoring|documentation)/, label: "文档办公" },
+  { re: /^(frontend|design-taste|ui-ux|v0|figma|web-design|web-artifacts|vercel|prd)/, label: "前端设计" },
+  { re: /^(memory|hermes|qclaw|llm-wiki|native-mcp|brainstorming|using-superpowers|find-skills|create-skill|plugin-|skill-vetter|skills-|graphify|writing-skills|skill-)/, label: "AI 记忆" },
+];
+    const SKILL_CAT_ORDER = ["办公协同", "可观测运维", "macOS", "浏览器自动化", "开发代码", "邮件", "文档办公", "前端设计", "AI 记忆", "通用"];
+    const SKILL_STATUS = {
+  correct:     { label: "正确",        cls: "ok" },
+  real_dir:    { label: "真实目录",    cls: "err" },
+  missing:     { label: "缺失",        cls: "err" },
+  wrong_link:  { label: "错误指向",    cls: "warn" },
+  broken_link: { label: "断链",        cls: "warn" },
+  skipped:     { label: "跳过",        cls: "" },
+};
+
+    return {
+      get SKILL_SEG() { return SKILL_SEG; }, set SKILL_SEG(v) { SKILL_SEG = v; },
+      get SKILL_VIEW() { return SKILL_VIEW; }, set SKILL_VIEW(v) { SKILL_VIEW = v; },
+      get SKILL_CAT() { return SKILL_CAT; }, set SKILL_CAT(v) { SKILL_CAT = v; },
+      get SKILL_PAGE() { return SKILL_PAGE; }, set SKILL_PAGE(v) { SKILL_PAGE = v; },
+      get SKILL_UPDATES() { return SKILL_UPDATES; }, set SKILL_UPDATES(x) { SKILL_UPDATES = x; },
+      get SKILL_UPDATES_STORE() { return SKILL_UPDATES_STORE; }, set SKILL_UPDATES_STORE(x) { SKILL_UPDATES_STORE = x; },
+      get SKILL_UPDATES_CHECKED_AT() { return SKILL_UPDATES_CHECKED_AT; }, set SKILL_UPDATES_CHECKED_AT(x) { SKILL_UPDATES_CHECKED_AT = x; },
+      get SKILL_CATEGORIES() { return SKILL_CATEGORIES; }, set SKILL_CATEGORIES(x) { SKILL_CATEGORIES = x; },
+      get SKILL_CAT_ORDER() { return SKILL_CAT_ORDER; }, set SKILL_CAT_ORDER(x) { SKILL_CAT_ORDER = x; },
+      get SKILL_STATUS() { return SKILL_STATUS; }, set SKILL_STATUS(x) { SKILL_STATUS = x; },
+    };
+  })();
+
+  return { dom, text, store, ui, skillsState };
 })();
 
 /* ── 批次 1 垫片：既有调用点无需改动（批次 8 收敛）── */
@@ -3060,6 +3104,59 @@ const cliErrDetail = SMS.ui.cliErrDetail;
 const cliFailLines = SMS.ui.cliFailLines;
 const setBusyProgress = SMS.ui.setBusyProgress;
 const hideBusy = SMS.ui.hideBusy;
+
+/* 批次 3 状态垫片（试点：4 个）*/
+Object.defineProperty(globalThis, "SKILL_SEG", {
+  get() { return SMS.skillsState.SKILL_SEG; },
+  set(x) { SMS.skillsState.SKILL_SEG = x; },
+  configurable: true, enumerable: false,
+});
+Object.defineProperty(globalThis, "SKILL_VIEW", {
+  get() { return SMS.skillsState.SKILL_VIEW; },
+  set(x) { SMS.skillsState.SKILL_VIEW = x; },
+  configurable: true, enumerable: false,
+});
+Object.defineProperty(globalThis, "SKILL_CAT", {
+  get() { return SMS.skillsState.SKILL_CAT; },
+  set(x) { SMS.skillsState.SKILL_CAT = x; },
+  configurable: true, enumerable: false,
+});
+Object.defineProperty(globalThis, "SKILL_PAGE", {
+  get() { return SMS.skillsState.SKILL_PAGE; },
+  set(x) { SMS.skillsState.SKILL_PAGE = x; },
+  configurable: true, enumerable: false,
+});
+Object.defineProperty(globalThis, "SKILL_UPDATES", {
+  get() { return SMS.skillsState.SKILL_UPDATES; },
+  set(x) { SMS.skillsState.SKILL_UPDATES = x; },
+  configurable: true, enumerable: false,
+});
+Object.defineProperty(globalThis, "SKILL_UPDATES_STORE", {
+  get() { return SMS.skillsState.SKILL_UPDATES_STORE; },
+  set(x) { SMS.skillsState.SKILL_UPDATES_STORE = x; },
+  configurable: true, enumerable: false,
+});
+Object.defineProperty(globalThis, "SKILL_UPDATES_CHECKED_AT", {
+  get() { return SMS.skillsState.SKILL_UPDATES_CHECKED_AT; },
+  set(x) { SMS.skillsState.SKILL_UPDATES_CHECKED_AT = x; },
+  configurable: true, enumerable: false,
+});
+Object.defineProperty(globalThis, "SKILL_CATEGORIES", {
+  get() { return SMS.skillsState.SKILL_CATEGORIES; },
+  set(x) { SMS.skillsState.SKILL_CATEGORIES = x; },
+  configurable: true, enumerable: false,
+});
+Object.defineProperty(globalThis, "SKILL_CAT_ORDER", {
+  get() { return SMS.skillsState.SKILL_CAT_ORDER; },
+  set(x) { SMS.skillsState.SKILL_CAT_ORDER = x; },
+  configurable: true, enumerable: false,
+});
+Object.defineProperty(globalThis, "SKILL_STATUS", {
+  get() { return SMS.skillsState.SKILL_STATUS; },
+  set(x) { SMS.skillsState.SKILL_STATUS = x; },
+  configurable: true, enumerable: false,
+});
+
 
 /* ── 弹层开合（原为 renderEndpointStatus() 的内部函数，v0.51.0 提到顶层）──
    为什么必须提上来：`closeModal()` 与 `hideBusy()` 在**顶层**调用
@@ -3116,14 +3213,11 @@ let ENDPOINT_STATUS = null;
 // 全量检查缓存的 3 维度 diff（--snapshot 输出，与托盘巡检同源；v0.30.0）
 let SNAPSHOT_DIFF_CACHE = null;
 // 技能更新检查结果（--market check；v0.31.0）：{skill: {state, local, remote, note}}
-let SKILL_UPDATES = null;
 // 检查结果的持久化（2026-11-06 用户反馈「远端为什么又没有信息了」）。
 //
 // 原来 SKILL_UPDATES 只存在内存里，App 一重启就回到 null，整列变「-」。
 // 用户只能凭记忆回想「我是不是没点过检查」。结果写入 localStorage，
 // 启动时回填，并记住这份结果是什么时候查的。
-const SKILL_UPDATES_STORE = "sms-skill-updates";
-let SKILL_UPDATES_CHECKED_AT = "";
 let ENDPOINT_CHECKED_AT = 0;
 
 // ---------------- theme（Light / Dark / System，参考 skills-manager 设置页） ----------------
@@ -3492,15 +3586,6 @@ const CLASS_TRANSLATE = { attached: "已挂载", legacy: "旧通道", unmanaged:
 const CLASS_COLOR = { attached: "ok", legacy: "err", unmanaged: "" };
 
 // Skills 目录扫描状态：中文标签 + 色彩 class（correct=绿 / 需修复=红 / 指向异常=黄 / 跳过=灰）
-const SKILL_STATUS = {
-  correct:     { label: "正确",        cls: "ok" },
-  real_dir:    { label: "真实目录",    cls: "err" },
-  missing:     { label: "缺失",        cls: "err" },
-  wrong_link:  { label: "错误指向",    cls: "warn" },
-  broken_link: { label: "断链",        cls: "warn" },
-  skipped:     { label: "跳过",        cls: "" },
-};
-
 // 每个 status 对应的「合并动作」说明（表格「合并后」列使用）
 function mergeActionOf(row) {
   const s = row.status;
@@ -4484,17 +4569,6 @@ function skillStateFor(skill, cs) {
 
 // 技能分类：按目录名前缀确定性映射到大类（无分类字段，前缀是唯一可靠信号）。
 // 未命中任何前缀的归入「通用」，不靠描述关键字硬猜。
-const SKILL_CATEGORIES = [
-  { re: /^(lark|feishu|wecom|wecomcli|weixin|tencent|ima|qw|tencent-docs)/, label: "办公协同" },
-  { re: /^(grafana|prometheus|docker|k8s|kubernetes|safeline|trim-cli|verify-dns)/, label: "可观测运维" },
-  { re: /^(apple|macos|findmy|imessage|imsg|homebrew|terminal)/, label: "macOS" },
-  { re: /^(agent-browser|xbrowser|playwright|browser)/, label: "浏览器自动化" },
-  { re: /^(api|code|codebase|codeql|code-intelligence|code-simplifier|python|maven|gradle|database|test-driven|systematic|sensteed|understand|subagent|executing-plans|writing-plans|finishing-a|receiving-code|requesting-code|claude-code|tdd)/, label: "开发代码" },
-  { re: /^(email|imap|himalaya|agent-email)/, label: "邮件" },
-  { re: /^(docx|pptx|xlsx|pdf|notion|aippt|ardot|doc-coauthoring|documentation)/, label: "文档办公" },
-  { re: /^(frontend|design-taste|ui-ux|v0|figma|web-design|web-artifacts|vercel|prd)/, label: "前端设计" },
-  { re: /^(memory|hermes|qclaw|llm-wiki|native-mcp|brainstorming|using-superpowers|find-skills|create-skill|plugin-|skill-vetter|skills-|graphify|writing-skills|skill-)/, label: "AI 记忆" },
-];
 function skillCategory(name) {
   const key = String(name || "").toLowerCase();
   const pfx = key.split(/[-_]/)[0];
@@ -4562,10 +4636,6 @@ function renderSkills() {
   renderSkillList();
 }
 
-let SKILL_SEG = null;
-let SKILL_VIEW = null;
-let SKILL_CAT = null;
-let SKILL_PAGE = null;
 // 每页条数改为用户可配置（2026-11-06），按 "skills" 分别记住
 let SKILL_PAGE_SIZE = loadPageSize("skills");
 function skillSeg() { if (SKILL_SEG == null) SKILL_SEG = loadStore("skill-seg", "all"); return SKILL_SEG; }
@@ -4574,7 +4644,6 @@ function skillCat() { if (SKILL_CAT == null) SKILL_CAT = loadStore("skill-cat", 
 function skillPage() { if (SKILL_PAGE == null) SKILL_PAGE = parseInt(loadStore("skill-page", "1"), 10) || 1; return SKILL_PAGE; }
 let _skillFilterSig;
 // 分类固定顺序（与 SKILL_CATEGORIES 定义一致），用于筛选 chips 的稳定排序。
-const SKILL_CAT_ORDER = ["办公协同", "可观测运维", "macOS", "浏览器自动化", "开发代码", "邮件", "文档办公", "前端设计", "AI 记忆", "通用"];
 function deriveSkillCategories(list) {
   const count = {};
   list.forEach((s) => { const c = skillCategory(s); count[c] = (count[c] || 0) + 1; });
