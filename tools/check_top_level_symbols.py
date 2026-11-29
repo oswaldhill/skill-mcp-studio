@@ -71,8 +71,60 @@ def _script_body(src: str) -> str:
     return src[start:end]
 
 
+def _strip_whole_file_iife(body: str) -> tuple[str, bool]:
+    """若整个 script 被一个 IIFE 包裹，返回其内部内容。
+
+    G1 的最终收敛形态是把全部代码包进 `(function () { ... })();` —— 此时
+    顶层（真正意义上的全局）已经零污染，但脚本内部的函数仍写作缩进 0。
+    若不剥壳，统计会把它们误算成顶层符号。
+
+    只认**包裹整个脚本**的那一层（开头 `(function () {`、结尾 `})();`），
+    不做嵌套推断 —— 避免把内部的 IIFE 误当成外壳。
+    """
+    import re as _re
+    stripped = body.strip()
+    # 允许 "use strict"; 与前导块注释出现在包裹之前
+    prefix = ""
+    while True:
+        m = _re.match(r'\s*("use strict";|/\*.*?\*/)\s*', stripped, _re.S)
+        if not m:
+            break
+        prefix += stripped[:m.end()]
+        stripped = stripped[m.end():]
+    if not stripped.startswith("(function () {"):
+        return body, False
+    inner = stripped[len("(function () {"):].rstrip()
+    if not inner.endswith("})();"):
+        return body, False
+    inner = inner[:-len("})();")]
+    # 把 "use strict" 留在内部（它作用于被包裹的代码）
+    return prefix + inner, True
+
+
 def collect(src: str) -> dict:
     body = _script_body(src)
+    body, wrapped = _strip_whole_file_iife(body)
+
+    if wrapped:
+        # 整个脚本已在一个 IIFE 内 ⟹ **真正的全局作用域零污染**。
+        # 此时不复述 IIFE 内部有多少函数/变量（那是实现细节），
+        # 顶层计数一律为 0；同名覆盖仍要查内部（那是真实缺陷类型）。
+        inner_dups = _find_duplicate_functions(body.split("\n"))
+        return {
+            "whole_file_iife": True,
+            "top_level_functions": [],
+            "top_level_variables": [],
+            "padding_aliases": [],
+            "destructured": [],
+            "duplicate_functions": inner_dups,
+            "counts": {
+                "top_level_functions": 0,
+                "top_level_variables": 0,
+                "padding_aliases": 0,
+                "duplicate_functions": len(inner_dups),
+            },
+        }
+
     lines = body.split("\n")
 
     top_funcs: list[str] = []
@@ -105,22 +157,32 @@ def collect(src: str) -> dict:
                 if name:
                     destructured.append(name)
 
-    # 同名覆盖：所有 function 声明（含嵌套），按「缩进 + 名字」判同层重复
-    dup = Counter()
-    by_name: dict[str, list[int]] = defaultdict(list)
-    for idx, line in enumerate(lines):
-        m = re.search(r"\bfunction\s+([A-Za-z_$][\w$]*)\s*\(", line)
-        if not m:
-            continue
-        indent = len(line) - len(line.lstrip())
-        by_name[m.group(1)].append(indent)
+    dup = _find_duplicate_functions(lines)
 
     for name, indents in by_name.items():
         # 同缩进出现 >1 次 = 同层覆盖（真问题）
         if any(v > 1 for v in Counter(indents).values()):
             dup[name] = len(indents)
+    return dict(dup)
+
+
+def _find_duplicate_functions(lines: list[str]) -> dict:
+    """同名函数覆盖检测（独立出来，供整包与非整包两条路径共用）。"""
+    by_name: dict[str, list[int]] = defaultdict(list)
+    for line in lines:
+        m = re.search(r"\bfunction\s+([A-Za-z_$][\w$]*)\s*\(", line)
+        if not m:
+            continue
+        indent = len(line) - len(line.lstrip())
+        by_name[m.group(1)].append(indent)
+    out = {}
+    for name, indents in by_name.items():
+        if any(v > 1 for v in Counter(indents).values()):
+            out[name] = len(indents)
+    return out
 
     return {
+        "whole_file_iife": wrapped,
         "top_level_functions": [f for f in top_funcs if f not in ALLOWED_TOP_LEVEL],
         "top_level_variables": top_vars,
         "padding_aliases": padding,
@@ -160,6 +222,8 @@ def main(argv: list[str]) -> int:
               f"   （预算 {BUDGET['duplicate_functions']}）")
         print(f"迁移垫片        {c['padding_aliases']:3d}"
               f"   （已登记例外，批次 8 收敛）")
+        if data.get("whole_file_iife"):
+            print("整包包裹        YES  （整个 script 在一个 IIFE 内 ⟹ 全局零污染）")
         if data["duplicate_functions"]:
             print("\n  ⚠ 同名覆盖（后定义会静默覆盖前定义）：")
             for name, n in data["duplicate_functions"].items():
