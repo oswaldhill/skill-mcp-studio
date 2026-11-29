@@ -77,6 +77,7 @@ dot
 dot-idle
 dot-ok
 dot-warn
+dsh-table
 fc-grid
 fc-row
 foot-row

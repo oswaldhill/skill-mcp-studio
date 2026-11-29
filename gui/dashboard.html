@@ -596,6 +596,34 @@
   .mcp-table thead th.mcp-c-ep { text-transform: none; letter-spacing: 0; font-family: var(--mono); text-align: center; }
   .mcp-table th.mcp-c-client { min-width: 150px; }
   .mcp-table th.mcp-c-ep { width: 104px; }
+
+  /* DSH 插件表（v0.51.0，评审视觉检查发现）。
+     现象：1280 宽屏下仍有横向滚动条，最后一列 PROFILE 的胶囊右缘被截掉。
+     根因：'类型' 列里的本地源码路径用了内联 `max-width:18rem`，
+     但表格是 `table-layout: fixed`，内联 max-width 不能约束 <td> 的实际
+     最小宽度 —— 长路径把该列撑开，与最后一列一起超出容器。
+     修法：给该表加专用类，用 CSS 按列定宽并让路径真正省略（title 保留全文）。 */
+  .dsh-table { table-layout: fixed; }
+  .dsh-table th:nth-child(1),  .dsh-table td:nth-child(1)  { width: 26%; }  /* 插件 */
+  .dsh-table th:nth-child(2),  .dsh-table td:nth-child(2)  { width: 28%; }  /* 类型 */
+  .dsh-table th:nth-child(3),  .dsh-table td:nth-child(3)  { width: 13%; }  /* 状态 */
+  .dsh-table th:nth-child(4),  .dsh-table td:nth-child(4)  { width: 13%; }  /* 版本 */
+  /* PROFILE 列可能渲染**多个** profile 标签（一个插件可被多个 profile 引用，
+     实测 dsh-base 同时属于 desktop 与 headless），固定窄宽会把标签挤出可视区。
+     改为允许换行 + 加宽，既不再撑破表格，也不会截断标签文字。 */
+  .dsh-table th:nth-child(5),  .dsh-table td:nth-child(5)  { width: 20%; }
+  .dsh-table td:nth-child(5) { white-space: normal; }
+  .dsh-table td:nth-child(5) .tag { margin: var(--sp-0a) var(--sp-0b) var(--sp-0a) 0; }
+  .dsh-table td:nth-child(2) { overflow: hidden; }
+  .dsh-table .dsh-src {
+    display: inline-block;
+    max-width: calc(100% - 5rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+  }
+  .dsh-table td:nth-child(1) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mcp-table td.mcp-c-ep { text-align: center; }
   /* 「已挂载」单元格本身就是明细入口：点它看该客户端挂了哪些端点。
      此前另设一列把端点列已有的状态再汇总一遍，属重复表达，已删除。
@@ -6240,7 +6268,7 @@ function renderDshPlugins() {
     const ver = r.version ? `<span class="mono muted">v${escapeHtml(r.version)}</span>` : "";
     const kindCell = `<span class="tag">${escapeHtml(DSH_KIND_LABEL[r.kind] || r.kind)}</span>` +
       (r.source_path
-        ? ` <span class="mono muted" title="${escapeHtml(r.source_path)}" style="max-width:18rem;display:inline-block;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom">${escapeHtml(r.source_path)}</span>`
+        ? ` <span class="mono muted dsh-src" title="${escapeHtml(r.source_path)}">${escapeHtml(r.source_path)}</span>`
         : "");
     return `<tr>
         <td class="mono">${escapeHtml(r.name)}</td>
@@ -6255,7 +6283,7 @@ function renderDshPlugins() {
       <h4>全部插件 <span class="muted" style="font-weight:400">· ${plugins.length} 个唯一插件（去重前 ${s.plugins || 0} 条）</span></h4>
       <div class="hint" style="margin-bottom:var(--sp-3)">${profileBrief}</div>
       ${rows
-        ? `<div class="table-scroll"><table class="mcp-table"><thead><tr>
+        ? `<div class="table-scroll"><table class="mcp-table dsh-table"><thead><tr>
              <th>插件</th><th>类型</th><th>状态</th><th>版本</th><th>profile</th>
            </tr></thead><tbody>${rows}</tbody></table></div>`
         : '<div class="hint">所有 profile 均未声明任何插件</div>'}
@@ -11417,6 +11445,25 @@ document.addEventListener("keydown", (e) => {
   if (e.target.closest("button, a, [data-open-url], [data-toggle-nest]")) return;
   e.preventDefault();
   showSkillDetail(t.dataset.skill);
+});
+
+// P1（v0.51.0）：`role="button"` + `tabindex="0"` 的元素必须能被键盘触发。
+//
+// 此前只有「技能行/卡」和「Agent 表行」各自绑了 keydown，而 `.tag-upgradable`
+// （可点击升级）虽然声明了 role=button + tabindex=0，却**只绑了 click** ——
+// Tab 能聚焦到它，但按 Enter/Space 毫无反应，是典型的「看起来可操作、实际键盘
+// 用不了」。这类元素还会继续增加，逐个绑 keydown 必然漏，故改成**统一委托**：
+// 只要带 data-skill-upgrade 就按原生按钮语义派发一次 click，
+// 复用既有 click 处理器，不重复维护第二套动作逻辑。
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const upg = e.target.closest("[data-skill-upgrade]");
+  if (!upg) return;
+  // 空格默认滚动页面，必须拦掉；Enter 在 span 上无默认动作，拦掉无害。
+  e.preventDefault();
+  // 直接派发 click 而不是再调一次 runSkillUpgrade：动作只有一处实现，
+  // 避免「键盘路径与鼠标路径行为漂移」（此前多个缺陷源于双份逻辑）。
+  upg.click();
 });
 
 // ---------------- Agent 卡片 kebab 溢出菜单 ----------------
