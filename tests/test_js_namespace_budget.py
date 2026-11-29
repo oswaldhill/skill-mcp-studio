@@ -35,13 +35,18 @@ TOOL = ROOT / "tools" / "check_top_level_symbols.py"
 #   G1 批次 1（6c789e1）：201 / 76 / 2
 #     · 函数 204→201：stripAnsi / loadStore / saveStore 进了 SMS
 #     · 变量 78→76：$ 与 escapeHtml 进了 SMS.dom（2 个变为 5 个垫片）
-#   G1 批次 2（本批）   ：201 / 71 / 2
+#   G1 批次 2-fix       ：203 / 71 / 2
+#     · 函数 201→203：openOverlay / closeOverlay **提升到顶层**（不是新增）
+#       它们原定义在 renderEndpointStatus() 闭包内，却被顶层 closeModal() /
+#       hideBusy() 调用 → 运行时 ReferenceError。这是修 bug，不是扩大污染。
+#       批次 7 会把它们收进 SMS.ui/render 域，届时函数数会回落。
+#   G1 批次 2（e58ca71）：201 / 71 / 2
 #     · 变量 76→71：_pendingConfirm / _progressSteps / _busyTimer /
 #       _busyPoll / _busyCancelled 迁入 SMS.ui 闭包。数据已在闭包内，
 #       顶层经 Object.defineProperty 访问器转发（24 处读写点零改动），
 #       批次 8 收敛为直接写 SMS.ui.xxx
 BASELINE = {
-    "top_level_functions": 201,
+    "top_level_functions": 203,
     "top_level_variables": 71,
     "duplicate_functions": 2,
 }
