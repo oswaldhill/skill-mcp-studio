@@ -3144,7 +3144,111 @@ const SMS = (() => {
       return segs.length ? segs[segs.length - 1] : relPath;
     }
 
-    return { skillCategory, skillDisplayName, nestedSkillName };
+    function _agentSkillsSummary(t) {
+      const dirs = (t.skills_paths || []).filter(Boolean);
+      // 未安装 → 目录只是注册表的「默认位置」，不是本机状态：用淡化变体（.is-dim），
+      // 与右侧「不适用」标签一起表达「这条路径尚未在本机生效」。仍可点击复制。
+      const dimCls = t.installed ? "" : " is-dim";
+      const dirTag = dirs.length
+        ? `<span class="ac-path-val${dimCls}" title="${escapeHtml(dirs.join("\n"))}（点击复制）">${escapeHtml(dirs[0])}${dirs.length > 1 ? ` +${dirs.length - 1}` : ""}</span>`
+        : '<span class="ac-path-none">未收录目录</span>';
+      if (!t.installed) return dirTag + '<span class="tag" title="客户端未安装，技能状态不适用">不适用</span>';
+      const total = t.skills_total || 0;
+      const linked = t.skills_enabled_count || 0;
+      let st;
+      if (!t.skills_dir_found) st = '<span class="tag err" title="未找到 skills 目录">无目录</span>';
+      else if (total > 0 && linked === total) st = `<span class="tag ok" title="全部技能均来自统一目录">${linked}/${total} 统一目录</span>`;
+      else if (linked > 0) st = `<span class="tag warn" title="仅部分技能来自统一目录">${linked}/${total} 统一目录</span>`;
+      else st = '<span class="tag err" title="技能目录未链接到统一仓库">未接入统一目录</span>';
+      return dirTag + st;
+    }
+
+    function deriveSkillCategories(list) {
+      const count = {};
+      list.forEach((s) => { const c = skillCategory(s); count[c] = (count[c] || 0) + 1; });
+      return SKILL_CAT_ORDER.filter((c) => count[c]).map((c) => ({ value: c, label: c, count: count[c] }));
+    }
+
+    function needFixSkillsFor(a) {
+      const fixable = !!(a && a.installed && a.fix_supported);
+      if (!fixable) return false;
+      const linked = a.skills_enabled_count || 0;
+      const total = a.skills_total || 0;
+      return (a.skills_dir_found && total > 0) ? linked !== total : true;
+    }
+
+    function restoreSkillUpdates() {
+      try {
+        const raw = loadStore(SKILL_UPDATES_STORE, "");
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object" || !parsed.map) return;
+        SKILL_UPDATES = parsed.map;
+        SKILL_UPDATES_CHECKED_AT = parsed.checkedAt || "";
+      } catch (e) { /* 旧格式/损坏：忽略，走「未检查」 */ }
+    }
+
+    function skillCat() { if (SKILL_CAT == null) SKILL_CAT = loadStore("skill-cat", "all"); return SKILL_CAT; }
+
+    function skillPage() { if (SKILL_PAGE == null) SKILL_PAGE = parseInt(loadStore("skill-page", "1"), 10) || 1; return SKILL_PAGE; }
+
+    function skillSeg() { if (SKILL_SEG == null) SKILL_SEG = loadStore("skill-seg", "all"); return SKILL_SEG; }
+
+    function skillStateFor(skill, cs) {
+      const on = [], off = [];
+      cs.forEach((c) => {
+        const st = (c.states || {})[skill];
+        if (st === "enabled") on.push(c.name);
+        else if (st === "disabled") off.push(c.name);
+      });
+      return { on, off };
+    }
+
+    function skillTriggers(desc) {
+      if (!desc) return [];
+      const s = String(desc);
+      // 只提取「当用户/触发/Trigger/Use when」等引导语之后的内容，避免误抓正文引号。
+      const parts = s.split(/当用户|Trigger|Triggers|use\s+when|Use\s+when|触发/);
+      if (parts.length < 2) return [];
+      const tail = parts.slice(1).join(" ");
+      const words = [];
+      const re = /['"「『\x60]([^'"」』\x60]{1,24})['"」』\x60]/g;
+      let m;
+      while ((m = re.exec(tail)) && words.length < 8) {
+        const w = m[1].trim();
+        if (w && !words.includes(w)) words.push(w);
+      }
+      return words;
+    }
+
+    function skillUsage(desc) {
+      if (!desc) return "";
+      let s = String(desc).replace(/[—–]/g, "-");
+      s = s.split(/当用户|当用户.*?时|Use\s+when|use\s+when|Triggers|Trigger|when\s+the\s+user|触发/)[0];
+      s = s.trim();
+      const idx = s.indexOf("-");
+      if (idx > 0 && idx < 24) s = s.slice(idx + 1).trim();
+      s = s.replace(/^[：:，,。.、\s]+/, "");
+      if (s.length > 96) s = s.slice(0, 96).replace(/\s+\S*$/, "") + "…";
+      return s;
+    }
+
+    function skillView() { if (SKILL_VIEW == null) SKILL_VIEW = loadStore("skill-view", "list"); return SKILL_VIEW; }
+
+    return {
+      skillCategory, skillDisplayName, nestedSkillName,
+      _agentSkillsSummary,
+      deriveSkillCategories,
+      needFixSkillsFor,
+      restoreSkillUpdates,
+      skillCat,
+      skillPage,
+      skillSeg,
+      skillStateFor,
+      skillTriggers,
+      skillUsage,
+      skillView,
+    };
   })();
 
   return { dom, text, store, ui, skillsState, skills };
@@ -3169,6 +3273,19 @@ const hideBusy = SMS.ui.hideBusy;
 const skillCategory = SMS.skills.skillCategory;
 const skillDisplayName = SMS.skills.skillDisplayName;
 const nestedSkillName = SMS.skills.nestedSkillName;
+/* 批次 3 续 2：更多 skills 纯函数 */
+const _agentSkillsSummary = SMS.skills._agentSkillsSummary;
+const deriveSkillCategories = SMS.skills.deriveSkillCategories;
+const needFixSkillsFor = SMS.skills.needFixSkillsFor;
+const restoreSkillUpdates = SMS.skills.restoreSkillUpdates;
+const skillCat = SMS.skills.skillCat;
+const skillPage = SMS.skills.skillPage;
+const skillSeg = SMS.skills.skillSeg;
+const skillStateFor = SMS.skills.skillStateFor;
+const skillTriggers = SMS.skills.skillTriggers;
+const skillUsage = SMS.skills.skillUsage;
+const skillView = SMS.skills.skillView;
+
 
 /* 批次 3 状态垫片（试点：4 个）*/
 Object.defineProperty(globalThis, "SKILL_SEG", {
@@ -4622,48 +4739,12 @@ function bindHomeCardEvents() {
 }
 
 // ---------------- Skills ----------------
-function skillStateFor(skill, cs) {
-  const on = [], off = [];
-  cs.forEach((c) => {
-    const st = (c.states || {})[skill];
-    if (st === "enabled") on.push(c.name);
-    else if (st === "disabled") off.push(c.name);
-  });
-  return { on, off };
-}
 
 // 技能分类：按目录名前缀确定性映射到大类（无分类字段，前缀是唯一可靠信号）。
 // 未命中任何前缀的归入「通用」，不靠描述关键字硬猜。
 // 提取「一句话用途」：去掉触发词尾巴与标题前缀，清洗 em-dash/en-dash 为 hyphen。
-function skillUsage(desc) {
-  if (!desc) return "";
-  let s = String(desc).replace(/[—–]/g, "-");
-  s = s.split(/当用户|当用户.*?时|Use\s+when|use\s+when|Triggers|Trigger|when\s+the\s+user|触发/)[0];
-  s = s.trim();
-  const idx = s.indexOf("-");
-  if (idx > 0 && idx < 24) s = s.slice(idx + 1).trim();
-  s = s.replace(/^[：:，,。.、\s]+/, "");
-  if (s.length > 96) s = s.slice(0, 96).replace(/\s+\S*$/, "") + "…";
-  return s;
-}
 
 // 从 SKILL.md 描述中提取「触发关键词」（引号/书名号内的短语）。仅用于详情页展示。
-function skillTriggers(desc) {
-  if (!desc) return [];
-  const s = String(desc);
-  // 只提取「当用户/触发/Trigger/Use when」等引导语之后的内容，避免误抓正文引号。
-  const parts = s.split(/当用户|Trigger|Triggers|use\s+when|Use\s+when|触发/);
-  if (parts.length < 2) return [];
-  const tail = parts.slice(1).join(" ");
-  const words = [];
-  const re = /['"「『`]([^'"」』`]{1,24})['"」』`]/g;
-  let m;
-  while ((m = re.exec(tail)) && words.length < 8) {
-    const w = m[1].trim();
-    if (w && !words.includes(w)) words.push(w);
-  }
-  return words;
-}
 
 // 打开官网链接：桌面 App 走 open_url 命令，浏览器预览回退 window.open。
 async function openExternal(url) {
@@ -4696,17 +4777,8 @@ function renderSkills() {
 
 // 每页条数改为用户可配置（2026-11-06），按 "skills" 分别记住
 let SKILL_PAGE_SIZE = loadPageSize("skills");
-function skillSeg() { if (SKILL_SEG == null) SKILL_SEG = loadStore("skill-seg", "all"); return SKILL_SEG; }
-function skillView() { if (SKILL_VIEW == null) SKILL_VIEW = loadStore("skill-view", "list"); return SKILL_VIEW; }
-function skillCat() { if (SKILL_CAT == null) SKILL_CAT = loadStore("skill-cat", "all"); return SKILL_CAT; }
-function skillPage() { if (SKILL_PAGE == null) SKILL_PAGE = parseInt(loadStore("skill-page", "1"), 10) || 1; return SKILL_PAGE; }
 let _skillFilterSig;
 // 分类固定顺序（与 SKILL_CATEGORIES 定义一致），用于筛选 chips 的稳定排序。
-function deriveSkillCategories(list) {
-  const count = {};
-  list.forEach((s) => { const c = skillCategory(s); count[c] = (count[c] || 0) + 1; });
-  return SKILL_CAT_ORDER.filter((c) => count[c]).map((c) => ({ value: c, label: c, count: count[c] }));
-}
 // 子 skill 相对路径 -> 展示名（取末段）+ 分类
 
 // 同步状态格（DESIGN.md §2.3e，2026-11-06）。
@@ -4721,16 +4793,6 @@ function deriveSkillCategories(list) {
 //
 // 不回填的表现是：每次重启 App，技能表「同步」列全变「未检查」，
 // 用户以为工具又坏了。回填后至少能看到「上次查的结论」，并把时间放进 title。
-function restoreSkillUpdates() {
-  try {
-    const raw = loadStore(SKILL_UPDATES_STORE, "");
-    if (!raw) return;
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || !parsed.map) return;
-    SKILL_UPDATES = parsed.map;
-    SKILL_UPDATES_CHECKED_AT = parsed.checkedAt || "";
-  } catch (e) { /* 旧格式/损坏：忽略，走「未检查」 */ }
-}
 
 function syncCell(upd, meta) {
   // 框内显示**版本号或提交日期**，一致性交给框色（2026-11-06 用户要求：
@@ -5777,24 +5839,6 @@ function _groupBy(list, fn) {
 // ---- 设置页卡片的「能力摘要」构造（与详情弹窗同源字段） ----
 // 用户要求（2026-10-12）：详情里的内容要在卡片/列表上直接可见，而不是必须点进去。
 // 这里只做**摘要**（计数 + 关键路径 + 状态标签），完整清单仍在详情里，避免卡片过高。
-function _agentSkillsSummary(t) {
-  const dirs = (t.skills_paths || []).filter(Boolean);
-  // 未安装 → 目录只是注册表的「默认位置」，不是本机状态：用淡化变体（.is-dim），
-  // 与右侧「不适用」标签一起表达「这条路径尚未在本机生效」。仍可点击复制。
-  const dimCls = t.installed ? "" : " is-dim";
-  const dirTag = dirs.length
-    ? `<span class="ac-path-val${dimCls}" title="${escapeHtml(dirs.join("\n"))}（点击复制）">${escapeHtml(dirs[0])}${dirs.length > 1 ? ` +${dirs.length - 1}` : ""}</span>`
-    : '<span class="ac-path-none">未收录目录</span>';
-  if (!t.installed) return dirTag + '<span class="tag" title="客户端未安装，技能状态不适用">不适用</span>';
-  const total = t.skills_total || 0;
-  const linked = t.skills_enabled_count || 0;
-  let st;
-  if (!t.skills_dir_found) st = '<span class="tag err" title="未找到 skills 目录">无目录</span>';
-  else if (total > 0 && linked === total) st = `<span class="tag ok" title="全部技能均来自统一目录">${linked}/${total} 统一目录</span>`;
-  else if (linked > 0) st = `<span class="tag warn" title="仅部分技能来自统一目录">${linked}/${total} 统一目录</span>`;
-  else st = '<span class="tag err" title="技能目录未链接到统一仓库">未接入统一目录</span>';
-  return dirTag + st;
-}
 
 function _agentMcpSummary(t) {
   const path = t.mcp_config_path || "";
@@ -11719,13 +11763,6 @@ function linkFormText(f) {
   return f === "root" ? "整目录链接" : (f === "per_skill" ? "逐技能链接" : (f === "mixed" ? "未链接（独立目录）" : "无数据"));
 }
 
-function needFixSkillsFor(a) {
-  const fixable = !!(a && a.installed && a.fix_supported);
-  if (!fixable) return false;
-  const linked = a.skills_enabled_count || 0;
-  const total = a.skills_total || 0;
-  return (a.skills_dir_found && total > 0) ? linked !== total : true;
-}
 
 // 「约束」列待处理判定（v0.44.1，用户：「前面黄色的约束我怎么进行修复？」）。
 //
