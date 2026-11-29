@@ -845,14 +845,30 @@ pub fn run() {
         // 变成「能看见页面、看不见数据」。现改为起一个只回环、随机端口的只读
         // 静态服务，导航到 `http://127.0.0.1:<port>/dashboard.html`，Origin 合法，
         // IPC 恢复正常。细节与安全边界见 dev_server.rs。
+        //
+        // v0.51.0（P1，CSP 收紧）：开发态改读 **gui/dist**（构建产物）而不是
+        // gui/（源文件）。原因：源文件是单文件内联 `<script>`，而 dist 已由
+        // scripts/build_gui.py 拆成 dashboard.html + app.js 外链。CSP 去掉
+        // `script-src 'unsafe-inline'` 后，只有 dist 能在严格 CSP 下运行——
+        // 让开发态与生产态加载同一形态的产物，才不会出现「开发能跑、生产白屏」
+        // 或反过来。dist 缺失时不静默回落源文件（那会在去掉 unsafe-inline 后
+        // 白屏且难定位），而是打印可执行的修复命令并回退到嵌入资源。
         .setup(|app| {
             if std::env::var_os("SMS_GUI_DEV").is_some() {
                 match app.get_webview_window("main") {
                     Some(window) => {
                         // CARGO_MANIFEST_DIR 是编译期常量，指向 src-tauri/；
-                        // 其同级即仓库根的 gui/，正是开发时要读的那份文件。
+                        // 其同级即仓库根的 gui/，dist 在其下。
                         let gui_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                            .join("../gui");
+                            .join("../gui/dist");
+                        if !gui_dir.join("dashboard.html").exists() {
+                            eprintln!(
+                                "[SMS_GUI_DEV] 找不到 {}，请先运行：\
+                                 python3 scripts/build_gui.py",
+                                gui_dir.join("dashboard.html").display()
+                            );
+                            return Ok(());
+                        }
                         match dev_server::start(gui_dir) {
                             Ok(server) => {
                                 let url = server.url();

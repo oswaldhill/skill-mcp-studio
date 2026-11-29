@@ -45,7 +45,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CONF = ROOT / "src-tauri" / "tauri.conf.json"
-HTML = ROOT / "gui" / "dashboard.html"
+# 断言基准是**运行时实际加载的产物**，不是源文件。
+#
+# 为什么：v0.51.0（P1）起，生产（tauri.conf.json 的 frontendDist）与开发
+# （SMS_GUI_DEV 的静态服务根）都指向 gui/dist。源文件 gui/dashboard.html 是
+# 单文件内联形态，仅为「让 20 余个测试继续用正则抽 JS 函数体」而保留，
+# 它**不参与运行**。判断 CSP 能否收紧，必须看真正被加载的那份产物。
+HTML_RUNTIME = ROOT / "gui" / "dist" / "dashboard.html"
+HTML_SOURCE = ROOT / "gui" / "dashboard.html"
 
 
 def _csp_sources(csp: str, directive: str) -> str:
@@ -64,7 +71,14 @@ class CspInlineCouplingTest(unittest.TestCase):
         cls.sec = cls.conf["app"]["security"]
         cls.csp = cls.sec["csp"]
         cls.flag = cls.sec.get("dangerousDisableAssetCspModification")
-        cls.html = HTML.read_text(encoding="utf-8")
+        # 运行时产物缺失时，先提示如何生成；不静默用源文件代替
+        # （源文件含内联 script，会给出与实际运行相反的结论）。
+        if not HTML_RUNTIME.exists():
+            raise unittest.SkipTest(
+                f"{HTML_RUNTIME} 不存在，请先运行: python3 scripts/build_gui.py"
+            )
+        cls.html = HTML_RUNTIME.read_text(encoding="utf-8")
+        cls.html_source = HTML_SOURCE.read_text(encoding="utf-8")
 
     def test_inline_style_attributes_force_the_flag_and_unsafe_inline(self):
         """存在 style="…" 属性 ⟹ 必须关 CSP 改写、且 style-src 保留 'unsafe-inline'。
@@ -106,6 +120,32 @@ class CspInlineCouplingTest(unittest.TestCase):
             "'unsafe-inline'",
             _csp_sources(self.csp, "script-src"),
             "flag 为 true 且仍有内联 <script> 时，script-src 必须保留 'unsafe-inline'",
+        )
+
+    def test_runtime_artifact_has_no_inline_script(self):
+        """运行时产物必须没有内联 `<script>` —— 这是 script-src 能收紧的前提。
+
+        对应上一条用例的 skip 分支：一旦本用例失败（产物里又出现内联脚本），
+        上一条就会从 skip 变回 fail，形成双向约束 ——
+        要么产物干净（允许收紧），要么 CSP 留着 'unsafe-inline'（允许内联）。
+        """
+        self.assertFalse(
+            bool(re.search(r"<script(?![^>]*\bsrc=)[^>]*>\s*\S", self.html)),
+            "运行时产物里出现内联 <script>：此时 script-src 必须恢复 'unsafe-inline'，"
+            "并检查 scripts/build_gui.py 的拆分是否失效",
+        )
+
+    def test_source_file_still_inline_for_test_tooling(self):
+        """源文件仍是单文件内联 —— 这是**有意保留**的，不是遗漏。
+
+        20 余个测试用正则从源文件抽 JS 函数体（见 build_gui.py 文档字符串）。
+        本用例把「源文件有内联、产物没有」这个差异显式化：若有人误以为源文件
+        也该外置而去改它，会立刻在这里看到提示。
+        """
+        self.assertTrue(
+            bool(re.search(r"<script(?![^>]*\bsrc=)[^>]*>\s*\S", self.html_source)),
+            "源文件的内联 <script> 消失了：若是有意外置，请同步更新 build_gui.py "
+            "与依赖正则抽函数体的测试；若是误删，请恢复",
         )
 
     def test_csp_does_not_gain_unsafe_eval_or_network(self):
