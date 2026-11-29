@@ -3117,7 +3117,37 @@ const SMS = (() => {
     };
   })();
 
-  return { dom, text, store, ui, skillsState };
+  /* ── L2-a skills：技能页纯整形函数（批次 3 续）──
+     只迁「不依赖 runCli / refreshBlocks」的纯函数；
+     涉及写操作与跨域刷新的仍在包裹内，后续批次处理。
+
+     注意：本域必须定义在 return 语句**之前** —— 放在 return 之后会形成 TDZ，
+     垫片 `const skillCategory = SMS.skills.skillCategory` 取值时会抛
+     `Cannot access 'skills' before initialization`。 */
+  const skills = (() => {
+    function skillCategory(name) {
+      const key = String(name || "").toLowerCase();
+      const pfx = key.split(/[-_]/)[0];
+      for (const c of SKILL_CATEGORIES) if (c.re.test(key)) return c.label;
+      if (pfx.length) return "通用";
+      return "通用";
+    }
+
+    function skillDisplayName(skill) {
+      const meta = (SNAP && SNAP.skills && SNAP.skills.skill_meta) || {};
+      const nm = (meta[skill] && meta[skill].name || "").trim();
+      return nm || skill;
+    }
+
+    function nestedSkillName(relPath) {
+      const segs = String(relPath).split("/").filter(Boolean);
+      return segs.length ? segs[segs.length - 1] : relPath;
+    }
+
+    return { skillCategory, skillDisplayName, nestedSkillName };
+  })();
+
+  return { dom, text, store, ui, skillsState, skills };
 })();
 
 /* ── 批次 1 垫片：既有调用点无需改动（批次 8 收敛）── */
@@ -3135,6 +3165,10 @@ const cliErrDetail = SMS.ui.cliErrDetail;
 const cliFailLines = SMS.ui.cliFailLines;
 const setBusyProgress = SMS.ui.setBusyProgress;
 const hideBusy = SMS.ui.hideBusy;
+/* 批次 3 续：skills 纯函数的垫片（调用点零改动） */
+const skillCategory = SMS.skills.skillCategory;
+const skillDisplayName = SMS.skills.skillDisplayName;
+const nestedSkillName = SMS.skills.nestedSkillName;
 
 /* 批次 3 状态垫片（试点：4 个）*/
 Object.defineProperty(globalThis, "SKILL_SEG", {
@@ -4600,13 +4634,6 @@ function skillStateFor(skill, cs) {
 
 // 技能分类：按目录名前缀确定性映射到大类（无分类字段，前缀是唯一可靠信号）。
 // 未命中任何前缀的归入「通用」，不靠描述关键字硬猜。
-function skillCategory(name) {
-  const key = String(name || "").toLowerCase();
-  const pfx = key.split(/[-_]/)[0];
-  for (const c of SKILL_CATEGORIES) if (c.re.test(key)) return c.label;
-  if (pfx.length) return "通用";
-  return "通用";
-}
 // 提取「一句话用途」：去掉触发词尾巴与标题前缀，清洗 em-dash/en-dash 为 hyphen。
 function skillUsage(desc) {
   if (!desc) return "";
@@ -4681,10 +4708,6 @@ function deriveSkillCategories(list) {
   return SKILL_CAT_ORDER.filter((c) => count[c]).map((c) => ({ value: c, label: c, count: count[c] }));
 }
 // 子 skill 相对路径 -> 展示名（取末段）+ 分类
-function nestedSkillName(relPath) {
-  const segs = String(relPath).split("/").filter(Boolean);
-  return segs.length ? segs[segs.length - 1] : relPath;
-}
 
 // 同步状态格（DESIGN.md §2.3e，2026-11-06）。
 //
@@ -5096,11 +5119,6 @@ async function setSkillState(skill, client, enable) {
 }
 
 // ---------------- skill 级操作：备份 / 导出 / 重命名 / 软删除 ----------------
-function skillDisplayName(skill) {
-  const meta = (SNAP && SNAP.skills && SNAP.skills.skill_meta) || {};
-  const nm = (meta[skill] && meta[skill].name || "").trim();
-  return nm || skill;
-}
 
 async function backupSkill(skill) {
   if (!tauriInvoke) { modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行"); return; }
