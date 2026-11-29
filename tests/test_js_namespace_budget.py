@@ -207,6 +207,38 @@ console.log(leaked.length ? 'LEAKED:' + leaked.join(',') : 'NONE_LEAKED');
             "或某个声明被写到了 IIFE 之外",
         )
 
+    def test_script_runs_in_javascriptcore(self):
+        """脚本必须在 **JavaScriptCore**（WKWebView 的真实引擎）里执行无异常。
+
+        ## 为什么 Chrome 通过还不够
+
+        `dist_render_check.py` 跑的是 Blink；App 内嵌的是 WKWebView，引擎是
+        JavaScriptCore。两个引擎在语法覆盖与内置对象上有差异。
+
+        2026-11-30 屏幕锁定期间真机验证被阻断，只剩 Chrome 这一层 ——
+        补上 JSC 这一层后，即使屏幕不可用也能证明「脚本在真机引擎里跑得通」。
+
+        ## 边界
+
+        只验证引擎级执行，不含 DOM 渲染与 IPC。真机验收仍不可替代。
+        """
+        node_or_swift = shutil.which("swift")
+        if not node_or_swift:
+            self.skipTest("未安装 swift，跳过 JavaScriptCore 检查")
+        dist = ROOT / "gui" / "dist" / "app.js"
+        if not dist.exists():
+            self.skipTest("gui/dist/app.js 尚未构建")
+
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "tools" / "jsc_smoke.py")],
+            capture_output=True, text=True, timeout=300, cwd=ROOT,
+        )
+        self.assertEqual(
+            proc.returncode, 0,
+            f"脚本在 JavaScriptCore 中执行失败：\n"
+            f"{(proc.stdout or '')[-500:]}{(proc.stderr or '')[-500:]}",
+        )
+
     def test_duplicate_functions_do_not_grow(self):
         """同名覆盖不得增加 —— 这是会导致「静默失效 + 全绿」的缺陷类型。"""
         self.assertLessEqual(
