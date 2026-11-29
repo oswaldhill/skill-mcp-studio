@@ -2885,7 +2885,30 @@ const SMS = (() => {
     return { loadStore, saveStore };
   })();
 
-  return { dom, text, store };
+  /* ── L1-a ui：交互层私有状态（批次 2，逐步迁入）──
+     当前为**空壳**：状态仍留在顶层，遵循「先建容器、验证无恙、再搬引用」
+     的小步策略。批次 2 完成时这些访问器将接管全部读写。 */
+  const ui = (() => {
+    let pendingConfirm = null;
+    let progressSteps = [];
+    let busyTimer = null;
+    let busyPoll = null;
+    let busyCancelled = false;
+    return {
+      get pendingConfirm() { return pendingConfirm; },
+      set pendingConfirm(v) { pendingConfirm = v; },
+      get progressSteps() { return progressSteps; },
+      set progressSteps(v) { progressSteps = v; },
+      get busyTimer() { return busyTimer; },
+      set busyTimer(v) { busyTimer = v; },
+      get busyPoll() { return busyPoll; },
+      set busyPoll(v) { busyPoll = v; },
+      get busyCancelled() { return busyCancelled; },
+      set busyCancelled(v) { busyCancelled = v; },
+    };
+  })();
+
+  return { dom, text, store, ui };
 })();
 
 /* ── 批次 1 垫片：既有调用点无需改动（批次 8 收敛）── */
@@ -2894,6 +2917,22 @@ const escapeHtml = SMS.dom.escapeHtml;
 const stripAnsi = SMS.text.stripAnsi;
 const loadStore = SMS.store.loadStore;
 const saveStore = SMS.store.saveStore;
+
+/* ── 批次 2 状态垫片：以访问器形式把 5 个交互状态转发到 SMS.ui ──
+   为什么用访问器而不是直接改名：既有的 `clearInterval(_busyTimer)` /
+   `_progressSteps.push(...)` 等 24 处读写点**全部无需改动**，
+   而数据已经不在顶层裸变量里 —— 私有性由 SMS.ui 闭包保证。
+   批次 8 会把这些读写点改为 `SMS.ui.xxx` 并删除本段。 */
+["pendingConfirm", "progressSteps", "busyTimer", "busyPoll", "busyCancelled"]
+  .forEach((name) => {
+    const priv = "_" + name;
+    Object.defineProperty(globalThis, priv, {
+      get() { return SMS.ui[name]; },
+      set(v) { SMS.ui[name] = v; },
+      configurable: true,
+      enumerable: false,
+    });
+  });
 
 let SNAP = null;
   // GitHub 仓库预览结果（2026-11-15）：来源 + 技能清单，供勾选安装使用。
@@ -3065,7 +3104,6 @@ function mountModal(html) {
 }
 
 // U-5: Esc/backdrop 关闭确认框时须结算挂起的 confirm Promise，避免调用方 await 永久悬空。
-let _pendingConfirm = null;
 function closeModal() {
   if (_pendingConfirm) { const settle = _pendingConfirm; _pendingConfirm = null; settle(); }
   const modal = $("modal-root");
@@ -3200,7 +3238,6 @@ function setInlineBusy(label) {
 //   progressStep(文字, ok)   → 追加一条，可带 ok / err 标记
 //   progressFinish(标题, ok, 明细) → **原地**把内容换成结果，同一个框，不关不重开
 // 用户点「关掉」才关闭，所以「完整结束之后再关闭」成立。
-let _progressSteps = [];
 
 function _progressInner() {
   const rows = _progressSteps.map((st) => {
@@ -6769,10 +6806,7 @@ document.querySelectorAll("#settings-tabs .settings-tab").forEach((btn) => {
 const tauriInvoke = window.__TAURI__ && (
   (window.__TAURI__.core && window.__TAURI__.core.invoke) || window.__TAURI__.invoke
 );
-let _busyTimer = null;
-let _busyPoll = null;
 // 本次任务是否被「取消」按钮终止：runCli 的调用方据此给出"已取消"而不是"失败"。
-let _busyCancelled = false;
 
 // 进度条宽度一律走 CSSOM（el.style.width）：CSP 的 style-src 只管 HTML 里的
 // style 属性，不管 CSSOM 赋值。反过来写 style="width:.." 会被静默丢掉，
