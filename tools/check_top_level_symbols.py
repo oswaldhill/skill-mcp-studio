@@ -140,13 +140,20 @@ def collect(src: str) -> dict:
         if m:
             top_funcs.append(m.group(1))
             continue
-        m = re.match(r"(?:let|const|var)\s+([A-Za-z_$][\w$]*)\s*=", line)
+        m = re.match(r"(?:let|const|var)\s+([A-Za-z_$][\w$]*)\s*=(.*)$", line)
         if m:
-            name = m.group(1)
-            if name in ALLOWED_TOP_LEVEL and name != SMS_ROOT:
+            name, rhs = m.group(1), m.group(2)
+            if name == SMS_ROOT:
+                continue                   # 命名空间本体，不计入任何一侧
+            # 垫片的判据是「赋值为 SMS.<域>.<名字>」，**不是**「名字在白名单里」。
+            # 后者会把迁移前的原始定义（如 `const $ = (id) => ...`）误判成垫片，
+            # 导致对一个尚未迁移的仓库报出偏小的顶层计数。
+            is_shim = bool(re.match(r"\s*SMS\.\w+\.", rhs))
+            if is_shim and name in ALLOWED_TOP_LEVEL:
                 padding.append(name)
-            elif name == SMS_ROOT:
-                pass                       # 本体单独计数，不算垫片
+            elif name in ALLOWED_TOP_LEVEL and not is_shim:
+                # 白名单里但形态是原始定义：它仍是真正的顶层符号
+                top_vars.append(name)
             else:
                 top_vars.append(name)
             continue
@@ -168,7 +175,10 @@ def collect(src: str) -> dict:
         "destructured": destructured,
         "duplicate_functions": dup,
         "counts": {
-            "top_level_functions": len([f for f in top_funcs if f not in ALLOWED_TOP_LEVEL]),
+            # 列表里已经做过白名单甄别（真正的垫片进 padding），
+            # 这里直接用列表长度，不要再减一次 ALLOWED_TOP_LEVEL ——
+            # 否则「白名单里但仍是原始定义」的符号会被扣掉两次。
+            "top_level_functions": len(top_funcs),
             "top_level_variables": len(top_vars) + len(destructured),
             "padding_aliases": len(padding),
             "duplicate_functions": len(dup),
