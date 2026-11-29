@@ -3285,9 +3285,17 @@ const SMS = (() => {
       } catch (e) { return 1; }
     }
 
+    /* 首页的视图/类型偏好（同为「用户显示偏好」，与主题缩放同域）：
+       都是单行的 localStorage 键值读写。 */
+    function homeView() { return loadStore("home-agent-view", "cards"); }
+    function setHomeView(v) { saveStore("home-agent-view", v); }
+    function homeType() { return loadStore("home-agent-type", "all"); }
+    function setHomeType(v) { saveStore("home-agent-type", v); }
+
     return {
       applyTheme, currentThemeMode, applyScale, currentScale,
       THEME_KEY, SCALE_KEY, SCALE_OPTIONS,
+      homeView, setHomeView, homeType, setHomeType,
     };
   })();
 
@@ -3433,6 +3441,11 @@ const currentScale = SMS.appearance.currentScale;
 const THEME_KEY = SMS.appearance.THEME_KEY;
 const SCALE_KEY = SMS.appearance.SCALE_KEY;
 const SCALE_OPTIONS = SMS.appearance.SCALE_OPTIONS;
+/* 批次 7：首页偏好垫片 */
+const homeView = SMS.appearance.homeView;
+const setHomeView = SMS.appearance.setHomeView;
+const homeType = SMS.appearance.homeType;
+const setHomeType = SMS.appearance.setHomeType;
 /* 批次 5：overlay 域垫片 */
 const openOverlay = SMS.overlay.openOverlay;
 const closeOverlay = SMS.overlay.closeOverlay;
@@ -4254,10 +4267,6 @@ function renderAgents() {
 }
 
 // 主页视图 / 分类筛选持久化（独立于设置页）
-function homeView() { return loadStore("home-agent-view", "cards"); }
-function setHomeView(v) { saveStore("home-agent-view", v); }
-function homeType() { return loadStore("home-agent-type", "all"); }
-function setHomeType(v) { saveStore("home-agent-type", v); }
     // 主页卡片视图：按分类分组（与设置页同序同配色、组标题可折叠）
 function renderHomeCardsView(q) {
   const agents = _agentsForPanel();
