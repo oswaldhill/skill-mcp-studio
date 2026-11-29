@@ -22,6 +22,7 @@ JS 侧现在就有两处同类问题（`loadMarketSources` / `renderMarketSource
 """
 
 import json
+import re
 import subprocess
 import sys
 import unittest
@@ -48,7 +49,7 @@ TOOL = ROOT / "tools" / "check_top_level_symbols.py"
 BASELINE = {
     "top_level_functions": 203,
     "top_level_variables": 71,
-    "duplicate_functions": 2,
+    "duplicate_functions": 0,   # 2026-11-30：两处同名覆盖已修复
 }
 
 
@@ -128,33 +129,51 @@ class PaddingAliasTest(unittest.TestCase):
         )
 
 
-class KnownDuplicatesTest(unittest.TestCase):
-    """把已知的两处同名覆盖显式登记。
+class DuplicateFunctionsTest(unittest.TestCase):
+    """同名覆盖必须保持为零（2026-11-30 已从 2 修到 0）。
 
-    它们修掉后，本用例会因为「找不到了」而失败 —— 那时应删除对应用例，
-    并把 `BASELINE['duplicate_functions']` 一起下调。
+    ## 原本的两处
+
+    `renderEndpointStatus()` 内同时存在两份 `loadMarketSources` 与两份
+    `renderMarketSources`，是**两套不同用途的实现**：
+
+    | | 全量检查区的探针 | 设置页的「市场源」卡片 |
+    |---|---|---|
+    | CLI | `--market sources` | `--list-market-sources` |
+    | 数据 | `MARKET_DATA.sources` | `_marketSourcesData` |
+    | DOM | `#market-sources` | `#market-sources-body` |
+
+    同作用域下后定义覆盖前者，于是**全量检查区的市场源永远不渲染**，
+    而它的并发守卫与「只列可用源」过滤也一并失效。已把前者改名为
+    `loadProbeMarketSources` / `renderProbeMarketSources`，两套各司其职。
+
+    ## 为什么必须由机器守
+
+    覆盖是静默的：两套实现都能通过语法检查，调用点也「看起来有函数」，
+    只有运行时行为不对。项目此前在测试侧吃过一次（commit c7b4309：
+    两个同名测试类，3 个用例从未执行而本地与 CI 一直绿灯）。
     """
 
-    KNOWN = {
-        # 函数名: 期望的出现次数（≥2 表示确有覆盖）
-        "loadMarketSources": 2,
-        "renderMarketSources": 2,
-    }
-
-    def test_known_duplicates_are_still_tracked(self):
+    def test_duplicate_functions_stay_at_zero(self):
         data = json.loads(subprocess.run(
             [sys.executable, str(TOOL), "--json"],
             capture_output=True, text=True, cwd=ROOT, timeout=60,
-        ).stdout)["duplicate_functions"]
+        ).stdout)
+        self.assertEqual(
+            data["duplicate_functions"], {},
+            f"存在同名函数覆盖（后定义会静默覆盖前定义）: "
+            f"{list(data['duplicate_functions'])}",
+        )
 
-        for name, expected in self.KNOWN.items():
+    def test_market_source_pairs_are_distinct(self):
+        """两套市场源函数必须各自唯一且名字不同 —— 防复制粘贴再引入覆盖。"""
+        src = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+        for name in ("loadMarketSources", "renderMarketSources",
+                     "loadProbeMarketSources", "renderProbeMarketSources"):
             with self.subTest(name=name):
-                actual = data.get(name, 0)
                 self.assertEqual(
-                    actual, expected,
-                    f"{name} 的出现次数变了（期望 {expected}，实际 {actual}）。"
-                    "若已修复：请从本测试的 KNOWN 中删除该项，并把 "
-                    "BASELINE['duplicate_functions'] 下调 1",
+                    len(re.findall(rf"function {name}\(", src)), 1,
+                    f"{name} 应恰好一处定义",
                 )
 
 
