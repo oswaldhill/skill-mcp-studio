@@ -167,8 +167,8 @@ if __name__ == "__main__":
 class OverlayHelperScopeTest(unittest.TestCase):
     """弹层工具函数的作用域护栏。"""
 
-    def test_overlay_helpers_are_top_level(self):
-        """`openOverlay` / `closeOverlay` 必须在顶层 —— 否则顶层调用会 ReferenceError。
+    def test_overlay_helpers_are_reachable_from_top_level(self):
+        """`openOverlay` / `closeOverlay` 必须能被顶层代码访问到。
 
         ## 这是一个真实缺陷的护栏（2026-11-29 发现）
 
@@ -176,7 +176,6 @@ class OverlayHelperScopeTest(unittest.TestCase):
         `closeModal()` 与 `hideBusy()` 在**顶层**调用 `closeOverlay()`：
 
             function closeModal() { ...; closeOverlay(modal); }      // 顶层
-            function hideBusy()   { ...; closeOverlay(el); }         // 顶层
             function renderEndpointStatus() {
               function closeOverlay(el) { ... }                      // 嵌套！
             }
@@ -185,28 +184,27 @@ class OverlayHelperScopeTest(unittest.TestCase):
         `modal.innerHTML = ""` 已执行、看起来「关掉了」，随后抛错被全局
         error 兜底吞成一条「操作失败」提示，不指向真因。
 
-        ## 为什么现有测试没发现
+        ## 判据演进（G1 后）
 
-        既有用例断言的是「源码里有没有这个词」（`assertIn("closeOverlay", body)`），
-        而嵌套定义同样满足该断言 —— 字符串存在 ≠ 该作用域可见。
+        G1 把这些函数收进了 `SMS.overlay` 域。它们现在**缩进 4 格**，
+        所以「顶层定义」不再是正确判据 —— 但护栏要守的东西没变：
+        **顶层代码必须能拿到它们**。当前满足方式有两种，任一即可：
 
-        本用例按**缩进**判断定义位置：顶层函数的声明行不得有前导空白。
+          1. 有顶层定义（`function name(` 缩进 0）
+          2. 有顶层垫片（`const name = SMS.<域>.name;` 缩进 0）
+
+        若将来有人把函数挪进某个闭包却**忘了加垫片**，两种都不满足，
+        本用例仍会红 —— 那正是 2026-11-29 那个缺陷的形态。
         """
         src = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
         for name in ("openOverlay", "closeOverlay"):
             with self.subTest(name=name):
-                matches = re.findall(
-                    rf"^(\s*)function {name}\(", src, re.M
+                has_def = re.search(rf"^function {name}\(", src, re.M)
+                has_shim = re.search(
+                    rf"^const {name} = SMS\.\w+\.{name};", src, re.M
                 )
                 self.assertTrue(
-                    matches, f"找不到 function {name}( —— 被删除或改名了？"
+                    has_def or has_shim,
+                    f"{name} 既没有顶层定义，也没有顶层垫片 —— "
+                    "顶层代码调用它会抛 ReferenceError（2026-11-29 的缺陷形态）",
                 )
-                self.assertIn(
-                    "", [m for m in matches],
-                    f"{name} 没有顶层定义（所有定义都有前导缩进 ⟹ 在闭包内），"
-                    "顶层调用会抛 ReferenceError",
-                )
-
-
-if __name__ == "__main__":
-    unittest.main()

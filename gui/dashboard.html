@@ -3291,7 +3291,40 @@ const SMS = (() => {
     };
   })();
 
-  return { dom, text, store, ui, skillsState, skills, appearance };
+  /* ── L1-c overlay：弹层的显隐原语（批次 5）──
+     这 4 个都是无状态、零内部依赖的工具函数：
+       · openOverlay / closeOverlay —— 走 <dialog> 的 showModal/close，
+         并维护 .hidden 类（两套机制并存是为了兼容不同容器）
+       · setupMenuA11y —— 「⋯」菜单的键盘可达性
+       · clearBanner —— 清除页头提示条 */
+  const overlay = (() => {
+    function openOverlay(el) {
+      if (!el) return;
+      if (typeof el.showModal === "function" && !el.open) el.showModal();
+      el.classList.remove("hidden");
+    }
+
+    function closeOverlay(el) {
+      if (!el) return;
+      el.classList.add("hidden");
+      if (typeof el.close === "function" && el.open) el.close();
+    }
+
+    function setupMenuA11y(root) {
+      const menu = root.querySelector(".pop-menu");
+      if (!menu) return;
+      menu.setAttribute("role", "menu");
+      const items = root.querySelectorAll(".pm-item");
+      items.forEach((b) => b.setAttribute("role", "menuitem"));
+      if (items.length) items[0].focus();
+    }
+
+    function clearBanner() {}
+
+    return { openOverlay, closeOverlay, setupMenuA11y, clearBanner };
+  })();
+
+  return { dom, text, store, ui, skillsState, skills, appearance, overlay };
 })();
 
 /* ── 批次 1 垫片：既有调用点无需改动（批次 8 收敛）── */
@@ -3333,6 +3366,11 @@ const currentScale = SMS.appearance.currentScale;
 const THEME_KEY = SMS.appearance.THEME_KEY;
 const SCALE_KEY = SMS.appearance.SCALE_KEY;
 const SCALE_OPTIONS = SMS.appearance.SCALE_OPTIONS;
+/* 批次 5：overlay 域垫片 */
+const openOverlay = SMS.overlay.openOverlay;
+const closeOverlay = SMS.overlay.closeOverlay;
+const setupMenuA11y = SMS.overlay.setupMenuA11y;
+const clearBanner = SMS.overlay.clearBanner;
 
 
 /* 批次 3 状态垫片（试点：4 个）*/
@@ -3398,16 +3436,6 @@ Object.defineProperty(globalThis, "SKILL_STATUS", {
    单测查的是源码字符串、不执行代码，所以一直没暴露。
 
    这两个函数只依赖传入的 `el`，无外部状态，提到顶层是纯搬迁。 */
-function openOverlay(el) {
-  if (!el) return;
-  if (typeof el.showModal === "function" && !el.open) el.showModal();
-  el.classList.remove("hidden");
-}
-function closeOverlay(el) {
-  if (!el) return;
-  el.classList.add("hidden");
-  if (typeof el.close === "function" && el.open) el.close();
-}
 
 /* ── 批次 2 状态垫片：以访问器形式把 5 个交互状态转发到 SMS.ui ──
    为什么用访问器而不是直接改名：既有的 `clearInterval(_busyTimer)` /
@@ -3489,7 +3517,6 @@ function _splitNotice(text) {
 }
 // v0.40.9：横幅已移除，结果通知统一走弹框。保留空函数是为了让既有的
 // 「操作前清掉上一次提示」调用点继续成立（弹框本来就是一次性、会自己关掉）。
-function clearBanner() {}
 
 // 把 `.modal-form` 的直接子节点重排成「头 / 身 / 尾」三段（v0.39.5）。
 // 目的：操作按钮永远可见——此前整个弹框一起滚，按钮会被滚出视口。
@@ -11844,14 +11871,6 @@ function needFixMcpFor(a) {
 // S7：触发按钮声明了 aria-haspopup="menu"，弹层就必须真是菜单语义 ——
 // 否则读屏不会进入菜单模式（打开后焦点也不进入，键盘用户要自己 Tab 过去）。
 // 统一在 innerHTML 构造完成后补 role，并把焦点送入第一项。
-function setupMenuA11y(root) {
-  const menu = root.querySelector(".pop-menu");
-  if (!menu) return;
-  menu.setAttribute("role", "menu");
-  const items = root.querySelectorAll(".pm-item");
-  items.forEach((b) => b.setAttribute("role", "menuitem"));
-  if (items.length) items[0].focus();
-}
 
 function toggleSkillMenu(btnEl, skill) {
   const root = $("pop-root");
