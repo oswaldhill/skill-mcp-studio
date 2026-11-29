@@ -2378,79 +2378,16 @@ def _run_snapshot_diff(args, config, config_path) -> int:
         return 1
 
 
-def main() -> int:
-    args = resolve_modes(build_parser().parse_args())
-
-    # 阶段二 §7.2/ADR-10：工具自身运行错误（各 Phase 内部异常）→ 退出码 2，
-    # 与判定性 0/1 分层；这里收集，收尾统一映射，避免"恒为 0 残留"。
-    internal_errors: List[str] = []
-    # 修复类写操作（--fix-skills / --fix-mcp）失败同样映射退出码 2：修复项自身
-    # error 不算"审计结论（0/1）"，而属"工具执行失败"，须让调用方（GUI 按退出
-    # 码判成功与否）能识别——否则失败也恒为 0，前端会误报"修复成功"。
-    repair_errors: List[str] = []
-
-    # D-2: 旧参数仅作别名/废弃。--hermes 与旧通道别名不再运行旧多通道检查器
-    # （其语义已并入 --mcp 统一检查的 legacy_channels 字段）；
-    # --fix 旧别名转发到 --fix-mcp。显式废弃告警，避免"失效门面"静默误导调用方。
-    if args.hermes or args.ai_memory:
-        print("  ⚠️ --hermes/旧通道别名 已废弃，改用 --mcp（统一检查已含旧通道）。")
-    args.fix = args.fix or args.fix_skills
-    args.fix_mcp = args.fix_mcp or args.fix_ai_memory
-    args.hermes = False
-    args.ai_memory = False
-    # --scan-only: 仅保留 always-on 阶段（Phase 1, 3, 4, 状态保存）
-    if args.scan_only:
-        args.sync = False
-        args.analyze = False
-        args.fix = False
-        args.clean = False
-        args.push = False
-        args.report = False
-        args.hermes = False
-        args.ai_memory = False
-        args.update = False
-        args.skills = True
-        args.mcp = False
-        args.probe_mcp = False
-
-    # --push 需要配合 --clean 使用
-    if args.push and not args.clean:
-        print("  ⚠️ --push 需要配合 --clean 使用，单独使用 --push 无效果")
-
-    # 加载配置
-    try:
-        config = load_config(args.config)
-    except Exception as e:
-        print(f"  ❌ 配置加载失败: {e}")
-        return 2
-    unified_dir = args.unified_dir or config.get("unified_skills_dir", "~/.skills")
-    config_path = args.config or os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "config.yaml"
-    )
-
-    if any(getattr(args, 'native_' + name, None) for name in
-           ('identity', 'plan', 'apply', 'rollback', 'start', 'capture', 'verify', 'runs', 'show')):
-        return _run_native_identity(args, config, config_path)
-
-    # 阶段一 endpoint profile 抽象：解析 --profile / active_profile，选择目标端点。
-    if args.list_profiles:
-        print("\n  可用 endpoint profiles:")
-        for name in list_profiles(config):
-            print(f"    - {name}")
-        print("")
-        return 0
-
-    # 阶段五（通用管理台）：端点库 CRUD / 挂载 / MCP 清单（早返回，先于阶段一二三四）。
-    # Git 技能源（2026-11-07）：一组早返回出口，先于其它阶段（它们不需要扫描）。
-    _git_src_flags = (
-        "list_git_sources", "add_git_source", "remove_git_source",
-        "clone_git_source", "check_git_sources", "pull_git_sources",
-        "push_git_sources", "git_discover", "set_primary_git_source",
-        "commit_git_sources", "adopt_git_source",
-    )
-    if any(getattr(args, name, None) for name in _git_src_flags):
-        return _run_git_source_commands(args, config, config_path)
-
+def _dispatch_early(args, config, config_path):
+    """早返回命令的分发表（A1 第二步：从 main 抽出）。
+    
+    返回 ``int`` 表示「这条命令已处理完，退出码即此值」；返回 ``None``
+    表示「不是早返回命令」，调用方继续走 11 阶段主流程。
+    
+    为什么单独成段：这些分支占 ``main`` 近 200 行，而它们与后续阶段
+    **没有数据流耦合**（只用 args/config/config_path），是纯粹的分发。
+    抽出的另一好处是「哪些命令会早返回」一目了然，便于核对 GUI 调用。
+    """
     if getattr(args, "list_endpoints", False):
         return _run_list_endpoints(args, config, config_path)
     if getattr(args, "add_endpoint", None):
@@ -2664,14 +2601,25 @@ def main() -> int:
         return _run_skill_audit(args, config, config_path)
     if args.list_skill_states:
         return _run_list_skill_states(args, config, config_path)
+    return None
 
-    try:
-        profile_bundle = load_profile(config, getattr(args, "profile", None), config_path=config_path)
-    except Exception as e:
-        print(f"  ❌ profile 加载失败: {e}")
-        return 2
+
+def _run_pipeline(args, config, config_path, profile_bundle, internal_errors, repair_errors):
+    """11 阶段主流程（A1 第二步：从 main 抽出）。
+    
+    拆分动机：``main`` 曾被 700 行占满，前半是参数归一化与早返回分发、
+    后半是这 11 个阶段。三者职责不同，混在一处时「改一个阶段」要在 700 行
+    里定位。
+    
+    数据流：``internal_errors`` / ``repair_errors`` 由调用方传入并在原地追加
+    （阶段内的异常要能被收尾的退出码判定看到），最终退出码也由调用方决定。
+    返回 ``(combined_result, unified_dir)``：前者供收尾判定合规性，后者供
+    报告阶段复用。
+    """
+    unified_dir = args.unified_dir or config.get("unified_skills_dir", "~/.skills")
     profile = profile_bundle["profile"]
-
+    combined_result = None
+    scan_result = None
     # ================================================================
     # 阶段 1: 验证主 skills 目录路径
     # ================================================================
@@ -3061,6 +3009,96 @@ def main() -> int:
     print("  ✅ 完成")
     print("=" * 60)
     print("")
+    return combined_result, unified_dir
+
+
+def main() -> int:
+    args = resolve_modes(build_parser().parse_args())
+
+    # 阶段二 §7.2/ADR-10：工具自身运行错误（各 Phase 内部异常）→ 退出码 2，
+    # 与判定性 0/1 分层；这里收集，收尾统一映射，避免"恒为 0 残留"。
+    internal_errors: List[str] = []
+    # 修复类写操作（--fix-skills / --fix-mcp）失败同样映射退出码 2：修复项自身
+    # error 不算"审计结论（0/1）"，而属"工具执行失败"，须让调用方（GUI 按退出
+    # 码判成功与否）能识别——否则失败也恒为 0，前端会误报"修复成功"。
+    repair_errors: List[str] = []
+
+    # D-2: 旧参数仅作别名/废弃。--hermes 与旧通道别名不再运行旧多通道检查器
+    # （其语义已并入 --mcp 统一检查的 legacy_channels 字段）；
+    # --fix 旧别名转发到 --fix-mcp。显式废弃告警，避免"失效门面"静默误导调用方。
+    if args.hermes or args.ai_memory:
+        print("  ⚠️ --hermes/旧通道别名 已废弃，改用 --mcp（统一检查已含旧通道）。")
+    args.fix = args.fix or args.fix_skills
+    args.fix_mcp = args.fix_mcp or args.fix_ai_memory
+    args.hermes = False
+    args.ai_memory = False
+    # --scan-only: 仅保留 always-on 阶段（Phase 1, 3, 4, 状态保存）
+    if args.scan_only:
+        args.sync = False
+        args.analyze = False
+        args.fix = False
+        args.clean = False
+        args.push = False
+        args.report = False
+        args.hermes = False
+        args.ai_memory = False
+        args.update = False
+        args.skills = True
+        args.mcp = False
+        args.probe_mcp = False
+
+    # --push 需要配合 --clean 使用
+    if args.push and not args.clean:
+        print("  ⚠️ --push 需要配合 --clean 使用，单独使用 --push 无效果")
+
+    # 加载配置
+    try:
+        config = load_config(args.config)
+    except Exception as e:
+        print(f"  ❌ 配置加载失败: {e}")
+        return 2
+    unified_dir = args.unified_dir or config.get("unified_skills_dir", "~/.skills")
+    config_path = args.config or os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "config.yaml"
+    )
+
+    if any(getattr(args, 'native_' + name, None) for name in
+           ('identity', 'plan', 'apply', 'rollback', 'start', 'capture', 'verify', 'runs', 'show')):
+        return _run_native_identity(args, config, config_path)
+
+    # 阶段一 endpoint profile 抽象：解析 --profile / active_profile，选择目标端点。
+    if args.list_profiles:
+        print("\n  可用 endpoint profiles:")
+        for name in list_profiles(config):
+            print(f"    - {name}")
+        print("")
+        return 0
+
+    # 阶段五（通用管理台）：端点库 CRUD / 挂载 / MCP 清单（早返回，先于阶段一二三四）。
+    # Git 技能源（2026-11-07）：一组早返回出口，先于其它阶段（它们不需要扫描）。
+    _git_src_flags = (
+        "list_git_sources", "add_git_source", "remove_git_source",
+        "clone_git_source", "check_git_sources", "pull_git_sources",
+        "push_git_sources", "git_discover", "set_primary_git_source",
+        "commit_git_sources", "adopt_git_source",
+    )
+    if any(getattr(args, name, None) for name in _git_src_flags):
+        return _run_git_source_commands(args, config, config_path)
+
+    early = _dispatch_early(args, config, config_path)
+    if early is not None:
+        return early
+
+    try:
+        profile_bundle = load_profile(config, getattr(args, "profile", None), config_path=config_path)
+    except Exception as e:
+        print(f"  ❌ profile 加载失败: {e}")
+        return 2
+
+    combined_result, unified_dir = _run_pipeline(
+        args, config, config_path, profile_bundle,
+        internal_errors, repair_errors,
+    )
 
     # 阶段二 §7.2 / ADR-10：工具自身运行错误优先于合规判定 → 退出码 2。
     # 修复类写操作失败（repair_errors）同样映射退出码 2，避免"失败恒为 0"。
