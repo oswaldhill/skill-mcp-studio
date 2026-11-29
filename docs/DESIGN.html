@@ -2960,6 +2960,69 @@ sharedRow.state === "current"      → ok
     </section>
 
     <!-- ═══ 4 ═══ -->
+    <section id="s3c">
+      <h2><span class="num">3c</span>JS 命名与作用域约定（硬要求）<a class="anchor" href="#s3c" aria-label="锚点">#</a></h2>
+      <p><code>gui/dashboard.html</code> 是一个单文件应用，脚本全部写在文件末尾的
+        <code>&lt;script&gt;</code> 里。为免 100+ 函数与 60+ 状态变量泄漏到
+        <code>window</code>，<strong>整个脚本包在一个 IIFE 内</strong>：</p>
+      <div class="spec-block">
+        <div class="spec-head"><b>结构</b><span>外层只允许这一个壳</span></div>
+        <div class="spec-body"><pre><code>&lt;script&gt;
+"use strict";
+(function () {
+  ...全部代码...
+})();
+&lt;/script&gt;</code></pre></div>
+      </div>
+
+      <h3>三条硬规则</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>规则</th><th>判据</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>脚本必须整体包裹在单个 IIFE 内</td><td><code>tools/check_top_level_symbols.py</code> 输出 <code>整包包裹 YES</code></td></tr>
+            <tr><td>2</td><td>不得新增顶层 <code>window.x = ...</code> 赋值</td><td><code>grep 'window\.\w*\s*='</code> 为 0</td></tr>
+            <tr><td>3</td><td>不得出现同层同名 <code>function</code> 声明</td><td>同一工具输出 <code>同名覆盖 0</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>三者由 <code>tests/test_js_namespace_budget.py</code> 守住。<strong>不要为了「少一层缩进」而破坏它们。</strong></p>
+
+      <h3>内部组织：SMS 命名空间</h3>
+      <p>包裹之内仍用 <code>SMS.&lt;域&gt;</code> 分层，让「哪块代码属于哪个功能」一目了然。
+        <strong>域的划分依据是「被谁调用」，不是「叫什么名字」</strong>：被全仓广泛调用的
+        （<code>$</code> 430+ 次、<code>modalNotice</code> 103 次）放在下层；只在单一页面内
+        使用的放进对应的域。</p>
+
+      <h3>状态私有化</h3>
+      <p>可变状态应放在域闭包内、通过访问器暴露，<strong>不要裸挂在顶层</strong>。</p>
+      <p>理由：裸变量任何代码都能改，出问题时无从追查写入点；闭包内至少能保证
+        「只有本域的函数会写它」。</p>
+
+      <h3>命名</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>类别</th><th>约定</th><th>例</th></tr></thead>
+          <tbody>
+            <tr><td>常量表</td><td>全大写 + 下划线</td><td><code>SKILL_CATEGORIES</code>、<code>TYPE_COLORS</code></td></tr>
+            <tr><td>私有状态</td><td>小驼峰，<strong>不加下划线前缀</strong></td><td><code>busyTimer</code>（旧写法 <code>_busyTimer</code> 已废弃）</td></tr>
+            <tr><td>渲染函数</td><td><code>render*</code></td><td><code>renderSkillList</code></td></tr>
+            <tr><td>事件/动作</td><td><code>run*</code> / <code>open*</code> / <code>toggle*</code></td><td><code>runSkillUpgrade</code>、<code>openRulesModal</code></td></tr>
+            <tr><td>取数</td><td><code>load*</code></td><td><code>loadManagement</code></td></tr>
+            <tr><td>判断</td><td><code>is*</code> / <code>need*</code> / <code>has*</code></td><td><code>needFixSkillsFor</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>不要</strong>再引入 <code>_</code> 前缀表示私有 —— 私有性由闭包保证，命名只表达意图。</p>
+
+      <h3>为什么不做「每域一个文件」</h3>
+      <p>单文件是既有测试的前提：约 39 个测试文件引用 <code>gui/dashboard.html</code>，
+        其中 7 个靠正则从源码里抽函数体断言。拆文件会让这些测试失去依据
+        （<code>scripts/build_gui.py</code> 的文档字符串记录了此前实测：一次性 114 条断言失败）。</p>
+      <p>发布产物已经由构建期拆成 <code>dist/dashboard.html</code> + <code>dist/app.js</code>
+        ——<strong>读代码看源文件、跑起来用产物</strong>，两者各自满足各自的需要。</p>
+    </section>
+
     <section id="s4">
       <h2><span class="num">4</span>落地页配方（不适用于本项目）<a class="anchor" href="#s4" aria-label="锚点">#</a></h2>
       <p>以下 taste-skill 条目<strong>本项目不采用</strong>，仅记录以便区分：</p>

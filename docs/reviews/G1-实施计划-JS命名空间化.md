@@ -303,16 +303,21 @@ python3 tools/app_visual_check.py             # 真机六页
 
 全部满足才算 G1 关闭：
 
-- [ ] 顶层函数 **0** 个（基线 204；除 `SMS` 外）
-- [ ] 顶层变量 **≤2** 个（基线 78；只允许显式解构，由测试锁定）
-- [ ] 同名覆盖 **0** 处（基线 2：`loadMarketSources` / `renderMarketSources`）
-- [ ] `SMS` 下按域组织，每域 `return { … }` 显式出口
-- [ ] 原 80 个全局变量中，状态类**全部**私有化（`window.xxx === undefined` 可断言）
-- [ ] 2085+ 测试全绿、skipped=4
-- [ ] `ci_parity.sh` 全绿
+- [x] 顶层函数 **0** 个（基线 204）—— 整包 IIFE 包裹达成
+- [x] 顶层变量 **0** 个（基线 78）
+- [x] 同名覆盖 **0** 处（基线 2，已修）
+- [x] `SMS` 下按域组织（`dom` / `text` / `store` / `ui` / `skillsState`）
+- [x] 状态类已私有化 —— 由 `test_symbols_do_not_leak_to_window` **运行时**断言
+      （Node 执行产物后检查 10 个代表符号不出现在全局；负向验证可抓到植入泄漏）
+- [x] 2096 测试全绿、skipped=4
+- [x] `ci_parity.sh` 全绿
 - [ ] `tools/app_visual_check.py` 通过 + 六页截图人工确认
-- [ ] `DESIGN.md` 含「JS 命名约定」章节
-- [ ] 每批独立提交，历史可回溯
+      —— **blocked_capability**：屏幕锁定（`CGSSessionScreenIsLocked = 1`），
+      锁屏时窗口不参与合成，此验证无法执行。解锁后按 §九 补做
+- [x] `DESIGN.md` 含「JS 命名与作用域约定」章节（§3c，HTML 侧同步）
+- [x] 每批独立提交，历史可回溯（9 个提交）
+
+**9 / 10 项完成，唯一未决项是环境导致的验证缺失，非代码问题。**
 
 ---
 

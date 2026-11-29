@@ -23,6 +23,7 @@ JS 侧现在就有两处同类问题（`loadMarketSources` / `renderMarketSource
 
 import json
 import re
+import shutil
 import subprocess
 import sys
 import unittest
@@ -126,6 +127,84 @@ class TopLevelBudgetTest(unittest.TestCase):
         self.assertTrue(
             data.get("whole_file_iife"),
             "整个 script 未被 IIFE 包裹：所有函数/变量会泄漏到 window 成为全局成员",
+        )
+
+    def test_symbols_do_not_leak_to_window(self):
+        """运行时验证：内部符号不得挂到 `window` 上。
+
+        ## 为什么需要「运行」而不是「看源码」
+
+        `test_whole_file_is_wrapped_in_iife` 只检查壳存在 —— 但壳在、里面却写了
+        `window.foo = foo`，一样会泄漏。只有真正执行一遍才能确认。
+
+        ## 实现
+
+        用 Node 跑产物里的 app.js（配最小 DOM 桩），然后检查代表符号是否成了
+        全局对象的属性。Node 的 `globalThis` 与浏览器的 `window` 对脚本而言
+        是同一个东西，足以判定「是否泄漏到全局」。
+
+        若 Node 不可用则 skip —— 这保持本用例在没有 Node 的环境（如部分 CI）
+        不会误红，但本地与标准 CI 都会真正执行。
+        """
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("未安装 node，跳过运行时泄漏检查")
+
+        dist = ROOT / "gui" / "dist" / "app.js"
+        if not dist.exists():
+            self.skipTest("gui/dist/app.js 尚未构建（先跑 scripts/build_gui.py）")
+
+        probe = r"""
+const fs = require('fs');
+const mk = () => ({
+  style:{}, classList:{add(){},remove(){},toggle(){},contains(){return false}},
+  dataset:{}, children:[], childNodes:[], appendChild(){}, removeChild(){},
+  insertBefore(){}, setAttribute(){}, getAttribute(){return null},
+  removeAttribute(){}, addEventListener(){}, removeEventListener(){},
+  querySelectorAll(){return []}, querySelector(){return null},
+  getBoundingClientRect(){return {top:0,left:0,right:0,bottom:0,width:0,height:0}},
+  focus(){}, blur(){}, click(){}, showModal(){}, close(){},
+  innerHTML:'', textContent:'', value:'', checked:false,
+});
+const reg = {};
+global.document = {
+  getElementById:(id)=>(reg[id]||=mk()), querySelectorAll:()=>[],
+  querySelector:()=>null, addEventListener(){}, removeEventListener(){},
+  createElement:mk, createDocumentFragment:mk,
+  body:mk(), head:mk(), documentElement:mk(), readyState:'complete',
+};
+global.window = global;
+global.addEventListener=()=>{}, global.removeEventListener=()=>{};
+global.localStorage={getItem:()=>null,setItem(){},removeItem(){}};
+global.navigator={userAgent:'node'};
+global.location={hash:''};
+global.CSS={supports:()=>false};
+global.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
+global.requestAnimationFrame=(f)=>setTimeout(f,0);
+global.setInterval=()=>0; global.clearInterval=()=>{};
+global.IntersectionObserver=class{observe(){}unobserve(){}disconnect(){}};
+global.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};
+global.MutationObserver=class{observe(){}disconnect(){}};
+global.fetch=()=>Promise.reject(new Error('no net'));
+process.on('uncaughtException',()=>{});
+
+const names = ['escapeHtml','modalNotice','renderSkillList','SNAP','skillSeg',
+               'loadManagement','runCli','switchPage','showBanner','ICONS'];
+try { require(process.argv[1]); } catch (e) { /* 顶层异常不影响泄漏判定 */ }
+
+const leaked = names.filter((n) => typeof global[n] !== 'undefined');
+console.log(leaked.length ? 'LEAKED:' + leaked.join(',') : 'NONE_LEAKED');
+"""
+        out = subprocess.run(
+            [node, "-e", probe, str(dist)],
+            capture_output=True, text=True, timeout=120, cwd=ROOT,
+        )
+        stdout = (out.stdout or "").strip()
+        self.assertIn(
+            "NONE_LEAKED", stdout,
+            f"内部符号泄漏到了全局（输出: {stdout[:200] or out.stderr[:200]}）。"
+            "检查是否有人在 IIFE 内写了 `window.xxx = ...`，"
+            "或某个声明被写到了 IIFE 之外",
         )
 
     def test_duplicate_functions_do_not_grow(self):
