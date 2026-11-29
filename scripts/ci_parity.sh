@@ -44,16 +44,26 @@ CI_PATTERN='test_*.py'
 #
 # 环境变量 CI_BASELINE_SKIPPED 仍可覆盖（新增/移除可选依赖时用）。
 #
-# 2026-11-29 更新：双远端基线 2 → 3。来源是 CspInlineCouplingTest 的
-# test_inline_script_present_requires_unsafe_inline_in_script_src —— CSP 收紧
-# （script-src 去掉 'unsafe-inline'）后，运行时产物 gui/dist/dashboard.html 已无
-# 内联 <script>，该用例按其自身设计进入 skip 分支（「已无内联 <script>：此时才
-# 允许收紧 script-src」）。这是**有意为之的通过**，不是遗漏：同一文件里新增的
-# test_runtime_artifact_has_no_inline_script 与
-# test_source_file_still_inline_for_test_tooling 把该前提双向钉住，删掉护栏会
-# 立刻在别处红。
+# 2026-11-29 更新：双远端基线 2 → 4。两条 skip 都来自
+# CspInlineCouplingTest，且都属「前提消失后按其自身设计跳过」：
+#
+#   1) test_inline_script_present_requires_unsafe_inline_in_script_src
+#      —— script-src 已收紧，运行时产物无内联 <script>。
+#   2) test_inline_style_attributes_force_the_flag_and_unsafe_inline
+#      —— 运行时产物的 style="…" 属性已由构建期清零（4 → 0）。
+#
+# 关键：这两条 skip **不代表** CSP 可以整体收紧。style-src 仍保留
+# 'unsafe-inline'，因为产物里还有 1 个内联 <style> 元素（2517 行 CSS），
+# 去掉豁免会让整站样式失效（2026-11-29 实测，已回退）。评估记录见
+# docs/reviews/评审报告-v0.51.0-深度评审.md 的「S2 实施记录」。
+#
+# 为防止「skip 变成掩盖」，同一文件新增了 4 条双向护栏：
+#   · test_runtime_artifact_has_no_inline_script（产物必须无内联脚本）
+#   · test_runtime_artifact_has_no_inline_style_attributes（产物属性必须为 0）
+#   · test_inline_style_element_is_the_real_blocker（<style> 仍在，故 style-src 不能收紧）
+#   · test_source_file_still_inline_for_test_tooling（源文件仍内联是有意为之）
 if git remote 2>/dev/null | grep -qx 'github'; then
-  _DEFAULT_SKIP_BASELINE=3
+  _DEFAULT_SKIP_BASELINE=4
 else
   _DEFAULT_SKIP_BASELINE=10
 fi

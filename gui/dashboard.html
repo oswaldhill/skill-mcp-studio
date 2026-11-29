@@ -231,6 +231,10 @@
   .nav-item.active .count { color: var(--accent); background: var(--accent-bg); }
   aside .foot { padding: var(--sp-6) var(--sp-8a); color: var(--faint); font-size: var(--fs-2xs); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--gap-2); }
   .foot-row { display: flex; align-items: center; gap: var(--gap-3); font-family: var(--mono); font-size: var(--fs-2xs); }
+  /* S2（v0.51.0）：原先用内联 style 属性写 color:var(--accent)。
+     去掉 style-src 的 unsafe-inline 后，属性形态的内联样式会被 CSP 拒绝，
+     故所有静态样式一律走类。 */
+  .foot-kbd { color: var(--accent); }
   .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: var(--ring-ok); }
 
   /* ============ layout primitives ============ */
@@ -259,6 +263,8 @@
   .subhead { font-family: var(--display); font-size: var(--fs-xs); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: var(--sp-9d) 0 var(--sp-4); }
   .subline { color: var(--muted); font-size: var(--fs-xs); margin: var(--sp-0b) 0 var(--sp-5); }
   .hint { color: var(--muted); font-size: var(--fs-sm); }
+  /* S2：原先内联 color + font-size，改为类。 */
+  .hint-count { color: var(--faint); font-size: var(--fs-xs); }
   .note { color: var(--muted); font-size: var(--fs-xs); }
   /* 行内提示入口（v0.50.0 §3a）：圈问号 + 原生 title 气泡。
      为什么要它：用户定案「界面说明要克制，用问号/感叹号悬停展示」，常驻说明段
@@ -370,6 +376,8 @@
      即用户反馈的「上下部分衔接不协调」）。取值与 stat-card 同源（--panel
      底 / --line 边 / --r-card 圆角 / --shadow-card 阴影），不新造视觉。 */
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--sp-7); box-shadow: var(--shadow-card); }
+  /* S2：面板之间的统一上间距（原先两处内联 margin-top）。 */
+  .panel.panel-gap { margin-top: var(--sp-6); }
   .panel > .hd { margin-bottom: var(--sp-5); }
   .panel > .hd h3 { margin: 0; font-family: var(--display); font-size: var(--fs-md); font-weight: 600; letter-spacing: -.015em; }
   .panel > .hd .hint { margin-top: var(--sp-1); }
@@ -2559,7 +2567,7 @@
     <div class="foot">
       <div class="foot-row"><span class="live-dot"></span> 实时读取，写入带备份回滚</div>
       <div class="foot-row mono" id="foot-version">…</div>
-      <div class="foot-row mono"><span style="color:var(--accent)">⌘K</span><span>命令面板</span></div>
+      <div class="foot-row mono"><span class="foot-kbd">⌘K</span><span>命令面板</span></div>
     </div>
   </aside>
 
@@ -2578,7 +2586,7 @@
            变更详情原本只挂在「系统 → 变更详情」。那是低频但关键时刻很重要的
            功能（排查「我什么都没动，为什么行为变了」），而那个位置不会让人
            联想到「排查环境变化」。放到概览首屏，出问题时第一眼就能看到。 -->
-      <div class="panel" id="panel-overview-changes" style="margin-top:var(--sp-6)">
+      <div class="panel panel-gap" id="panel-overview-changes">
         <div class="hd fc-head">
           <div>
             <h3>最近变更</h3>
@@ -2596,7 +2604,7 @@
            用户明确要求：审计只判配置是否正确，端口是否正常要单独看。
            所以这里是一个**独立区域**，只在用户手动点按钮时才真探活，
            其结果不参与上面审计区的任何颜色判定。 -->
-      <div class="panel" id="panel-endpoint-status" style="margin-top:var(--sp-6)">
+      <div class="panel panel-gap" id="panel-endpoint-status">
         <div class="hd fc-head">
           <div>
             <h3>全量检查</h3>
@@ -2729,7 +2737,7 @@
       </dialog>
       <div class="skill-search">
         <input type="text" id="skill-filter" placeholder="搜索技能名称" aria-label="搜索技能" />
-        <span class="hint" id="skill-filter-count" style="color:var(--faint);font-size:var(--fs-xs)"></span>
+        <span class="hint hint-count" id="skill-filter-count"></span>
       </div>
       <div class="skill-toolbar">
         <span class="segmented" id="skill-seg" role="group" aria-label="按启用状态筛选">

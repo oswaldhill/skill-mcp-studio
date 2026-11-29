@@ -29,13 +29,28 @@
 ## 于是两条路径二选一
 
 * **现状（开关 true）**：不做 nonce 改写 ⟹ `'unsafe-inline'` 生效 ⟹
-  `<script>` 内联块与 77 处 `style="…"` 属性都能活。代价：script-src 无法收紧。
+  `<script>` 内联块与内联 `style="…"` 属性都能活。代价：script-src 与 style-src 都无法收紧。
 * **收紧（开关 false）**：Tauri 注入 nonce/hash ⟹ `<style>`/`<script>` 元素靠 nonce 活，
-  但 `style="…"` 属性**全部失效** ⟹ 必须先把 77 处内联 style 属性消灭掉
+  但 `style="…"` 属性**全部失效** ⟹ 必须先把内联 style 属性消灭掉
   （改 class 或 CSSOM），才能同时去掉两处 `'unsafe-inline'`。
 
 所以「去掉 script-src 的 'unsafe-inline'」这件事，**前置条件是把内联 style 属性清零**，
 而不是只把 `<script>` 外置。这一点清单没有写清楚。
+
+## 2026-11-29 的实测补充（S2 定案）
+
+`script-src` 已收紧为 `'self'`（见本文件下面的断言）。
+`style-src` **实测收紧失败并已回退**，原因值得后来人记住：
+
+- 运行时产物 `gui/dist/dashboard.html` 的 `style="…"` 属性数**已经是 0**
+  （构建期处理过；源文件仍有 134 处，但那不参与运行）；
+- 然而产物里仍有 **1 个内联 `<style>` 元素（2517 行 CSS）**。
+  去掉 `'unsafe-inline'` 后它整块失效 —— 界面布局全崩、图标巨大、内容堆叠。
+
+即：**挡路的不是属性，是 `<style>` 元素**。要去掉它，要么外置成 `<link rel=stylesheet>`
+（同 `app.js` 的思路），要么让 Tauri 注入 nonce（`flag=false`，但那条路本文件已论证
+会连带影响属性形态）。完整评估见
+`docs/reviews/评审报告-v0.51.0-深度评审.md` 的「S2 实施记录」。
 """
 
 import json
@@ -85,7 +100,7 @@ class CspInlineCouplingTest(unittest.TestCase):
 
         理由：style 属性无法被 nonce/hash 覆盖（nonce 只作用于元素）。
         一旦打开改写（flag 非 true），运行时会变成带 nonce 的 style-src，
-        `'unsafe-inline'` 被规范忽略，77 处 style 属性静默失效 —— 正是 CHANGELOG 里
+        `'unsafe-inline'` 被规范忽略，内联 style 属性静默失效 —— 正是 CHANGELOG 里
         「强度条全部等长」那个 bug。
         """
         inline_style_attrs = len(re.findall(r'\sstyle="', self.html))
@@ -146,6 +161,31 @@ class CspInlineCouplingTest(unittest.TestCase):
             bool(re.search(r"<script(?![^>]*\bsrc=)[^>]*>\s*\S", self.html_source)),
             "源文件的内联 <script> 消失了：若是有意外置，请同步更新 build_gui.py "
             "与依赖正则抽函数体的测试；若是误删，请恢复",
+        )
+
+    def test_runtime_artifact_has_no_inline_style_attributes(self):
+        """运行时产物里 `style="…"` 属性应为 0（构建期已处理）。
+
+        这条**不是**为了收紧 CSP —— style-src 因内联 `<style>` 元素仍在而无法收紧
+        （见文件头「2026-11-29 实测补充」）。它锁的是另一件事：
+        产物是构建期生成的，属性一旦回涨，说明 build_gui 的处理链出了问题，
+        而那会让「样式写在属性里」的旧写法悄悄回到发布产物中。
+        """
+        self.assertNotRegex(
+            self.html, r'\sstyle="',
+            "运行时产物出现 style=\"…\" 属性：构建期应已处理（见 scripts/build_gui.py）",
+        )
+
+    def test_inline_style_element_is_the_real_blocker(self):
+        """内联 `<style>` 元素仍在 —— 这是 style-src 无法收紧的真正原因。
+
+        与上一条互为对照：属性为 0 **并不**意味着可以收紧 style-src。
+        若哪天本用例失败（`<style>` 被外置成 `<link>`），才是重新评估的时机。
+        """
+        blocks = re.findall(r"<style[^>]*>", self.html)
+        self.assertGreaterEqual(
+            len(blocks), 1,
+            "内联 <style> 元素消失：style-src 或许可以收紧，请重新评估 CSP 并更新本文档",
         )
 
     def test_csp_does_not_gain_unsafe_eval_or_network(self):
