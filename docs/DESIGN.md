@@ -2817,6 +2817,89 @@ null 软删除，**不绑定活动端点**）。两处同源：概览页显示�
 
 ---
 
+## 3c. JS 命名与作用域约定（硬要求）
+
+`gui/dashboard.html` 是一个单文件应用，脚本全部写在文件末尾的 `<script>` 里。
+为免 100+ 函数与 60+ 状态变量泄漏到 `window`，**整个脚本包在一个 IIFE 内**：
+
+```js
+<script>
+"use strict";
+(function () {
+  ...全部代码...
+})();
+</script>
+```
+
+### 三条硬规则
+
+| # | 规则 | 判据 |
+|---|---|---|
+| 1 | 脚本必须整体包裹在单个 IIFE 内 | `tools/check_top_level_symbols.py` 输出 `整包包裹 YES` |
+| 2 | 不得新增顶层 `window.x = ...` 赋值 | `grep -c 'window\.\w*\s*='` 为 0 |
+| 3 | 不得出现同名 `function` 声明（同层） | 同一工具输出 `同名覆盖 0` |
+
+三者由 `tests/test_js_namespace_budget.py` 守住。**不要为了「少一层缩进」而破坏它们。**
+
+### 内部组织：SMS 命名空间
+
+包裹之内仍用 `SMS.<域>` 分层，让「哪块代码属于哪个功能」一目了然：
+
+```js
+const SMS = (() => {
+  const dom   = (() => { /* $, escapeHtml */ })();     // L0 纯工具
+  const text  = (() => { /* stripAnsi */ })();
+  const store = (() => { /* loadStore, saveStore */ })();
+  const ui    = (() => { /* 弹框/通知/进度，含私有状态 */ })();
+  const skillsState = (() => { /* 技能页筛选/分页状态 */ })();
+  return { dom, text, store, ui, skillsState };
+})();
+```
+
+**域的划分依据是「被谁调用」，不是「叫什么名字」**：
+
+- 被全仓广泛调用的（`$` 430+ 次、`modalNotice` 103 次）放在下层
+- 只在单一页面内使用的放进对应的域
+
+### 状态私有化
+
+可变状态应放在域闭包内，通过访问器或 getter/setter 暴露，**不要裸挂在顶层**：
+
+```js
+const ui = (() => {
+  let busyTimer = null;                     // 私有
+  return {
+    get busyTimer() { return busyTimer; },
+    set busyTimer(v) { busyTimer = v; },
+  };
+})();
+```
+
+理由：裸变量任何代码都能改，出问题时无从追查写入点；闭包内至少能保证
+「只有本域的函数会写它」。
+
+### 命名
+
+| 类别 | 约定 | 例 |
+|---|---|---|
+| 常量表 | 全大写 + 下划线 | `SKILL_CATEGORIES`、`TYPE_COLORS` |
+| 私有状态 | 小驼峰，不加下划线前缀 | `busyTimer`（旧写法 `_busyTimer` 已废弃） |
+| 渲染函数 | `render*` | `renderSkillList` |
+| 事件/动作 | `run*` / `open*` / `toggle*` | `runSkillUpgrade`、`openRulesModal` |
+| 取数 | `load*` | `loadManagement` |
+| 判断 | `is*` / `need*` / `has*` | `needFixSkillsFor` |
+
+**不要**再引入 `_` 前缀表示私有 —— 私有性由闭包保证，命名只表达意图。
+
+### 为什么不做「每域一个文件」
+
+单文件是既有测试的前提：约 39 个测试文件引用 `gui/dashboard.html`，
+其中 7 个靠正则从源码里抽函数体断言。拆文件会让这些测试失去依据
+（`scripts/build_gui.py` 的文档字符串记录了此前实测：一次性 114 条断言失败）。
+
+发布产物已经由构建期拆成 `dist/dashboard.html` + `dist/app.js`，
+**读代码看源文件、跑起来用产物**，两者各自满足各自的需要。
+
 ## 4. 落地页配方（不适用于本项目）
 
 以下 taste-skill 条目**本项目不采用**，仅记录以便区分：
