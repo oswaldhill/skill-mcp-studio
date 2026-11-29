@@ -22,6 +22,17 @@ def build_parser() -> argparse.ArgumentParser:
         # `--profile` —— 一个被安全边界明令拒绝的重定向参数（Tauri 侧的
         # run_cli 按「裸标志」比对，缩写形式可绕过）。两边一起关掉才成立。
         allow_abbrev=False,
+        # 自定义 usage（F1，2026-11-29）：argparse 自动生成的 usage 会把 **214 个
+        # flag 全部平铺**，占 93 行 / `--help` 全文 451 行的 21%，读者在第一屏
+        # 看不到任何说明。这里只给「三类主用法 + 一句指向」——
+        # 完整参数仍在下方逐条列出（`--help` 的可检索性不受影响），
+        # 而 usage 只承担「这是什么工具、大致怎么用」。
+        usage=(
+            "scan.py [模式] [选项]\n"
+            "       scan.py --full | --skills --mcp | --setup-all\n"
+            "       scan.py --management --format json   # 管理台快照\n"
+            "\n完整参数见下方分组列表（按 <名称> 检索更快）。"
+        ),
         description="Skill MCP Studio - IDE/Agent Skills 统一化与 Hermes MCP 接入管理工具",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
