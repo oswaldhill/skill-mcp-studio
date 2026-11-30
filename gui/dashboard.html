@@ -3608,7 +3608,16 @@ const SMS = (() => {
       }
     }
 
+    /* 技能页整体重绘（第⑤步）：闭包只剩自己，下游已被前几步迁走。 */
+    function renderSkills() {
+      const skills = (SNAP && SNAP.skills) || {};
+      $("count-skills").textContent = skills.skill_count || 0;
+      $("skills-summary").textContent = `共 ${skills.skill_count || 0} 个技能，统一目录 ${skills.unified_dir || "未设置"}`;
+      renderSkillList();
+    }
+
     return {
+      renderSkills,
       syncCell, renderSkillList, renderSkillCatChips, renderSkillPager,
       skillCategory, skillDisplayName, nestedSkillName,
       _agentSkillsSummary,
@@ -4311,12 +4320,22 @@ const SMS = (() => {
       if (holder) holder.innerHTML = nativeIdentityMarkup(NATIVE_IDENTITY, ((SNAP || {}).mcp || {}).endpoints || []);
     }
 
+    /* MCP 页整体重绘（第⑤步）：闭包只剩自己。 */
+    function renderMcp() {
+      const mcp = (SNAP && SNAP.mcp) || {};
+      const endpoints = mcp.endpoints || [];
+      $("count-mcp").textContent = endpoints.length;
+      renderMcpClients(mcp, endpoints);
+      if (!NATIVE_IDENTITY.endpoint) NATIVE_IDENTITY.endpoint = (SNAP && SNAP.active_profile) || "";
+      renderNativeIdentity();
+    }
+
     return { _supportsMcp, _mcpEndpointScope, needFixMcpFor, mcpResultToTask,
              AUTH_MODES, _agentsForPanel,
              probeVerdict, probeVerdictFromRecord, _autoConfigurable,
              _acPathVals, endpointAuthMode, _manualOnly, authBadge, authModeBlock,
              _agentMcpSummary,
-             nativeIdentityMarkup, renderNativeIdentity, renderMcpClients };
+             nativeIdentityMarkup, renderNativeIdentity, renderMcpClients, renderMcp };
   })();
 
   /* ── L2-d merge（批次 12）──
@@ -4926,6 +4945,8 @@ const renderEndpointStatus = SMS.render.renderEndpointStatus;
 const renderChanges = SMS.changes.renderChanges;
 const renderOverview = SMS.render.renderOverview;
 const renderDshPlugins = SMS.render.renderDshPlugins;
+const renderSkills = SMS.skills.renderSkills;
+const renderMcp = SMS.mcp.renderMcp;
 const syncCell = SMS.skills.syncCell;
 const renderSkillList = SMS.skills.renderSkillList;
 const renderSkillCatChips = SMS.skills.renderSkillCatChips;
@@ -6201,12 +6222,6 @@ async function openExternal(url) {
   window.open(url, "_blank", "noopener");
 }
 
-function renderSkills() {
-  const skills = (SNAP && SNAP.skills) || {};
-  $("count-skills").textContent = skills.skill_count || 0;
-  $("skills-summary").textContent = `共 ${skills.skill_count || 0} 个技能，统一目录 ${skills.unified_dir || "未设置"}`;
-  renderSkillList();
-}
 
 // 每页条数改为用户可配置（2026-11-06），按 "skills" 分别记住
 let SKILL_PAGE_SIZE = loadPageSize("skills");
@@ -6558,14 +6573,6 @@ function renderEndpointLibrary() {
 }
 
 // ---------------- MCP（业务视图） ----------------
-function renderMcp() {
-  const mcp = (SNAP && SNAP.mcp) || {};
-  const endpoints = mcp.endpoints || [];
-  $("count-mcp").textContent = endpoints.length;
-  renderMcpClients(mcp, endpoints);
-  if (!NATIVE_IDENTITY.endpoint) NATIVE_IDENTITY.endpoint = (SNAP && SNAP.active_profile) || "";
-  renderNativeIdentity();
-}
 
 const NATIVE_IDENTITY = { hosts: [], endpoint: "", adapter: "workbuddy", repository: "" };
 
