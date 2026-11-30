@@ -4045,7 +4045,75 @@ const SMS = (() => {
     return { renderMergeChanges, renderOverviewChanges, renderChangesResult };
   })();
 
-  return { dom, text, store, ui, skillsState, skills, appearance, overlay, notice, paging, mcp, merge, changes };
+  /* ── L0-d cli：CLI 调用与忙碌态（批次 14）──
+     `runCli` 是全仓最主要的 IO 出口（114 个调用点）：把 argv 交给 Rust 侧
+     `run_cli` 命令，返回结构化结果；`showBusy`/`pollScanProgress` 是它配套的
+     忙碌遮罩与扫描进度轮询。
+
+     为什么先迁这三个：它们是「跨域依赖」的最大枢纽 —— 大量业务函数因为
+     调用了 `runCli` 而无法迁入各自域。闭包只有 3 个函数且依赖全部已在
+     SMS 内（$ / openOverlay / setBusyProgress / hideBusy / showBanner / tauriInvoke），
+     先迁它们能一次性解开下游一大批。 */
+  const cli = (() => {
+    async function runCli(args, progress) {
+      if (!tauriInvoke) { showBanner("warn", "当前为浏览器预览模式：写操作不会执行（需在桌面 App 中运行）。"); return null; }
+      if (progress) showBusy(progress);
+      try {
+        const res = await tauriInvoke("run_cli", { args });
+        return JSON.parse(res);
+      } catch (err) {
+        // U-3: 区分三种失败语义并透出具体指引，而非静默吞掉。
+        const msg = String(err && (err.message || err) ? (err.message || err) : err);
+        console.error("runCli error:", err);
+        if (/无法启动|请先安装 CLI|pipx install/i.test(msg)) {
+          showBanner("err", "未检测到 skill-mcp-studio CLI（无法执行审计/写操作）。" + msg);
+        } else if (/安全边界|白名单|重定向参数/i.test(msg)) {
+          showBanner("err", "操作被 run_cli 安全边界拦截：" + msg);
+        } else {
+          showBanner("err", "命令执行失败：" + msg);
+        }
+        return null;
+      } finally {
+        if (progress) hideBusy();
+      }
+    }
+
+    function showBusy(label) {
+      const el = $("busy-root"); if (!el) return;
+      const t0 = Date.now();
+      _busyCancelled = false;
+      const lb = $("busy-label"); if (lb) lb.textContent = label || "执行中…";
+      const tm = $("busy-time"); if (tm) tm.textContent = "已用 0 秒";
+      setBusyProgress(null);
+      openOverlay(el);
+      clearInterval(_busyTimer);
+      _busyTimer = setInterval(() => {
+        const t = $("busy-time");
+        if (t) t.textContent = "已用 " + Math.round((Date.now() - t0) / 1000) + " 秒";
+      }, 1000);
+      clearInterval(_busyPoll);
+      _busyPoll = setInterval(pollScanProgress, 400);
+      pollScanProgress();
+    }
+
+    function pollScanProgress() {
+      if (!tauriInvoke) return;
+      Promise.resolve(tauriInvoke("read_scan_progress")).then((txt) => {
+        if (!txt) return;
+        let p = null;
+        try { p = JSON.parse(txt); } catch (e) { return; }
+        // 目录扫描阶段 total 未知：此时不伪造百分比，退回只显示已用时间。
+        if (!p || !p.total) return;
+        // 过期保护：上一次任务残留的进度不该冒充当前任务。
+        if (p.ts && (Date.now() / 1000) - p.ts > 15) return;
+        setBusyProgress(p);
+      }).catch(() => {});
+    }
+
+    return { runCli, showBusy, pollScanProgress };
+  })();
+
+  return { dom, text, store, ui, skillsState, skills, appearance, overlay, notice, paging, mcp, merge, changes, cli };
 })();
 
 /* ── 批次 1 垫片：既有调用点无需改动（批次 8 收敛）── */
@@ -4075,6 +4143,9 @@ const _agentMcpSummary = SMS.mcp._agentMcpSummary;
 const renderMergeChanges = SMS.changes.renderMergeChanges;
 const renderOverviewChanges = SMS.changes.renderOverviewChanges;
 const renderChangesResult = SMS.changes.renderChangesResult;
+const runCli = SMS.cli.runCli;
+const showBusy = SMS.cli.showBusy;
+const pollScanProgress = SMS.cli.pollScanProgress;
 
 const applyNavGroup = SMS.ui.applyNavGroup;
 const mergePatch = SMS.merge.mergePatch;
@@ -7548,37 +7619,7 @@ const tauriInvoke = window.__TAURI__ && (
 // style 属性，不管 CSSOM 赋值。反过来写 style="width:.." 会被静默丢掉，
 // 表现就是"所有条一样长"——这个坑踩过一次，不再踩第二次。
 
-function pollScanProgress() {
-  if (!tauriInvoke) return;
-  Promise.resolve(tauriInvoke("read_scan_progress")).then((txt) => {
-    if (!txt) return;
-    let p = null;
-    try { p = JSON.parse(txt); } catch (e) { return; }
-    // 目录扫描阶段 total 未知：此时不伪造百分比，退回只显示已用时间。
-    if (!p || !p.total) return;
-    // 过期保护：上一次任务残留的进度不该冒充当前任务。
-    if (p.ts && (Date.now() / 1000) - p.ts > 15) return;
-    setBusyProgress(p);
-  }).catch(() => {});
-}
 
-function showBusy(label) {
-  const el = $("busy-root"); if (!el) return;
-  const t0 = Date.now();
-  _busyCancelled = false;
-  const lb = $("busy-label"); if (lb) lb.textContent = label || "执行中…";
-  const tm = $("busy-time"); if (tm) tm.textContent = "已用 0 秒";
-  setBusyProgress(null);
-  openOverlay(el);
-  clearInterval(_busyTimer);
-  _busyTimer = setInterval(() => {
-    const t = $("busy-time");
-    if (t) t.textContent = "已用 " + Math.round((Date.now() - t0) / 1000) + " 秒";
-  }, 1000);
-  clearInterval(_busyPoll);
-  _busyPoll = setInterval(pollScanProgress, 400);
-  pollScanProgress();
-}
 
 // 关闭/取消进度框 = 立刻终止正在运行的子进程（不是"眼不见为净"）。
 async function cancelBusy() {
@@ -7644,28 +7685,6 @@ async function cancelBusy() {
 
   // progress：给长耗时调用挂进度对话框。hideBusy 放 finally —— 异常路径也必须收，
 // 否则对话框卡死全屏锁输入（没有比"关不掉的进度框"更糟的反馈）。
-async function runCli(args, progress) {
-  if (!tauriInvoke) { showBanner("warn", "当前为浏览器预览模式：写操作不会执行（需在桌面 App 中运行）。"); return null; }
-  if (progress) showBusy(progress);
-  try {
-    const res = await tauriInvoke("run_cli", { args });
-    return JSON.parse(res);
-  } catch (err) {
-    // U-3: 区分三种失败语义并透出具体指引，而非静默吞掉。
-    const msg = String(err && (err.message || err) ? (err.message || err) : err);
-    console.error("runCli error:", err);
-    if (/无法启动|请先安装 CLI|pipx install/i.test(msg)) {
-      showBanner("err", "未检测到 skill-mcp-studio CLI（无法执行审计/写操作）。" + msg);
-    } else if (/安全边界|白名单|重定向参数/i.test(msg)) {
-      showBanner("err", "操作被 run_cli 安全边界拦截：" + msg);
-    } else {
-      showBanner("err", "命令执行失败：" + msg);
-    }
-    return null;
-  } finally {
-    if (progress) hideBusy();
-  }
-}
 
 // 首屏骨架（v0.47.0 评审 P1-5）：此前只有 agents-list 有占位，
 // skills / mcp / dsh 三个页面在 CLI 返回前是空白直出 —— 数据慢时用户看到的是
