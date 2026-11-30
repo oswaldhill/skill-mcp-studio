@@ -4205,7 +4205,171 @@ const SMS = (() => {
 
     }
 
-    return { renderEndpointStatus };
+    /* 概览与 DSH 页的整体渲染（第②步）：递归闭包均只有自己，
+       只读 SNAP / DSH_DATA 等包裹内状态。 */
+    function renderOverview() {
+      const el = $("overview-body");
+      if (!el) return;
+      const agents = _agentsForPanel();
+      const skills = (SNAP && SNAP.skills) || {};
+      const mcp = (SNAP && SNAP.mcp) || {};
+      const mainstream = (SNAP && SNAP.mainstream_tools) || [];
+      const installed = agents.filter((a) => a.installed).length;
+      const configOnly = agents.filter((a) => a.install_state === "config_only").length;
+      const uncovered = agents.filter((a) => a.install_state === "none").length;
+      // 探活统计**已整体移出本函数**：审计只判配置，端点通断在独立的「端点状态」区
+      // （见 renderEndpointStatus + --endpoint-status 出口）。这里原先计算
+      // probeNum/probeLbl/probeCls/probeTip 并渲染一张「MCP 探活正常 x/y」卡片，
+      // 那会让用户以为总览的颜色包含了端口通断 —— 正是本次要消除的误解。
+      const registered = mainstream.filter((t) => t.registered).length;
+      const card = statCard;  // S9：统一到顶层的 statCard
+      // 统计卡口径（2026-11-04 用户反馈「概览说未安装 12，MCP 页却有 5 个客户端」）：
+      //
+      // 两个数字在数据上一致 —— 17 = 已安装 5 + 仅配置 0 + 未安装 12，而 MCP 页只渲染
+      // install_state !== "none" 的客户端。读起来像矛盾，是两个表达问题：
+      //   ① 「未安装」原用 err 红。在别处 err 表示「需要处理的问题」，而这里没装某个
+      //      客户端是**正常状态**（注册表收录 ≠ 你该装它）。同一个红被两种含义共用，
+      //      用户自然会去找「哪里出错了」。故改用中性色（不传 cls）。
+      //   ② 「受管客户端」不带说明，读者默认 17 个都在用。补 tip 写明它含未安装项。
+      // 三张卡的 tip 必须互相呼应：看任何一张都能自己推出口径，不用再问。
+      el.innerHTML =
+        '<div class="stat-grid">' +
+        card(agents.length, "受管客户端", "", false,
+          "注册表里收录、由本工具统一管理的客户端总数，含本机未安装的")
+        + card(installed, "已安装", "", true,
+          "本机检测到可执行文件 / App / 配置文件证据的客户端")
+        + card(configOnly, "仅发现配置", "warn", false,
+          "只找到配置文件、没有可执行文件的客户端（多为已卸载残留）")
+        + card(uncovered, "未安装", "", false,
+          "本机未安装的客户端：只在注册表中存在，不参与 Skills / MCP 页的运行时列表")
+        + card(skills.skill_count || 0, "统一技能", "", false)
+        + card(`${registered}/${mainstream.length}`, "主流已纳入", "", false)
+        + "</div>" +
+        '<div class="quickbox"><span class="quickbox-label">快捷操作</span>' +
+        '<button class="btn-soft" data-action="add-agent">添加 IDE / API</button>' +
+        '<button class="btn-soft" data-action="merge">修复链接</button>' +
+        '<button class="btn-soft" data-action="endpoint-check">全量检查</button>' +
+        '<button class="btn-soft" data-goto="settings">管理 MCP 端点</button>' +
+        "</div>";
+    }
+
+    function renderDshPlugins() {
+      const el = $("dsh-body");
+      if (!el) return;
+      if (!DSH_DATA) {
+        el.innerHTML = '<div class="hint">点「重新读取」加载 DSH 插件清单</div>';
+        return;
+      }
+      const d = DSH_DATA;
+      if (d.error) {
+        el.innerHTML = `<div class="empty"><b>读取 DSH 插件失败</b>${escapeHtml(d.error)}</div>`;
+        return;
+      }
+      const s = d.summary || {};
+      if (!(d.profiles || []).length) {
+        el.innerHTML = `<div class="empty"><b>没有可读取的 DSH profile</b>${escapeHtml(d.reason || ("未在 " + (d.profiles_dir || "~/.dsh/profiles") + " 下找到 profile"))}</div>`;
+        return;
+      }
+
+      // 顶部：三个计数（已启用 / 未启用 / 来源失效），口径各自独立、不合并成总数
+      const stat = (num, label, cls) =>
+        `<div class="upg-stat"><span class="upg-stat-num ${cls}">${num}</span><span class="upg-stat-label">${label}</span></div>`;
+      const summaryBar = `<div class="upg-stats">
+          ${stat(s.enabled || 0, "已启用", "ok")}
+          ${stat(s.installed_only || 0, "装了未启用", "warn")}
+          ${stat(s.broken || 0, "来源失效", "err")}
+        </div>
+        <div class="hint" style="margin:var(--sp-2) 0 var(--sp-4)">
+          共 ${s.plugins || 0} 个插件 · ${s.profiles || 0} 个 profile · 来源 <span class="mono">${escapeHtml(d.profiles_dir || "")}</span>
+          ${d.secrets_redacted ? '· <span class="tag" title="patch 文件的 config 段含明文 apiKey，本页只统计结构，不显示任何 config 值">patch 值已脱敏</span>' : ""}
+        </div>`;
+
+      // 跨 profile 聚合：同一插件常被多个 profile 同时声明（如 @deepseek-ai/dsh-base、
+      // @deepseek-ai/dsh-web-app 在 desktop 与 web 里都出现）。按 profile 逐卡片列出会让
+      // 同一插件重复出现、看起来像装了多份，也不便于横向比较。这里按**插件名**去重：
+      // 一行一个插件，各 profile 的状态收进同一行的状态列。
+      // 副作用：去重后「每 profile 的插件数 / patch 结构」不再由卡片承载，改由上方
+      // 一行 profile 摘要保留，信息不减量。
+      const SEVERITY = { enabled: 1, installed: 2, broken: 3 };
+      const byName = new Map();
+      (d.profiles || []).forEach((p) => {
+        (p.plugins || []).forEach((plug) => {
+          let row = byName.get(plug.name);
+          if (!row) {
+            row = {
+              name: plug.name,
+              kind: plug.kind,
+              version: plug.version || "",
+              source_path: plug.source_path || "",
+              states: [],
+            };
+            byName.set(plug.name, row);
+          }
+          row.states.push({ profile: p.name, state: plug.state });
+          // 版本与来源取首次出现的非空值（同一插件在不同 profile 版本可能缺失）
+          if (!row.version && plug.version) row.version = plug.version;
+          if (!row.source_path && plug.source_path) row.source_path = plug.source_path;
+        });
+      });
+      const plugins = Array.from(byName.values());
+
+      // profile 摘要：原卡片头部的「N 个插件 / 启用 M」与 patch 结构在这里保留
+      const profileBrief = (d.profiles || []).map((p) => {
+        const patch = p.patch || {};
+        const bits = [
+          `<b>${escapeHtml(p.name)}</b> · ${p.plugin_count || 0} 个插件 / 启用 ${p.enabled_count || 0}`,
+          patch.exists ? `patch 条目 ${patch.entries || 0}` : "无 patch 层",
+          patch.disables ? `禁用 ${patch.disables}` : "",
+          patch.inserts ? `插入 ${patch.inserts}` : "",
+        ].filter(Boolean).join(" · ");
+        return `<div>${bits}</div>`;
+      }).join("");
+
+      // 「来源」列此前恒为空（16 个插件都没 source_path），却固定占一列宽度 ——
+      // 改为并入「类型」列：有值时跟在类型标签后面，无值时不占位，表格因此更紧凑。
+      const rows = plugins.map((r) => {
+        const uniq = [...new Set(r.states.map((x) => x.state))];
+        const worst = uniq.reduce((a, b) => (SEVERITY[b] > SEVERITY[a] ? b : a), uniq[0]);
+        const meta = DSH_STATE_META[worst] || { label: worst, cls: "", hint: "" };
+        const detail = r.states
+          .map((x) => `${x.profile}: ${(DSH_STATE_META[x.state] || {}).label || x.state}`)
+          .join(" / ");
+        // 状态不一致时不静默取其一：显示最严重的那个（安全优先）并显式标注不一致
+        const stateCell = uniq.length === 1
+          ? `<span class="tag ${meta.cls}" title="${escapeHtml(detail)}">${escapeHtml(meta.label)}</span>`
+          : `<span class="tag ${meta.cls}" title="${escapeHtml(detail)}">${escapeHtml(meta.label)}</span>` +
+            `<span class="muted" title="${escapeHtml(detail)}" style="margin-left:var(--sp-2)">各 profile 不一致</span>`;
+        const profCell = r.states
+          .map((x) => `<span class="tag">${escapeHtml(x.profile)}</span>`)
+          .join(" ");
+        const ver = r.version ? `<span class="mono muted">v${escapeHtml(r.version)}</span>` : "";
+        const kindCell = `<span class="tag">${escapeHtml(DSH_KIND_LABEL[r.kind] || r.kind)}</span>` +
+          (r.source_path
+            ? ` <span class="mono muted dsh-src" title="${escapeHtml(r.source_path)}">${escapeHtml(r.source_path)}</span>`
+            : "");
+        return `<tr>
+            <td class="mono">${escapeHtml(r.name)}</td>
+            <td>${kindCell}</td>
+            <td>${stateCell}</td>
+            <td>${ver}</td>
+            <td>${profCell}</td>
+          </tr>`;
+      }).join("");
+
+      const tableHtml = `<div class="settings-card">
+          <h4>全部插件 <span class="muted" style="font-weight:400">· ${plugins.length} 个唯一插件（去重前 ${s.plugins || 0} 条）</span></h4>
+          <div class="hint" style="margin-bottom:var(--sp-3)">${profileBrief}</div>
+          ${rows
+            ? `<div class="table-scroll"><table class="mcp-table dsh-table"><thead><tr>
+                 <th>插件</th><th>类型</th><th>状态</th><th>版本</th><th>profile</th>
+               </tr></thead><tbody>${rows}</tbody></table></div>`
+            : '<div class="hint">所有 profile 均未声明任何插件</div>'}
+        </div>`;
+
+      el.innerHTML = summaryBar + tableHtml;
+    }
+
+    return { renderEndpointStatus, renderOverview, renderDshPlugins };
   })();
 
   return { dom, text, store, ui, skillsState, skills, appearance, overlay, notice, paging, mcp, merge, changes, cli, render };
@@ -4243,6 +4407,8 @@ const showBusy = SMS.cli.showBusy;
 const pollScanProgress = SMS.cli.pollScanProgress;
 const renderEndpointStatus = SMS.render.renderEndpointStatus;
 const renderChanges = SMS.changes.renderChanges;
+const renderOverview = SMS.render.renderOverview;
+const renderDshPlugins = SMS.render.renderDshPlugins;
 
 const applyNavGroup = SMS.ui.applyNavGroup;
 const mergePatch = SMS.merge.mergePatch;
@@ -4824,51 +4990,6 @@ const settingsCard = (title, rowsHtml, extra) => `<div class="settings-card"><h4
 // 与 renderMergeChanges 内的字面量模板。必须放**顶层** —— 函数内的 const 对
 // 其他顶层函数不可见，而 node --check 只查语法、查不出这种作用域错误。
 
-function renderOverview() {
-  const el = $("overview-body");
-  if (!el) return;
-  const agents = _agentsForPanel();
-  const skills = (SNAP && SNAP.skills) || {};
-  const mcp = (SNAP && SNAP.mcp) || {};
-  const mainstream = (SNAP && SNAP.mainstream_tools) || [];
-  const installed = agents.filter((a) => a.installed).length;
-  const configOnly = agents.filter((a) => a.install_state === "config_only").length;
-  const uncovered = agents.filter((a) => a.install_state === "none").length;
-  // 探活统计**已整体移出本函数**：审计只判配置，端点通断在独立的「端点状态」区
-  // （见 renderEndpointStatus + --endpoint-status 出口）。这里原先计算
-  // probeNum/probeLbl/probeCls/probeTip 并渲染一张「MCP 探活正常 x/y」卡片，
-  // 那会让用户以为总览的颜色包含了端口通断 —— 正是本次要消除的误解。
-  const registered = mainstream.filter((t) => t.registered).length;
-  const card = statCard;  // S9：统一到顶层的 statCard
-  // 统计卡口径（2026-11-04 用户反馈「概览说未安装 12，MCP 页却有 5 个客户端」）：
-  //
-  // 两个数字在数据上一致 —— 17 = 已安装 5 + 仅配置 0 + 未安装 12，而 MCP 页只渲染
-  // install_state !== "none" 的客户端。读起来像矛盾，是两个表达问题：
-  //   ① 「未安装」原用 err 红。在别处 err 表示「需要处理的问题」，而这里没装某个
-  //      客户端是**正常状态**（注册表收录 ≠ 你该装它）。同一个红被两种含义共用，
-  //      用户自然会去找「哪里出错了」。故改用中性色（不传 cls）。
-  //   ② 「受管客户端」不带说明，读者默认 17 个都在用。补 tip 写明它含未安装项。
-  // 三张卡的 tip 必须互相呼应：看任何一张都能自己推出口径，不用再问。
-  el.innerHTML =
-    '<div class="stat-grid">' +
-    card(agents.length, "受管客户端", "", false,
-      "注册表里收录、由本工具统一管理的客户端总数，含本机未安装的")
-    + card(installed, "已安装", "", true,
-      "本机检测到可执行文件 / App / 配置文件证据的客户端")
-    + card(configOnly, "仅发现配置", "warn", false,
-      "只找到配置文件、没有可执行文件的客户端（多为已卸载残留）")
-    + card(uncovered, "未安装", "", false,
-      "本机未安装的客户端：只在注册表中存在，不参与 Skills / MCP 页的运行时列表")
-    + card(skills.skill_count || 0, "统一技能", "", false)
-    + card(`${registered}/${mainstream.length}`, "主流已纳入", "", false)
-    + "</div>" +
-    '<div class="quickbox"><span class="quickbox-label">快捷操作</span>' +
-    '<button class="btn-soft" data-action="add-agent">添加 IDE / API</button>' +
-    '<button class="btn-soft" data-action="merge">修复链接</button>' +
-    '<button class="btn-soft" data-action="endpoint-check">全量检查</button>' +
-    '<button class="btn-soft" data-goto="settings">管理 MCP 端点</button>' +
-    "</div>";
-}
 
 // 共享约束（v0.40.7 定稿）：**只剩一个内容输入框**。
 //
@@ -7173,121 +7294,6 @@ async function loadDshPlugins() {
   }
 }
 
-function renderDshPlugins() {
-  const el = $("dsh-body");
-  if (!el) return;
-  if (!DSH_DATA) {
-    el.innerHTML = '<div class="hint">点「重新读取」加载 DSH 插件清单</div>';
-    return;
-  }
-  const d = DSH_DATA;
-  if (d.error) {
-    el.innerHTML = `<div class="empty"><b>读取 DSH 插件失败</b>${escapeHtml(d.error)}</div>`;
-    return;
-  }
-  const s = d.summary || {};
-  if (!(d.profiles || []).length) {
-    el.innerHTML = `<div class="empty"><b>没有可读取的 DSH profile</b>${escapeHtml(d.reason || ("未在 " + (d.profiles_dir || "~/.dsh/profiles") + " 下找到 profile"))}</div>`;
-    return;
-  }
-
-  // 顶部：三个计数（已启用 / 未启用 / 来源失效），口径各自独立、不合并成总数
-  const stat = (num, label, cls) =>
-    `<div class="upg-stat"><span class="upg-stat-num ${cls}">${num}</span><span class="upg-stat-label">${label}</span></div>`;
-  const summaryBar = `<div class="upg-stats">
-      ${stat(s.enabled || 0, "已启用", "ok")}
-      ${stat(s.installed_only || 0, "装了未启用", "warn")}
-      ${stat(s.broken || 0, "来源失效", "err")}
-    </div>
-    <div class="hint" style="margin:var(--sp-2) 0 var(--sp-4)">
-      共 ${s.plugins || 0} 个插件 · ${s.profiles || 0} 个 profile · 来源 <span class="mono">${escapeHtml(d.profiles_dir || "")}</span>
-      ${d.secrets_redacted ? '· <span class="tag" title="patch 文件的 config 段含明文 apiKey，本页只统计结构，不显示任何 config 值">patch 值已脱敏</span>' : ""}
-    </div>`;
-
-  // 跨 profile 聚合：同一插件常被多个 profile 同时声明（如 @deepseek-ai/dsh-base、
-  // @deepseek-ai/dsh-web-app 在 desktop 与 web 里都出现）。按 profile 逐卡片列出会让
-  // 同一插件重复出现、看起来像装了多份，也不便于横向比较。这里按**插件名**去重：
-  // 一行一个插件，各 profile 的状态收进同一行的状态列。
-  // 副作用：去重后「每 profile 的插件数 / patch 结构」不再由卡片承载，改由上方
-  // 一行 profile 摘要保留，信息不减量。
-  const SEVERITY = { enabled: 1, installed: 2, broken: 3 };
-  const byName = new Map();
-  (d.profiles || []).forEach((p) => {
-    (p.plugins || []).forEach((plug) => {
-      let row = byName.get(plug.name);
-      if (!row) {
-        row = {
-          name: plug.name,
-          kind: plug.kind,
-          version: plug.version || "",
-          source_path: plug.source_path || "",
-          states: [],
-        };
-        byName.set(plug.name, row);
-      }
-      row.states.push({ profile: p.name, state: plug.state });
-      // 版本与来源取首次出现的非空值（同一插件在不同 profile 版本可能缺失）
-      if (!row.version && plug.version) row.version = plug.version;
-      if (!row.source_path && plug.source_path) row.source_path = plug.source_path;
-    });
-  });
-  const plugins = Array.from(byName.values());
-
-  // profile 摘要：原卡片头部的「N 个插件 / 启用 M」与 patch 结构在这里保留
-  const profileBrief = (d.profiles || []).map((p) => {
-    const patch = p.patch || {};
-    const bits = [
-      `<b>${escapeHtml(p.name)}</b> · ${p.plugin_count || 0} 个插件 / 启用 ${p.enabled_count || 0}`,
-      patch.exists ? `patch 条目 ${patch.entries || 0}` : "无 patch 层",
-      patch.disables ? `禁用 ${patch.disables}` : "",
-      patch.inserts ? `插入 ${patch.inserts}` : "",
-    ].filter(Boolean).join(" · ");
-    return `<div>${bits}</div>`;
-  }).join("");
-
-  // 「来源」列此前恒为空（16 个插件都没 source_path），却固定占一列宽度 ——
-  // 改为并入「类型」列：有值时跟在类型标签后面，无值时不占位，表格因此更紧凑。
-  const rows = plugins.map((r) => {
-    const uniq = [...new Set(r.states.map((x) => x.state))];
-    const worst = uniq.reduce((a, b) => (SEVERITY[b] > SEVERITY[a] ? b : a), uniq[0]);
-    const meta = DSH_STATE_META[worst] || { label: worst, cls: "", hint: "" };
-    const detail = r.states
-      .map((x) => `${x.profile}: ${(DSH_STATE_META[x.state] || {}).label || x.state}`)
-      .join(" / ");
-    // 状态不一致时不静默取其一：显示最严重的那个（安全优先）并显式标注不一致
-    const stateCell = uniq.length === 1
-      ? `<span class="tag ${meta.cls}" title="${escapeHtml(detail)}">${escapeHtml(meta.label)}</span>`
-      : `<span class="tag ${meta.cls}" title="${escapeHtml(detail)}">${escapeHtml(meta.label)}</span>` +
-        `<span class="muted" title="${escapeHtml(detail)}" style="margin-left:var(--sp-2)">各 profile 不一致</span>`;
-    const profCell = r.states
-      .map((x) => `<span class="tag">${escapeHtml(x.profile)}</span>`)
-      .join(" ");
-    const ver = r.version ? `<span class="mono muted">v${escapeHtml(r.version)}</span>` : "";
-    const kindCell = `<span class="tag">${escapeHtml(DSH_KIND_LABEL[r.kind] || r.kind)}</span>` +
-      (r.source_path
-        ? ` <span class="mono muted dsh-src" title="${escapeHtml(r.source_path)}">${escapeHtml(r.source_path)}</span>`
-        : "");
-    return `<tr>
-        <td class="mono">${escapeHtml(r.name)}</td>
-        <td>${kindCell}</td>
-        <td>${stateCell}</td>
-        <td>${ver}</td>
-        <td>${profCell}</td>
-      </tr>`;
-  }).join("");
-
-  const tableHtml = `<div class="settings-card">
-      <h4>全部插件 <span class="muted" style="font-weight:400">· ${plugins.length} 个唯一插件（去重前 ${s.plugins || 0} 条）</span></h4>
-      <div class="hint" style="margin-bottom:var(--sp-3)">${profileBrief}</div>
-      ${rows
-        ? `<div class="table-scroll"><table class="mcp-table dsh-table"><thead><tr>
-             <th>插件</th><th>类型</th><th>状态</th><th>版本</th><th>profile</th>
-           </tr></thead><tbody>${rows}</tbody></table></div>`
-        : '<div class="hint">所有 profile 均未声明任何插件</div>'}
-    </div>`;
-
-  el.innerHTML = summaryBar + tableHtml;
-}
 
 function renderSettings() {
   const el = $("settings-body");
