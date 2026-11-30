@@ -249,7 +249,7 @@ class AgentMenuRulesEntryTest(unittest.TestCase):
         `renderSharedAudit`，**判空与写入落在后者**。本用例跟着职责走 ——
         守的东西不变（host 可能为 null，写入不能无条件）。
         """
-        from _js_source import function_body
+        from tests._js_fn import extract_function as function_body
         body = function_body(self.gui, "renderSharedAudit")
         self.assertIn("if (host) {", body, "host 可能为 null，写入必须判空")
         self.assertNotRegex(body, r"\n  host\.innerHTML = ", "不得无条件写 host.innerHTML")
@@ -327,11 +327,10 @@ class AgentMenuRulesEntryTest(unittest.TestCase):
     def test_dispatch_and_writer_exist(self):
         self.assertIn('pm === "fix-rules"', self.gui, "菜单动作未分发")
         self.assertIn("async function fixRulesFor(name", self.gui, "缺写入实现")
-        start = self.gui.index("async function fixRulesFor(name")
-        # 截到函数结尾：只往前找下一个顶层 `async function` 之前的部分
-        rest = self.gui[start:]
-        nxt = rest.find("\nasync function ", 10)
-        body = rest[: nxt if nxt > 0 else 4000]
+        # 按括号配平求边界（原写法找下一个顶格 `async function`，
+        # 迁入 SMS 域后同级函数缩进 4 格，找不到就一路切到文件尾）
+        from tests._js_fn import extract_function
+        body = extract_function(self.gui, "fixRulesFor")
         self.assertIn('"--shared-rules-apply"', body, "必须调用共享约束写入命令")
         # v0.46.7：写完的刷新收敛到 refreshRulesData（并行拉三份数据后一次重渲染）。
         # 此前是串行 await loadRules → loadSharedRules → auditSharedRules，关掉弹框还要
@@ -705,7 +704,7 @@ class WiringTest(unittest.TestCase):
         """
         root = Path(__file__).resolve().parents[1]
         gui = (root / "gui/dashboard.html").read_text(encoding="utf-8")
-        from _js_source import function_body
+        from tests._js_fn import extract_function as function_body
         lst = function_body(gui, "renderHomeListView")
         self.assertIn("hasSharedContent", lst, "约束列必须知道共享内容是否存在")
         self.assertRegex(lst, r'ruleCls = "warn"', "有文件但缺共享内容时应为 warn")

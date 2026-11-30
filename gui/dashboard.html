@@ -2877,6 +2877,13 @@
    使 817 处既有调用点**零改动**。别名将在批次 8 统一收敛为显式解构，
    并由 tests/test_js_namespace_budget.py 锁定「顶层符号只减不增」。
    ═══════════════════════════════════════════════════════════════════════ */
+/* 自动统计配置：**必须**在 SMS 骨架之前声明 ——
+   SMS 内的 renderSettings 会读它，const 有 TDZ，
+   声明若在其后，页面加载即抛 ReferenceError。 */
+
+const USAGE_AUTO_KEY = "skill-mcp-usage-auto-min";
+const USAGE_AUTO_DEFAULT = 15;          // 分钟；0 = 关闭自动统计
+const USAGE_AUTO_OPTS = [0, 5, 15, 30, 60];
 const SMS = (() => {
   /* ── L0-a dom：DOM 查询与转义（纯函数，无状态）── */
   const dom = (() => {
@@ -3471,6 +3478,147 @@ const SMS = (() => {
       return kind === "dir" ? p.replace(/\/+$/, "") : (p.replace(/\/[^/]*$/, "") || "/");
     }
 
+    /* 级联第 5 轮（3 个）── */
+    function openToolPathEditor(name) {
+      const a = (SNAP && SNAP.mainstream_tools || []).find((x) => x.name === name);
+      if (!a) { modalNotice("err", "未找到客户端", name); return; }
+      const rows = [
+        ["app_bundles", "APP 路径", a.app_bundles || []],
+        ["commands", "CLI 命令", a.commands || []],
+        ["config_paths", "CONFIG 路径", a.config_paths || []],
+        ["skills_path", "SKILLS 目录", a.skills_paths || []],
+        ["mcp_config_path", "MCP 配置", a.config_path ? [a.config_path] : []],
+        ["rules_paths", "约束文件", a.rules_paths || []],
+      ];
+      const body = rows.map(([field, label, vals]) => `
+        <div class="form-field">
+          <label for="tp-${field}">${label}</label>
+          <textarea id="tp-${field}" rows="2" spellcheck="false"
+            placeholder="留空 = 使用内置默认值">${escapeHtml((vals || []).join("\n"))}</textarea>
+        </div>`).join("");
+      mountModal(`<div class="modal-backdrop"><div class="modal modal-form">
+        <div class="form-title">${escapeHtml(name)} · 路径</div>
+        <div class="form-sub">每行一个值；清空表示恢复内置默认值。保存后立即生效。</div>
+        ${body}
+        <div class="form-actions">
+          <span class="note" style="margin-right:auto">写入 data/local_overrides.yaml</span>
+          <button class="btn-cancel" id="tp-cancel">取消</button>
+          <button class="btn-save" id="tp-save">保存</button>
+        </div>
+      </div></div>`);
+      $("tp-cancel").onclick = closeModal;
+      $("tp-save").onclick = async () => {
+        const changed = [];
+        rows.forEach(([field, label, vals]) => {
+          const el = $(`tp-${field}`);
+          const value = ((el && el.value) || "").trim();
+          const original = (vals || []).join("\n").trim();
+          if (value !== original) changed.push({ field, label, value });
+        });
+        if (!changed.length) { closeModal(); return; }
+        closeModal();
+        await runTaskModal(`保存 ${name} 路径`, async () => {
+          for (const item of changed) {
+            const args = item.value
+              ? ["--set-tool-path", name, item.field, item.value, "--format", "json"]
+              : ["--reset-tool-path", name, item.field, "--format", "json"];
+            const r = await runCli(args);
+            let x = null;
+            try { x = JSON.parse(stripAnsi((r && r.stdout) || "{}")); } catch (e) { x = null; }
+            if (!x || !x.ok) {
+              return { ok: false, message: `保存「${item.label}」失败`,
+                       detail: (x && x.reason) || cliErrDetail(r) };
+            }
+          }
+          return { ok: true, message: `已更新 ${changed.length} 个字段`, detail: "" };
+        }, () => loadManagement());
+      };
+    }
+
+    function paletteItems() {
+      const skills = (SNAP && SNAP.skills && SNAP.skills.list) || [];
+      return [
+        { kind: "页面", label: "概览", sub: "客户端、技能、MCP 总览", run: () => switchPage("overview") },
+        { kind: "页面", label: "IDE / Agent", sub: "客户端纳入与安装", run: () => switchPage("agents") },
+        { kind: "页面", label: "Skills", sub: "技能清单与启用状态", run: () => switchPage("skills") },
+        { kind: "页面", label: "MCP", sub: "每客户端挂载与清单", run: () => switchPage("mcp") },
+        { kind: "页面", label: "DSH 插件", sub: "DeepSeek Harness 插件与启用状态", run: () => switchPage("dsh") },
+        { kind: "页面", label: "设置", sub: "目录、端点库、外观", run: () => switchPage("settings") },
+        { kind: "操作", label: "刷新快照", sub: "重新读取管理快照", run: () => loadManagement() },
+        { kind: "操作", label: "重新扫描", sub: "执行 discover 探测", run: () => doRescan() },
+        { kind: "操作", label: "修复链接", sub: "--fix-skills", run: () => openMergePreview() },
+        { kind: "操作", label: "添加 IDE / API", sub: "纳入新客户端", run: () => renderAddPanel() },
+        { kind: "操作", label: "管理 MCP 端点", sub: "打开设置页端点库", run: () => switchPage("settings") },
+        { kind: "操作", label: "修改统一技能目录", sub: "--set-unified-dir", run: () => openUnifiedDirModal() },
+        { kind: "主题", label: "浅色", sub: "light", run: () => applyTheme("light", true) },
+        { kind: "主题", label: "深色", sub: "dark", run: () => applyTheme("dark", true) },
+        { kind: "主题", label: "跟随系统", sub: "system", run: () => applyTheme("system", true) },
+      ].concat(skills.map((s) => ({ kind: "技能", label: s, sub: "查看详情", run: () => showSkillDetail(s) })));
+    }
+
+    async function refreshWithBtn(btnEl) {
+      if (LOADING) return;
+      LOADING = true;
+      const btn = btnEl;
+      const orig = btn ? btn.textContent : "";
+      const label = (orig || "").replace(/^刷新/, "") || "数据";
+      if (btn) { btn.disabled = true; btn.textContent = "刷新中…"; }
+      setInlineBusy(`正在刷新${label}…`);
+      let ok = false;
+      try {
+        ok = await loadManagement();
+      } finally {
+        LOADING = false;
+        if (btn) { btn.disabled = false; btn.textContent = orig; }
+        hideBusy();   // 必须关：全屏 dialog 漏关会锁死界面
+      }
+      modalNotice(ok ? "ok" : "err", ok ? "刷新完成" : "刷新失败", ok ? `${label}已刷新` : "请查看页面横幅了解原因");
+    }
+
+    /* 级联第 6 轮（1 个）── */
+    function paletteFiltered() {
+      const q = PALETTE.q.trim().toLowerCase();
+      return paletteItems()
+        .filter((it) => !q || it.label.toLowerCase().includes(q) || (it.sub || "").toLowerCase().includes(q))
+        .sort((a, b) => (KIND_RANK[a.kind] ?? 9) - (KIND_RANK[b.kind] ?? 9));
+    }
+
+    /* 级联第 7 轮（1 个）── */
+    function renderPaletteList() {
+      const list = $("pal-list");
+      if (!list) return;
+      const flat = paletteFiltered();
+      PALETTE.items = flat;
+      let html = "", lastKind = null;
+      flat.forEach((it, idx) => {
+        if (it.kind !== lastKind) { html += '<div class="pal-group-label">' + escapeHtml(it.kind) + '</div>'; lastKind = it.kind; }
+        html += '<button class="pal-item' + (idx === PALETTE.active ? " active" : "") + '" data-pi="' + idx + '">' +
+          iconForKind(it.kind) + '<span class="pi-label">' + escapeHtml(it.label) + '</span>' +
+          (it.sub ? '<span class="pi-sub">' + escapeHtml(it.sub) + '</span>' : '') + '</button>';
+      });
+      if (!flat.length) html = '<div class="empty" style="margin:var(--sp-4)">无匹配结果</div>';
+      list.innerHTML = html;
+      list.querySelectorAll(".pal-item").forEach((b) => {
+        b.addEventListener("click", () => runPaletteItem(parseInt(b.dataset.pi, 10)));
+        b.addEventListener("mousemove", () => { const i = parseInt(b.dataset.pi, 10); if (i !== PALETTE.active) { PALETTE.active = i; renderPaletteList(); } });
+      });
+      const act = list.querySelector(".pal-item.active");
+      if (act) act.scrollIntoView({ block: "nearest" });
+    }
+
+    /* 级联第 8 轮（1 个）── */
+    function openPalette() {
+      PALETTE = { open: true, q: "", active: 0, items: [] };
+      const root = $("pop-root");
+      root.innerHTML = '<div class="palette">' +
+        '<div class="pal-input-wrap">' + ICONS.search + '<input class="pal-input" id="pal-input" placeholder="搜索页面、操作或技能…" aria-label="命令搜索" /></div>' +
+        '<div class="pal-list" id="pal-list"></div></div>';
+      const inp = $("pal-input");
+      inp.addEventListener("input", () => { PALETTE.q = inp.value; PALETTE.active = 0; renderPaletteList(); });
+      setTimeout(() => inp.focus(), 0);
+      renderPaletteList();
+    }
+
     return {
       get pendingConfirm() { return pendingConfirm; },
       set pendingConfirm(v) { pendingConfirm = v; },
@@ -3502,6 +3650,12 @@ const SMS = (() => {
       cancelBusy,
       runPaletteItem,
       _pickerStartDir,
+      openToolPathEditor,
+      paletteItems,
+      refreshWithBtn,
+      paletteFiltered,
+      renderPaletteList,
+      openPalette,
     };
   })();
 
@@ -4359,6 +4513,246 @@ const SMS = (() => {
       };
     }
 
+    /* 第 5 轮（1 个，已解环）── */
+    async function setSkillState(skill, client, enable) {
+      if (!tauriInvoke) { modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行"); return; }
+      setInlineBusy(`${enable ? "启用" : "禁用"} ${skill} @ ${client}…`);
+      let res = null;
+      try {
+        res = await runCli([enable ? "--enable-skill" : "--disable-skill", skill, "--client", client]);
+      } finally {
+        hideBusy();   // 必须关：showBusy 是全屏 dialog，漏关会锁死界面
+      }
+      if (res && res.code === 0) {
+        modalNotice("ok", "已完成", `${enable ? "已启用" : "已禁用"} ${skill} @ ${client}`);
+        await refreshBlocks(["skills", "agents"]);
+        runUiSink("skillDetail", skill);   // 解环：不直接认 showSkillDetail
+      } else {
+        modalNotice("err", "操作失败", (res && res.stderr) || "操作失败");
+      }
+    }
+
+    /* 级联第 1 轮（1 个）── */
+    function showSkillDetail(skill) {
+      const skills = (SNAP && SNAP.skills) || {};
+      const cs = skills.clients_states || [];
+      const meta = skills.skill_meta || {};
+      const nesting = skills.skill_nesting || {};
+      const d = meta[skill] || {};
+      const desc = d.description || "（无描述）";
+      const dispName = (d.name || "").trim() || skill;
+      const srcPath = (skills.unified_dir || "无") + "/" + skill;
+      const triggers = skillTriggers(d.description || "");
+      const triggerChips = triggers.length
+        ? `<div class="sh-triggers">${triggers.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join("")}</div>`
+        : "";
+      const homeLink = (d.homepage || "").trim()
+        ? `<button type="button" class="sh-home" data-open-url="${escapeHtml(d.homepage)}">${ICONS.external}<span>${escapeHtml(d.homepage)}</span></button>`
+        : "";
+      const children = nesting[skill] || [];
+      const nestHtml = children.length
+        ? `<h4 class="sheet-section-title">子技能（${children.length}）</h4>
+           <div class="sheet-nest">` + children.map((rel) => {
+             const nm = nestedSkillName(rel);
+             return `<div class="sheet-nest-item" title="${escapeHtml(rel)}"><span class="sn-name">${escapeHtml(nm)}</span><span class="sn-path">${escapeHtml(rel)}</span></div>`;
+           }).join("") + `</div>`
+        : "";
+      const rows = cs.length
+        ? cs.map((c) => {
+            const st = (c.states || {})[skill];
+            const isOn = st === "enabled";
+            const label = st === "enabled" ? "已启用" : (st === "disabled" ? "已禁用" : "未挂载");
+            const labelCls = st === "enabled" ? "ok-true" : (st === "disabled" ? "ok-false" : "ok-na");
+            return `<div class="client-state-row" data-skill="${escapeHtml(skill)}" data-client="${escapeHtml(c.name)}">
+              <span class="cr-name" title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</span>
+              <span class="cr-state" style="${st === "disabled" ? "color:var(--warn)" : ""}">${escapeHtml(label)}</span>
+              <button type="button" class="switch" role="switch" aria-checked="${isOn ? "true" : "false"}" aria-label="切换 ${escapeHtml(skill)} 在 ${escapeHtml(c.name)} 的启用状态">
+                <span class="sw-track"></span><span class="sw-knob"></span>
+              </button>
+            </div>`;
+          }).join("")
+        : '<div class="empty" style="margin:0">无客户端状态数据</div>';
+      mountModal(`<div class="sheet-backdrop"><div class="sheet" role="dialog" aria-modal="true" aria-label="技能详情 ${escapeHtml(skill)}">
+        <div class="sheet-head">
+          <div class="sh-wrap"><h3>${escapeHtml(dispName)}</h3><div class="sh-mono mono">${escapeHtml(skill)}</div><div class="sh-desc">${escapeHtml(desc)}</div>${triggerChips}${homeLink}</div>
+          <button class="sheet-close" id="sk-close" aria-label="关闭">${ICONS.cross}</button>
+        </div>
+        <div class="sheet-body">
+          <div class="sheet-actions">
+            <button type="button" class="btn-soft sm" data-action="skill-backup" data-skill="${escapeHtml(skill)}">${ICONS.box}<span>备份</span></button>
+            <button type="button" class="btn-soft sm" data-action="skill-export" data-skill="${escapeHtml(skill)}">${ICONS.download}<span>导出</span></button>
+            <button type="button" class="btn-soft sm" data-action="skill-rename" data-skill="${escapeHtml(skill)}">${ICONS.edit}<span>编辑名称</span></button>
+            <button type="button" class="btn-soft sm danger" data-action="skill-delete" data-skill="${escapeHtml(skill)}">${ICONS.cross}<span>删除</span></button>
+          </div>
+          <div class="sheet-meta">
+            <div class="row"><span class="k">源路径</span><span class="v mono" title="${escapeHtml(srcPath)}">${escapeHtml(srcPath)}</span></div>
+          </div>
+          ${nestHtml}
+          <h4 class="sheet-section-title">每客户端启用状态</h4>
+          <div id="sk-clients">${rows}</div>
+        </div>
+      </div></div>`);
+      $("sk-close").onclick = closeModal;
+      document.querySelectorAll("#sk-clients .switch").forEach((sw) => {
+        sw.addEventListener("click", () => {
+          const row = sw.closest(".client-state-row");
+          if (!row) return;
+          setSkillState(row.dataset.skill, row.dataset.client, sw.getAttribute("aria-checked") !== "true");
+        });
+      });
+    }
+
+    /* 级联第 2 轮（1 个）── */
+    function openRenameSkillModal(skill) {
+      const meta = (SNAP && SNAP.skills && SNAP.skills.skill_meta) || {};
+      const d = meta[skill] || {};
+      const curName = (d.name || "").trim() || skill;
+      const curDesc = d.description || "";
+      mountModal(`<div class="modal-backdrop"><div class="modal cfm-card">
+        <div class="cfm-title">编辑 ${escapeHtml(skill)} 的名称与描述</div>
+        <div class="cfm-msg" style="white-space:normal">仅改写 SKILL.md 里的显示名与用途描述，不动目录名与挂载。</div>
+        <div class="form-field" style="margin-top:var(--sp-6)">
+          <label class="ff-label" for="sk-rename-name">显示名</label>
+          <input id="sk-rename-name" class="input" value="${escapeHtml(curName)}" placeholder="显示名">
+        </div>
+        <div class="form-field">
+          <label class="ff-label" for="sk-rename-desc">用途描述</label>
+          <textarea id="sk-rename-desc" class="input" rows="4" placeholder="一句话说明这个 skill 干什么">${escapeHtml(curDesc)}</textarea>
+        </div>
+        <div class="actions">
+          <button class="cfm-btn-cancel" id="sk-rn-cancel">取消</button>
+          <button class="cfm-btn-danger" id="sk-rn-ok" style="background:var(--accent);border-color:var(--accent)">保存</button>
+        </div>
+      </div></div>`);
+      $("sk-rn-cancel").onclick = closeModal;
+      $("sk-rn-ok").onclick = async () => {
+        if (!tauriInvoke) { modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行"); closeModal(); return; }
+        const newName = $("sk-rename-name").value.trim();
+        const newDesc = $("sk-rename-desc").value.trim();
+        if (!newName && !newDesc) { modalNotice("warn", "请注意", "名称与描述至少填一项"); return; }
+        closeModal();
+        setInlineBusy(`保存 ${skill} 元数据…`);
+        const args = ["--rename-skill", skill];
+        if (newName) args.push("--new-name", newName);
+        if (newDesc) args.push("--new-description", newDesc);
+        let res = null;
+        try { res = await runCli(args); } finally { hideBusy(); }
+        if (res && res.code === 0) {
+          modalNotice("ok", "已完成", `${skill} 元数据已保存`);
+          await refreshBlocks(["skills", "agents"]);
+          showSkillDetail(skill);
+        } else modalNotice("err", "操作失败", cliErrDetail(res));
+      };
+    }
+
+    /* 级联第 3 轮（1 个）── */
+    function runSkillMenu(pm, skill) {
+      closePop();
+      if (pm === "detail") showSkillDetail(skill);
+      else if (pm === "upgrade") runSkillUpgrade(skill);
+      else if (pm === "backup") backupSkill(skill);
+      else if (pm === "rollback") runSkillRollback(skill);
+      else if (pm === "export") exportSkill(skill);
+      else if (pm === "rename") openRenameSkillModal(skill);
+      else if (pm === "delete") confirmDeleteSkill(skill);
+    }
+
+    /* 级联第 4 轮（1 个）── */
+    async function fixAllSkillsMcp() {
+      console.info("[ops] fix-all skills+mcp+rules");
+      const ok = await confirmModal("一键修复所有", "将对所有已安装客户端的 Skills 链接、MCP 配置与共享约束执行修复（带备份，未安装/无需修复的自动跳过；约束文件不存在时会新建）。继续？", false);
+      if (!ok) return;
+      // 逐条真实进度（2026-11-06）：每个「客户端 × 维度」跑一次 CLI，跑完才报一行。
+      //
+      // 为什么不沿用「--fix-skills / --fix-mcp 各跑一次」：那样整个过程只有两个
+      // 真实动作，用户看不出修了哪些客户端、哪个失败；之前的 stages 数组只是按
+      // 时间点亮的动画。改动后每一步都对应一次真实 CLI 调用，成败来自退出码。
+      const agents = ((SNAP && SNAP.agents) || []).filter((a) => a.installed && a.mcp_config_path !== undefined);
+      const clients = agents.filter((a) => a.installed);
+      if (!clients.length) {
+        modalNotice("info", "提示", "没有已安装的客户端需要修复。");
+        return;
+      }
+      // 修复前先把约束类数据拉齐（2026-11-16 用户实测缺陷）。
+      //
+      // 为什么必须现拉：needFixRulesFor 依赖 SHARED_RULES.content 与 SHARED_AUDIT，
+      // 而这两个都是启动时异步加载的模块级变量。任一为空时 needFixRulesFor 会
+      // **静默 return false** —— 该客户端的约束维度被整个跳过，既不修复也不报错，
+      // 最终却显示「已完成 N 项修复」。用户看到的正是「提示全部成功但约束没修」。
+      // 现拉一份再判定，把「缓存没到时误判为无需修复」这条路堵死。
+      await Promise.all([
+        refreshRulesData().catch(() => {}),
+      ]);
+      const rulesReady = typeof SHARED_RULES !== "undefined"
+        && !!(SHARED_RULES && (SHARED_RULES.content || "").trim());
+      await runTaskModal("一键修复所有 Skills / MCP / 约束", async (step) => {
+        const errs = [];
+        let done = 0;
+        for (const a of clients) {
+          const name = a.name;
+          // Skills 维度：只有声明了技能目录的客户端才修（否则 CLI 会报 unsupported）
+          if (Array.isArray(a.skills_paths) && a.skills_paths.length) {
+            const r = await runCli(["--fix-skills", "--client", name]);
+            const good = !!(r && r.code === 0);
+            step(`${name} · Skills ${good ? "已修复" : "失败"}`, good);
+            if (good) done++;
+            else errs.push(`${name} Skills：${(r && (cliFailLines(r) || cliErrDetail(r))) || "run_cli 无返回"}`);
+          }
+          // MCP 维度：只有声明了 MCP 配置路径的客户端才修
+          if (a.mcp_config_path) {
+            const r = await runCli(["--fix-mcp", "--client", name]);
+            const good = !!(r && r.code === 0);
+            step(`${name} · MCP ${good ? "已修复" : "失败"}`, good);
+            if (good) done++;
+            else errs.push(`${name} MCP：${(r && (cliFailLines(r) || cliErrDetail(r))) || "run_cli 无返回"}`);
+          }
+          // 约束维度（v0.46.7）：此前「一键修复」完全不含共享约束，用户按了之后
+          // 约束列还是黄的。只有**确实需要写**的客户端才调用 CLI，避免每个客户端
+          // 都白跑一次进程（那正是刷新慢的来源之一）。
+          //
+          // v0.50.3：不再让「共享约束内容读不到」变成静默跳过。内容为空是**全局**
+          // 前置条件，不属于某个客户端 —— 直接记一条错误，让最终结论是「未完成」，
+          // 而不是假装成功。
+          if (!rulesReady) {
+            errs.push("共享约束：读不到约束内容，未能修复任何客户端（请到「设置 → 共享约束」确认内容已保存）");
+            step("约束 · 跳过（读不到共享约束内容）", false);
+            break;
+          }
+          const needRules = needFixRulesFor(a);
+          if (needRules) {
+            const rr = await fixRulesFor(name, { silent: true });
+            const good = !!(rr && rr.ok);
+            step(`${name} · 约束 ${good ? "已写入" : (rr && rr.message) || "失败"}`, good);
+            if (good) done++;
+            else errs.push(`${name} 约束：${(rr && (rr.detail || rr.message)) || "未返回结果"}`);
+          }
+        }
+        // 修复后回读校验（v0.50.3）：CLI 的 ok 只代表「写入动作没抛错」，
+        // 不代表文件里真的已是当前内容（例如内容含无法识别的旧块、或写到了
+        // 不参与审计的路径）。以审计结果收尾才是用户真正关心的答案。
+        let stillBad = [];
+        if (rulesReady) {
+          const audit = await runCli(["--shared-rules-audit", "--format", "json"]);
+          let payload = null;
+          try { payload = JSON.parse(stripAnsi((audit && audit.stdout) || "{}")); } catch (e) { payload = null; }
+          const rows = (payload && payload.rows) || [];
+          const touched = new Set(clients.map((c) => c.name));
+          stillBad = rows
+            .filter((r) => touched.has(r.name) && r.enabled !== false)
+            .filter((r) => !(r.state === "current" || r.state === "covered"))
+            .map((r) => `${r.name} 约束：${(r.paths || []).map((p) => p.state).join(" / ") || r.state}`);
+          stillBad.forEach((s) => errs.push(s));
+        }
+        if (errs.length) {
+          return { ok: false, message: `已完成 ${done} 项，${errs.length} 项未完成`, detail: errs.join("\n") };
+        }
+        return { ok: true, message: `已完成 ${done} 项修复` };
+      }, () => Promise.all([
+        refreshBlocks(["agents", "skills", "mcp"]),
+        refreshRulesData("一键修复"),
+      ]));
+    }
+
     return {
       renderSkills,
       syncCell, renderSkillList, renderSkillCatChips, renderSkillPager,
@@ -4380,6 +4774,11 @@ const SMS = (() => {
       backupSkill,
       exportSkill,
       renderAddPanel,
+      setSkillState,
+      showSkillDetail,
+      openRenameSkillModal,
+      runSkillMenu,
+      fixAllSkillsMcp,
     };
   })();
 
@@ -6202,7 +6601,23 @@ const SMS = (() => {
       })();
     }
 
+    /* ── 循环依赖的 sink 注册（解环用）──
+       `renderSettings` 与 `setPatrolSetting`、`showSkillDetail` 与 `setSkillState`
+       各自互调：写操作完成后要刷新界面，而刷新又要能触发写操作。
+
+       直接互调会让两个函数必须同域、且在迁移时形成「谁也不能先走」的死锁。
+       改成注册 sink 后：**写操作侧只调 sink，不认具体刷新函数**；
+       刷新函数在各自域内注册自己。依赖方向从环形变成单向。
+       未注册时静默跳过（这两个都是 UI 收尾动作，缺了不影响数据正确性）。 */
+    const uiSinks = {};
+    function registerUiSink(name, fn) { uiSinks[name] = fn; }
+    function runUiSink(name, ...args) {
+      const fn = uiSinks[name];
+      if (typeof fn === "function") fn(...args);
+    }
+
     return { runCli, showBusy, pollScanProgress, refreshBlocks, registerBlockRenderer,
+             registerUiSink, runUiSink,
              runTaskModal, loadInternal };
   })();
 
@@ -6472,8 +6887,416 @@ const SMS = (() => {
       if (page === "overview") runOverviewSnapshot();
     }
 
+    /* 级联第 1 轮（1 个）── */
+    function renderSettings() {
+      const el = $("settings-body");
+      if (!el) return;
+      const sk = (SNAP && SNAP.skills) || {};
+
+      // 「外观」：主题 + 界面缩放（纯显示偏好，独立分区以便未来扩展）
+      const scaleBtns = SCALE_OPTIONS
+        .map(s => `<button type="button" class="seg-btn" data-scale-btn="${s}">${Math.round(s * 100)}%</button>`)
+        .join("");
+      const appearanceCard = `<div class="settings-card">
+        <h4>外观</h4>
+        <div class="rows" style="font-size:var(--fs-sm)">
+          <div class="row"><span class="k">主题</span><span class="v"><span class="segmented" role="group" aria-label="主题模式">
+            <button type="button" class="seg-btn" data-theme-btn="light">浅色</button>
+            <button type="button" class="seg-btn" data-theme-btn="dark">深色</button>
+            <button type="button" class="seg-btn" data-theme-btn="system">跟随系统</button>
+          </span></span></div>
+          <div class="row"><span class="k">界面缩放</span><span class="v"><span class="segmented" role="group" aria-label="界面缩放">
+            ${scaleBtns}
+          </span></span></div>
+        </div>
+        <div class="note" style="margin-top:var(--sp-4)">主题与缩放偏好保存在本机（localStorage），缩放会即时生效。</div>
+      </div>`;
+
+      // 「通用」：后台巡检（定时检查）—— 数据源是 config.yaml 的 settings 段，
+      // 与托盘「后台巡检」勾选项同源；不在 localStorage。
+      const patrolBtns = PATROL_INTERVAL_OPTS
+        .map(m => `<button type="button" class="seg-btn${m === _patrolInterval ? " active" : ""}" data-patrol-interval="${m}">${m} 分钟</button>`)
+        .join("");
+      const patrolCard = `<div class="settings-card">
+        <h4>后台巡检（定时检查）</h4>
+        <div class="rows" style="font-size:var(--fs-sm)">
+          <div class="row"><span class="k">启用后台巡检</span><span class="v">
+            <button type="button" class="switch" role="switch"
+              aria-checked="${_patrolEnabled ? "true" : "false"}"
+              data-patrol-switch aria-label="启用后台巡检">
+              <span class="sw-track"></span><span class="sw-knob"></span>
+            </button>
+            <span class="patrol-state" aria-hidden="true">${_patrolEnabled ? "已开启" : "已关闭"}</span>
+          </span></div>
+          <div class="row"><span class="k">巡检间隔</span><span class="v"><span class="segmented" id="patrol-interval-seg" role="group" aria-label="巡检间隔">
+            ${patrolBtns}
+          </span></span></div>
+        </div>
+        <div class="note" style="margin-top:var(--sp-4)">后台按间隔对比配置变更，有变更时更新托盘并通知。<span class="hint-q" role="img" tabindex="0" aria-label="关于后台巡检的完整说明" data-tip="开启后按间隔在后台运行快照对比（IDE/Agent · MCP · Skill），检测到变更时更新托盘图标状态并发通知。关闭则只在手动点「检查变更」时执行。与托盘菜单的「后台巡检」是同一个开关。" title="开启后按间隔在后台运行快照对比（IDE/Agent · MCP · Skill），检测到变更时更新托盘图标状态并发通知。关闭则只在手动点「检查变更」时执行。与托盘菜单的「后台巡检」是同一个开关。">?</span></div>
+      </div>`;
+
+      // 「通用」：关于（版本 / 许可 / 说明）—— 数据源是快照 SNAP.app.full（与页脚同源）。
+      // 叠加 .about-card 类以引用已预留的样式（避免死 CSS）。
+      const _aboutCard = `<div class="settings-card about-card">
+        <h4>关于</h4>
+        <div class="rows" style="font-size:var(--fs-sm)">
+          <div class="row"><span class="k">应用</span><span class="v">Skill MCP Studio</span></div>
+          <div class="row"><span class="k">版本</span><span class="v"><code class="mono">${(SNAP && SNAP.app && SNAP.app.full) || "预览模式"}</code></span></div>
+          <div class="row"><span class="k">许可</span><span class="v">MIT</span></div>
+        </div>
+        <div class="note" style="margin-top:var(--sp-4)">本地多客户端 Skill / MCP 合规审计与修复工具。完整文档见仓库 README · CHANGELOG · SECURITY。</div>
+      </div>`;
+
+      // 「通用」：备份与恢复（v0.30.0 #3 导出导入 + 2026-11-16 iCloud 备份合并）。
+      //
+      // 为什么只有一张卡、三段平铺：三者在用户脑子里是同一件事 —— 「把配置存下来，
+      // 以后能拿回来」。此前用两个 settings-group 分「iCloud 备份」「导出/导入」，
+      // 读起来像两个拼在一起的模块（用户截图反馈「割裂」）。现在按**动作**分三段
+      // （备份 / 导出 / 导入），共享同一套 .rows 行结构，不再有分组横线切开。
+      //
+      // 「iCloud 备份」段落瘦身（用户要求）：只保留最新一份，所以「备份 1 · 11 小时前」
+      // 这样的列表没有信息量 —— 改成一行状态胶囊，三档语义：
+      //   有备份 → 绿色「已备份」+ 相对时间 + 恢复按钮
+      //   没备份 → 中性「尚无备份」+ 提示点「立即备份」
+      //   不可用 → 警示「不可用」+ 原因（非 macOS / iCloud 未开启）
+      //
+      // 恢复入口跟着状态走：只有「有备份」时才出现。没有备份时给一个能点的恢复按钮
+      // 是无意义的死路，用户点下去只会得到一句报错。
+      //
+      // 读写一律经 CLI；行内控件容器用 flex（v0.29.1 教训：不写 inline width:100%）。
+      const configPortCard = `<div class="settings-card" id="cfg-port-card">
+        <h4>备份与恢复</h4>
+        <div class="settings-group" style="margin-top:0;padding-top:0;border-top:none">
+          <h4>iCloud 备份 · 本机灾备（含密钥）</h4>
+          <div class="rows" style="font-size:var(--fs-sm)">
+            <div class="row"><span class="k">状态</span><span class="v" id="icloud-backup-status-line" style="display:flex;align-items:center;gap:var(--gap-2);flex-wrap:wrap">加载中…</span></div>
+          </div>
+        </div>
+        <div class="settings-group">
+          <h4>导出 · 换机分享（已脱敏）</h4>
+          <div class="rows" style="font-size:var(--fs-sm)">
+            <div class="row"><span class="k">导出配置</span><span class="v" style="display:flex;align-items:center;gap:var(--gap-2);flex-wrap:wrap">
+              <input type="text" id="cfg-export-path" placeholder="导出路径（绝对路径或 icloud）">
+              <button type="button" class="ghost sm" data-action="export-config">导出</button>
+            </span></div>
+          </div>
+        </div>
+        <div class="settings-group">
+          <h4>导入 · 从分享包合并</h4>
+          <div class="rows" style="font-size:var(--fs-sm)">
+            <div class="row"><span class="k">导入配置</span><span class="v" style="display:flex;align-items:center;gap:var(--gap-2);flex-wrap:wrap">
+              <input type="text" id="cfg-import-path" placeholder="导入包路径（绝对路径或 icloud）">
+              <button type="button" class="ghost sm" data-action="import-config">导入</button>
+            </span></div>
+          </div>
+        </div>
+        <div class="note" style="margin-top:var(--sp-5)"><strong>备份含密钥，请勿分享</strong>；内容已加密，换机或分享请用「导出」。<span class="hint-q" role="img" tabindex="0" aria-label="备份与导出的完整说明" data-tip="备份：把 config.yaml 与 data/ 下的 overlay、discovered、sources、token 打包到 iCloud Drive，只保留最新一份，内容已加密（密钥存本机登录钥匙串），恢复前自动备份原文件（.bak-&lt;时间戳&gt;）。导出 / 导入：换机或分享用的单 JSON，端点密钥已脱敏，导入按「导入值优先、不删除本地已有项」合并。icloud 别名指向 iCloud Drive（仅 macOS）。" title="备份：把 config.yaml 与 data/ 下的 overlay、discovered、sources、token 打包到 iCloud Drive，只保留最新一份，内容已加密（密钥存本机登录钥匙串），恢复前自动备份原文件（.bak-&lt;时间戳&gt;）。导出 / 导入：换机或分享用的单 JSON，端点密钥已脱敏，导入按「导入值优先、不删除本地已有项」合并。icloud 别名指向 iCloud Drive（仅 macOS）。">?</span></div>
+      </div>`;
+
+      // 统一技能目录已并入「Git 技能源」卡片（2026-11-08）：二者本是同一目录，
+      // 分两张卡维护必然漂移。统一目录 = 登记表里标 primary 的那个源。
+
+      // 「Skill」：统计是后台定时任务，间隔可配（0 = 关闭，只在手动点重新统计时跑）
+      // 按钮先算好再插值（与上面 scaleBtns 同一写法）：模板里嵌 .map() 会让
+      // tests 的「字符串/注释剥离」失准，连带把后续真实声明也当成模板内容剥掉。
+      const usageAutoBtns = USAGE_AUTO_OPTS
+        .map(m => `<button type="button" class="seg-btn${m === usageAutoMinutes() ? " active" : ""}" data-usage-auto="${m}">${m === 0 ? "关闭" : m + " 分钟"}</button>`)
+        .join("");
+      const usageCard = `<div class="settings-card">
+        <h4>技能使用统计</h4>
+        <div class="rows" style="font-size:var(--fs-sm)">
+          <div class="row"><span class="k">自动统计间隔</span><span class="v"><span class="segmented" id="usage-auto-seg" role="group" aria-label="自动统计间隔">
+            ${usageAutoBtns}
+          </span></span></div>
+        </div>
+        <div class="note" style="margin-top:var(--sp-4)">统计会通读全部会话日志（约 30 秒），在后台静默进行，打开弹窗时直接看最近一次结果，不会弹出"正在计算"。选「关闭」后只有手动点「重新统计」才执行。</div>
+      </div>`;
+
+      // 「Skill」：市场源（v0.31.0 #4）——可配置源列表（默认 skills.sh 可删改）。
+      // 读写一律经 CLI（--list/set/remove-market-source）；异步加载渲染。
+      const marketSourcesCard = `<div class="settings-card" id="market-sources-card">
+        <h4>市场源</h4>
+        <div id="market-sources-body"><div class="empty">加载中…</div></div>
+        <div class="note" style="margin-top:var(--sp-4)">默认源 skills.sh 可删可改，也支持添加 GitHub 仓库源。<span class="hint-q" role="img" tabindex="0" aria-label="关于市场源的说明" data-tip="更新检查按 latest release 比对版本。源配置存本机 data/market_sources.yaml。" title="更新检查按 latest release 比对版本。源配置存本机 data/market_sources.yaml。">?</span></div>
+        <div class="settings-group">
+          <h4>登记表维护</h4>
+          <div class="note">清理磁盘上已不存在的登记条目。<span class="hint-q" role="img" tabindex="0" aria-label="关于清理已卸载登记" data-tip="技能目录被手工删除后，来源登记表里会留下「已卸载但仍有登记」的条目：它们没有内容可升级，却会让检查结果比技能列表多出若干条。清理只删磁盘上确实不存在的条目，改前自动备份整份登记表。" title="技能目录被手工删除后，来源登记表里会留下「已卸载但仍有登记」的条目：它们没有内容可升级，却会让检查结果比技能列表多出若干条。清理只删磁盘上确实不存在的条目，改前自动备份整份登记表。">?</span></div>
+          <div class="form-actions" style="margin-top:var(--sp-4)">
+            <button class="btn-soft" data-action="prune-skill-lock">清理登记残留</button>
+          </div>
+        </div>
+      </div>`;
+
+      // 「Skill」：技能备份（v0.37.6）——升级前自动备份的维护入口。
+      // 只读统计经 --skill-backup-stats；清理经 --prune-skill-backups（先 dry-run 再确认）。
+      // 规则：内容与上一份完全相同不重复备份；每技能最多保留 10 份不同内容。
+      const backupCard = `<div class="settings-card" id="skill-backups-card">
+        <h4>技能备份</h4>
+        <div class="rows" style="font-size:var(--fs-sm)">
+          <div class="row"><span class="k">备份总量</span><span class="v" id="backup-stats-line">加载中…</span></div>
+        </div>
+        <div class="form-actions" style="margin-top:var(--sp-4)">
+          <button class="btn-soft" data-action="prune-skill-backups">清理备份</button>
+        </div>
+        <div class="note" style="margin-top:var(--sp-4)">升级前自动备份到 data/skill_backups/，用于回滚。<span class="hint-q" role="img" tabindex="0" aria-label="关于技能备份策略" data-tip="内容与上一份完全相同的不会重复备份；每个技能最多保留 10 份不同内容。清理只删重复副本与超出上限的旧版本，不同内容的历史版本保留。" title="内容与上一份完全相同的不会重复备份；每个技能最多保留 10 份不同内容。清理只删重复副本与超出上限的旧版本，不同内容的历史版本保留。">?</span></div>
+      </div>`;
+
+      // 「Skill」：GitHub API Token（v0.31.0）——更新检查的配额提升通道。
+      // 读写经 CLI（--get/set-github-token）；脱敏显示（前4后4）。
+      const githubTokenCard = `<div class="settings-card" id="github-token-card">
+        <h4>GitHub API Token</h4>
+        <div id="github-token-body"><div class="empty">加载中…</div></div>
+        <div class="note" style="margin-top:var(--sp-4)">更新检查走 GitHub API，未鉴权 60 次/小时，配置 token 后 5000 次/小时。<span class="hint-q" role="img" tabindex="0" aria-label="关于 GitHub API 配额" data-tip="技能包本体在 GitHub 仓库。token 存本机 data/github_token（不进 git）。" title="技能包本体在 GitHub 仓库。token 存本机 data/github_token（不进 git）。">?</span></div>
+      </div>`;
+
+      // 「Skill」：Git 技能源（2026-11-07）——把「一个 Git 目录」当技能来源。
+      // 目录既可以从远端 clone，也可以是本地已存在的仓库，登记后是同一类对象。
+      // 读写一律经 CLI（--list/add/remove/check/pull/push-git-sources）；异步加载渲染。
+      const gitSourcesCard = `<div class="settings-card" id="git-sources-card">
+        <h4>统一技能目录与 Git 源</h4>
+        <div class="rows" style="font-size:var(--fs-sm)">
+          <div class="row"><span class="k">统一技能目录</span><span class="v"><code class="mono" id="git-unified-dir">${escapeHtml(sk.unified_dir || "未设置")}</code></span></div>
+        </div>
+        <div id="git-sources-body" style="margin-top:var(--sp-4)"><div class="empty">加载中…</div></div>
+        <div class="form-actions" style="margin-top:var(--sp-4)">
+          <button class="btn-soft" data-action="git-source-add">登记本地目录</button>
+          <button class="btn-soft" data-action="git-source-check">检查更新</button>
+          <button class="btn-soft" data-action="git-source-pull">拉取</button>
+          <button class="btn-soft" data-action="git-source-commit">提交改动</button>
+          <button class="btn-soft" data-action="git-source-push">推送</button>
+        </div>
+        <div class="note" style="margin-top:var(--sp-4)">统一技能目录 = 标记为「主源」的 Git 目录，所有客户端都指向它。拉取默认只做快进。<span class="hint-q" role="img" tabindex="0" aria-label="关于统一技能目录与拉取策略" data-tip="要换统一目录，把另一个源设为主源即可；它同时参与检查与同步。拉取默认只做快进：工作区有未提交改动或已与远端分叉时会拒绝，不 stash、不覆盖你的改动；确需合并时用「合并拉取」。配置存本机 data/git_sources.yaml。" title="要换统一目录，把另一个源设为主源即可；它同时参与检查与同步。拉取默认只做快进：工作区有未提交改动或已与远端分叉时会拒绝，不 stash、不覆盖你的改动；确需合并时用「合并拉取」。配置存本机 data/git_sources.yaml。">?</span></div>
+      </div>`;
+
+      // 远程同步（WebDAV，v0.31.1）：个人配置跨设备同步。
+      // 安全纪律：同步范围固定为个人配置层（local_overrides / market_sources /
+      // discovered_tools / skill_versions），**凭据与技能包本体永不同步**。
+      // 凭据走文件通道（与 github_token 同因：GUI 从 launchd 启动读不到 shell env），
+      // 界面只显示脱敏状态，不回显明文。
+      const webdavCard = `<div class="settings-card" id="webdav-sync-card">
+        <h4>远程同步（WebDAV）</h4>
+        <div id="webdav-body"><div class="empty">加载中…</div></div>
+        <div id="webdav-form" class="hidden">
+          <div class="rows" style="font-size:var(--fs-sm);margin-top:var(--sp-4)">
+            <div class="row"><span class="k"><label for="webdav-url">远端 URL</label></span>
+              <span class="v"><input id="webdav-url" type="text" aria-label="WebDAV 远端 URL"
+                placeholder="https://dav.example.com/remote.php/dav/files/me/studio"></span></div>
+            <div class="row"><span class="k"><label for="webdav-cred">凭据</label></span>
+              <span class="v"><input id="webdav-cred" type="password" aria-label="WebDAV 凭据（user:pass）"
+                placeholder="user:password" autocomplete="off"></span></div>
+          </div>
+          <div class="form-actions" style="margin-top:var(--sp-4)">
+            <button class="btn-soft" id="webdav-save">保存</button>
+            <button class="btn-soft" id="webdav-clear">清除配置</button>
+          </div>
+        </div>
+        <div class="form-actions" style="margin-top:var(--sp-4)">
+          <button class="btn-soft" id="webdav-push">推送到远端</button>
+          <button class="btn-soft" id="webdav-pull">从远端拉取</button>
+          <button class="btn-soft" id="webdav-toggle-form">编辑配置</button>
+        </div>
+        <div class="note" style="margin-top:var(--sp-4)">同步覆盖配置与清单，不含凭据与技能包本体。<span class="hint-q" role="img" tabindex="0" aria-label="关于同步范围与冲突处理" data-tip="同步范围：个人覆盖配置、市场源、自动发现清单、技能版本基准。推 / 拉均为覆盖语义，但两端旧值各自留档（.remote- / .bak- 时间戳），冲突时可手工比对后重推重拉。" title="同步范围：个人覆盖配置、市场源、自动发现清单、技能版本基准。推 / 拉均为覆盖语义，但两端旧值各自留档（.remote- / .bak- 时间戳），冲突时可手工比对后重推重拉。">?</span></div>
+      </div>`;
+
+      // 「IDE / Agent」：内置注册表清单（数据来自内置数据库），支持卡片/列表视图
+      const agentsCard = `<div class="settings-card">
+        <h4>IDE / Agent 默认路径</h4>
+        <div class="card-link"><div class="grow note">内置注册表已收录主流 IDE / Agent 的默认 APP / CLI / CONFIG 路径；点「详情」可编辑。</div>
+          <button class="ghost" data-action="add-agent">手动添加</button>
+        </div>
+        <div id="settings-agents-table" style="margin-top:var(--sp-4)"></div>
+      </div>`;
+
+      // 「MCP」：活动端点 + 自动发现 + 端点库 CRUD
+      // PRD §10 #1：此前仅有只读展示，缺少 --set-active-profile / --set-auto-discover
+      // 后端写命令与 GUI 编辑。现补齐（2026-10-15）。
+      const _eps = (SNAP && SNAP.settings && SNAP.settings.endpoints) || [];
+      const _activeProfile = (SNAP && SNAP.settings && SNAP.settings.active_profile) || "";
+      const _adEnabled = (SNAP && SNAP.settings && SNAP.settings.auto_discover && SNAP.settings.auto_discover.enabled) || false;
+      const _adPaths = (SNAP && SNAP.settings && SNAP.settings.auto_discover && SNAP.settings.auto_discover.scan_paths) || [];
+      const _epOpts = _eps.map(e => `<option value="${escapeHtml(e.key)}" ${e.key === _activeProfile ? "selected" : ""}>${escapeHtml(e.name || e.key)} (${escapeHtml(e.key)})</option>`).join("");
+      const _activeProfileCard = `<div class="settings-card">
+        <h4>活动端点</h4>
+        <div class="rows" style="font-size:var(--fs-sm)">
+          <div class="row"><span class="k">当前活动</span><span class="v">
+            <select id="settings-active-profile" style="width:auto;min-width:200px" aria-label="活动端点">
+              <option value="" ${!_activeProfile ? "selected" : ""}>无活动端点</option>
+              ${_epOpts}
+            </select>
+          </span></div>
+        </div>
+        <div class="note" style="margin-top:var(--sp-4)">活动端点是所有客户端共享的统一 MCP 端点。切换后所有客户端的 MCP 配置将指向新端点。</div>
+      </div>`;
+      const _adPathsHtml = _adPaths.length
+        ? _adPaths.map(p => `<code class="mono" style="display:block;padding:var(--sp-0a) 0">${escapeHtml(p)}</code>`).join("")
+        : '<span class="muted">未配置</span>';
+      const _autoDiscoverCard = `<div class="settings-card">
+        <h4>自动发现</h4>
+        <div class="rows" style="font-size:var(--fs-sm)">
+          <div class="row"><span class="k">状态</span><span class="v">
+            <button type="button" class="seg-btn${_adEnabled ? " active" : ""}" data-ad-toggle="true">开启</button>
+            <button type="button" class="seg-btn${!_adEnabled ? " active" : ""}" data-ad-toggle="false">关闭</button>
+          </span></div>
+          <div class="row"><span class="k">扫描路径</span><span class="v" style="flex:1;min-width:0">${_adPathsHtml}</span></div>
+        </div>
+        <div class="note" style="margin-top:var(--sp-4)">开启后扫描时会自动发现未登记的技能目录。扫描路径与排除清单在 config.yaml 中维护。</div>
+      </div>`;
+      // 「MCP 端点凭据」：把凭据存进它声明的来源（钥匙串 / 文件），
+      // 并列出各端点的来源状态。此前 token 只能明文存进端点库、再抄进每个客户端配置；
+      // 钥匙串里已存的凭据无处可用。本卡片承担「存进来源」这一步：端点配置本身只写引用。
+      //
+      // 安全纪律：凭据值只从 password 输入框读出、当次传给 CLI，不回显、不进 DOM 属性、
+      // 不进快照；状态行只显示「模式 / 来源 / 是否存在」（脱敏）。
+      const credCard = `<div class="settings-card" id="endpoint-cred-card">
+        <h4>MCP 端点凭据</h4>
+        <div id="endpoint-cred-body"><div class="empty">加载中…</div></div>
+        <div class="note" style="margin-top:var(--sp-4)">凭据以「引用」形式生效，明文不落盘。<span class="hint-q" role="img" tabindex="0" aria-label="关于凭据引用的机制" data-tip="端点库只记录来源（环境变量名 / 钥匙串服务名 / 文件路径），客户端配置里写的也是引用。检测与存储经 CLI（--auth-secret-status / --set-auth-secret）。" title="端点库只记录来源（环境变量名 / 钥匙串服务名 / 文件路径），客户端配置里写的也是引用。检测与存储经 CLI（--auth-secret-status / --set-auth-secret）。">?</span></div>
+      </div>`;
+      const mcpCard = `${_activeProfileCard}${_autoDiscoverCard}<div class="settings-card">
+        <h4>MCP 端点库</h4>
+        <div class="card-link"><div class="grow note">端点库为通用 MCP 配置，增删改在此集中进行。</div><button class="primary" data-action="add-endpoint">添加端点</button></div>
+        <div id="settings-endpoints" style="margin-top:var(--sp-4)"></div>
+      </div>${credCard}`;
+
+      el.innerHTML =
+        `<div class="settings-tab-panel" data-panel="appearance">${appearanceCard}${patrolCard}${configPortCard}${_aboutCard}</div>` +
+        `<div class="settings-tab-panel hidden" data-panel="general">${gitSourcesCard}${usageCard}${marketSourcesCard}${backupCard}${githubTokenCard}${webdavCard}</div>` +
+        `<div class="settings-tab-panel hidden" data-panel="agents">${sharedRulesCard()}${agentsCard}</div>` +
+        `<div class="settings-tab-panel hidden" data-panel="mcp">${mcpCard}</div>`;
+
+      el.querySelectorAll("[data-theme-btn]").forEach((b) => {
+        b.addEventListener("click", () => applyTheme(b.dataset.themeBtn, true));
+      });
+      if ($("shared-rules-text")) {
+        const box = $("shared-rules-text");
+        if (!box.dataset.bound) {
+          box.dataset.bound = "1";
+          box.addEventListener("input", () => { box.dataset.dirty = "1"; });
+        }
+        loadSharedRules();
+      }
+      applyTheme(currentThemeMode(), false);
+      loadIcloudBackupStatus();  // iCloud 备份状态（异步，不阻塞设置页渲染）
+      el.querySelectorAll("[data-scale-btn]").forEach((b) => {
+        b.addEventListener("click", () => applyScale(parseFloat(b.dataset.scaleBtn), true));
+      });
+      el.querySelectorAll("[data-usage-auto]").forEach((b) => {
+        b.addEventListener("click", () => setUsageAutoMinutes(b.dataset.usageAuto));
+      });
+      // 后台巡检开关（v0.47.0）：从「开启/关闭 两个 seg-btn」改为 .switch。
+      // 同一设置页里布尔项必须只有一种形态 —— 共享约束同步用的是 .switch，
+      // 这里原本是按钮对，用户要在两套交互之间切换心智（用户评审 P0-1）。
+      const _patrolSw = el.querySelector("[data-patrol-switch]");
+      if (_patrolSw) {
+        _patrolSw.addEventListener("click", () => {
+          const want = _patrolSw.getAttribute("aria-checked") !== "true";
+          if (want === _patrolEnabled) return;   // 已是该状态，不产生无意义写操作
+          setPatrolSetting("patrol_enabled", want ? "true" : "false", "启用后台巡检");
+        });
+      }
+      el.querySelectorAll("[data-patrol-interval]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const min = parseInt(b.dataset.patrolInterval, 10);
+          if (min === _patrolInterval) return;
+          setPatrolSetting("patrol_interval_minutes", String(min), "巡检间隔");
+        });
+      });
+      // 活动端点切换：弹出确认（影响所有客户端的 MCP 配置），确认后写 overlay
+      const _apSel = $("settings-active-profile");
+      if (_apSel) {
+        _apSel.addEventListener("change", async () => {
+          const key = _apSel.value;
+          const label = key ? `设为「${key}」` : "清除活动端点";
+          const ok = await confirmModal("切换活动端点", `确认${label}？切换后所有客户端的 MCP 配置将指向新端点。`);
+          if (!ok) { renderSettings(); return; }   // 取消则恢复原选中
+          runTaskModal("切换活动端点", async () => {
+            const res = await runCli(["--set-active-profile", key], label);
+            if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
+            if (res.code === 0) return { ok: true, message: `已${label}（写入 overlay）` };
+            return { ok: false, message: "切换失败", detail: cliFailLines(res) || cliErrDetail(res) };
+          }, () => refreshBlocks(["settings", "agents"]));
+        });
+      }
+      // 自动发现开关
+      el.querySelectorAll("[data-ad-toggle]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const want = b.dataset.adToggle === "true";
+          if (want === _adEnabled) return;
+          runTaskModal("切换自动发现", async () => {
+            const res = await runCli(["--set-auto-discover", `enabled=${want}`], `自动发现: ${want ? "开启" : "关闭"}`);
+            if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
+            if (res.code === 0) return { ok: true, message: `自动发现已${want ? "开启" : "关闭"}（写入 overlay）` };
+            return { ok: false, message: "切换失败", detail: cliFailLines(res) || cliErrDetail(res) };
+          }, () => refreshBlocks(["settings"]));
+        });
+      });
+      applyScale(currentScale(), false);
+      renderAgentsTable(0);
+      renderEndpointLibrary();
+      loadEndpointCredentials();
+      // 重建面板后恢复用户当前所在的子页（否则 loadInternal 重新渲染会跳回「通用」）
+      switchSettingsTab(_settingsTab);
+    }
+
+    /* 级联第 2 轮（1 个）── */
+    function renderAll() {
+      renderOverview();
+      renderEndpointStatus();
+      renderAgents();
+      renderSkills();
+      renderMcp();
+      renderChanges();
+      renderDshPlugins();
+      renderSettings();
+      const app = (SNAP && SNAP.app) || {};
+      const fv = $("foot-version");
+      if (fv) fv.textContent = app.full || "预览模式";
+    }
+
+    /* 级联第 3 轮（1 个）── */
+    function render(data) {
+      SNAP = data;
+      renderAll();
+    }
+
+    /* 级联第 4 轮（1 个）── */
+    async function loadManagement() {
+      if (!tauriInvoke) { render(SAMPLE_MGMT); return true; }
+      showSkeleton();
+      try {
+        const mgmt = await runCli(["--management", "--format", "json"]);
+        if (mgmt && mgmt.code === 0) {
+          render(JSON.parse(mgmt.stdout));
+          clearBanner();
+          // DSH 插件数据不在主快照里：顺手拉一次徽标计数，避免该项停在写死的 0。
+          // 不 await —— 它是次要信息，不该拖慢主快照的呈现；失败只影响徽标本身。
+          loadDshNavCount();
+          // 约束数据同样不在主快照里：初始化时拉一次，主表「约束」列与设置页
+          // Agent 卡片的「约束」行都靠它。不 await —— 次要信息，失败只影响那一行。
+          loadRules();
+          // 共享约束的审计结果也必须在启动时加载（v0.44.3）。
+          // 此前只有手动点「检查同步状态」才会有 SHARED_AUDIT，而「⋯」菜单的
+          // 「写入共享约束」判定依赖它 —— 结果菜单里永远没有这一项。
+          loadSharedRules().then(() => auditSharedRules());
+          return true;
+        }
+        // mgmt === null 时 runCli 已透出具体错误（CLI 未装/安全边界/连接失败），此处不再覆盖。
+        if (mgmt && mgmt.code !== 0) {
+          showBanner("err", "管理快照失败：" + mgmt.stderr);
+        }
+        return false;
+      } catch (err) {
+        showBanner("err", "工具运行失败（非审计结论）：" + err);
+        return false;
+      }
+    }
+
     return { renderEndpointStatus, renderOverview, renderDshPlugins,
       switchPage,
+      renderSettings,
+      renderAll,
+      render,
+      loadManagement,
     };
   })();
 
@@ -7607,11 +8430,24 @@ const SMS = (() => {
       }
     }
 
+    /* 级联第 4 轮（1 个）── */
+    function runAgentMenu(pm, name) {
+      closePop();
+      if (pm === "detail") showAgentDetail(name);
+      else if (pm === "rescan") doRescan();
+      else if (pm === "fix-skills") fixSkillsFor(name);
+      else if (pm === "fix-mcp") fixMcpFor(name);
+      else if (pm === "fix-rules") fixRulesFor(name);
+      else if (pm === "cleanup-config") cleanupConfigFor(name);
+      else if (pm === "remove") confirmRemoveClient(name);
+    }
+
     return { renderAgents, bindHomeCardEvents, renderHomeCardsView,
              cleanupConfigFor, fixMcpFor, fixSkillsFor, showAgentDetail, renderHomeListView,
              renderEndpointCredentials, _agentRulesSummary,
       openAgentSettings,
       renderAgentsTable,
+      runAgentMenu,
     };
   })();
 
@@ -8325,6 +9161,137 @@ const SMS = (() => {
       };
     }
 
+    /* 第 5 轮（1 个，已解环）── */
+    async function setPatrolSetting(key, value, label) {
+      const res = await runCli(["--set-setting", `${key}=${value}`]);
+      if (!res || res.code !== 0) {
+        showBanner("err", `保存「${label}」失败：` + cliErrDetail(res));
+        return false;
+      }
+      await loadPatrolSettings();
+      runUiSink("settings");       // 解环：不直接认 renderSettings
+      return true;
+    }
+
+    /* 级联第 2 轮（1 个）── */
+    async function refreshRulesData(label) {
+      const [rules, shared, audit] = await Promise.all([
+        runCli(["--list-rules", "--format", "json"]),
+        runCli(["--shared-rules-get", "--format", "json"]),
+        runCli(["--shared-rules-audit", "--format", "json"]),
+      ]);
+      const parse = (r) => {
+        try { return JSON.parse(stripAnsi((r && r.stdout) || "{}")); } catch (e) { return null; }
+      };
+      if (rules && rules.code === 0) { applyRulesPayload(parse(rules), rules); }
+      const keepDirty = !!($("shared-rules-text") && $("shared-rules-text").dataset.dirty);
+      const sp = parse(shared);
+      if (shared && shared.code === 0 && sp && sp.ok) {
+        SHARED_RULES = sp;
+        const box = $("shared-rules-text");
+        if (box && !keepDirty) box.value = sp.content || "";
+      }
+      renderSharedAudit(parse(audit));
+      if (typeof renderAgents === "function") renderAgents();
+      if (typeof renderSettings === "function") renderSettings();
+      console.info("[refresh]", label || "rules", { ok: true });
+    }
+
+    /* 级联第 3 轮（1 个）── */
+    async function fixRulesFor(name, opts) {
+      const silent = !!(opts && opts.silent);   // 一键修复复用它时不再逐个弹确认框
+      const row = ((typeof RULES_DATA !== "undefined" && RULES_DATA && RULES_DATA.rows) || [])
+        .find((r) => r.name === name);
+      // v0.46.7：缺失的约束文件同样可写 —— write_rules 会新建文件与父目录。
+      const writable = ((row && row.paths) || []).filter((x) => x.creatable || x.kind !== "dir");
+      const paths = writable.map((x) => x.path);
+      if (!paths.length) {
+        if (silent) return { ok: false, message: `${name} 没有可写入的约束文件`, detail: "仅声明了规则目录，不支持整体写入" };
+        modalNotice("warn", "无可写入的约束文件",
+          `${name} 只声明了规则目录（不是单个文件），不支持整体写入共享块。请用「详情」里的路径进入目录，逐文件编辑。`);
+        return { ok: false };
+      }
+      const hasContent = typeof SHARED_RULES !== "undefined"
+        && !!(SHARED_RULES && (SHARED_RULES.content || "").trim());
+      if (!hasContent) {
+        // silent（一键修复）时也必须给出**结构化**失败原因：此前这里裸 return，
+        // 调用方拿到 undefined，报成一句没信息的「失败」，用户无从判断该去做什么。
+        if (!silent) {
+          modalNotice("warn", "共享约束内容为空",
+            "请先在「设置 → IDE / Agent → 共享约束」填写约束内容并保存，再来写入各客户端。");
+          return { ok: false, cancelled: true };
+        }
+        return {
+          ok: false,
+          message: `${name} 的共享约束未写入`,
+          detail: "共享约束内容为空。请到「设置 → 共享约束」填写并保存内容后重试。",
+        };
+      }
+      // 多文件客户端按职责分流（v0.46.0）：把「哪个文件写什么、哪个跳过」直接列出来，
+      // 否则用户看不出为什么不是每个文件都写。
+      const toolMeta = ((SNAP && SNAP.mainstream_tools) || []).find((t) => t.name === name) || {};
+      const roles = toolMeta.rules_roles || [];
+      const roleName = { behavior: "行为准则", profile: "用户档案", preference: "偏好" };
+      const isNew = (x) => !!x.creatable;
+      const plan = (roles.length && roles.some((r) => r && r.length))
+        ? writable.map((x, i) => {
+            const r = roles[i] || [];
+            const tag = isNew(x) ? "，将新建" : "";
+            return r.length
+              ? `· ${x.path}（${r.map((k) => roleName[k] || k).join(" / ")}${tag}）`
+              : `· ${x.path}（不接收共享约束，将跳过）`;
+          }).join("\n")
+        : writable.map((x) => `· ${x.path}${isNew(x) ? "（文件不存在，将新建）" : ""}`).join("\n");
+      if (!silent) {
+        const ok = await confirmModal(
+          `写入共享约束到 ${name}`,
+          `将把共享约束写入以下文件的 shared-rules 标记块，并替换文件里「意思相同」的旧条目：\n\n`
+            + plan
+            + "\n\n写前自动备份，你自己的其它规则不动。继续？",
+          false,
+        );
+        if (!ok) return { ok: false, cancelled: true };
+      }
+      const run = async (step) => {
+        const res = await runCli(["--shared-rules-apply", name, "--format", "json"]);
+        if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
+        let payload = {};
+        try { payload = JSON.parse(stripAnsi(res.stdout || "{}")); } catch (e) { payload = {}; }
+        // 正确形状是 `applied[]`，不是 `rows[]`（那是 --shared-rules-audit 的结构）。
+        // 读错字段时 rowOut 恒为 {}，`state` 为空 → 明明成功却报「未写入」（用户截图）。
+        const entry = ((payload && payload.applied) || []).find((r) => r.client === name)
+          || ((payload && payload.applied) || [])[0] || null;
+        if (!entry) {
+          return {
+            ok: false,
+            message: `${name} 的共享约束未写入`,
+            detail: payload.reason || cliFailLines(res) || cliErrDetail(res) || "未返回结构化结果",
+          };
+        }
+        const perPath = entry.results || [];
+        const failed = perPath.filter((x) => !x.ok);
+        const changed = Number(entry.changed || 0);
+        const lines = perPath.map((x) => `${x.path}：${x.reason || x.state || (x.ok ? "已写入" : "失败")}`);
+        if (entry.ok && res.code === 0) {
+          return {
+            ok: true,
+            message: changed > 0
+              ? `${name} 的共享约束已写入（${changed} 处更新）`
+              : `${name} 的共享约束已是最新，无需改动`,
+            detail: lines.join("\n"),
+          };
+        }
+        return {
+          ok: false,
+          message: `${name} 的共享约束未写入`,
+          detail: [entry.reason, ...lines, ...failed.map((x) => x.reason)].filter(Boolean).join("\n")
+            || cliFailLines(res) || cliErrDetail(res) || "未知原因",
+        };
+      };
+      if (silent) return run();
+      await runTaskModal(`写入 ${name} 的共享约束`, run, () => refreshRulesData(`写入 ${name} 的共享约束`));
+    }
+
     return { loadIcloudBackupStatus, loadSharedRules, renderEndpointLibrary,
              sharedRulesCard, switchSettingsTab,
       exportConfigAction,
@@ -8346,6 +9313,9 @@ const SMS = (() => {
       toggleSharedRules,
       openAddEndpointModal,
       openEditEndpoint,
+      setPatrolSetting,
+      refreshRulesData,
+      fixRulesFor,
     };
   })();
 
@@ -8417,7 +9387,27 @@ const loadIcloudBackupStatus = SMS.settings.loadIcloudBackupStatus;
 const loadSharedRules = SMS.settings.loadSharedRules;
 const renderEndpointLibrary = SMS.settings.renderEndpointLibrary;
 const sharedRulesCard = SMS.settings.sharedRulesCard;
-const switchSettingsTab = SMS.settings.switchSettingsTab;
+const switchSettingsTab = SMS.settings.switchSettingsTab;const openPalette = SMS.ui.openPalette;
+const renderPaletteList = SMS.ui.renderPaletteList;
+const paletteFiltered = SMS.ui.paletteFiltered;
+const openToolPathEditor = SMS.ui.openToolPathEditor;
+const paletteItems = SMS.ui.paletteItems;
+const refreshWithBtn = SMS.ui.refreshWithBtn;
+const fixAllSkillsMcp = SMS.skills.fixAllSkillsMcp;
+const loadManagement = SMS.render.loadManagement;
+const runAgentMenu = SMS.agents.runAgentMenu;
+const fixRulesFor = SMS.settings.fixRulesFor;
+const render = SMS.render.render;
+const runSkillMenu = SMS.skills.runSkillMenu;
+const openRenameSkillModal = SMS.skills.openRenameSkillModal;
+const refreshRulesData = SMS.settings.refreshRulesData;
+const renderAll = SMS.render.renderAll;
+const renderSettings = SMS.render.renderSettings;
+const showSkillDetail = SMS.skills.showSkillDetail;
+
+const setPatrolSetting = SMS.settings.setPatrolSetting;
+const setSkillState = SMS.skills.setSkillState;
+
 const openAgentSettings = SMS.agents.openAgentSettings;
 const renderAgentsTable = SMS.agents.renderAgentsTable;
 
@@ -8873,64 +9863,6 @@ const iconForKind = (kind) => `<span class="pi-ico">${ICONS.grid}</span>`;
 // ---------------- ⌘K 命令面板（参考 CommandPalette：↑↓ Enter + 分组） ----------------
 const KIND_RANK = { "页面": 0, "操作": 1, "技能": 2, "主题": 3 };
 let PALETTE = { open: false, q: "", active: 0, items: [] };
-function paletteItems() {
-  const skills = (SNAP && SNAP.skills && SNAP.skills.list) || [];
-  return [
-    { kind: "页面", label: "概览", sub: "客户端、技能、MCP 总览", run: () => switchPage("overview") },
-    { kind: "页面", label: "IDE / Agent", sub: "客户端纳入与安装", run: () => switchPage("agents") },
-    { kind: "页面", label: "Skills", sub: "技能清单与启用状态", run: () => switchPage("skills") },
-    { kind: "页面", label: "MCP", sub: "每客户端挂载与清单", run: () => switchPage("mcp") },
-    { kind: "页面", label: "DSH 插件", sub: "DeepSeek Harness 插件与启用状态", run: () => switchPage("dsh") },
-    { kind: "页面", label: "设置", sub: "目录、端点库、外观", run: () => switchPage("settings") },
-    { kind: "操作", label: "刷新快照", sub: "重新读取管理快照", run: () => loadManagement() },
-    { kind: "操作", label: "重新扫描", sub: "执行 discover 探测", run: () => doRescan() },
-    { kind: "操作", label: "修复链接", sub: "--fix-skills", run: () => openMergePreview() },
-    { kind: "操作", label: "添加 IDE / API", sub: "纳入新客户端", run: () => renderAddPanel() },
-    { kind: "操作", label: "管理 MCP 端点", sub: "打开设置页端点库", run: () => switchPage("settings") },
-    { kind: "操作", label: "修改统一技能目录", sub: "--set-unified-dir", run: () => openUnifiedDirModal() },
-    { kind: "主题", label: "浅色", sub: "light", run: () => applyTheme("light", true) },
-    { kind: "主题", label: "深色", sub: "dark", run: () => applyTheme("dark", true) },
-    { kind: "主题", label: "跟随系统", sub: "system", run: () => applyTheme("system", true) },
-  ].concat(skills.map((s) => ({ kind: "技能", label: s, sub: "查看详情", run: () => showSkillDetail(s) })));
-}
-function paletteFiltered() {
-  const q = PALETTE.q.trim().toLowerCase();
-  return paletteItems()
-    .filter((it) => !q || it.label.toLowerCase().includes(q) || (it.sub || "").toLowerCase().includes(q))
-    .sort((a, b) => (KIND_RANK[a.kind] ?? 9) - (KIND_RANK[b.kind] ?? 9));
-}
-function openPalette() {
-  PALETTE = { open: true, q: "", active: 0, items: [] };
-  const root = $("pop-root");
-  root.innerHTML = '<div class="palette">' +
-    '<div class="pal-input-wrap">' + ICONS.search + '<input class="pal-input" id="pal-input" placeholder="搜索页面、操作或技能…" aria-label="命令搜索" /></div>' +
-    '<div class="pal-list" id="pal-list"></div></div>';
-  const inp = $("pal-input");
-  inp.addEventListener("input", () => { PALETTE.q = inp.value; PALETTE.active = 0; renderPaletteList(); });
-  setTimeout(() => inp.focus(), 0);
-  renderPaletteList();
-}
-function renderPaletteList() {
-  const list = $("pal-list");
-  if (!list) return;
-  const flat = paletteFiltered();
-  PALETTE.items = flat;
-  let html = "", lastKind = null;
-  flat.forEach((it, idx) => {
-    if (it.kind !== lastKind) { html += '<div class="pal-group-label">' + escapeHtml(it.kind) + '</div>'; lastKind = it.kind; }
-    html += '<button class="pal-item' + (idx === PALETTE.active ? " active" : "") + '" data-pi="' + idx + '">' +
-      iconForKind(it.kind) + '<span class="pi-label">' + escapeHtml(it.label) + '</span>' +
-      (it.sub ? '<span class="pi-sub">' + escapeHtml(it.sub) + '</span>' : '') + '</button>';
-  });
-  if (!flat.length) html = '<div class="empty" style="margin:var(--sp-4)">无匹配结果</div>';
-  list.innerHTML = html;
-  list.querySelectorAll(".pal-item").forEach((b) => {
-    b.addEventListener("click", () => runPaletteItem(parseInt(b.dataset.pi, 10)));
-    b.addEventListener("mousemove", () => { const i = parseInt(b.dataset.pi, 10); if (i !== PALETTE.active) { PALETTE.active = i; renderPaletteList(); } });
-  });
-  const act = list.querySelector(".pal-item.active");
-  if (act) act.scrollIntoView({ block: "nearest" });
-}
 
 // 全局键盘：⌘K 开关面板、Esc 逐级关闭、面板内 ↑↓/Enter
 document.addEventListener("keydown", (e) => {
@@ -9049,138 +9981,12 @@ let _skillFilterSig;
 
 
 
-function showSkillDetail(skill) {
-  const skills = (SNAP && SNAP.skills) || {};
-  const cs = skills.clients_states || [];
-  const meta = skills.skill_meta || {};
-  const nesting = skills.skill_nesting || {};
-  const d = meta[skill] || {};
-  const desc = d.description || "（无描述）";
-  const dispName = (d.name || "").trim() || skill;
-  const srcPath = (skills.unified_dir || "无") + "/" + skill;
-  const triggers = skillTriggers(d.description || "");
-  const triggerChips = triggers.length
-    ? `<div class="sh-triggers">${triggers.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join("")}</div>`
-    : "";
-  const homeLink = (d.homepage || "").trim()
-    ? `<button type="button" class="sh-home" data-open-url="${escapeHtml(d.homepage)}">${ICONS.external}<span>${escapeHtml(d.homepage)}</span></button>`
-    : "";
-  const children = nesting[skill] || [];
-  const nestHtml = children.length
-    ? `<h4 class="sheet-section-title">子技能（${children.length}）</h4>
-       <div class="sheet-nest">` + children.map((rel) => {
-         const nm = nestedSkillName(rel);
-         return `<div class="sheet-nest-item" title="${escapeHtml(rel)}"><span class="sn-name">${escapeHtml(nm)}</span><span class="sn-path">${escapeHtml(rel)}</span></div>`;
-       }).join("") + `</div>`
-    : "";
-  const rows = cs.length
-    ? cs.map((c) => {
-        const st = (c.states || {})[skill];
-        const isOn = st === "enabled";
-        const label = st === "enabled" ? "已启用" : (st === "disabled" ? "已禁用" : "未挂载");
-        const labelCls = st === "enabled" ? "ok-true" : (st === "disabled" ? "ok-false" : "ok-na");
-        return `<div class="client-state-row" data-skill="${escapeHtml(skill)}" data-client="${escapeHtml(c.name)}">
-          <span class="cr-name" title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</span>
-          <span class="cr-state" style="${st === "disabled" ? "color:var(--warn)" : ""}">${escapeHtml(label)}</span>
-          <button type="button" class="switch" role="switch" aria-checked="${isOn ? "true" : "false"}" aria-label="切换 ${escapeHtml(skill)} 在 ${escapeHtml(c.name)} 的启用状态">
-            <span class="sw-track"></span><span class="sw-knob"></span>
-          </button>
-        </div>`;
-      }).join("")
-    : '<div class="empty" style="margin:0">无客户端状态数据</div>';
-  mountModal(`<div class="sheet-backdrop"><div class="sheet" role="dialog" aria-modal="true" aria-label="技能详情 ${escapeHtml(skill)}">
-    <div class="sheet-head">
-      <div class="sh-wrap"><h3>${escapeHtml(dispName)}</h3><div class="sh-mono mono">${escapeHtml(skill)}</div><div class="sh-desc">${escapeHtml(desc)}</div>${triggerChips}${homeLink}</div>
-      <button class="sheet-close" id="sk-close" aria-label="关闭">${ICONS.cross}</button>
-    </div>
-    <div class="sheet-body">
-      <div class="sheet-actions">
-        <button type="button" class="btn-soft sm" data-action="skill-backup" data-skill="${escapeHtml(skill)}">${ICONS.box}<span>备份</span></button>
-        <button type="button" class="btn-soft sm" data-action="skill-export" data-skill="${escapeHtml(skill)}">${ICONS.download}<span>导出</span></button>
-        <button type="button" class="btn-soft sm" data-action="skill-rename" data-skill="${escapeHtml(skill)}">${ICONS.edit}<span>编辑名称</span></button>
-        <button type="button" class="btn-soft sm danger" data-action="skill-delete" data-skill="${escapeHtml(skill)}">${ICONS.cross}<span>删除</span></button>
-      </div>
-      <div class="sheet-meta">
-        <div class="row"><span class="k">源路径</span><span class="v mono" title="${escapeHtml(srcPath)}">${escapeHtml(srcPath)}</span></div>
-      </div>
-      ${nestHtml}
-      <h4 class="sheet-section-title">每客户端启用状态</h4>
-      <div id="sk-clients">${rows}</div>
-    </div>
-  </div></div>`);
-  $("sk-close").onclick = closeModal;
-  document.querySelectorAll("#sk-clients .switch").forEach((sw) => {
-    sw.addEventListener("click", () => {
-      const row = sw.closest(".client-state-row");
-      if (!row) return;
-      setSkillState(row.dataset.skill, row.dataset.client, sw.getAttribute("aria-checked") !== "true");
-    });
-  });
-}
 
-async function setSkillState(skill, client, enable) {
-  if (!tauriInvoke) { modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行"); return; }
-  setInlineBusy(`${enable ? "启用" : "禁用"} ${skill} @ ${client}…`);
-  let res = null;
-  try {
-    res = await runCli([enable ? "--enable-skill" : "--disable-skill", skill, "--client", client]);
-  } finally {
-    hideBusy();   // 必须关：showBusy 是全屏 dialog，漏关会锁死界面
-  }
-  if (res && res.code === 0) {
-    modalNotice("ok", "已完成", `${enable ? "已启用" : "已禁用"} ${skill} @ ${client}`);
-    await refreshBlocks(["skills", "agents"]);
-    showSkillDetail(skill);
-  } else {
-    modalNotice("err", "操作失败", (res && res.stderr) || "操作失败");
-  }
-}
 
 // ---------------- skill 级操作：备份 / 导出 / 重命名 / 软删除 ----------------
 
 
 
-function openRenameSkillModal(skill) {
-  const meta = (SNAP && SNAP.skills && SNAP.skills.skill_meta) || {};
-  const d = meta[skill] || {};
-  const curName = (d.name || "").trim() || skill;
-  const curDesc = d.description || "";
-  mountModal(`<div class="modal-backdrop"><div class="modal cfm-card">
-    <div class="cfm-title">编辑 ${escapeHtml(skill)} 的名称与描述</div>
-    <div class="cfm-msg" style="white-space:normal">仅改写 SKILL.md 里的显示名与用途描述，不动目录名与挂载。</div>
-    <div class="form-field" style="margin-top:var(--sp-6)">
-      <label class="ff-label" for="sk-rename-name">显示名</label>
-      <input id="sk-rename-name" class="input" value="${escapeHtml(curName)}" placeholder="显示名">
-    </div>
-    <div class="form-field">
-      <label class="ff-label" for="sk-rename-desc">用途描述</label>
-      <textarea id="sk-rename-desc" class="input" rows="4" placeholder="一句话说明这个 skill 干什么">${escapeHtml(curDesc)}</textarea>
-    </div>
-    <div class="actions">
-      <button class="cfm-btn-cancel" id="sk-rn-cancel">取消</button>
-      <button class="cfm-btn-danger" id="sk-rn-ok" style="background:var(--accent);border-color:var(--accent)">保存</button>
-    </div>
-  </div></div>`);
-  $("sk-rn-cancel").onclick = closeModal;
-  $("sk-rn-ok").onclick = async () => {
-    if (!tauriInvoke) { modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行"); closeModal(); return; }
-    const newName = $("sk-rename-name").value.trim();
-    const newDesc = $("sk-rename-desc").value.trim();
-    if (!newName && !newDesc) { modalNotice("warn", "请注意", "名称与描述至少填一项"); return; }
-    closeModal();
-    setInlineBusy(`保存 ${skill} 元数据…`);
-    const args = ["--rename-skill", skill];
-    if (newName) args.push("--new-name", newName);
-    if (newDesc) args.push("--new-description", newDesc);
-    let res = null;
-    try { res = await runCli(args); } finally { hideBusy(); }
-    if (res && res.code === 0) {
-      modalNotice("ok", "已完成", `${skill} 元数据已保存`);
-      await refreshBlocks(["skills", "agents"]);
-      showSkillDetail(skill);
-    } else modalNotice("err", "操作失败", cliErrDetail(res));
-  };
-}
 
 
 // ---------------- MCP 端点凭据（设置页 · v0.31.4 之后） ----------------
@@ -9311,21 +10117,8 @@ let _patrolInterval = 15;   // = PATROL_INTERVAL_DEFAULT（见下方常量）
 
 // 写入走 CLI（带备份 → 原子写 → 校验 → 回滚）；成功后重新拉取以确认落盘值，
 // 而不是直接把本地变量当成已生效 —— 否则 CLI 钳位（如最小值 5）会被界面掩盖。
-async function setPatrolSetting(key, value, label) {
-  const res = await runCli(["--set-setting", `${key}=${value}`]);
-  if (!res || res.code !== 0) {
-    showBanner("err", `保存「${label}」失败：` + cliErrDetail(res));
-    return false;
-  }
-  await loadPatrolSettings();
-  renderSettings();
-  return true;
-}
 
 // 自动统计配置：声明必须在 renderSettings（会读它渲染设置项）之前。
-const USAGE_AUTO_KEY = "skill-mcp-usage-auto-min";
-const USAGE_AUTO_DEFAULT = 15;          // 分钟；0 = 关闭自动统计
-const USAGE_AUTO_OPTS = [0, 5, 15, 30, 60];
 
 // 后台巡检（定时检查）配置。与「自动统计」不同：它**不是** localStorage 偏好，
 // 而是写进 config.yaml 的 settings 段（patrol_enabled / patrol_interval_minutes），
@@ -9376,372 +10169,10 @@ let DSH_NAV_LOADED = false;
 
 
 
-function renderSettings() {
-  const el = $("settings-body");
-  if (!el) return;
-  const sk = (SNAP && SNAP.skills) || {};
-
-  // 「外观」：主题 + 界面缩放（纯显示偏好，独立分区以便未来扩展）
-  const scaleBtns = SCALE_OPTIONS
-    .map(s => `<button type="button" class="seg-btn" data-scale-btn="${s}">${Math.round(s * 100)}%</button>`)
-    .join("");
-  const appearanceCard = `<div class="settings-card">
-    <h4>外观</h4>
-    <div class="rows" style="font-size:var(--fs-sm)">
-      <div class="row"><span class="k">主题</span><span class="v"><span class="segmented" role="group" aria-label="主题模式">
-        <button type="button" class="seg-btn" data-theme-btn="light">浅色</button>
-        <button type="button" class="seg-btn" data-theme-btn="dark">深色</button>
-        <button type="button" class="seg-btn" data-theme-btn="system">跟随系统</button>
-      </span></span></div>
-      <div class="row"><span class="k">界面缩放</span><span class="v"><span class="segmented" role="group" aria-label="界面缩放">
-        ${scaleBtns}
-      </span></span></div>
-    </div>
-    <div class="note" style="margin-top:var(--sp-4)">主题与缩放偏好保存在本机（localStorage），缩放会即时生效。</div>
-  </div>`;
-
-  // 「通用」：后台巡检（定时检查）—— 数据源是 config.yaml 的 settings 段，
-  // 与托盘「后台巡检」勾选项同源；不在 localStorage。
-  const patrolBtns = PATROL_INTERVAL_OPTS
-    .map(m => `<button type="button" class="seg-btn${m === _patrolInterval ? " active" : ""}" data-patrol-interval="${m}">${m} 分钟</button>`)
-    .join("");
-  const patrolCard = `<div class="settings-card">
-    <h4>后台巡检（定时检查）</h4>
-    <div class="rows" style="font-size:var(--fs-sm)">
-      <div class="row"><span class="k">启用后台巡检</span><span class="v">
-        <button type="button" class="switch" role="switch"
-          aria-checked="${_patrolEnabled ? "true" : "false"}"
-          data-patrol-switch aria-label="启用后台巡检">
-          <span class="sw-track"></span><span class="sw-knob"></span>
-        </button>
-        <span class="patrol-state" aria-hidden="true">${_patrolEnabled ? "已开启" : "已关闭"}</span>
-      </span></div>
-      <div class="row"><span class="k">巡检间隔</span><span class="v"><span class="segmented" id="patrol-interval-seg" role="group" aria-label="巡检间隔">
-        ${patrolBtns}
-      </span></span></div>
-    </div>
-    <div class="note" style="margin-top:var(--sp-4)">后台按间隔对比配置变更，有变更时更新托盘并通知。<span class="hint-q" role="img" tabindex="0" aria-label="关于后台巡检的完整说明" data-tip="开启后按间隔在后台运行快照对比（IDE/Agent · MCP · Skill），检测到变更时更新托盘图标状态并发通知。关闭则只在手动点「检查变更」时执行。与托盘菜单的「后台巡检」是同一个开关。" title="开启后按间隔在后台运行快照对比（IDE/Agent · MCP · Skill），检测到变更时更新托盘图标状态并发通知。关闭则只在手动点「检查变更」时执行。与托盘菜单的「后台巡检」是同一个开关。">?</span></div>
-  </div>`;
-
-  // 「通用」：关于（版本 / 许可 / 说明）—— 数据源是快照 SNAP.app.full（与页脚同源）。
-  // 叠加 .about-card 类以引用已预留的样式（避免死 CSS）。
-  const _aboutCard = `<div class="settings-card about-card">
-    <h4>关于</h4>
-    <div class="rows" style="font-size:var(--fs-sm)">
-      <div class="row"><span class="k">应用</span><span class="v">Skill MCP Studio</span></div>
-      <div class="row"><span class="k">版本</span><span class="v"><code class="mono">${(SNAP && SNAP.app && SNAP.app.full) || "预览模式"}</code></span></div>
-      <div class="row"><span class="k">许可</span><span class="v">MIT</span></div>
-    </div>
-    <div class="note" style="margin-top:var(--sp-4)">本地多客户端 Skill / MCP 合规审计与修复工具。完整文档见仓库 README · CHANGELOG · SECURITY。</div>
-  </div>`;
-
-  // 「通用」：备份与恢复（v0.30.0 #3 导出导入 + 2026-11-16 iCloud 备份合并）。
-  //
-  // 为什么只有一张卡、三段平铺：三者在用户脑子里是同一件事 —— 「把配置存下来，
-  // 以后能拿回来」。此前用两个 settings-group 分「iCloud 备份」「导出/导入」，
-  // 读起来像两个拼在一起的模块（用户截图反馈「割裂」）。现在按**动作**分三段
-  // （备份 / 导出 / 导入），共享同一套 .rows 行结构，不再有分组横线切开。
-  //
-  // 「iCloud 备份」段落瘦身（用户要求）：只保留最新一份，所以「备份 1 · 11 小时前」
-  // 这样的列表没有信息量 —— 改成一行状态胶囊，三档语义：
-  //   有备份 → 绿色「已备份」+ 相对时间 + 恢复按钮
-  //   没备份 → 中性「尚无备份」+ 提示点「立即备份」
-  //   不可用 → 警示「不可用」+ 原因（非 macOS / iCloud 未开启）
-  //
-  // 恢复入口跟着状态走：只有「有备份」时才出现。没有备份时给一个能点的恢复按钮
-  // 是无意义的死路，用户点下去只会得到一句报错。
-  //
-  // 读写一律经 CLI；行内控件容器用 flex（v0.29.1 教训：不写 inline width:100%）。
-  const configPortCard = `<div class="settings-card" id="cfg-port-card">
-    <h4>备份与恢复</h4>
-    <div class="settings-group" style="margin-top:0;padding-top:0;border-top:none">
-      <h4>iCloud 备份 · 本机灾备（含密钥）</h4>
-      <div class="rows" style="font-size:var(--fs-sm)">
-        <div class="row"><span class="k">状态</span><span class="v" id="icloud-backup-status-line" style="display:flex;align-items:center;gap:var(--gap-2);flex-wrap:wrap">加载中…</span></div>
-      </div>
-    </div>
-    <div class="settings-group">
-      <h4>导出 · 换机分享（已脱敏）</h4>
-      <div class="rows" style="font-size:var(--fs-sm)">
-        <div class="row"><span class="k">导出配置</span><span class="v" style="display:flex;align-items:center;gap:var(--gap-2);flex-wrap:wrap">
-          <input type="text" id="cfg-export-path" placeholder="导出路径（绝对路径或 icloud）">
-          <button type="button" class="ghost sm" data-action="export-config">导出</button>
-        </span></div>
-      </div>
-    </div>
-    <div class="settings-group">
-      <h4>导入 · 从分享包合并</h4>
-      <div class="rows" style="font-size:var(--fs-sm)">
-        <div class="row"><span class="k">导入配置</span><span class="v" style="display:flex;align-items:center;gap:var(--gap-2);flex-wrap:wrap">
-          <input type="text" id="cfg-import-path" placeholder="导入包路径（绝对路径或 icloud）">
-          <button type="button" class="ghost sm" data-action="import-config">导入</button>
-        </span></div>
-      </div>
-    </div>
-    <div class="note" style="margin-top:var(--sp-5)"><strong>备份含密钥，请勿分享</strong>；内容已加密，换机或分享请用「导出」。<span class="hint-q" role="img" tabindex="0" aria-label="备份与导出的完整说明" data-tip="备份：把 config.yaml 与 data/ 下的 overlay、discovered、sources、token 打包到 iCloud Drive，只保留最新一份，内容已加密（密钥存本机登录钥匙串），恢复前自动备份原文件（.bak-&lt;时间戳&gt;）。导出 / 导入：换机或分享用的单 JSON，端点密钥已脱敏，导入按「导入值优先、不删除本地已有项」合并。icloud 别名指向 iCloud Drive（仅 macOS）。" title="备份：把 config.yaml 与 data/ 下的 overlay、discovered、sources、token 打包到 iCloud Drive，只保留最新一份，内容已加密（密钥存本机登录钥匙串），恢复前自动备份原文件（.bak-&lt;时间戳&gt;）。导出 / 导入：换机或分享用的单 JSON，端点密钥已脱敏，导入按「导入值优先、不删除本地已有项」合并。icloud 别名指向 iCloud Drive（仅 macOS）。">?</span></div>
-  </div>`;
-
-  // 统一技能目录已并入「Git 技能源」卡片（2026-11-08）：二者本是同一目录，
-  // 分两张卡维护必然漂移。统一目录 = 登记表里标 primary 的那个源。
-
-  // 「Skill」：统计是后台定时任务，间隔可配（0 = 关闭，只在手动点重新统计时跑）
-  // 按钮先算好再插值（与上面 scaleBtns 同一写法）：模板里嵌 .map() 会让
-  // tests 的「字符串/注释剥离」失准，连带把后续真实声明也当成模板内容剥掉。
-  const usageAutoBtns = USAGE_AUTO_OPTS
-    .map(m => `<button type="button" class="seg-btn${m === usageAutoMinutes() ? " active" : ""}" data-usage-auto="${m}">${m === 0 ? "关闭" : m + " 分钟"}</button>`)
-    .join("");
-  const usageCard = `<div class="settings-card">
-    <h4>技能使用统计</h4>
-    <div class="rows" style="font-size:var(--fs-sm)">
-      <div class="row"><span class="k">自动统计间隔</span><span class="v"><span class="segmented" id="usage-auto-seg" role="group" aria-label="自动统计间隔">
-        ${usageAutoBtns}
-      </span></span></div>
-    </div>
-    <div class="note" style="margin-top:var(--sp-4)">统计会通读全部会话日志（约 30 秒），在后台静默进行，打开弹窗时直接看最近一次结果，不会弹出"正在计算"。选「关闭」后只有手动点「重新统计」才执行。</div>
-  </div>`;
-
-  // 「Skill」：市场源（v0.31.0 #4）——可配置源列表（默认 skills.sh 可删改）。
-  // 读写一律经 CLI（--list/set/remove-market-source）；异步加载渲染。
-  const marketSourcesCard = `<div class="settings-card" id="market-sources-card">
-    <h4>市场源</h4>
-    <div id="market-sources-body"><div class="empty">加载中…</div></div>
-    <div class="note" style="margin-top:var(--sp-4)">默认源 skills.sh 可删可改，也支持添加 GitHub 仓库源。<span class="hint-q" role="img" tabindex="0" aria-label="关于市场源的说明" data-tip="更新检查按 latest release 比对版本。源配置存本机 data/market_sources.yaml。" title="更新检查按 latest release 比对版本。源配置存本机 data/market_sources.yaml。">?</span></div>
-    <div class="settings-group">
-      <h4>登记表维护</h4>
-      <div class="note">清理磁盘上已不存在的登记条目。<span class="hint-q" role="img" tabindex="0" aria-label="关于清理已卸载登记" data-tip="技能目录被手工删除后，来源登记表里会留下「已卸载但仍有登记」的条目：它们没有内容可升级，却会让检查结果比技能列表多出若干条。清理只删磁盘上确实不存在的条目，改前自动备份整份登记表。" title="技能目录被手工删除后，来源登记表里会留下「已卸载但仍有登记」的条目：它们没有内容可升级，却会让检查结果比技能列表多出若干条。清理只删磁盘上确实不存在的条目，改前自动备份整份登记表。">?</span></div>
-      <div class="form-actions" style="margin-top:var(--sp-4)">
-        <button class="btn-soft" data-action="prune-skill-lock">清理登记残留</button>
-      </div>
-    </div>
-  </div>`;
-
-  // 「Skill」：技能备份（v0.37.6）——升级前自动备份的维护入口。
-  // 只读统计经 --skill-backup-stats；清理经 --prune-skill-backups（先 dry-run 再确认）。
-  // 规则：内容与上一份完全相同不重复备份；每技能最多保留 10 份不同内容。
-  const backupCard = `<div class="settings-card" id="skill-backups-card">
-    <h4>技能备份</h4>
-    <div class="rows" style="font-size:var(--fs-sm)">
-      <div class="row"><span class="k">备份总量</span><span class="v" id="backup-stats-line">加载中…</span></div>
-    </div>
-    <div class="form-actions" style="margin-top:var(--sp-4)">
-      <button class="btn-soft" data-action="prune-skill-backups">清理备份</button>
-    </div>
-    <div class="note" style="margin-top:var(--sp-4)">升级前自动备份到 data/skill_backups/，用于回滚。<span class="hint-q" role="img" tabindex="0" aria-label="关于技能备份策略" data-tip="内容与上一份完全相同的不会重复备份；每个技能最多保留 10 份不同内容。清理只删重复副本与超出上限的旧版本，不同内容的历史版本保留。" title="内容与上一份完全相同的不会重复备份；每个技能最多保留 10 份不同内容。清理只删重复副本与超出上限的旧版本，不同内容的历史版本保留。">?</span></div>
-  </div>`;
-
-  // 「Skill」：GitHub API Token（v0.31.0）——更新检查的配额提升通道。
-  // 读写经 CLI（--get/set-github-token）；脱敏显示（前4后4）。
-  const githubTokenCard = `<div class="settings-card" id="github-token-card">
-    <h4>GitHub API Token</h4>
-    <div id="github-token-body"><div class="empty">加载中…</div></div>
-    <div class="note" style="margin-top:var(--sp-4)">更新检查走 GitHub API，未鉴权 60 次/小时，配置 token 后 5000 次/小时。<span class="hint-q" role="img" tabindex="0" aria-label="关于 GitHub API 配额" data-tip="技能包本体在 GitHub 仓库。token 存本机 data/github_token（不进 git）。" title="技能包本体在 GitHub 仓库。token 存本机 data/github_token（不进 git）。">?</span></div>
-  </div>`;
-
-  // 「Skill」：Git 技能源（2026-11-07）——把「一个 Git 目录」当技能来源。
-  // 目录既可以从远端 clone，也可以是本地已存在的仓库，登记后是同一类对象。
-  // 读写一律经 CLI（--list/add/remove/check/pull/push-git-sources）；异步加载渲染。
-  const gitSourcesCard = `<div class="settings-card" id="git-sources-card">
-    <h4>统一技能目录与 Git 源</h4>
-    <div class="rows" style="font-size:var(--fs-sm)">
-      <div class="row"><span class="k">统一技能目录</span><span class="v"><code class="mono" id="git-unified-dir">${escapeHtml(sk.unified_dir || "未设置")}</code></span></div>
-    </div>
-    <div id="git-sources-body" style="margin-top:var(--sp-4)"><div class="empty">加载中…</div></div>
-    <div class="form-actions" style="margin-top:var(--sp-4)">
-      <button class="btn-soft" data-action="git-source-add">登记本地目录</button>
-      <button class="btn-soft" data-action="git-source-check">检查更新</button>
-      <button class="btn-soft" data-action="git-source-pull">拉取</button>
-      <button class="btn-soft" data-action="git-source-commit">提交改动</button>
-      <button class="btn-soft" data-action="git-source-push">推送</button>
-    </div>
-    <div class="note" style="margin-top:var(--sp-4)">统一技能目录 = 标记为「主源」的 Git 目录，所有客户端都指向它。拉取默认只做快进。<span class="hint-q" role="img" tabindex="0" aria-label="关于统一技能目录与拉取策略" data-tip="要换统一目录，把另一个源设为主源即可；它同时参与检查与同步。拉取默认只做快进：工作区有未提交改动或已与远端分叉时会拒绝，不 stash、不覆盖你的改动；确需合并时用「合并拉取」。配置存本机 data/git_sources.yaml。" title="要换统一目录，把另一个源设为主源即可；它同时参与检查与同步。拉取默认只做快进：工作区有未提交改动或已与远端分叉时会拒绝，不 stash、不覆盖你的改动；确需合并时用「合并拉取」。配置存本机 data/git_sources.yaml。">?</span></div>
-  </div>`;
-
-  // 远程同步（WebDAV，v0.31.1）：个人配置跨设备同步。
-  // 安全纪律：同步范围固定为个人配置层（local_overrides / market_sources /
-  // discovered_tools / skill_versions），**凭据与技能包本体永不同步**。
-  // 凭据走文件通道（与 github_token 同因：GUI 从 launchd 启动读不到 shell env），
-  // 界面只显示脱敏状态，不回显明文。
-  const webdavCard = `<div class="settings-card" id="webdav-sync-card">
-    <h4>远程同步（WebDAV）</h4>
-    <div id="webdav-body"><div class="empty">加载中…</div></div>
-    <div id="webdav-form" class="hidden">
-      <div class="rows" style="font-size:var(--fs-sm);margin-top:var(--sp-4)">
-        <div class="row"><span class="k"><label for="webdav-url">远端 URL</label></span>
-          <span class="v"><input id="webdav-url" type="text" aria-label="WebDAV 远端 URL"
-            placeholder="https://dav.example.com/remote.php/dav/files/me/studio"></span></div>
-        <div class="row"><span class="k"><label for="webdav-cred">凭据</label></span>
-          <span class="v"><input id="webdav-cred" type="password" aria-label="WebDAV 凭据（user:pass）"
-            placeholder="user:password" autocomplete="off"></span></div>
-      </div>
-      <div class="form-actions" style="margin-top:var(--sp-4)">
-        <button class="btn-soft" id="webdav-save">保存</button>
-        <button class="btn-soft" id="webdav-clear">清除配置</button>
-      </div>
-    </div>
-    <div class="form-actions" style="margin-top:var(--sp-4)">
-      <button class="btn-soft" id="webdav-push">推送到远端</button>
-      <button class="btn-soft" id="webdav-pull">从远端拉取</button>
-      <button class="btn-soft" id="webdav-toggle-form">编辑配置</button>
-    </div>
-    <div class="note" style="margin-top:var(--sp-4)">同步覆盖配置与清单，不含凭据与技能包本体。<span class="hint-q" role="img" tabindex="0" aria-label="关于同步范围与冲突处理" data-tip="同步范围：个人覆盖配置、市场源、自动发现清单、技能版本基准。推 / 拉均为覆盖语义，但两端旧值各自留档（.remote- / .bak- 时间戳），冲突时可手工比对后重推重拉。" title="同步范围：个人覆盖配置、市场源、自动发现清单、技能版本基准。推 / 拉均为覆盖语义，但两端旧值各自留档（.remote- / .bak- 时间戳），冲突时可手工比对后重推重拉。">?</span></div>
-  </div>`;
-
-  // 「IDE / Agent」：内置注册表清单（数据来自内置数据库），支持卡片/列表视图
-  const agentsCard = `<div class="settings-card">
-    <h4>IDE / Agent 默认路径</h4>
-    <div class="card-link"><div class="grow note">内置注册表已收录主流 IDE / Agent 的默认 APP / CLI / CONFIG 路径；点「详情」可编辑。</div>
-      <button class="ghost" data-action="add-agent">手动添加</button>
-    </div>
-    <div id="settings-agents-table" style="margin-top:var(--sp-4)"></div>
-  </div>`;
-
-  // 「MCP」：活动端点 + 自动发现 + 端点库 CRUD
-  // PRD §10 #1：此前仅有只读展示，缺少 --set-active-profile / --set-auto-discover
-  // 后端写命令与 GUI 编辑。现补齐（2026-10-15）。
-  const _eps = (SNAP && SNAP.settings && SNAP.settings.endpoints) || [];
-  const _activeProfile = (SNAP && SNAP.settings && SNAP.settings.active_profile) || "";
-  const _adEnabled = (SNAP && SNAP.settings && SNAP.settings.auto_discover && SNAP.settings.auto_discover.enabled) || false;
-  const _adPaths = (SNAP && SNAP.settings && SNAP.settings.auto_discover && SNAP.settings.auto_discover.scan_paths) || [];
-  const _epOpts = _eps.map(e => `<option value="${escapeHtml(e.key)}" ${e.key === _activeProfile ? "selected" : ""}>${escapeHtml(e.name || e.key)} (${escapeHtml(e.key)})</option>`).join("");
-  const _activeProfileCard = `<div class="settings-card">
-    <h4>活动端点</h4>
-    <div class="rows" style="font-size:var(--fs-sm)">
-      <div class="row"><span class="k">当前活动</span><span class="v">
-        <select id="settings-active-profile" style="width:auto;min-width:200px" aria-label="活动端点">
-          <option value="" ${!_activeProfile ? "selected" : ""}>无活动端点</option>
-          ${_epOpts}
-        </select>
-      </span></div>
-    </div>
-    <div class="note" style="margin-top:var(--sp-4)">活动端点是所有客户端共享的统一 MCP 端点。切换后所有客户端的 MCP 配置将指向新端点。</div>
-  </div>`;
-  const _adPathsHtml = _adPaths.length
-    ? _adPaths.map(p => `<code class="mono" style="display:block;padding:var(--sp-0a) 0">${escapeHtml(p)}</code>`).join("")
-    : '<span class="muted">未配置</span>';
-  const _autoDiscoverCard = `<div class="settings-card">
-    <h4>自动发现</h4>
-    <div class="rows" style="font-size:var(--fs-sm)">
-      <div class="row"><span class="k">状态</span><span class="v">
-        <button type="button" class="seg-btn${_adEnabled ? " active" : ""}" data-ad-toggle="true">开启</button>
-        <button type="button" class="seg-btn${!_adEnabled ? " active" : ""}" data-ad-toggle="false">关闭</button>
-      </span></div>
-      <div class="row"><span class="k">扫描路径</span><span class="v" style="flex:1;min-width:0">${_adPathsHtml}</span></div>
-    </div>
-    <div class="note" style="margin-top:var(--sp-4)">开启后扫描时会自动发现未登记的技能目录。扫描路径与排除清单在 config.yaml 中维护。</div>
-  </div>`;
-  // 「MCP 端点凭据」：把凭据存进它声明的来源（钥匙串 / 文件），
-  // 并列出各端点的来源状态。此前 token 只能明文存进端点库、再抄进每个客户端配置；
-  // 钥匙串里已存的凭据无处可用。本卡片承担「存进来源」这一步：端点配置本身只写引用。
-  //
-  // 安全纪律：凭据值只从 password 输入框读出、当次传给 CLI，不回显、不进 DOM 属性、
-  // 不进快照；状态行只显示「模式 / 来源 / 是否存在」（脱敏）。
-  const credCard = `<div class="settings-card" id="endpoint-cred-card">
-    <h4>MCP 端点凭据</h4>
-    <div id="endpoint-cred-body"><div class="empty">加载中…</div></div>
-    <div class="note" style="margin-top:var(--sp-4)">凭据以「引用」形式生效，明文不落盘。<span class="hint-q" role="img" tabindex="0" aria-label="关于凭据引用的机制" data-tip="端点库只记录来源（环境变量名 / 钥匙串服务名 / 文件路径），客户端配置里写的也是引用。检测与存储经 CLI（--auth-secret-status / --set-auth-secret）。" title="端点库只记录来源（环境变量名 / 钥匙串服务名 / 文件路径），客户端配置里写的也是引用。检测与存储经 CLI（--auth-secret-status / --set-auth-secret）。">?</span></div>
-  </div>`;
-  const mcpCard = `${_activeProfileCard}${_autoDiscoverCard}<div class="settings-card">
-    <h4>MCP 端点库</h4>
-    <div class="card-link"><div class="grow note">端点库为通用 MCP 配置，增删改在此集中进行。</div><button class="primary" data-action="add-endpoint">添加端点</button></div>
-    <div id="settings-endpoints" style="margin-top:var(--sp-4)"></div>
-  </div>${credCard}`;
-
-  el.innerHTML =
-    `<div class="settings-tab-panel" data-panel="appearance">${appearanceCard}${patrolCard}${configPortCard}${_aboutCard}</div>` +
-    `<div class="settings-tab-panel hidden" data-panel="general">${gitSourcesCard}${usageCard}${marketSourcesCard}${backupCard}${githubTokenCard}${webdavCard}</div>` +
-    `<div class="settings-tab-panel hidden" data-panel="agents">${sharedRulesCard()}${agentsCard}</div>` +
-    `<div class="settings-tab-panel hidden" data-panel="mcp">${mcpCard}</div>`;
-
-  el.querySelectorAll("[data-theme-btn]").forEach((b) => {
-    b.addEventListener("click", () => applyTheme(b.dataset.themeBtn, true));
-  });
-  if ($("shared-rules-text")) {
-    const box = $("shared-rules-text");
-    if (!box.dataset.bound) {
-      box.dataset.bound = "1";
-      box.addEventListener("input", () => { box.dataset.dirty = "1"; });
-    }
-    loadSharedRules();
-  }
-  applyTheme(currentThemeMode(), false);
-  loadIcloudBackupStatus();  // iCloud 备份状态（异步，不阻塞设置页渲染）
-  el.querySelectorAll("[data-scale-btn]").forEach((b) => {
-    b.addEventListener("click", () => applyScale(parseFloat(b.dataset.scaleBtn), true));
-  });
-  el.querySelectorAll("[data-usage-auto]").forEach((b) => {
-    b.addEventListener("click", () => setUsageAutoMinutes(b.dataset.usageAuto));
-  });
-  // 后台巡检开关（v0.47.0）：从「开启/关闭 两个 seg-btn」改为 .switch。
-  // 同一设置页里布尔项必须只有一种形态 —— 共享约束同步用的是 .switch，
-  // 这里原本是按钮对，用户要在两套交互之间切换心智（用户评审 P0-1）。
-  const _patrolSw = el.querySelector("[data-patrol-switch]");
-  if (_patrolSw) {
-    _patrolSw.addEventListener("click", () => {
-      const want = _patrolSw.getAttribute("aria-checked") !== "true";
-      if (want === _patrolEnabled) return;   // 已是该状态，不产生无意义写操作
-      setPatrolSetting("patrol_enabled", want ? "true" : "false", "启用后台巡检");
-    });
-  }
-  el.querySelectorAll("[data-patrol-interval]").forEach((b) => {
-    b.addEventListener("click", () => {
-      const min = parseInt(b.dataset.patrolInterval, 10);
-      if (min === _patrolInterval) return;
-      setPatrolSetting("patrol_interval_minutes", String(min), "巡检间隔");
-    });
-  });
-  // 活动端点切换：弹出确认（影响所有客户端的 MCP 配置），确认后写 overlay
-  const _apSel = $("settings-active-profile");
-  if (_apSel) {
-    _apSel.addEventListener("change", async () => {
-      const key = _apSel.value;
-      const label = key ? `设为「${key}」` : "清除活动端点";
-      const ok = await confirmModal("切换活动端点", `确认${label}？切换后所有客户端的 MCP 配置将指向新端点。`);
-      if (!ok) { renderSettings(); return; }   // 取消则恢复原选中
-      runTaskModal("切换活动端点", async () => {
-        const res = await runCli(["--set-active-profile", key], label);
-        if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
-        if (res.code === 0) return { ok: true, message: `已${label}（写入 overlay）` };
-        return { ok: false, message: "切换失败", detail: cliFailLines(res) || cliErrDetail(res) };
-      }, () => refreshBlocks(["settings", "agents"]));
-    });
-  }
-  // 自动发现开关
-  el.querySelectorAll("[data-ad-toggle]").forEach((b) => {
-    b.addEventListener("click", () => {
-      const want = b.dataset.adToggle === "true";
-      if (want === _adEnabled) return;
-      runTaskModal("切换自动发现", async () => {
-        const res = await runCli(["--set-auto-discover", `enabled=${want}`], `自动发现: ${want ? "开启" : "关闭"}`);
-        if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
-        if (res.code === 0) return { ok: true, message: `自动发现已${want ? "开启" : "关闭"}（写入 overlay）` };
-        return { ok: false, message: "切换失败", detail: cliFailLines(res) || cliErrDetail(res) };
-      }, () => refreshBlocks(["settings"]));
-    });
-  });
-  applyScale(currentScale(), false);
-  renderAgentsTable(0);
-  renderEndpointLibrary();
-  loadEndpointCredentials();
-  // 重建面板后恢复用户当前所在的子页（否则 loadInternal 重新渲染会跳回「通用」）
-  switchSettingsTab(_settingsTab);
-}
 
 // 设置页子页切换
 let _settingsTab = "appearance";
 
-function renderAll() {
-  renderOverview();
-  renderEndpointStatus();
-  renderAgents();
-  renderSkills();
-  renderMcp();
-  renderChanges();
-  renderDshPlugins();
-  renderSettings();
-  const app = (SNAP && SNAP.app) || {};
-  const fv = $("foot-version");
-  if (fv) fv.textContent = app.full || "预览模式";
-}
 
 // ---------------- page switching ----------------
 const PAGES = {
@@ -9830,41 +10261,7 @@ const tauriInvoke = window.__TAURI__ && (
 // skills / mcp / dsh 三个页面在 CLI 返回前是空白直出 —— 数据慢时用户看到的是
 // 「页面坏了」而不是「正在加载」。现在四个数据页各自按自己的最终形状给占位。
 
-async function loadManagement() {
-  if (!tauriInvoke) { render(SAMPLE_MGMT); return true; }
-  showSkeleton();
-  try {
-    const mgmt = await runCli(["--management", "--format", "json"]);
-    if (mgmt && mgmt.code === 0) {
-      render(JSON.parse(mgmt.stdout));
-      clearBanner();
-      // DSH 插件数据不在主快照里：顺手拉一次徽标计数，避免该项停在写死的 0。
-      // 不 await —— 它是次要信息，不该拖慢主快照的呈现；失败只影响徽标本身。
-      loadDshNavCount();
-      // 约束数据同样不在主快照里：初始化时拉一次，主表「约束」列与设置页
-      // Agent 卡片的「约束」行都靠它。不 await —— 次要信息，失败只影响那一行。
-      loadRules();
-      // 共享约束的审计结果也必须在启动时加载（v0.44.3）。
-      // 此前只有手动点「检查同步状态」才会有 SHARED_AUDIT，而「⋯」菜单的
-      // 「写入共享约束」判定依赖它 —— 结果菜单里永远没有这一项。
-      loadSharedRules().then(() => auditSharedRules());
-      return true;
-    }
-    // mgmt === null 时 runCli 已透出具体错误（CLI 未装/安全边界/连接失败），此处不再覆盖。
-    if (mgmt && mgmt.code !== 0) {
-      showBanner("err", "管理快照失败：" + mgmt.stderr);
-    }
-    return false;
-  } catch (err) {
-    showBanner("err", "工具运行失败（非审计结论）：" + err);
-    return false;
-  }
-}
 
-function render(data) {
-  SNAP = data;
-  renderAll();
-}
 
 // ---------------- write actions ----------------
 let LOADING = false;
@@ -9901,24 +10298,6 @@ let LOADING = false;
 // 直接复用按钮自身的标签（去掉「刷新」前缀后回填），避免写死「刷新审计」而在
 // Skills 页对不上——也不做「刷新」+标签的拼接，否则「重新扫描」会变成
 // 「正在刷新重新扫描…」这种病句。
-async function refreshWithBtn(btnEl) {
-  if (LOADING) return;
-  LOADING = true;
-  const btn = btnEl;
-  const orig = btn ? btn.textContent : "";
-  const label = (orig || "").replace(/^刷新/, "") || "数据";
-  if (btn) { btn.disabled = true; btn.textContent = "刷新中…"; }
-  setInlineBusy(`正在刷新${label}…`);
-  let ok = false;
-  try {
-    ok = await loadManagement();
-  } finally {
-    LOADING = false;
-    if (btn) { btn.disabled = false; btn.textContent = orig; }
-    hideBusy();   // 必须关：全屏 dialog 漏关会锁死界面
-  }
-  modalNotice(ok ? "ok" : "err", ok ? "刷新完成" : "刷新失败", ok ? `${label}已刷新` : "请查看页面横幅了解原因");
-}
 
 // 端点连通性检查：走**独立出口** ``--endpoint-status``，不再借道 --management。
 //
@@ -12516,61 +12895,6 @@ async function refreshWithBtn(btnEl) {
 
 
 
-function openToolPathEditor(name) {
-  const a = (SNAP && SNAP.mainstream_tools || []).find((x) => x.name === name);
-  if (!a) { modalNotice("err", "未找到客户端", name); return; }
-  const rows = [
-    ["app_bundles", "APP 路径", a.app_bundles || []],
-    ["commands", "CLI 命令", a.commands || []],
-    ["config_paths", "CONFIG 路径", a.config_paths || []],
-    ["skills_path", "SKILLS 目录", a.skills_paths || []],
-    ["mcp_config_path", "MCP 配置", a.config_path ? [a.config_path] : []],
-    ["rules_paths", "约束文件", a.rules_paths || []],
-  ];
-  const body = rows.map(([field, label, vals]) => `
-    <div class="form-field">
-      <label for="tp-${field}">${label}</label>
-      <textarea id="tp-${field}" rows="2" spellcheck="false"
-        placeholder="留空 = 使用内置默认值">${escapeHtml((vals || []).join("\n"))}</textarea>
-    </div>`).join("");
-  mountModal(`<div class="modal-backdrop"><div class="modal modal-form">
-    <div class="form-title">${escapeHtml(name)} · 路径</div>
-    <div class="form-sub">每行一个值；清空表示恢复内置默认值。保存后立即生效。</div>
-    ${body}
-    <div class="form-actions">
-      <span class="note" style="margin-right:auto">写入 data/local_overrides.yaml</span>
-      <button class="btn-cancel" id="tp-cancel">取消</button>
-      <button class="btn-save" id="tp-save">保存</button>
-    </div>
-  </div></div>`);
-  $("tp-cancel").onclick = closeModal;
-  $("tp-save").onclick = async () => {
-    const changed = [];
-    rows.forEach(([field, label, vals]) => {
-      const el = $(`tp-${field}`);
-      const value = ((el && el.value) || "").trim();
-      const original = (vals || []).join("\n").trim();
-      if (value !== original) changed.push({ field, label, value });
-    });
-    if (!changed.length) { closeModal(); return; }
-    closeModal();
-    await runTaskModal(`保存 ${name} 路径`, async () => {
-      for (const item of changed) {
-        const args = item.value
-          ? ["--set-tool-path", name, item.field, item.value, "--format", "json"]
-          : ["--reset-tool-path", name, item.field, "--format", "json"];
-        const r = await runCli(args);
-        let x = null;
-        try { x = JSON.parse(stripAnsi((r && r.stdout) || "{}")); } catch (e) { x = null; }
-        if (!x || !x.ok) {
-          return { ok: false, message: `保存「${item.label}」失败`,
-                   detail: (x && x.reason) || cliErrDetail(r) };
-        }
-      }
-      return { ok: true, message: `已更新 ${changed.length} 个字段`, detail: "" };
-    }, () => loadManagement());
-  };
-}
 
 
 // ---------------- MCP 条目分类详情（旧通道 / 未纳管 / 已挂载） ----------------
@@ -12878,27 +13202,7 @@ document.addEventListener("keydown", (e) => {
 // --skill-rollback；界面按「有备份才可回滚」给反馈，不留死路。
 // 与升级流程共用 cfm-card 家族的确认语义（danger 按钮 + 明确代价说明）。
 
-function runSkillMenu(pm, skill) {
-  closePop();
-  if (pm === "detail") showSkillDetail(skill);
-  else if (pm === "upgrade") runSkillUpgrade(skill);
-  else if (pm === "backup") backupSkill(skill);
-  else if (pm === "rollback") runSkillRollback(skill);
-  else if (pm === "export") exportSkill(skill);
-  else if (pm === "rename") openRenameSkillModal(skill);
-  else if (pm === "delete") confirmDeleteSkill(skill);
-}
 
-function runAgentMenu(pm, name) {
-  closePop();
-  if (pm === "detail") showAgentDetail(name);
-  else if (pm === "rescan") doRescan();
-  else if (pm === "fix-skills") fixSkillsFor(name);
-  else if (pm === "fix-mcp") fixMcpFor(name);
-  else if (pm === "fix-rules") fixRulesFor(name);
-  else if (pm === "cleanup-config") cleanupConfigFor(name);
-  else if (pm === "remove") confirmRemoveClient(name);
-}
 
 
 // 把一个 Agent 的共享约束写进它的约束文件（v0.44.1）。
@@ -12908,125 +13212,10 @@ function runAgentMenu(pm, name) {
 //
 // 与 Skills / MCP 修复同一套交互：先确认（说明会改哪个文件、会先备份），
 // 再走 runTaskModal 显示真实步骤，最后用 modalNotice 报结果。
-async function fixRulesFor(name, opts) {
-  const silent = !!(opts && opts.silent);   // 一键修复复用它时不再逐个弹确认框
-  const row = ((typeof RULES_DATA !== "undefined" && RULES_DATA && RULES_DATA.rows) || [])
-    .find((r) => r.name === name);
-  // v0.46.7：缺失的约束文件同样可写 —— write_rules 会新建文件与父目录。
-  const writable = ((row && row.paths) || []).filter((x) => x.creatable || x.kind !== "dir");
-  const paths = writable.map((x) => x.path);
-  if (!paths.length) {
-    if (silent) return { ok: false, message: `${name} 没有可写入的约束文件`, detail: "仅声明了规则目录，不支持整体写入" };
-    modalNotice("warn", "无可写入的约束文件",
-      `${name} 只声明了规则目录（不是单个文件），不支持整体写入共享块。请用「详情」里的路径进入目录，逐文件编辑。`);
-    return { ok: false };
-  }
-  const hasContent = typeof SHARED_RULES !== "undefined"
-    && !!(SHARED_RULES && (SHARED_RULES.content || "").trim());
-  if (!hasContent) {
-    // silent（一键修复）时也必须给出**结构化**失败原因：此前这里裸 return，
-    // 调用方拿到 undefined，报成一句没信息的「失败」，用户无从判断该去做什么。
-    if (!silent) {
-      modalNotice("warn", "共享约束内容为空",
-        "请先在「设置 → IDE / Agent → 共享约束」填写约束内容并保存，再来写入各客户端。");
-      return { ok: false, cancelled: true };
-    }
-    return {
-      ok: false,
-      message: `${name} 的共享约束未写入`,
-      detail: "共享约束内容为空。请到「设置 → 共享约束」填写并保存内容后重试。",
-    };
-  }
-  // 多文件客户端按职责分流（v0.46.0）：把「哪个文件写什么、哪个跳过」直接列出来，
-  // 否则用户看不出为什么不是每个文件都写。
-  const toolMeta = ((SNAP && SNAP.mainstream_tools) || []).find((t) => t.name === name) || {};
-  const roles = toolMeta.rules_roles || [];
-  const roleName = { behavior: "行为准则", profile: "用户档案", preference: "偏好" };
-  const isNew = (x) => !!x.creatable;
-  const plan = (roles.length && roles.some((r) => r && r.length))
-    ? writable.map((x, i) => {
-        const r = roles[i] || [];
-        const tag = isNew(x) ? "，将新建" : "";
-        return r.length
-          ? `· ${x.path}（${r.map((k) => roleName[k] || k).join(" / ")}${tag}）`
-          : `· ${x.path}（不接收共享约束，将跳过）`;
-      }).join("\n")
-    : writable.map((x) => `· ${x.path}${isNew(x) ? "（文件不存在，将新建）" : ""}`).join("\n");
-  if (!silent) {
-    const ok = await confirmModal(
-      `写入共享约束到 ${name}`,
-      `将把共享约束写入以下文件的 shared-rules 标记块，并替换文件里「意思相同」的旧条目：\n\n`
-        + plan
-        + "\n\n写前自动备份，你自己的其它规则不动。继续？",
-      false,
-    );
-    if (!ok) return { ok: false, cancelled: true };
-  }
-  const run = async (step) => {
-    const res = await runCli(["--shared-rules-apply", name, "--format", "json"]);
-    if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
-    let payload = {};
-    try { payload = JSON.parse(stripAnsi(res.stdout || "{}")); } catch (e) { payload = {}; }
-    // 正确形状是 `applied[]`，不是 `rows[]`（那是 --shared-rules-audit 的结构）。
-    // 读错字段时 rowOut 恒为 {}，`state` 为空 → 明明成功却报「未写入」（用户截图）。
-    const entry = ((payload && payload.applied) || []).find((r) => r.client === name)
-      || ((payload && payload.applied) || [])[0] || null;
-    if (!entry) {
-      return {
-        ok: false,
-        message: `${name} 的共享约束未写入`,
-        detail: payload.reason || cliFailLines(res) || cliErrDetail(res) || "未返回结构化结果",
-      };
-    }
-    const perPath = entry.results || [];
-    const failed = perPath.filter((x) => !x.ok);
-    const changed = Number(entry.changed || 0);
-    const lines = perPath.map((x) => `${x.path}：${x.reason || x.state || (x.ok ? "已写入" : "失败")}`);
-    if (entry.ok && res.code === 0) {
-      return {
-        ok: true,
-        message: changed > 0
-          ? `${name} 的共享约束已写入（${changed} 处更新）`
-          : `${name} 的共享约束已是最新，无需改动`,
-        detail: lines.join("\n"),
-      };
-    }
-    return {
-      ok: false,
-      message: `${name} 的共享约束未写入`,
-      detail: [entry.reason, ...lines, ...failed.map((x) => x.reason)].filter(Boolean).join("\n")
-        || cliFailLines(res) || cliErrDetail(res) || "未知原因",
-    };
-  };
-  if (silent) return run();
-  await runTaskModal(`写入 ${name} 的共享约束`, run, () => refreshRulesData(`写入 ${name} 的共享约束`));
-}
 
 // 约束相关数据的统一刷新（v0.46.7）：先并行拉「约束文件清单」与「共享审计」，
 // 再一次性重渲染 —— 此前是 loadRules → loadSharedRules → auditSharedRules 串行
 // await 三次 CLI 调用，弹框关掉后还要再等两轮进程启动，用户反馈「刷新太慢」。
-async function refreshRulesData(label) {
-  const [rules, shared, audit] = await Promise.all([
-    runCli(["--list-rules", "--format", "json"]),
-    runCli(["--shared-rules-get", "--format", "json"]),
-    runCli(["--shared-rules-audit", "--format", "json"]),
-  ]);
-  const parse = (r) => {
-    try { return JSON.parse(stripAnsi((r && r.stdout) || "{}")); } catch (e) { return null; }
-  };
-  if (rules && rules.code === 0) { applyRulesPayload(parse(rules), rules); }
-  const keepDirty = !!($("shared-rules-text") && $("shared-rules-text").dataset.dirty);
-  const sp = parse(shared);
-  if (shared && shared.code === 0 && sp && sp.ok) {
-    SHARED_RULES = sp;
-    const box = $("shared-rules-text");
-    if (box && !keepDirty) box.value = sp.content || "";
-  }
-  renderSharedAudit(parse(audit));
-  if (typeof renderAgents === "function") renderAgents();
-  if (typeof renderSettings === "function") renderSettings();
-  console.info("[refresh]", label || "rules", { ok: true });
-}
 
 
 
@@ -13059,100 +13248,6 @@ let LAST_DIFF = null;
 
 
 
-async function fixAllSkillsMcp() {
-  console.info("[ops] fix-all skills+mcp+rules");
-  const ok = await confirmModal("一键修复所有", "将对所有已安装客户端的 Skills 链接、MCP 配置与共享约束执行修复（带备份，未安装/无需修复的自动跳过；约束文件不存在时会新建）。继续？", false);
-  if (!ok) return;
-  // 逐条真实进度（2026-11-06）：每个「客户端 × 维度」跑一次 CLI，跑完才报一行。
-  //
-  // 为什么不沿用「--fix-skills / --fix-mcp 各跑一次」：那样整个过程只有两个
-  // 真实动作，用户看不出修了哪些客户端、哪个失败；之前的 stages 数组只是按
-  // 时间点亮的动画。改动后每一步都对应一次真实 CLI 调用，成败来自退出码。
-  const agents = ((SNAP && SNAP.agents) || []).filter((a) => a.installed && a.mcp_config_path !== undefined);
-  const clients = agents.filter((a) => a.installed);
-  if (!clients.length) {
-    modalNotice("info", "提示", "没有已安装的客户端需要修复。");
-    return;
-  }
-  // 修复前先把约束类数据拉齐（2026-11-16 用户实测缺陷）。
-  //
-  // 为什么必须现拉：needFixRulesFor 依赖 SHARED_RULES.content 与 SHARED_AUDIT，
-  // 而这两个都是启动时异步加载的模块级变量。任一为空时 needFixRulesFor 会
-  // **静默 return false** —— 该客户端的约束维度被整个跳过，既不修复也不报错，
-  // 最终却显示「已完成 N 项修复」。用户看到的正是「提示全部成功但约束没修」。
-  // 现拉一份再判定，把「缓存没到时误判为无需修复」这条路堵死。
-  await Promise.all([
-    refreshRulesData().catch(() => {}),
-  ]);
-  const rulesReady = typeof SHARED_RULES !== "undefined"
-    && !!(SHARED_RULES && (SHARED_RULES.content || "").trim());
-  await runTaskModal("一键修复所有 Skills / MCP / 约束", async (step) => {
-    const errs = [];
-    let done = 0;
-    for (const a of clients) {
-      const name = a.name;
-      // Skills 维度：只有声明了技能目录的客户端才修（否则 CLI 会报 unsupported）
-      if (Array.isArray(a.skills_paths) && a.skills_paths.length) {
-        const r = await runCli(["--fix-skills", "--client", name]);
-        const good = !!(r && r.code === 0);
-        step(`${name} · Skills ${good ? "已修复" : "失败"}`, good);
-        if (good) done++;
-        else errs.push(`${name} Skills：${(r && (cliFailLines(r) || cliErrDetail(r))) || "run_cli 无返回"}`);
-      }
-      // MCP 维度：只有声明了 MCP 配置路径的客户端才修
-      if (a.mcp_config_path) {
-        const r = await runCli(["--fix-mcp", "--client", name]);
-        const good = !!(r && r.code === 0);
-        step(`${name} · MCP ${good ? "已修复" : "失败"}`, good);
-        if (good) done++;
-        else errs.push(`${name} MCP：${(r && (cliFailLines(r) || cliErrDetail(r))) || "run_cli 无返回"}`);
-      }
-      // 约束维度（v0.46.7）：此前「一键修复」完全不含共享约束，用户按了之后
-      // 约束列还是黄的。只有**确实需要写**的客户端才调用 CLI，避免每个客户端
-      // 都白跑一次进程（那正是刷新慢的来源之一）。
-      //
-      // v0.50.3：不再让「共享约束内容读不到」变成静默跳过。内容为空是**全局**
-      // 前置条件，不属于某个客户端 —— 直接记一条错误，让最终结论是「未完成」，
-      // 而不是假装成功。
-      if (!rulesReady) {
-        errs.push("共享约束：读不到约束内容，未能修复任何客户端（请到「设置 → 共享约束」确认内容已保存）");
-        step("约束 · 跳过（读不到共享约束内容）", false);
-        break;
-      }
-      const needRules = needFixRulesFor(a);
-      if (needRules) {
-        const rr = await fixRulesFor(name, { silent: true });
-        const good = !!(rr && rr.ok);
-        step(`${name} · 约束 ${good ? "已写入" : (rr && rr.message) || "失败"}`, good);
-        if (good) done++;
-        else errs.push(`${name} 约束：${(rr && (rr.detail || rr.message)) || "未返回结果"}`);
-      }
-    }
-    // 修复后回读校验（v0.50.3）：CLI 的 ok 只代表「写入动作没抛错」，
-    // 不代表文件里真的已是当前内容（例如内容含无法识别的旧块、或写到了
-    // 不参与审计的路径）。以审计结果收尾才是用户真正关心的答案。
-    let stillBad = [];
-    if (rulesReady) {
-      const audit = await runCli(["--shared-rules-audit", "--format", "json"]);
-      let payload = null;
-      try { payload = JSON.parse(stripAnsi((audit && audit.stdout) || "{}")); } catch (e) { payload = null; }
-      const rows = (payload && payload.rows) || [];
-      const touched = new Set(clients.map((c) => c.name));
-      stillBad = rows
-        .filter((r) => touched.has(r.name) && r.enabled !== false)
-        .filter((r) => !(r.state === "current" || r.state === "covered"))
-        .map((r) => `${r.name} 约束：${(r.paths || []).map((p) => p.state).join(" / ") || r.state}`);
-      stillBad.forEach((s) => errs.push(s));
-    }
-    if (errs.length) {
-      return { ok: false, message: `已完成 ${done} 项，${errs.length} 项未完成`, detail: errs.join("\n") };
-    }
-    return { ok: true, message: `已完成 ${done} 项修复` };
-  }, () => Promise.all([
-    refreshBlocks(["agents", "skills", "mcp"]),
-    refreshRulesData("一键修复"),
-  ]));
-}
 
 // ---------------- sample (browser preview) ----------------
 // 仅浏览器直开（无桌面壳、无本地 overlay）时用于预览渲染的「未配置」初始态：
