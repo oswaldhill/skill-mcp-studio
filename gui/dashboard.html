@@ -3404,7 +3404,75 @@ const SMS = (() => {
     return { progressBegin, progressStep, progressFinish, _progressInner, NOTICE_META };
   })();
 
-  return { dom, text, store, ui, skillsState, skills, appearance, overlay, notice };
+  /* ── L1-e paging：分页（批次 8）──
+     `PAGE_SIZE_OPTIONS` / `PAGE_SIZE_DEFAULT` 是本域共享的两个常量；
+     `loadPageSize`/`savePageSize` 按 key 读写每页条数（各页可独立记忆），
+     `paginationBar` 渲染页码条。
+
+     调用方 `SKILL_PAGE_SIZE = loadPageSize("skills")`（L~4910）在本域之后，
+     `let` 初始化按源码顺序执行，因此这里的定义必须先于它 —— 已确认如此。 */
+  const paging = (() => {
+    const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
+    const PAGE_SIZE_DEFAULT = 20;
+
+    function loadPageSize(key) {
+      const v = parseInt(loadStore("page-size-" + key, String(PAGE_SIZE_DEFAULT)), 10);
+      return PAGE_SIZE_OPTIONS.includes(v) ? v : PAGE_SIZE_DEFAULT;
+    }
+
+    function savePageSize(key, v) { saveStore("page-size-" + key, String(v)); }
+
+    function paginationBar(page, pages, opts) {
+      const o = opts || {};
+      if (!pages || pages <= 1) {
+        // 单页时页码部分不渲染，但**结果范围与每页条数选择器仍要出现**
+        // （2026-11-06）：只有 1 页时用户更需要知道「共几个」和能调大每页条数。
+        if (o.total == null) return "";
+        const per0 = o.perPage || 0;
+        const tail = per0 > 0
+          ? `<span class="pg-range">共 ${o.total} 条</span><label class="pg-size">每页 <select class="pg-size-sel" aria-label="每页显示条数">${PAGE_SIZE_OPTIONS.map((n) => `<option value="${n}"${n === per0 ? " selected" : ""}>${n} 条/页</option>`).join("")}</select></label>`
+          : `<span class="pg-range">共 ${o.total} 条</span>`;
+        return `<div class="pagination">${tail}</div>`;
+      }
+      const cur = Math.min(Math.max(0, page | 0), pages - 1);
+      const out = [];
+      out.push(`<button type="button" class="ghost sm pg-prev" data-sp="${cur - 1}" ${cur === 0 ? "disabled" : ""} aria-label="上一页"><span class="pg-arrow">‹</span> 上一页</button>`);
+
+      const nums = [];
+      for (let i = 0; i < pages; i++) {
+        if (i === 0 || i === pages - 1 || (i >= cur - PAGINATION_WINDOW && i <= cur + PAGINATION_WINDOW)) nums.push(i);
+        else if (nums[nums.length - 1] !== "…") nums.push("…");
+      }
+      for (const n of nums) {
+        if (n === "…") out.push('<span class="pg-ellipsis" aria-hidden="true">…</span>');
+        else out.push(`<button type="button" class="ghost sm pg-num${n === cur ? " current" : ""}" data-sp="${n}" ${n === cur ? 'aria-current="page"' : ""} aria-label="第 ${n + 1} 页">${n + 1}</button>`);
+      }
+
+      out.push(`<button type="button" class="ghost sm pg-next" data-sp="${cur + 1}" ${cur >= pages - 1 ? "disabled" : ""} aria-label="下一页">下一页 <span class="pg-arrow">›</span></button>`);
+
+      // 结果范围：让用户知道「这一页到底是哪几条」（2026-11-06 用户要求）。
+      // 例：第 41-60 条 / 共 248 条。total 可为 0，此时显示 0-0。
+      if (o.total != null) {
+        const per = o.perPage || 0;
+        const from = Math.min(o.total, cur * per + 1);
+        const to = Math.min(o.total, (cur + 1) * per);
+        const rangeText = per > 0 ? `第 ${from}-${to} 条 / 共 ${o.total} 条` : `共 ${o.total} 条`;
+        out.push(`<span class="pg-range">${rangeText}</span>`);
+        // 每页条数选择器：只在调用方提供 onPageSize（即可持久化）时渲染，
+        // 避免在只读场景（如升级确认框）出现改了不生效的控件。
+        if (per > 0) {
+          const opts = PAGE_SIZE_OPTIONS.map((n) => `<option value="${n}"${n === per ? " selected" : ""}>${n} 条/页</option>`).join("");
+          out.push(`<label class="pg-size">每页 <select class="pg-size-sel" aria-label="每页显示条数">${opts}</select></label>`);
+        }
+      }
+      return `<div class="pagination">${out.join("")}</div>`;
+    }
+
+    return { loadPageSize, savePageSize, paginationBar,
+             PAGE_SIZE_OPTIONS, PAGE_SIZE_DEFAULT };
+  })();
+
+  return { dom, text, store, ui, skillsState, skills, appearance, overlay, notice, paging };
 })();
 
 /* ── 批次 1 垫片：既有调用点无需改动（批次 8 收敛）── */
@@ -3456,6 +3524,12 @@ const openOverlay = SMS.overlay.openOverlay;
 const closeOverlay = SMS.overlay.closeOverlay;
 const setupMenuA11y = SMS.overlay.setupMenuA11y;
 const clearBanner = SMS.overlay.clearBanner;
+/* 批次 8：paging 域垫片 */
+const loadPageSize = SMS.paging.loadPageSize;
+const savePageSize = SMS.paging.savePageSize;
+const paginationBar = SMS.paging.paginationBar;
+const PAGE_SIZE_OPTIONS = SMS.paging.PAGE_SIZE_OPTIONS;
+const PAGE_SIZE_DEFAULT = SMS.paging.PAGE_SIZE_DEFAULT;
 /* 批次 6：notice 域垫片 */
 const progressBegin = SMS.notice.progressBegin;
 const progressStep = SMS.notice.progressStep;
@@ -3902,16 +3976,8 @@ const iconForKind = (kind) => `<span class="pi-ico">${ICONS.grid}</span>`;
 // `const` 有暂时性死区 —— 第 3459 行的 `SKILL_PAGE_SIZE = loadPageSize(...)`
 // 若跑在这些常量之前，会抛 ReferenceError 并让**整页脚本崩溃**
 // （2026-11-06 实测踩中，E2E 测试抓出：所有按钮都失去响应）。
-const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
-const PAGE_SIZE_DEFAULT = 20;
-
 // 不提供「全部」：技能表可能数百行，全量渲染会让首屏卡住；如需看全部，用搜索/筛选。
 // 持久化按「列表标识」分别记忆，避免改技能表把其他列表也改掉。
-function loadPageSize(key) {
-  const v = parseInt(loadStore("page-size-" + key, String(PAGE_SIZE_DEFAULT)), 10);
-  return PAGE_SIZE_OPTIONS.includes(v) ? v : PAGE_SIZE_DEFAULT;
-}
-function savePageSize(key, v) { saveStore("page-size-" + key, String(v)); }
 
 // ---------------- Toast 栈（参考 InstallToast：进度 → 完成） ----------------
 function showToast(kind, text, opts = {}) {
@@ -5812,51 +5878,6 @@ let _agentsTypeFilter = loadStore("agent-type-filter", "all"); // all | 具体�
 // 交互协议：调用方监听自己容器内 `[data-sp]` 的 click，读 dataset.sp 作为 0 基页码。
 const PAGINATION_WINDOW = 2;
 
-function paginationBar(page, pages, opts) {
-  const o = opts || {};
-  if (!pages || pages <= 1) {
-    // 单页时页码部分不渲染，但**结果范围与每页条数选择器仍要出现**
-    // （2026-11-06）：只有 1 页时用户更需要知道「共几个」和能调大每页条数。
-    if (o.total == null) return "";
-    const per0 = o.perPage || 0;
-    const tail = per0 > 0
-      ? `<span class="pg-range">共 ${o.total} 条</span><label class="pg-size">每页 <select class="pg-size-sel" aria-label="每页显示条数">${PAGE_SIZE_OPTIONS.map((n) => `<option value="${n}"${n === per0 ? " selected" : ""}>${n} 条/页</option>`).join("")}</select></label>`
-      : `<span class="pg-range">共 ${o.total} 条</span>`;
-    return `<div class="pagination">${tail}</div>`;
-  }
-  const cur = Math.min(Math.max(0, page | 0), pages - 1);
-  const out = [];
-  out.push(`<button type="button" class="ghost sm pg-prev" data-sp="${cur - 1}" ${cur === 0 ? "disabled" : ""} aria-label="上一页"><span class="pg-arrow">‹</span> 上一页</button>`);
-
-  const nums = [];
-  for (let i = 0; i < pages; i++) {
-    if (i === 0 || i === pages - 1 || (i >= cur - PAGINATION_WINDOW && i <= cur + PAGINATION_WINDOW)) nums.push(i);
-    else if (nums[nums.length - 1] !== "…") nums.push("…");
-  }
-  for (const n of nums) {
-    if (n === "…") out.push('<span class="pg-ellipsis" aria-hidden="true">…</span>');
-    else out.push(`<button type="button" class="ghost sm pg-num${n === cur ? " current" : ""}" data-sp="${n}" ${n === cur ? 'aria-current="page"' : ""} aria-label="第 ${n + 1} 页">${n + 1}</button>`);
-  }
-
-  out.push(`<button type="button" class="ghost sm pg-next" data-sp="${cur + 1}" ${cur >= pages - 1 ? "disabled" : ""} aria-label="下一页">下一页 <span class="pg-arrow">›</span></button>`);
-
-  // 结果范围：让用户知道「这一页到底是哪几条」（2026-11-06 用户要求）。
-  // 例：第 41-60 条 / 共 248 条。total 可为 0，此时显示 0-0。
-  if (o.total != null) {
-    const per = o.perPage || 0;
-    const from = Math.min(o.total, cur * per + 1);
-    const to = Math.min(o.total, (cur + 1) * per);
-    const rangeText = per > 0 ? `第 ${from}-${to} 条 / 共 ${o.total} 条` : `共 ${o.total} 条`;
-    out.push(`<span class="pg-range">${rangeText}</span>`);
-    // 每页条数选择器：只在调用方提供 onPageSize（即可持久化）时渲染，
-    // 避免在只读场景（如升级确认框）出现改了不生效的控件。
-    if (per > 0) {
-      const opts = PAGE_SIZE_OPTIONS.map((n) => `<option value="${n}"${n === per ? " selected" : ""}>${n} 条/页</option>`).join("");
-      out.push(`<label class="pg-size">每页 <select class="pg-size-sel" aria-label="每页显示条数">${opts}</select></label>`);
-    }
-  }
-  return `<div class="pagination">${out.join("")}</div>`;
-}
 
 const TYPE_COLORS = {
   "AI IDE": "#2563EB",
