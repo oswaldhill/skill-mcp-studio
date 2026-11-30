@@ -3440,6 +3440,37 @@ const SMS = (() => {
       statusEl.textContent = err || "不可用";
     }
 
+    /* ── 第 2 轮批量（3 个）── */
+    async function cancelBusy() {
+      _busyCancelled = true;
+      if (tauriInvoke) {
+        try { await tauriInvoke("cancel_cli"); } catch (e) { /* 无任务在跑，忽略 */ }
+      }
+      hideBusy();
+      showBanner("warn", "已取消当前任务，正在运行的扫描已被终止。");
+    }
+
+    function runPaletteItem(i) {
+      const it = PALETTE.items[i];
+      if (!it) return;
+      closePop();
+      it.run();
+    }
+
+    async function _pickerStartDir(kind, current) {
+      const raw = String(current || "").trim();
+      if (!raw) return null;
+      if (kind === "exec" && !raw.includes("/")) return null;
+      let p = raw;
+      if (p.startsWith("~")) {
+        const home = await _homeDir();
+        if (!home) return null;
+        p = home + p.slice(1);
+      }
+      if (!p.startsWith("/")) return null;
+      return kind === "dir" ? p.replace(/\/+$/, "") : (p.replace(/\/[^/]*$/, "") || "/");
+    }
+
     return {
       get pendingConfirm() { return pendingConfirm; },
       set pendingConfirm(v) { pendingConfirm = v; },
@@ -3468,6 +3499,9 @@ const SMS = (() => {
       bindSharedRulesBox,
       readAuthFields,
       checkAuthSource,
+      cancelBusy,
+      runPaletteItem,
+      _pickerStartDir,
     };
   })();
 
@@ -4007,6 +4041,324 @@ const SMS = (() => {
       };
     }
 
+    /* ── 第 2 轮批量（3 个）── */
+    async function backupSkill(skill) {
+      if (!tauriInvoke) { modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行"); return; }
+      setInlineBusy(`备份 ${skill}…`);
+      let res = null;
+      try { res = await runCli(["--backup-skill", skill]); } finally { hideBusy(); }
+      if (res && res.code === 0) modalNotice("ok", "已完成", `${skill} 已备份`);
+      else modalNotice("err", "操作失败", cliErrDetail(res));
+    }
+
+    async function exportSkill(skill) {
+      if (!tauriInvoke) { modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行"); return; }
+      setInlineBusy(`导出 ${skill}…`);
+      let res = null;
+      try { res = await runCli(["--export-skill", skill]); } finally { hideBusy(); }
+      if (res && res.code === 0) modalNotice("ok", "已完成", `${skill} 已导出 zip`);
+      else modalNotice("err", "操作失败", cliErrDetail(res));
+    }
+
+    function renderAddPanel(filter) {
+      const tools = (SNAP && SNAP.mainstream_tools) || [];
+      const eps = (SNAP && SNAP.mcp && SNAP.mcp.endpoints) || [];
+      const q = (filter || "").trim().toLowerCase();
+      const shown = q ? tools.filter((t) => (t.name || "").toLowerCase().includes(q) || (t.aliases || []).some((a) => String(a).toLowerCase().includes(q))) : tools;
+
+      const present = (t) => (t.install_state || "none") !== "none";
+      const item = (t) => {
+        const key = (t.name || "").replace(/[^a-zA-Z0-9_-]/g, "_");
+        const paths = [...(t.app_bundles || []), ...(t.commands || []), ...(t.config_paths || [])].join(" · ") || "无检测路径";
+        const idSafe = escapeHtml(t.name);
+        const isPresent = present(t);
+        const managed = t.registered && isPresent;
+        const checked = managed ? "checked" : "";
+        const onCls = managed ? " on" : "";
+        const disabled = isPresent ? "" : "disabled";
+        // 三态：已纳入（已安装 + 已登记）/ 未纳入（已安装 + 未登记）/ 未安装（本机未检测到）
+        const label = !isPresent ? "未安装" : (managed ? "已纳入" : "未纳入");
+        const chkCls = !isPresent ? " off ghost" : (managed ? "" : " off");
+        return `<div class="mainstream-item${onCls}${isPresent ? "" : " dim"}" data-mt="${idSafe}">
+          <input type="checkbox" id="mt-${key}" ${checked} ${disabled} data-name="${idSafe}" data-registered="${t.registered ? "1" : "0"}" data-present="${isPresent ? "1" : "0"}" aria-label="纳入管理 ${idSafe}" />
+          <div class="mt-info">
+            <div><span class="mt-title">${idSafe}</span><span class="mt-type">${escapeHtml(t.type || "")}</span></div>
+            <div class="mt-path" title="${escapeHtml(paths)}">${escapeHtml(paths)}</div>
+          </div>
+          <label for="mt-${key}" class="chk-label${chkCls}">${label}</label>
+          <button class="ghost sm btn-mt-settings" data-name="${idSafe}">设置</button>
+        </div>`;
+      };
+
+      let MT_EXPANDED = false;
+      const DISCLOSE_CAP = 12;
+      const renderMtList = (list, disclosable) => {
+        const cap = (disclosable && !MT_EXPANDED) ? DISCLOSE_CAP : list.length;
+        const visible = list.slice(0, cap);
+        const hidden = disclosable ? (list.length - visible.length) : 0;
+        return visible.map(item).join("") + (hidden > 0
+          ? `<button type="button" class="more-row" id="mt-more">更多（${hidden} 项）</button>`
+          : "");
+      };
+
+      mountModal(`<div class="modal-backdrop"><div class="modal modal-form modal-xl">
+        <div class="form-title">添加 IDE / API</div>
+        <div class="form-hint">勾选 = 纳入管理（仅对已安装的客户端生效）；「未安装」的客户端本机未检测到，无法纳入。点「设置」可先改检测路径再纳入。</div>
+        <div class="mt-toolbar">
+          <input type="text" class="mt-search" id="mt-filter" placeholder="过滤主流（如 deepseek / cursor）" />
+          <span class="mt-sum" id="mt-sum"></span>
+          <span class="mt-spacer"></span>
+          <button type="button" class="ghost sm" id="mt-all">全选</button>
+          <button type="button" class="ghost sm" id="mt-none">清空</button>
+        </div>
+        <div id="mt-list" class="mainstream-list">${renderMtList(shown, !q)}</div>
+
+        <div class="modal-section">
+          <h4>自定义添加</h4>
+          <div class="rows">
+            <div class="row"><span class="k" style="flex:0 0 110px">名称 *</span><input type="text" id="ac-name" placeholder="FooAgent" style="flex:1" /></div>
+            <div class="row"><span class="k" style="flex:0 0 110px">类型</span>
+              <select id="ac-type" style="flex:1">
+                <option value="">自动推断（默认）</option>
+                <option value="AI IDE">AI IDE</option>
+                <option value="IDE Plugin">IDE Plugin</option>
+                <option value="AI Agent">AI Agent</option>
+              </select></div>
+            <div class="row"><span class="k" style="flex:0 0 110px">skills 目录</span><input type="text" id="ac-path" placeholder="~/.foo/skills（可选）" style="flex:1" /></div>
+          </div>
+          <div class="note" style="margin:var(--sp-6) 0 var(--sp-3);color:var(--accent)">安装检测（可选）</div>
+          <div class="rows">
+            <div class="row"><span class="k" style="flex:0 0 110px">App Bundle</span><input type="text" id="ac-app" placeholder="/Applications/Foo.app" style="flex:1" /></div>
+            <div class="row"><span class="k" style="flex:0 0 110px">CLI 命令</span><input type="text" id="ac-cli" placeholder="foo" style="flex:1" /></div>
+            <div class="row"><span class="k" style="flex:0 0 110px">Config 路径</span><input type="text" id="ac-configs" placeholder="~/.foo/mcp.json,~/.foo/settings.json" style="flex:1" /></div>
+          </div>
+          <div class="note" style="margin:var(--sp-6) 0 var(--sp-3);color:var(--accent)">MCP 配置（可选，留空 = 仅 Skills 客户端）</div>
+          <div class="rows">
+            <div class="row"><span class="k" style="flex:0 0 110px">MCP 配置路径</span><input type="text" id="ac-cfg" placeholder="~/.foo/mcp.json" style="flex:1" /></div>
+            <div class="row"><span class="k" style="flex:0 0 110px">配置格式</span>
+              <select id="ac-fmt" style="flex:1">
+                <option value="json" selected>json（默认）</option>
+                <option value="jsonc">jsonc</option>
+                <option value="toml">toml</option>
+                <option value="yaml">yaml</option>
+                <option value="reasonix_toml">reasonix_toml</option>
+                <option value="cordis_yaml">cordis_yaml</option>
+              </select></div>
+            <div class="row"><span class="k" style="flex:0 0 110px">MCP 键路径</span>
+              <select id="ac-key" style="flex:1">
+                <option value="mcpServers" selected>mcpServers（默认）</option>
+                <option value="mcp_servers">mcp_servers</option>
+                <option value="mcp">mcp</option>
+                <option value="plugins">plugins</option>
+                <option value="hermes">hermes</option>
+              </select></div>
+          </div>
+          <div class="row" style="margin-top:var(--sp-6);align-items:flex-start;font-size:var(--fs-sm)">
+            <span class="k" style="flex:0 0 110px;padding-top:var(--sp-3)">挂载端点</span>
+            <div class="attach-pick" id="ac-attach" style="flex:1">
+              ${eps.length ? eps.map((e) => `<label class="attach-opt"><input type="checkbox" data-ep="${escapeHtml(e.key)}" /><span class="mono">${escapeHtml(e.key)}</span></label>`).join("")
+                : '<span class="muted" style="font-size:var(--fs-xs)">（无可用端点）</span>'}
+              <div style="margin-top:var(--sp-1)"><button type="button" class="ghost sm" data-attach-all>全选</button>
+              <button type="button" class="ghost sm" data-attach-none>清空</button>
+              <span class="muted" style="font-size:var(--fs-2xs)">留空 = 挂载全部端点</span></div>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button class="btn-cancel" id="ac-cancel">取消</button>
+            <button id="ac-save" class="btn-save">添加</button>
+          </div>
+        </div>
+      </div></div>`);
+
+      $("mt-filter").addEventListener("input", (e) => {
+        const qq = e.target.value;
+        const all = (SNAP && SNAP.mainstream_tools) || [];
+        const shown2 = qq.trim() ? all.filter((t) => (t.name || "").toLowerCase().includes(qq.trim().toLowerCase()) || (t.aliases || []).some((a) => String(a).toLowerCase().includes(qq.trim().toLowerCase()))) : all;
+        $("mt-list").innerHTML = shown2.map(item).join("");
+        bindMtHandlers();
+      });
+
+      bindMtHandlers();
+
+      // 主流列表汇总 + 全选 / 清空（只作用于「已安装」的项；未安装项禁选）。
+      function mtAddArgs(mt) {
+        const args = ["--add-client", mt.name];
+        if (mt.type) args.push("--client-type", mt.type);
+        const skills = (mt.skills_paths || [])[0];
+        if (skills) args.push("--client-skills-path", skills);
+        if (mt.config_path) args.push("--client-config-path", mt.config_path);
+        if (mt.format && mt.format !== "json") args.push("--client-mcp-format", mt.format);
+        if (mt.mcp_key_path && mt.mcp_key_path.length && mt.mcp_key_path.join(",") !== "mcpServers") args.push("--client-mcp-key-path", mt.mcp_key_path.join(","));
+        const apps = (mt.app_bundles || []).join(",");
+        const cmds = (mt.commands || []).join(",");
+        const cfgs = (mt.config_paths || []).join(",");
+        if (apps) args.push("--client-app-bundle", apps);
+        if (cmds) args.push("--client-command", cmds);
+        if (cfgs) args.push("--client-config-paths", cfgs);
+        return args;
+      }
+      function updateMtSum(list) {
+        const p = list.filter((t) => present(t));
+        const managed = p.filter((t) => t.registered).length;
+        const installable = p.filter((t) => !t.registered).length;
+        $("mt-sum").textContent = `已纳入 ${managed} · 未纳入 ${installable} · 未安装 ${list.length - p.length}`;
+      }
+      updateMtSum(tools);
+      // 批量纳入 / 移出：**一个进度弹框贯穿全程**，每条客户端作为一行进度，
+      // 全部跑完才转成结果；用户点「关掉」才关闭（DESIGN.md §2.5b-2）。
+      //
+      // 此前是循环里累加计数、结束后弹一次结果框 —— 过程完全不可见，用户只能
+      // 盯着一个没有动静的界面等。改动后既保留「一次操作一个框」，又让每一步
+      // 都看得见。
+      async function batchToggleMts(checked) {
+        const boxes = Array.from(document.querySelectorAll(".mainstream-item input[type=checkbox]")).filter((cb) => !cb.disabled && cb.checked !== checked);
+        if (!boxes.length) { modalNotice("info", "提示", checked ? "没有可纳入的已安装客户端" : "没有已勾选的项目"); return; }
+        const verb = checked ? "纳入" : "移出";
+        progressBegin(`${verb} ${boxes.length} 个客户端`);
+        let ok = 0, fail = 0;
+        for (const cb of boxes) {
+          const name = cb.dataset.name;
+          const mt = tools.find((t) => t.name === name) || {};
+          const args = checked ? mtAddArgs(mt) : ["--remove-client", name];
+          const res = await runCli(args);
+          const done = !!(res && res.code === 0);
+          progressStep(`${name} · ${done ? `已${verb}` : "失败"}`, done);
+          if (done) {
+            ok++;
+            cb.checked = checked;
+            cb.parentElement.classList.toggle("on", checked);
+            const lbl = cb.parentElement.querySelector(".chk-label");
+            if (lbl) { lbl.textContent = checked ? "已纳入" : "未纳入"; lbl.className = "chk-label" + (checked ? "" : " off"); }
+          } else fail++;
+        }
+        await refreshBlocks(["agents", "mainstream"]);
+        updateMtSum((SNAP && SNAP.mainstream_tools) || []);
+        progressFinish(fail ? `${verb}完成（有失败）` : `${verb}完成`,
+          fail === 0, `${ok} 个成功${fail ? `，${fail} 个失败` : ""}`);
+      }
+      $("mt-all").onclick = () => batchToggleMts(true);
+      $("mt-none").onclick = () => batchToggleMts(false);
+
+      const moreBtn = $("mt-more");
+      if (moreBtn) moreBtn.addEventListener("click", () => {
+        MT_EXPANDED = true;
+        $("mt-list").innerHTML = renderMtList(tools, true);
+        bindMtHandlers();
+      });
+
+      function bindMtHandlers() {
+        document.querySelectorAll(".mainstream-item input[type=checkbox]").forEach((cb) => {
+          cb.addEventListener("change", async () => {
+            const name = cb.dataset.name;
+            const willRegister = cb.checked;
+            cb.disabled = true;
+            const mt = tools.find((t) => t.name === name) || {};
+            const args = willRegister ? mtAddArgs(mt) : ["--remove-client", name];
+            const res = await runCli(args);
+            if (res && res.code === 0) {
+              cb.parentElement.classList.toggle("on", willRegister);
+              const lbl = cb.parentElement.querySelector(".chk-label");
+              if (lbl) { lbl.textContent = willRegister ? "已纳入" : "未纳入"; lbl.className = "chk-label" + (willRegister ? "" : " off"); }
+              modalNotice("ok", "已完成", willRegister ? `${name} 已纳入管理` : `${name} 已移出管理`);
+              await refreshBlocks(["agents", "mainstream"]);
+              updateMtSum((SNAP && SNAP.mainstream_tools) || []);
+            } else {
+              modalNotice("err", "操作失败", (res && res.stderr) || "操作失败");
+              cb.disabled = false;
+              cb.checked = !willRegister;
+            }
+          });
+        });
+        document.querySelectorAll(".btn-mt-settings").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const name = btn.dataset.name;
+            const mt = tools.find((t) => t.name === name) || {};
+            const existing = document.getElementById("mt-editor-" + name.replace(/[^a-zA-Z0-9_-]/g, "_"));
+            if (existing) { existing.remove(); return; }
+            const row = btn.closest(".mainstream-item");
+            const editor = document.createElement("div");
+            editor.className = "mt-editor";
+            editor.id = "mt-editor-" + name.replace(/[^a-zA-Z0-9_-]/g, "_");
+            const apps = (mt.app_bundles || []).join(", ");
+            const cmds = (mt.commands || []).join(", ");
+            const cfgs = (mt.config_paths || []).join(", ");
+            const skills = (mt.skills_paths || []).join(", ");
+            editor.innerHTML = `<div class="row"><span class="k">App Bundle</span><input type="text" data-f="app" value="${escapeHtml(apps)}" placeholder="/Applications/App.app" style="flex:1" /></div>
+              <div class="row"><span class="k">CLI 命令</span><input type="text" data-f="cli" value="${escapeHtml(cmds)}" placeholder="cli" style="flex:1" /></div>
+              <div class="row"><span class="k">Config 路径</span><input type="text" data-f="cfg" value="${escapeHtml(cfgs)}" placeholder="~/.x/mcp.json" style="flex:1" /></div>
+              <div class="row"><span class="k">skills 目录</span><input type="text" data-f="skills" value="${escapeHtml(skills)}" placeholder="~/.x/skills" style="flex:1" /></div>
+              <div class="row"><span class="k">MCP 配置路径</span><input type="text" data-f="mcpcfg" value="${escapeHtml(mt.config_path || "")}" placeholder="~/.x/mcp.json" style="flex:1" /></div>
+              <div class="actions" style="margin-top:var(--sp-3)">
+                <button class="ghost" data-role="cancel">取消</button>
+                <button class="primary" data-role="save">保存并纳入</button>
+              </div>`;
+            row.insertAdjacentElement("afterend", editor);
+            editor.querySelector('[data-role="cancel"]').onclick = () => editor.remove();
+            editor.querySelector('[data-role="save"]').onclick = async () => {
+              const v = (f) => editor.querySelector(`[data-f="${f}"]`).value.trim();
+              const args = ["--add-client", name];
+              if (mt.type) args.push("--client-type", mt.type);
+              const sk = v("skills"); if (sk) args.push("--client-skills-path", sk);
+              const mcfg = v("mcpcfg"); if (mcfg) args.push("--client-config-path", mcfg);
+              if (mt.format && mt.format !== "json") args.push("--client-mcp-format", mt.format);
+              const app = v("app"); if (app) args.push("--client-app-bundle", app);
+              const cli = v("cli"); if (cli) args.push("--client-command", cli);
+              const cfg = v("cfg"); if (cfg) args.push("--client-config-paths", cfg);
+              const res = await runCli(args);
+              if (res && res.code === 0) { showBanner("ok", `${name} 设置已保存并纳入`); closeModal(); refreshBlocks(["agents", "mainstream"]); }
+              else showBanner("err", (res && res.stderr) || "保存失败");
+            };
+          });
+        });
+      }
+
+      $("ac-cancel").onclick = closeModal;
+      // 挂载端点：全选 / 清空快捷操作
+      $("ac-attach").querySelectorAll("[data-attach-all], [data-attach-none]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const want = b.dataset.attachAll !== undefined ? true : false;
+          $("ac-attach").querySelectorAll("input[data-ep]").forEach((c) => { c.checked = want; });
+        });
+      });
+      $("ac-save").onclick = async () => {
+        const name = $("ac-name").value.trim();
+        if (!name) { $("ac-name").focus(); modalNotice("err", "操作失败", "请填写名称（必填）"); return; }
+        const btn = $("ac-save");
+        btn.disabled = true;
+        btn.textContent = "添加中…";
+        const path = $("ac-path").value.trim();
+        const type = $("ac-type").value;
+        const cfg = $("ac-cfg").value.trim();
+        const fmt = $("ac-fmt").value;
+        const key = $("ac-key").value;
+        const attach = Array.from($("ac-attach").querySelectorAll("input[data-ep]:checked")).map((c) => c.dataset.ep).join(",");
+        const app = $("ac-app").value.trim();
+        const cli = $("ac-cli").value.trim();
+        const configs = $("ac-configs").value.trim();
+        const args = ["--add-client", name];
+        if (path) args.push("--client-skills-path", path);
+        if (type) args.push("--client-type", type);
+        if (cfg) args.push("--client-config-path", cfg);
+        if (fmt && fmt !== "json") args.push("--client-mcp-format", fmt);
+        if (key && key !== "mcpServers") args.push("--client-mcp-key-path", key);
+        if (attach) args.push("--client-mcp-attach", attach);
+        if (app) args.push("--client-app-bundle", app);
+        if (cli) args.push("--client-command", cli);
+        if (configs) args.push("--client-config-paths", configs);
+        const res = await runCli(args);
+        if (res && res.code === 0) {
+          closeModal();
+          modalNotice("ok", "已完成", `已添加客户端「${name}」`);
+          refreshBlocks(["agents", "mainstream"]);
+        } else {
+          btn.disabled = false;
+          btn.textContent = "添加";
+          modalNotice("err", "操作失败", (res && res.stderr) || "添加失败");
+        }
+      };
+    }
+
     return {
       renderSkills,
       syncCell, renderSkillList, renderSkillCatChips, renderSkillPager,
@@ -4025,6 +4377,9 @@ const SMS = (() => {
       confirmDeleteSkill,
       initSkillToolbar,
       runSkillRollback,
+      backupSkill,
+      exportSkill,
+      renderAddPanel,
     };
   })();
 
@@ -5089,6 +5444,202 @@ const SMS = (() => {
       return _homeCache;
     }
 
+    /* ── 第 2 轮批量（6 个）── */
+    async function nativeIdentityAction(action, button) {
+      if (button.disabled) return;
+      NATIVE_IDENTITY.adapter = $("native-host").value;
+      NATIVE_IDENTITY.endpoint = $("native-endpoint").value;
+      NATIVE_IDENTITY.repository = $("native-repository").value.trim();
+      const endpoint = NATIVE_IDENTITY.endpoint ? ["--native-endpoint", NATIVE_IDENTITY.endpoint] : [];
+      const host = NATIVE_IDENTITY.adapter;
+      const label = button.textContent;
+      button.disabled = true;
+      button.textContent = "处理中…";
+      NATIVE_IDENTITY.error = "";
+      try {
+        if (action === "native-inspect") {
+          const data = await nativeIdentityCall(["--native-identity", ...endpoint]);
+          NATIVE_IDENTITY.hosts = data.hosts || [];
+          NATIVE_IDENTITY.runs = data.runs || [];
+        } else if (action === "native-plan") {
+          NATIVE_IDENTITY.plan = await nativeIdentityCall(["--native-plan", host, ...endpoint]);
+        } else if (action === "native-apply") {
+          const plan = NATIVE_IDENTITY.plan;
+          if (!plan || plan.adapter_id !== host) throw new Error("请先重新预览该宿主修复");
+          if (!await confirmModal("应用原生身份修复", "仅应用已预览的原生配置与身份 Skill，先保存私有备份。不会重启宿主、恢复桥接或处理旧队列。", false)) return;
+          NATIVE_IDENTITY.receipt = await nativeIdentityCall(["--native-apply", host, "--native-if-match", plan.plan_hash, ...endpoint]);
+          NATIVE_IDENTITY.plan = null;
+        } else if (action === "native-rollback") {
+          if (!await confirmModal("回滚原生身份修复", "仅撤销本次回执对应变更；如有后续编辑将拒绝覆盖。旧队列不受影响。", false)) return;
+          await nativeIdentityCall(["--native-rollback", NATIVE_IDENTITY.receipt.receipt_id]);
+          NATIVE_IDENTITY.receipt = null;
+        } else if (action === "native-resume") {
+          const id = $("native-run-history").value;
+          if (!id) throw new Error("请选择历史验收");
+          NATIVE_IDENTITY.run = await nativeIdentityCall(["--native-show", id]);
+          NATIVE_IDENTITY.plan = null;
+          NATIVE_IDENTITY.adapter = NATIVE_IDENTITY.run.adapter_id;
+          NATIVE_IDENTITY.repository = NATIVE_IDENTITY.run.repository_key;
+          NATIVE_IDENTITY.result = null;
+        } else if (action === "native-start") {
+          NATIVE_IDENTITY.run = await nativeIdentityCall(["--native-start", host, ...endpoint,
+            "--native-repository-key", NATIVE_IDENTITY.repository]);
+          NATIVE_IDENTITY.result = null;
+        } else if (action.startsWith("native-capture-")) {
+          const slot = action.slice(-1);
+          if (!NATIVE_IDENTITY.run) throw new Error("请先生成验收指令");
+          const data = await nativeIdentityCall(["--native-capture", NATIVE_IDENTITY.run.run_id,
+            "--native-slot", slot, "--native-session", $("native-session-" + slot).value.trim()]);
+          NATIVE_IDENTITY.run.slots = NATIVE_IDENTITY.run.slots || {};
+          NATIVE_IDENTITY.run.slots[slot] = data.observation;
+        } else if (action === "native-verify") {
+          NATIVE_IDENTITY.result = await nativeIdentityCall(["--native-verify", NATIVE_IDENTITY.run.run_id]);
+        }
+      } catch (err) {
+        NATIVE_IDENTITY.error = String(err.message || err);
+      } finally {
+        button.disabled = false;
+        button.textContent = label;
+        renderNativeIdentity();
+      }
+    }
+
+    async function removeMcpEntry(name, key, high, reason) {
+      const msg = high
+        ? `「${key}」疑似客户端自带${reason ? `（${reason}）` : ""}，删除可能破坏该客户端的功能。\n原配置会先备份。确认继续？`
+        : `将从 ${name} 的 MCP 配置中移除条目「${key}」。\n原配置会先备份，可用「从备份恢复」还原。继续？`;
+      const ok = high
+        ? await confirmTypedKeyModal("删除疑似客户端自带条目", msg, key)
+        : await confirmModal("删除 MCP 条目", msg, true, "删除");
+      if (!ok) return;
+      await runTaskModal(`删除 ${name} 的 ${key}`, async () => {
+        const args = ["--remove-mcp-entry", key, "--client", name, "--format", "json"];
+        if (high) args.push("--force-high-risk");
+        const res = await runCli(args);
+        if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
+        return mcpResultToTask(res, `已删除 ${key}`);
+      }, () => refreshBlocks(["agents", "mcp"]));
+    }
+
+    async function reprobeEndpoints(btnEl) {
+      if (LOADING) return;
+      LOADING = true;
+      // 新一轮检查开始：清掉上一轮的错误横幅。showBanner 无自动消失机制，
+      // 不清会永久残留——用户修好配置后旧横幅还挂着「端点检查失败」，看起来
+      // 像问题还在（实测误导，2026-10-22 用户反馈「好像还是存在」即此）。
+      clearBanner();
+      const btn = btnEl;
+      const orig = btn ? btn.textContent : "";
+      if (btn) { btn.disabled = true; btn.textContent = "检查中…"; }
+      setInlineBusy("正在全量检查（3 维度对比 + 端点探活）…");
+      let ok = false;
+      try {
+        // 1. 3 维度快照对比（与托盘巡检同一条命令；退出码 0=执行成功，
+        //    has_changes 字段才是「有无变更」的判据——与托盘 snapshot_has_changes 同源）
+        const snapRes = await runCli(["--snapshot", "--format", "json"]);
+        let diff = null;
+        if (snapRes && snapRes.code === 0) {
+          diff = JSON.parse(snapRes.stdout);
+        } else if (snapRes) {
+          showBanner("err", "快照对比失败：" + (snapRes.stderr || cliErrDetail(snapRes) || `退出码 ${snapRes.code}`));
+        }
+        // 2. 端点库整体探活。退出码 1 = 探活了但端点不通。**这是有效结论而非执行失败**：
+        //    把结果照样呈现出来，让用户看到具体错误（与托盘巡检的退出码语义一致）。
+        const res = await runCli(["--endpoint-status", "--format", "json"]);
+        if (res && (res.code === 0 || res.code === 1)) {
+          ENDPOINT_STATUS = JSON.parse(res.stdout);
+          ENDPOINT_CHECKED_AT = Date.now();
+          SNAPSHOT_DIFF_CACHE = diff;
+          renderEndpointStatus();
+          ok = !!diff;   // 快照对比失败（diff=null）不算整体成功
+        } else if (res) {
+          // stderr 可能为空（如纯退出码失败）——空时回退到 stdout 详情或退出码，
+          // 不拼出「检查失败:」这种无信息横幅。
+          showBanner("err", "端点检查失败：" + (res.stderr || cliErrDetail(res) || `退出码 ${res.code}`));
+        }
+      } catch (err) {
+        showBanner("err", "全量检查失败（非审计结论）：" + err);
+      } finally {
+        LOADING = false;
+        if (btn) { btn.disabled = false; btn.textContent = orig; }
+        hideBusy();   // 必须关：全屏 dialog 漏关会锁死界面
+      }
+      modalNotice(ok ? "ok" : "err", ok ? "全量检查完成" : "全量检查失败", ok ? "3 维度对比与端点探活均已完成，结果见下方「端点状态」区。" : "检查未能完成，请查看页面横幅了解原因。");
+    }
+
+    async function loadDshPlugins() {
+      const el = $("dsh-body");
+      if (!el) return;
+      el.innerHTML = '<div class="hint">正在读取 DSH 插件清单…</div>';
+      try {
+        const res = await runCli(["--dsh-plugins", "--format", "json"], "读取 DSH 插件清单（只读）");
+        if (!res || res.code !== 0) {
+          setDshNavCount(null);
+          el.innerHTML = `<div class="empty"><b>读取失败</b>${escapeHtml(((res && cliErrDetail(res)) || "未知错误"))}</div>`;
+          return;
+        }
+        DSH_DATA = JSON.parse(res.stdout || "{}");
+        setDshNavCount(DSH_DATA);
+        DSH_NAV_LOADED = true;   // 进页拉到的是同一份数据，标记已加载避免重复拉
+        renderDshPlugins();
+      } catch (e) {
+        setDshNavCount(null);
+        el.innerHTML = `<div class="empty"><b>返回无法解析</b>${escapeHtml(String(e))}</div>`;
+      }
+    }
+
+    async function loadDshNavCount(force) {
+      if (!tauriInvoke) return;                 // 浏览器预览模式：保持示例态
+      if (DSH_NAV_LOADED && !force) return;     // 每次刷新快照只拉一次
+      try {
+        const res = await runCli(["--dsh-plugins", "--format", "json"], "读取 DSH 插件计数（只读）");
+        setDshNavCount(res && res.code === 0 ? JSON.parse(res.stdout || "{}") : null);
+        if (res && res.code === 0) DSH_NAV_LOADED = true;
+      } catch (e) {
+        setDshNavCount(null);                   // 失败显示 "-"，不谎报 0
+      }
+    }
+
+    function toggleAgentMenu(btnEl, name) {
+      const root = $("pop-root");
+      if (!root) return;
+      if (root.innerHTML) { root.innerHTML = ""; return; }
+      const rect = btnEl ? btnEl.getBoundingClientRect() : null;
+      const left = rect ? Math.max(12, rect.right - 176) : window.innerWidth - 200;
+      const top = rect ? rect.bottom + 6 : 120;
+      const a = (SNAP && SNAP.agents || []).find((x) => x.name === name);
+      const isConfigOnly = !!(a && a.install_state === "config_only");
+      const needSkills = needFixSkillsFor(a);
+      const needMcp = needFixMcpFor(a);
+      const needRules = needFixRulesFor(a);
+      const fixItems = (needSkills || needMcp || needRules)
+        ? `<div class="pm-sep"></div>
+           ${needSkills ? `<button class="pm-item" data-pm="fix-skills" data-name="${escapeHtml(name)}">${ICONS.check}<span>修复 Skills</span></button>` : ""}
+           ${needMcp ? `<button class="pm-item" data-pm="fix-mcp" data-name="${escapeHtml(name)}">${ICONS.check}<span>修复 MCP</span></button>` : ""}
+           ${needRules ? `<button class="pm-item" data-pm="fix-rules" data-name="${escapeHtml(name)}">${ICONS.check}<span>写入共享约束</span></button>` : ""}`
+        : "";
+      const cleanupItem = isConfigOnly
+        ? `<div class="pm-sep"></div>
+           <button class="pm-item danger" data-pm="cleanup-config" data-name="${escapeHtml(name)}">${ICONS.cross}<span>删除（含残留配置）</span></button>`
+        : "";
+      root.innerHTML = `<div class="pop-menu" style="left:${left}px;top:${top}px">
+        <button class="pm-item" data-pm="detail" data-name="${escapeHtml(name)}">${ICONS.info}<span>查看详情</span></button>
+        <button class="pm-item" data-pm="rescan" data-name="${escapeHtml(name)}">${ICONS.search}<span>重新扫描</span></button>
+        ${fixItems}${cleanupItem}
+        <div class="pm-sep"></div>
+        <button class="pm-item danger" data-pm="remove" data-name="${escapeHtml(name)}">${ICONS.cross}<span>移出管理</span></button>
+      </div>`;
+      setupMenuA11y(root);
+      // 自检（v0.44.2）：判定依据落到控制台，出现「格子黄但菜单没有修复项」时可直接核对。
+      console.info("[agent-menu]", name, {
+        needSkills, needMcp, needRules,
+        rulesPaths: (((typeof RULES_DATA !== "undefined" && RULES_DATA && RULES_DATA.rows) || []).find((r) => r.name === name) || {}).paths || [],
+        sharedState: (((typeof SHARED_AUDIT !== "undefined" && SHARED_AUDIT && SHARED_AUDIT.rows) || []).find((r) => r.name === name) || {}).state,
+        sharedBytes: (typeof SHARED_RULES !== "undefined" && SHARED_RULES && (SHARED_RULES.content || "").length) || 0,
+        items: [...root.querySelectorAll("[data-pm]")].map((b) => b.dataset.pm),
+      });
+    }
+
     return { _supportsMcp, _mcpEndpointScope, needFixMcpFor, mcpResultToTask,
              AUTH_MODES, _agentsForPanel,
              probeVerdict, probeVerdictFromRecord, _autoConfigurable,
@@ -5107,6 +5658,12 @@ const SMS = (() => {
       openUnifiedDirModal,
       renderMergeRows,
       _homeDir,
+      nativeIdentityAction,
+      removeMcpEntry,
+      reprobeEndpoints,
+      loadDshPlugins,
+      loadDshNavCount,
+      toggleAgentMenu,
     };
   })();
 
@@ -5380,9 +5937,42 @@ const SMS = (() => {
       renderOverviewChanges(el, diff);
     }
 
+    /* ── 第 2 轮批量（2 个）── */
+    async function ignoreChange(dim, name, type) {
+      const fp = `${dim}:${name}:${type}`;
+      const res = await runCli(["--ignore-change", fp]);
+      if (!res || res.code !== 0) {
+        showBanner("err", "加入忽略清单失败：" + (cliFailLines(res) || cliErrDetail(res)));
+        return;
+      }
+      showBanner("ok", `已保持「${name}」，后续不再提醒这条变更。`);
+      await runSnapshot();
+    }
+
+    async function doRescan(btnEl) {
+      if (LOADING) return;
+      LOADING = true;
+      const btn = btnEl || $("nav-agents");
+      const orig = btn ? btn.textContent : "";
+      if (btn) { btn.disabled = true; btn.textContent = "扫描中…"; }
+      setInlineBusy("正在重新扫描（含自动发现）…");
+      try {
+        await loadInternal(true);
+        modalNotice("ok", "已完成", "扫描完成");
+      } catch (err) {
+        modalNotice("err", "操作失败", "扫描失败：" + err);
+      } finally {
+        LOADING = false;
+        if (btn) { btn.disabled = false; btn.textContent = orig; }
+        hideBusy();   // 必须关：全屏 dialog 漏关会锁死界面
+      }
+    }
+
     return { renderMergeChanges, renderOverviewChanges, renderChangesResult, renderChanges,
       runSnapshot,
       runOverviewSnapshot,
+      ignoreChange,
+      doRescan,
     };
   })();
 
@@ -6849,6 +7439,186 @@ const SMS = (() => {
       }, () => refreshBlocks(["agents", "mcp"]));
     }
 
+    /* ── 第 2 轮批量（5 个）── */
+    async function auditSharedRules() {
+      const res = await runCli(["--shared-rules-audit", "--format", "json"]);
+      let payload = null;
+      try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+      return renderSharedAudit(payload, res);
+    }
+
+    function bindAuthModeBlock(prefix, ep, onModeChange) {
+      const sourceField = $(`${prefix}-auth-source`);
+      const tokenField = $(`${prefix}-token-field`);
+      const sourceInput = $(`${prefix}-auth-source-input`);
+      const hint = $(`${prefix}-auth-hint`);
+      if (!sourceField || !tokenField || !sourceInput) return null;
+      // 明文 token 只在「编辑」弹窗里可能已有值；快照脱敏后后端只告诉我们
+      // auth_token 是否存在，弹窗不预填明文（提示占位符说明），避免回显。
+      if (ep && ep.auth_token && ep.auth_token !== "<redacted>") $(`${prefix}-token`).value = ep.auth_token;
+      const sync = () => {
+        const mode = document.querySelector(`input[name="${prefix}-auth-mode"]:checked`).value;
+        hint.textContent = AUTH_MODES[mode].hint;
+        tokenField.style.display = mode === "token" ? "" : "none";
+        sourceField.style.display = mode === "token" ? "none" : "";
+        if (mode !== "token") {
+          const field = AUTH_SOURCE_FIELDS[mode];
+          $(`${prefix}-auth-source-label`).textContent = field.label;
+          sourceInput.placeholder = field.placeholder;
+          $(`${prefix}-auth-source-actions`).innerHTML =
+            `<button type="button" class="ghost sm" id="${prefix}-auth-check">检测来源</button>` +
+            `<span class="cred-status" id="${prefix}-auth-status" role="status">未检测</span>` +
+            `<span class="note">${escapeHtml(field.hint)}</span>`;
+          $(`${prefix}-auth-check`).onclick = () => checkAuthSource(prefix, mode);
+        }
+        if (onModeChange) onModeChange(mode);
+      };
+      document.querySelectorAll(`input[name="${prefix}-auth-mode"]`).forEach(r => r.addEventListener("change", () => {
+        // 切换模式时清空上一模式的来源值，避免把变量名带到钥匙串服务名里
+        sourceInput.value = "";
+        sync();
+      }));
+      sync();
+      return sync;
+    }
+
+    async function checkEndpointCredential(key) {
+      const res = await runCli(["--auth-secret-status", key, "--check-credential", "--format", "json"]);
+      let data = {};
+      try { data = JSON.parse((res && res.stdout) || "{}"); } catch (e) { data = {}; }
+      if (data.available) {
+        modalNotice("ok", "已完成", `${key}：凭据可用${data.masked ? "（" + data.masked + "）" : ""}`);
+      } else {
+        modalNotice("err", "操作失败", `${key}：${data.error || "凭据不可用"}`);
+      }
+      loadEndpointCredentials();
+    }
+
+    function openStoreCredentialModal(key) {
+      mountModal(`<div class="modal-backdrop"><div class="modal modal-form">
+        <div class="form-title">存入库凭据</div>
+        <div class="form-sub">把凭据写入端点 <code class="mono">${escapeHtml(key)}</code> 声明的来源。凭据只在本次操作中传入，不会存进端点库或页面。</div>
+        <div class="form-field"><label for="cs-secret">凭据值 *</label>
+          <div class="token-row">
+            <input type="password" id="cs-secret" placeholder="Bearer token 或 API key" autocomplete="off" />
+            <button type="button" class="token-toggle" id="cs-secret-toggle" aria-label="显示或隐藏凭据">显示</button>
+          </div>
+        </div>
+        <div class="note" id="cs-hint"></div>
+        <div class="form-actions">
+          <button class="btn-cancel" id="cs-cancel">取消</button>
+          <button class="btn-test" id="cs-clear">从来源移除</button>
+          <button id="cs-save" class="btn-save">存入</button>
+        </div>
+      </div></div>`);
+      $("cs-secret-toggle").onclick = () => {
+        const inp = $("cs-secret");
+        const btn = $("cs-secret-toggle");
+        if (inp.type === "password") { inp.type = "text"; btn.textContent = "隐藏"; }
+        else { inp.type = "password"; btn.textContent = "显示"; }
+      };
+      const mcp = (SNAP && SNAP.mcp) || {};
+      const ep = (mcp.endpoints || []).find(e => e.key === key) || {};
+      const mode = endpointAuthMode(ep);
+      $("cs-hint").textContent = mode === "keychain"
+        ? "写入 macOS 登录钥匙串；同服务名已有条目会被覆盖更新。"
+        : "写入本机文件（权限 0600）；同路径已有文件会被覆盖。";
+      $("cs-cancel").onclick = closeModal;
+      $("cs-save").onclick = async () => {
+        const secret = $("cs-secret").value.trim();
+        if (!secret) { showBanner("err", "请填写凭据值"); return; }
+        const res = await runCli(["--set-auth-secret", key, "--endpoint-auth-mode", mode, "--endpoint-auth-token", secret]);
+        closeModal();
+        if (res && res.code === 0) { modalNotice("ok", "已完成", "凭据已写入来源"); loadEndpointCredentials(); }
+        else modalNotice("err", "操作失败", cliErrDetail(res));
+      };
+      $("cs-clear").onclick = async () => {
+        const res = await runCli(["--set-auth-secret", key, "--endpoint-auth-mode", mode, "--endpoint-auth-token", ""]);
+        closeModal();
+        if (res && res.code === 0) { modalNotice("ok", "已完成", "已从来源移除"); loadEndpointCredentials(); }
+        else modalNotice("err", "操作失败", cliErrDetail(res));
+      };
+    }
+
+    function renderMergePreview(data) {
+      _mergePage = 1;
+      const scan = data.scan || {};
+      const changes = data.changes || {};
+      const fix = data.fix || {};
+      const rows = scan.results || [];
+
+      // 从全量 results 自算汇总（覆盖 broken_link，保证与表格行数一致）
+      const sum = { total: rows.length, correct: 0, real_dir: 0, missing: 0, wrong_link: 0, broken_link: 0, skipped: 0 };
+      rows.forEach((r) => { if (sum[r.status] != null) sum[r.status]++; });
+      const needAction = sum.real_dir + sum.wrong_link + sum.broken_link
+        + rows.filter((r) => r.status === "missing" && (r.install_state || "none") !== "none").length;
+
+      const statCards = [
+        { n: sum.total, l: "总路径", c: "" },
+        { n: sum.correct, l: "正确（symlink）", c: "ok" },
+        { n: needAction, l: "待修复", c: "err" },
+        { n: sum.missing, l: "缺失", c: "err" },
+        { n: sum.wrong_link + sum.broken_link, l: "错误指向 / 断链", c: "warn" },
+        { n: sum.skipped, l: "跳过（工具自有）", c: "" },
+      // S9：复用上面 renderStats 用的同一份 card() —— 原来这里是第二份手写实现，
+      // 两份的 class 组装与无障碍属性只能各自演化（card() 还带 title 提示）。
+      ].map((s) => statCard(s.n, s.l, s.c)).join("");
+
+      mountModal(`<div class="modal-backdrop"><div class="modal modal-form modal-lg">
+        <div class="form-title">一键合并预览</div>
+        <div class="form-sub">以下为 dry-run 预览；确认后将真实写入（带备份回滚）。</div>
+
+        <div class="merge-legend">
+          <div class="skill-legend">
+            <span class="legend-label">当前状态</span>
+            <span class="legend-item"><span class="legend-swatch ok"></span>正确（已是 symlink）</span>
+            <span class="legend-item"><span class="legend-swatch err"></span>缺失</span>
+            <span class="legend-item"><span class="legend-swatch warn"></span>错误指向 / 断链</span>
+            <span class="legend-item"><span class="legend-swatch err"></span>真实目录（独立目录）</span>
+            <span class="legend-item"><span class="legend-swatch na"></span>跳过</span>
+          </div>
+          <div class="skill-legend">
+            <span class="legend-label">合并后</span>
+            <span class="legend-item"><span class="legend-swatch ok"></span>保持不动</span>
+            <span class="legend-item"><span class="legend-swatch err"></span>创建 / 改为 symlink</span>
+            <span class="legend-item"><span class="legend-swatch warn"></span>重建 symlink</span>
+            <span class="legend-note">symlink = 软链接到统一技能仓库；未安装或工具自有目录不会改动</span>
+          </div>
+        </div>
+
+        <div class="stat-grid" style="grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:var(--gap-4)">${statCards}</div>
+
+        <div class="merge-sec-title">合并清单 <span class="merge-sec-n">${sum.total} 个客户端</span></div>
+        <div class="table-scroll"><table class="merge-table">
+          <thead><tr>
+            <th>客户端</th><th>类型</th><th>Skills 路径</th><th>当前状态</th><th>合并后</th>
+          </tr></thead>
+          <tbody id="merge-tbody"></tbody>
+        </table></div>
+        <div id="merge-pager"></div>
+
+        ${renderMergeChanges(data)}
+
+        <div class="form-actions">
+          <button class="btn-cancel" id="mg-cancel">取消</button>
+          <button id="mg-apply" class="btn-save" ${needAction === 0 ? "disabled" : ""}>
+            ${needAction === 0 ? "无需合并" : `确认实写（${needAction} 项）`}
+          </button>
+        </div>
+      </div></div>`);
+
+      $("mg-cancel").onclick = () => { closeModal(); showBanner("warn", "已取消合并。"); };
+      $("mg-apply").onclick = async () => {
+        closeModal();
+        showBanner("warn", "正在执行合并（实写）…");
+        const apply = await runCli(["--fix-skills"], "执行链接修复：自动备份，失败回滚");
+        if (apply && apply.code === 0) { showBanner("ok", "合并完成：" + (apply.stdout || "").split("\n").slice(0, 2).join(" ")); refreshBlocks(["agents", "mainstream", "skills"]); }
+        else showBanner("err", (apply && apply.stderr) || "合并失败（已回滚）");
+      };
+
+      renderMergeRows(rows);
+    }
+
     return { loadIcloudBackupStatus, loadSharedRules, renderEndpointLibrary,
              sharedRulesCard, switchSettingsTab,
       exportConfigAction,
@@ -6861,6 +7631,11 @@ const SMS = (() => {
       loadPatrolSettings,
       loadEndpointCredentials,
       restoreConfigBackup,
+      auditSharedRules,
+      bindAuthModeBlock,
+      checkEndpointCredential,
+      openStoreCredentialModal,
+      renderMergePreview,
     };
   })();
 
@@ -6933,6 +7708,27 @@ const loadSharedRules = SMS.settings.loadSharedRules;
 const renderEndpointLibrary = SMS.settings.renderEndpointLibrary;
 const sharedRulesCard = SMS.settings.sharedRulesCard;
 const switchSettingsTab = SMS.settings.switchSettingsTab;
+/* ── 第 2 轮垫片 ── */
+const cancelBusy = SMS.ui.cancelBusy;
+const runPaletteItem = SMS.ui.runPaletteItem;
+const _pickerStartDir = SMS.ui._pickerStartDir;
+const auditSharedRules = SMS.settings.auditSharedRules;
+const bindAuthModeBlock = SMS.settings.bindAuthModeBlock;
+const checkEndpointCredential = SMS.settings.checkEndpointCredential;
+const openStoreCredentialModal = SMS.settings.openStoreCredentialModal;
+const renderMergePreview = SMS.settings.renderMergePreview;
+const nativeIdentityAction = SMS.mcp.nativeIdentityAction;
+const removeMcpEntry = SMS.mcp.removeMcpEntry;
+const reprobeEndpoints = SMS.mcp.reprobeEndpoints;
+const loadDshPlugins = SMS.mcp.loadDshPlugins;
+const loadDshNavCount = SMS.mcp.loadDshNavCount;
+const toggleAgentMenu = SMS.mcp.toggleAgentMenu;
+const backupSkill = SMS.skills.backupSkill;
+const exportSkill = SMS.skills.exportSkill;
+const renderAddPanel = SMS.skills.renderAddPanel;
+const ignoreChange = SMS.changes.ignoreChange;
+const doRescan = SMS.changes.doRescan;
+
 /* ── 第 1 轮批量垫片（40 个）── */
 const closePop = SMS.ui.closePop;
 const hideThTip = SMS.ui.hideThTip;
@@ -7413,12 +8209,6 @@ function renderPaletteList() {
   const act = list.querySelector(".pal-item.active");
   if (act) act.scrollIntoView({ block: "nearest" });
 }
-function runPaletteItem(i) {
-  const it = PALETTE.items[i];
-  if (!it) return;
-  closePop();
-  it.run();
-}
 
 // 全局键盘：⌘K 开关面板、Esc 逐级关闭、面板内 ↑↓/Enter
 document.addEventListener("keydown", (e) => {
@@ -7626,23 +8416,7 @@ async function setSkillState(skill, client, enable) {
 
 // ---------------- skill 级操作：备份 / 导出 / 重命名 / 软删除 ----------------
 
-async function backupSkill(skill) {
-  if (!tauriInvoke) { modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行"); return; }
-  setInlineBusy(`备份 ${skill}…`);
-  let res = null;
-  try { res = await runCli(["--backup-skill", skill]); } finally { hideBusy(); }
-  if (res && res.code === 0) modalNotice("ok", "已完成", `${skill} 已备份`);
-  else modalNotice("err", "操作失败", cliErrDetail(res));
-}
 
-async function exportSkill(skill) {
-  if (!tauriInvoke) { modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行"); return; }
-  setInlineBusy(`导出 ${skill}…`);
-  let res = null;
-  try { res = await runCli(["--export-skill", skill]); } finally { hideBusy(); }
-  if (res && res.code === 0) modalNotice("ok", "已完成", `${skill} 已导出 zip`);
-  else modalNotice("err", "操作失败", cliErrDetail(res));
-}
 
 function openRenameSkillModal(skill) {
   const meta = (SNAP && SNAP.skills && SNAP.skills.skill_meta) || {};
@@ -7695,64 +8469,8 @@ function openRenameSkillModal(skill) {
 // 读取状态（不读凭据内容：钥匙串读取会弹授权，只在用户点「检测」时才读）
 
 // 「检测」：真正读一次凭据（钥匙串会弹系统授权），把是否取得到反馈给用户
-async function checkEndpointCredential(key) {
-  const res = await runCli(["--auth-secret-status", key, "--check-credential", "--format", "json"]);
-  let data = {};
-  try { data = JSON.parse((res && res.stdout) || "{}"); } catch (e) { data = {}; }
-  if (data.available) {
-    modalNotice("ok", "已完成", `${key}：凭据可用${data.masked ? "（" + data.masked + "）" : ""}`);
-  } else {
-    modalNotice("err", "操作失败", `${key}：${data.error || "凭据不可用"}`);
-  }
-  loadEndpointCredentials();
-}
 
 // 「存入」：把用户输入的凭据写进端点声明的来源（钥匙串 / 文件），再刷新状态
-function openStoreCredentialModal(key) {
-  mountModal(`<div class="modal-backdrop"><div class="modal modal-form">
-    <div class="form-title">存入库凭据</div>
-    <div class="form-sub">把凭据写入端点 <code class="mono">${escapeHtml(key)}</code> 声明的来源。凭据只在本次操作中传入，不会存进端点库或页面。</div>
-    <div class="form-field"><label for="cs-secret">凭据值 *</label>
-      <div class="token-row">
-        <input type="password" id="cs-secret" placeholder="Bearer token 或 API key" autocomplete="off" />
-        <button type="button" class="token-toggle" id="cs-secret-toggle" aria-label="显示或隐藏凭据">显示</button>
-      </div>
-    </div>
-    <div class="note" id="cs-hint"></div>
-    <div class="form-actions">
-      <button class="btn-cancel" id="cs-cancel">取消</button>
-      <button class="btn-test" id="cs-clear">从来源移除</button>
-      <button id="cs-save" class="btn-save">存入</button>
-    </div>
-  </div></div>`);
-  $("cs-secret-toggle").onclick = () => {
-    const inp = $("cs-secret");
-    const btn = $("cs-secret-toggle");
-    if (inp.type === "password") { inp.type = "text"; btn.textContent = "隐藏"; }
-    else { inp.type = "password"; btn.textContent = "显示"; }
-  };
-  const mcp = (SNAP && SNAP.mcp) || {};
-  const ep = (mcp.endpoints || []).find(e => e.key === key) || {};
-  const mode = endpointAuthMode(ep);
-  $("cs-hint").textContent = mode === "keychain"
-    ? "写入 macOS 登录钥匙串；同服务名已有条目会被覆盖更新。"
-    : "写入本机文件（权限 0600）；同路径已有文件会被覆盖。";
-  $("cs-cancel").onclick = closeModal;
-  $("cs-save").onclick = async () => {
-    const secret = $("cs-secret").value.trim();
-    if (!secret) { showBanner("err", "请填写凭据值"); return; }
-    const res = await runCli(["--set-auth-secret", key, "--endpoint-auth-mode", mode, "--endpoint-auth-token", secret]);
-    closeModal();
-    if (res && res.code === 0) { modalNotice("ok", "已完成", "凭据已写入来源"); loadEndpointCredentials(); }
-    else modalNotice("err", "操作失败", cliErrDetail(res));
-  };
-  $("cs-clear").onclick = async () => {
-    const res = await runCli(["--set-auth-secret", key, "--endpoint-auth-mode", mode, "--endpoint-auth-token", ""]);
-    closeModal();
-    if (res && res.code === 0) { modalNotice("ok", "已完成", "已从来源移除"); loadEndpointCredentials(); }
-    else modalNotice("err", "操作失败", cliErrDetail(res));
-  };
-}
 
 // ---------------- 端点库（设置页内嵌） ----------------
 
@@ -7774,64 +8492,6 @@ document.addEventListener("change", event => {
 });
 
 
-async function nativeIdentityAction(action, button) {
-  if (button.disabled) return;
-  NATIVE_IDENTITY.adapter = $("native-host").value;
-  NATIVE_IDENTITY.endpoint = $("native-endpoint").value;
-  NATIVE_IDENTITY.repository = $("native-repository").value.trim();
-  const endpoint = NATIVE_IDENTITY.endpoint ? ["--native-endpoint", NATIVE_IDENTITY.endpoint] : [];
-  const host = NATIVE_IDENTITY.adapter;
-  const label = button.textContent;
-  button.disabled = true;
-  button.textContent = "处理中…";
-  NATIVE_IDENTITY.error = "";
-  try {
-    if (action === "native-inspect") {
-      const data = await nativeIdentityCall(["--native-identity", ...endpoint]);
-      NATIVE_IDENTITY.hosts = data.hosts || [];
-      NATIVE_IDENTITY.runs = data.runs || [];
-    } else if (action === "native-plan") {
-      NATIVE_IDENTITY.plan = await nativeIdentityCall(["--native-plan", host, ...endpoint]);
-    } else if (action === "native-apply") {
-      const plan = NATIVE_IDENTITY.plan;
-      if (!plan || plan.adapter_id !== host) throw new Error("请先重新预览该宿主修复");
-      if (!await confirmModal("应用原生身份修复", "仅应用已预览的原生配置与身份 Skill，先保存私有备份。不会重启宿主、恢复桥接或处理旧队列。", false)) return;
-      NATIVE_IDENTITY.receipt = await nativeIdentityCall(["--native-apply", host, "--native-if-match", plan.plan_hash, ...endpoint]);
-      NATIVE_IDENTITY.plan = null;
-    } else if (action === "native-rollback") {
-      if (!await confirmModal("回滚原生身份修复", "仅撤销本次回执对应变更；如有后续编辑将拒绝覆盖。旧队列不受影响。", false)) return;
-      await nativeIdentityCall(["--native-rollback", NATIVE_IDENTITY.receipt.receipt_id]);
-      NATIVE_IDENTITY.receipt = null;
-    } else if (action === "native-resume") {
-      const id = $("native-run-history").value;
-      if (!id) throw new Error("请选择历史验收");
-      NATIVE_IDENTITY.run = await nativeIdentityCall(["--native-show", id]);
-      NATIVE_IDENTITY.plan = null;
-      NATIVE_IDENTITY.adapter = NATIVE_IDENTITY.run.adapter_id;
-      NATIVE_IDENTITY.repository = NATIVE_IDENTITY.run.repository_key;
-      NATIVE_IDENTITY.result = null;
-    } else if (action === "native-start") {
-      NATIVE_IDENTITY.run = await nativeIdentityCall(["--native-start", host, ...endpoint,
-        "--native-repository-key", NATIVE_IDENTITY.repository]);
-      NATIVE_IDENTITY.result = null;
-    } else if (action.startsWith("native-capture-")) {
-      const slot = action.slice(-1);
-      if (!NATIVE_IDENTITY.run) throw new Error("请先生成验收指令");
-      const data = await nativeIdentityCall(["--native-capture", NATIVE_IDENTITY.run.run_id,
-        "--native-slot", slot, "--native-session", $("native-session-" + slot).value.trim()]);
-      NATIVE_IDENTITY.run.slots = NATIVE_IDENTITY.run.slots || {};
-      NATIVE_IDENTITY.run.slots[slot] = data.observation;
-    } else if (action === "native-verify") {
-      NATIVE_IDENTITY.result = await nativeIdentityCall(["--native-verify", NATIVE_IDENTITY.run.run_id]);
-    }
-  } catch (err) {
-    NATIVE_IDENTITY.error = String(err.message || err);
-  } finally {
-    button.disabled = false;
-    button.textContent = label;
-    renderNativeIdentity();
-  }
-}
 
 
 // 客户端是否具备 MCP 能力。
@@ -8131,19 +8791,6 @@ let _homeCache = null;
 
 // 从当前值推出「选择器该打开哪个目录」（v0.39.4 用户：不该每次都落到 Documents）。
 // 目录字段直接用值本身；文件字段取所在目录；命令名（不含 /）推不出，返回 null。
-async function _pickerStartDir(kind, current) {
-  const raw = String(current || "").trim();
-  if (!raw) return null;
-  if (kind === "exec" && !raw.includes("/")) return null;
-  let p = raw;
-  if (p.startsWith("~")) {
-    const home = await _homeDir();
-    if (!home) return null;
-    p = home + p.slice(1);
-  }
-  if (!p.startsWith("/")) return null;
-  return kind === "dir" ? p.replace(/\/+$/, "") : (p.replace(/\/[^/]*$/, "") || "/");
-}
 
 async function pickPath(kind, current) {
   const api = (window.__TAURI__ && window.__TAURI__.dialog) || null;
@@ -8428,39 +9075,8 @@ const DSH_KIND_LABEL = {
 // 与 loadDshPlugins 的分工：本函数**不渲染整页**（没进页时画 DOM 是白费），
 // 只取 summary 更新徽标；进页仍走 loadDshPlugins 拉全量并渲染。
 let DSH_NAV_LOADED = false;
-async function loadDshNavCount(force) {
-  if (!tauriInvoke) return;                 // 浏览器预览模式：保持示例态
-  if (DSH_NAV_LOADED && !force) return;     // 每次刷新快照只拉一次
-  try {
-    const res = await runCli(["--dsh-plugins", "--format", "json"], "读取 DSH 插件计数（只读）");
-    setDshNavCount(res && res.code === 0 ? JSON.parse(res.stdout || "{}") : null);
-    if (res && res.code === 0) DSH_NAV_LOADED = true;
-  } catch (e) {
-    setDshNavCount(null);                   // 失败显示 "-"，不谎报 0
-  }
-}
 
 
-async function loadDshPlugins() {
-  const el = $("dsh-body");
-  if (!el) return;
-  el.innerHTML = '<div class="hint">正在读取 DSH 插件清单…</div>';
-  try {
-    const res = await runCli(["--dsh-plugins", "--format", "json"], "读取 DSH 插件清单（只读）");
-    if (!res || res.code !== 0) {
-      setDshNavCount(null);
-      el.innerHTML = `<div class="empty"><b>读取失败</b>${escapeHtml(((res && cliErrDetail(res)) || "未知错误"))}</div>`;
-      return;
-    }
-    DSH_DATA = JSON.parse(res.stdout || "{}");
-    setDshNavCount(DSH_DATA);
-    DSH_NAV_LOADED = true;   // 进页拉到的是同一份数据，标记已加载避免重复拉
-    renderDshPlugins();
-  } catch (e) {
-    setDshNavCount(null);
-    el.innerHTML = `<div class="empty"><b>返回无法解析</b>${escapeHtml(String(e))}</div>`;
-  }
-}
 
 
 function renderSettings() {
@@ -8872,14 +9488,6 @@ const tauriInvoke = window.__TAURI__ && (
 
 
 // 关闭/取消进度框 = 立刻终止正在运行的子进程（不是"眼不见为净"）。
-async function cancelBusy() {
-  _busyCancelled = true;
-  if (tauriInvoke) {
-    try { await tauriInvoke("cancel_cli"); } catch (e) { /* 无任务在跑，忽略 */ }
-  }
-  hideBusy();
-  showBanner("warn", "已取消当前任务，正在运行的扫描已被终止。");
-}
 (function bindBusyCancel() {
   const bc = $("busy-cancel");
   if (bc) bc.addEventListener("click", cancelBusy);
@@ -8978,24 +9586,6 @@ function render(data) {
 
 // ---------------- write actions ----------------
 let LOADING = false;
-async function doRescan(btnEl) {
-  if (LOADING) return;
-  LOADING = true;
-  const btn = btnEl || $("nav-agents");
-  const orig = btn ? btn.textContent : "";
-  if (btn) { btn.disabled = true; btn.textContent = "扫描中…"; }
-  setInlineBusy("正在重新扫描（含自动发现）…");
-  try {
-    await loadInternal(true);
-    modalNotice("ok", "已完成", "扫描完成");
-  } catch (err) {
-    modalNotice("err", "操作失败", "扫描失败：" + err);
-  } finally {
-    LOADING = false;
-    if (btn) { btn.disabled = false; btn.textContent = orig; }
-    hideBusy();   // 必须关：全屏 dialog 漏关会锁死界面
-  }
-}
 // ---------------- 局部刷新（只刷新该操作产生的内容） ----------------
 //
 // 用户要求：任何操作与「重新刷新整份审计」没有必然联系。操作结束之后，只需刷新
@@ -9060,51 +9650,6 @@ async function refreshWithBtn(btnEl) {
 // 和状态栏的功能统一」）：跑与托盘后台巡检**同一条** --snapshot 命令
 // （3 维度变更对比，结果天然同源——概览页显示的变更 ⇔ 托盘红点），
 // 再加端点库整体探活。端点通断与配置审计仍是两件独立的事（互不影响）。
-async function reprobeEndpoints(btnEl) {
-  if (LOADING) return;
-  LOADING = true;
-  // 新一轮检查开始：清掉上一轮的错误横幅。showBanner 无自动消失机制，
-  // 不清会永久残留——用户修好配置后旧横幅还挂着「端点检查失败」，看起来
-  // 像问题还在（实测误导，2026-10-22 用户反馈「好像还是存在」即此）。
-  clearBanner();
-  const btn = btnEl;
-  const orig = btn ? btn.textContent : "";
-  if (btn) { btn.disabled = true; btn.textContent = "检查中…"; }
-  setInlineBusy("正在全量检查（3 维度对比 + 端点探活）…");
-  let ok = false;
-  try {
-    // 1. 3 维度快照对比（与托盘巡检同一条命令；退出码 0=执行成功，
-    //    has_changes 字段才是「有无变更」的判据——与托盘 snapshot_has_changes 同源）
-    const snapRes = await runCli(["--snapshot", "--format", "json"]);
-    let diff = null;
-    if (snapRes && snapRes.code === 0) {
-      diff = JSON.parse(snapRes.stdout);
-    } else if (snapRes) {
-      showBanner("err", "快照对比失败：" + (snapRes.stderr || cliErrDetail(snapRes) || `退出码 ${snapRes.code}`));
-    }
-    // 2. 端点库整体探活。退出码 1 = 探活了但端点不通。**这是有效结论而非执行失败**：
-    //    把结果照样呈现出来，让用户看到具体错误（与托盘巡检的退出码语义一致）。
-    const res = await runCli(["--endpoint-status", "--format", "json"]);
-    if (res && (res.code === 0 || res.code === 1)) {
-      ENDPOINT_STATUS = JSON.parse(res.stdout);
-      ENDPOINT_CHECKED_AT = Date.now();
-      SNAPSHOT_DIFF_CACHE = diff;
-      renderEndpointStatus();
-      ok = !!diff;   // 快照对比失败（diff=null）不算整体成功
-    } else if (res) {
-      // stderr 可能为空（如纯退出码失败）——空时回退到 stdout 详情或退出码，
-      // 不拼出「检查失败:」这种无信息横幅。
-      showBanner("err", "端点检查失败：" + (res.stderr || cliErrDetail(res) || `退出码 ${res.code}`));
-    }
-  } catch (err) {
-    showBanner("err", "全量检查失败（非审计结论）：" + err);
-  } finally {
-    LOADING = false;
-    if (btn) { btn.disabled = false; btn.textContent = orig; }
-    hideBusy();   // 必须关：全屏 dialog 漏关会锁死界面
-  }
-  modalNotice(ok ? "ok" : "err", ok ? "全量检查完成" : "全量检查失败", ok ? "3 维度对比与端点探活均已完成，结果见下方「端点状态」区。" : "检查未能完成，请查看页面横幅了解原因。");
-}
 
 // 渲染「端点状态」区。**只画端点连通性**，不碰审计区的任何元素。
 //
@@ -11684,12 +12229,6 @@ async function reprobeEndpoints(btnEl) {
 
 
 
-async function auditSharedRules() {
-  const res = await runCli(["--shared-rules-audit", "--format", "json"]);
-  let payload = null;
-  try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
-  return renderSharedAudit(payload, res);
-}
 
 // v0.46.7：审计快照的落地与渲染单独拆出来，便于 refreshRulesData 并行取数后一次渲染。
 
@@ -11785,304 +12324,6 @@ function openToolPathEditor(name) {
 // ---------------- MCP 条目分类详情（旧通道 / 未纳管 / 已挂载） ----------------
 
 // ---------------- add IDE / API ----------------
-function renderAddPanel(filter) {
-  const tools = (SNAP && SNAP.mainstream_tools) || [];
-  const eps = (SNAP && SNAP.mcp && SNAP.mcp.endpoints) || [];
-  const q = (filter || "").trim().toLowerCase();
-  const shown = q ? tools.filter((t) => (t.name || "").toLowerCase().includes(q) || (t.aliases || []).some((a) => String(a).toLowerCase().includes(q))) : tools;
-
-  const present = (t) => (t.install_state || "none") !== "none";
-  const item = (t) => {
-    const key = (t.name || "").replace(/[^a-zA-Z0-9_-]/g, "_");
-    const paths = [...(t.app_bundles || []), ...(t.commands || []), ...(t.config_paths || [])].join(" · ") || "无检测路径";
-    const idSafe = escapeHtml(t.name);
-    const isPresent = present(t);
-    const managed = t.registered && isPresent;
-    const checked = managed ? "checked" : "";
-    const onCls = managed ? " on" : "";
-    const disabled = isPresent ? "" : "disabled";
-    // 三态：已纳入（已安装 + 已登记）/ 未纳入（已安装 + 未登记）/ 未安装（本机未检测到）
-    const label = !isPresent ? "未安装" : (managed ? "已纳入" : "未纳入");
-    const chkCls = !isPresent ? " off ghost" : (managed ? "" : " off");
-    return `<div class="mainstream-item${onCls}${isPresent ? "" : " dim"}" data-mt="${idSafe}">
-      <input type="checkbox" id="mt-${key}" ${checked} ${disabled} data-name="${idSafe}" data-registered="${t.registered ? "1" : "0"}" data-present="${isPresent ? "1" : "0"}" aria-label="纳入管理 ${idSafe}" />
-      <div class="mt-info">
-        <div><span class="mt-title">${idSafe}</span><span class="mt-type">${escapeHtml(t.type || "")}</span></div>
-        <div class="mt-path" title="${escapeHtml(paths)}">${escapeHtml(paths)}</div>
-      </div>
-      <label for="mt-${key}" class="chk-label${chkCls}">${label}</label>
-      <button class="ghost sm btn-mt-settings" data-name="${idSafe}">设置</button>
-    </div>`;
-  };
-
-  let MT_EXPANDED = false;
-  const DISCLOSE_CAP = 12;
-  const renderMtList = (list, disclosable) => {
-    const cap = (disclosable && !MT_EXPANDED) ? DISCLOSE_CAP : list.length;
-    const visible = list.slice(0, cap);
-    const hidden = disclosable ? (list.length - visible.length) : 0;
-    return visible.map(item).join("") + (hidden > 0
-      ? `<button type="button" class="more-row" id="mt-more">更多（${hidden} 项）</button>`
-      : "");
-  };
-
-  mountModal(`<div class="modal-backdrop"><div class="modal modal-form modal-xl">
-    <div class="form-title">添加 IDE / API</div>
-    <div class="form-hint">勾选 = 纳入管理（仅对已安装的客户端生效）；「未安装」的客户端本机未检测到，无法纳入。点「设置」可先改检测路径再纳入。</div>
-    <div class="mt-toolbar">
-      <input type="text" class="mt-search" id="mt-filter" placeholder="过滤主流（如 deepseek / cursor）" />
-      <span class="mt-sum" id="mt-sum"></span>
-      <span class="mt-spacer"></span>
-      <button type="button" class="ghost sm" id="mt-all">全选</button>
-      <button type="button" class="ghost sm" id="mt-none">清空</button>
-    </div>
-    <div id="mt-list" class="mainstream-list">${renderMtList(shown, !q)}</div>
-
-    <div class="modal-section">
-      <h4>自定义添加</h4>
-      <div class="rows">
-        <div class="row"><span class="k" style="flex:0 0 110px">名称 *</span><input type="text" id="ac-name" placeholder="FooAgent" style="flex:1" /></div>
-        <div class="row"><span class="k" style="flex:0 0 110px">类型</span>
-          <select id="ac-type" style="flex:1">
-            <option value="">自动推断（默认）</option>
-            <option value="AI IDE">AI IDE</option>
-            <option value="IDE Plugin">IDE Plugin</option>
-            <option value="AI Agent">AI Agent</option>
-          </select></div>
-        <div class="row"><span class="k" style="flex:0 0 110px">skills 目录</span><input type="text" id="ac-path" placeholder="~/.foo/skills（可选）" style="flex:1" /></div>
-      </div>
-      <div class="note" style="margin:var(--sp-6) 0 var(--sp-3);color:var(--accent)">安装检测（可选）</div>
-      <div class="rows">
-        <div class="row"><span class="k" style="flex:0 0 110px">App Bundle</span><input type="text" id="ac-app" placeholder="/Applications/Foo.app" style="flex:1" /></div>
-        <div class="row"><span class="k" style="flex:0 0 110px">CLI 命令</span><input type="text" id="ac-cli" placeholder="foo" style="flex:1" /></div>
-        <div class="row"><span class="k" style="flex:0 0 110px">Config 路径</span><input type="text" id="ac-configs" placeholder="~/.foo/mcp.json,~/.foo/settings.json" style="flex:1" /></div>
-      </div>
-      <div class="note" style="margin:var(--sp-6) 0 var(--sp-3);color:var(--accent)">MCP 配置（可选，留空 = 仅 Skills 客户端）</div>
-      <div class="rows">
-        <div class="row"><span class="k" style="flex:0 0 110px">MCP 配置路径</span><input type="text" id="ac-cfg" placeholder="~/.foo/mcp.json" style="flex:1" /></div>
-        <div class="row"><span class="k" style="flex:0 0 110px">配置格式</span>
-          <select id="ac-fmt" style="flex:1">
-            <option value="json" selected>json（默认）</option>
-            <option value="jsonc">jsonc</option>
-            <option value="toml">toml</option>
-            <option value="yaml">yaml</option>
-            <option value="reasonix_toml">reasonix_toml</option>
-            <option value="cordis_yaml">cordis_yaml</option>
-          </select></div>
-        <div class="row"><span class="k" style="flex:0 0 110px">MCP 键路径</span>
-          <select id="ac-key" style="flex:1">
-            <option value="mcpServers" selected>mcpServers（默认）</option>
-            <option value="mcp_servers">mcp_servers</option>
-            <option value="mcp">mcp</option>
-            <option value="plugins">plugins</option>
-            <option value="hermes">hermes</option>
-          </select></div>
-      </div>
-      <div class="row" style="margin-top:var(--sp-6);align-items:flex-start;font-size:var(--fs-sm)">
-        <span class="k" style="flex:0 0 110px;padding-top:var(--sp-3)">挂载端点</span>
-        <div class="attach-pick" id="ac-attach" style="flex:1">
-          ${eps.length ? eps.map((e) => `<label class="attach-opt"><input type="checkbox" data-ep="${escapeHtml(e.key)}" /><span class="mono">${escapeHtml(e.key)}</span></label>`).join("")
-            : '<span class="muted" style="font-size:var(--fs-xs)">（无可用端点）</span>'}
-          <div style="margin-top:var(--sp-1)"><button type="button" class="ghost sm" data-attach-all>全选</button>
-          <button type="button" class="ghost sm" data-attach-none>清空</button>
-          <span class="muted" style="font-size:var(--fs-2xs)">留空 = 挂载全部端点</span></div>
-        </div>
-      </div>
-      <div class="form-actions">
-        <button class="btn-cancel" id="ac-cancel">取消</button>
-        <button id="ac-save" class="btn-save">添加</button>
-      </div>
-    </div>
-  </div></div>`);
-
-  $("mt-filter").addEventListener("input", (e) => {
-    const qq = e.target.value;
-    const all = (SNAP && SNAP.mainstream_tools) || [];
-    const shown2 = qq.trim() ? all.filter((t) => (t.name || "").toLowerCase().includes(qq.trim().toLowerCase()) || (t.aliases || []).some((a) => String(a).toLowerCase().includes(qq.trim().toLowerCase()))) : all;
-    $("mt-list").innerHTML = shown2.map(item).join("");
-    bindMtHandlers();
-  });
-
-  bindMtHandlers();
-
-  // 主流列表汇总 + 全选 / 清空（只作用于「已安装」的项；未安装项禁选）。
-  function mtAddArgs(mt) {
-    const args = ["--add-client", mt.name];
-    if (mt.type) args.push("--client-type", mt.type);
-    const skills = (mt.skills_paths || [])[0];
-    if (skills) args.push("--client-skills-path", skills);
-    if (mt.config_path) args.push("--client-config-path", mt.config_path);
-    if (mt.format && mt.format !== "json") args.push("--client-mcp-format", mt.format);
-    if (mt.mcp_key_path && mt.mcp_key_path.length && mt.mcp_key_path.join(",") !== "mcpServers") args.push("--client-mcp-key-path", mt.mcp_key_path.join(","));
-    const apps = (mt.app_bundles || []).join(",");
-    const cmds = (mt.commands || []).join(",");
-    const cfgs = (mt.config_paths || []).join(",");
-    if (apps) args.push("--client-app-bundle", apps);
-    if (cmds) args.push("--client-command", cmds);
-    if (cfgs) args.push("--client-config-paths", cfgs);
-    return args;
-  }
-  function updateMtSum(list) {
-    const p = list.filter((t) => present(t));
-    const managed = p.filter((t) => t.registered).length;
-    const installable = p.filter((t) => !t.registered).length;
-    $("mt-sum").textContent = `已纳入 ${managed} · 未纳入 ${installable} · 未安装 ${list.length - p.length}`;
-  }
-  updateMtSum(tools);
-  // 批量纳入 / 移出：**一个进度弹框贯穿全程**，每条客户端作为一行进度，
-  // 全部跑完才转成结果；用户点「关掉」才关闭（DESIGN.md §2.5b-2）。
-  //
-  // 此前是循环里累加计数、结束后弹一次结果框 —— 过程完全不可见，用户只能
-  // 盯着一个没有动静的界面等。改动后既保留「一次操作一个框」，又让每一步
-  // 都看得见。
-  async function batchToggleMts(checked) {
-    const boxes = Array.from(document.querySelectorAll(".mainstream-item input[type=checkbox]")).filter((cb) => !cb.disabled && cb.checked !== checked);
-    if (!boxes.length) { modalNotice("info", "提示", checked ? "没有可纳入的已安装客户端" : "没有已勾选的项目"); return; }
-    const verb = checked ? "纳入" : "移出";
-    progressBegin(`${verb} ${boxes.length} 个客户端`);
-    let ok = 0, fail = 0;
-    for (const cb of boxes) {
-      const name = cb.dataset.name;
-      const mt = tools.find((t) => t.name === name) || {};
-      const args = checked ? mtAddArgs(mt) : ["--remove-client", name];
-      const res = await runCli(args);
-      const done = !!(res && res.code === 0);
-      progressStep(`${name} · ${done ? `已${verb}` : "失败"}`, done);
-      if (done) {
-        ok++;
-        cb.checked = checked;
-        cb.parentElement.classList.toggle("on", checked);
-        const lbl = cb.parentElement.querySelector(".chk-label");
-        if (lbl) { lbl.textContent = checked ? "已纳入" : "未纳入"; lbl.className = "chk-label" + (checked ? "" : " off"); }
-      } else fail++;
-    }
-    await refreshBlocks(["agents", "mainstream"]);
-    updateMtSum((SNAP && SNAP.mainstream_tools) || []);
-    progressFinish(fail ? `${verb}完成（有失败）` : `${verb}完成`,
-      fail === 0, `${ok} 个成功${fail ? `，${fail} 个失败` : ""}`);
-  }
-  $("mt-all").onclick = () => batchToggleMts(true);
-  $("mt-none").onclick = () => batchToggleMts(false);
-
-  const moreBtn = $("mt-more");
-  if (moreBtn) moreBtn.addEventListener("click", () => {
-    MT_EXPANDED = true;
-    $("mt-list").innerHTML = renderMtList(tools, true);
-    bindMtHandlers();
-  });
-
-  function bindMtHandlers() {
-    document.querySelectorAll(".mainstream-item input[type=checkbox]").forEach((cb) => {
-      cb.addEventListener("change", async () => {
-        const name = cb.dataset.name;
-        const willRegister = cb.checked;
-        cb.disabled = true;
-        const mt = tools.find((t) => t.name === name) || {};
-        const args = willRegister ? mtAddArgs(mt) : ["--remove-client", name];
-        const res = await runCli(args);
-        if (res && res.code === 0) {
-          cb.parentElement.classList.toggle("on", willRegister);
-          const lbl = cb.parentElement.querySelector(".chk-label");
-          if (lbl) { lbl.textContent = willRegister ? "已纳入" : "未纳入"; lbl.className = "chk-label" + (willRegister ? "" : " off"); }
-          modalNotice("ok", "已完成", willRegister ? `${name} 已纳入管理` : `${name} 已移出管理`);
-          await refreshBlocks(["agents", "mainstream"]);
-          updateMtSum((SNAP && SNAP.mainstream_tools) || []);
-        } else {
-          modalNotice("err", "操作失败", (res && res.stderr) || "操作失败");
-          cb.disabled = false;
-          cb.checked = !willRegister;
-        }
-      });
-    });
-    document.querySelectorAll(".btn-mt-settings").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const name = btn.dataset.name;
-        const mt = tools.find((t) => t.name === name) || {};
-        const existing = document.getElementById("mt-editor-" + name.replace(/[^a-zA-Z0-9_-]/g, "_"));
-        if (existing) { existing.remove(); return; }
-        const row = btn.closest(".mainstream-item");
-        const editor = document.createElement("div");
-        editor.className = "mt-editor";
-        editor.id = "mt-editor-" + name.replace(/[^a-zA-Z0-9_-]/g, "_");
-        const apps = (mt.app_bundles || []).join(", ");
-        const cmds = (mt.commands || []).join(", ");
-        const cfgs = (mt.config_paths || []).join(", ");
-        const skills = (mt.skills_paths || []).join(", ");
-        editor.innerHTML = `<div class="row"><span class="k">App Bundle</span><input type="text" data-f="app" value="${escapeHtml(apps)}" placeholder="/Applications/App.app" style="flex:1" /></div>
-          <div class="row"><span class="k">CLI 命令</span><input type="text" data-f="cli" value="${escapeHtml(cmds)}" placeholder="cli" style="flex:1" /></div>
-          <div class="row"><span class="k">Config 路径</span><input type="text" data-f="cfg" value="${escapeHtml(cfgs)}" placeholder="~/.x/mcp.json" style="flex:1" /></div>
-          <div class="row"><span class="k">skills 目录</span><input type="text" data-f="skills" value="${escapeHtml(skills)}" placeholder="~/.x/skills" style="flex:1" /></div>
-          <div class="row"><span class="k">MCP 配置路径</span><input type="text" data-f="mcpcfg" value="${escapeHtml(mt.config_path || "")}" placeholder="~/.x/mcp.json" style="flex:1" /></div>
-          <div class="actions" style="margin-top:var(--sp-3)">
-            <button class="ghost" data-role="cancel">取消</button>
-            <button class="primary" data-role="save">保存并纳入</button>
-          </div>`;
-        row.insertAdjacentElement("afterend", editor);
-        editor.querySelector('[data-role="cancel"]').onclick = () => editor.remove();
-        editor.querySelector('[data-role="save"]').onclick = async () => {
-          const v = (f) => editor.querySelector(`[data-f="${f}"]`).value.trim();
-          const args = ["--add-client", name];
-          if (mt.type) args.push("--client-type", mt.type);
-          const sk = v("skills"); if (sk) args.push("--client-skills-path", sk);
-          const mcfg = v("mcpcfg"); if (mcfg) args.push("--client-config-path", mcfg);
-          if (mt.format && mt.format !== "json") args.push("--client-mcp-format", mt.format);
-          const app = v("app"); if (app) args.push("--client-app-bundle", app);
-          const cli = v("cli"); if (cli) args.push("--client-command", cli);
-          const cfg = v("cfg"); if (cfg) args.push("--client-config-paths", cfg);
-          const res = await runCli(args);
-          if (res && res.code === 0) { showBanner("ok", `${name} 设置已保存并纳入`); closeModal(); refreshBlocks(["agents", "mainstream"]); }
-          else showBanner("err", (res && res.stderr) || "保存失败");
-        };
-      });
-    });
-  }
-
-  $("ac-cancel").onclick = closeModal;
-  // 挂载端点：全选 / 清空快捷操作
-  $("ac-attach").querySelectorAll("[data-attach-all], [data-attach-none]").forEach((b) => {
-    b.addEventListener("click", () => {
-      const want = b.dataset.attachAll !== undefined ? true : false;
-      $("ac-attach").querySelectorAll("input[data-ep]").forEach((c) => { c.checked = want; });
-    });
-  });
-  $("ac-save").onclick = async () => {
-    const name = $("ac-name").value.trim();
-    if (!name) { $("ac-name").focus(); modalNotice("err", "操作失败", "请填写名称（必填）"); return; }
-    const btn = $("ac-save");
-    btn.disabled = true;
-    btn.textContent = "添加中…";
-    const path = $("ac-path").value.trim();
-    const type = $("ac-type").value;
-    const cfg = $("ac-cfg").value.trim();
-    const fmt = $("ac-fmt").value;
-    const key = $("ac-key").value;
-    const attach = Array.from($("ac-attach").querySelectorAll("input[data-ep]:checked")).map((c) => c.dataset.ep).join(",");
-    const app = $("ac-app").value.trim();
-    const cli = $("ac-cli").value.trim();
-    const configs = $("ac-configs").value.trim();
-    const args = ["--add-client", name];
-    if (path) args.push("--client-skills-path", path);
-    if (type) args.push("--client-type", type);
-    if (cfg) args.push("--client-config-path", cfg);
-    if (fmt && fmt !== "json") args.push("--client-mcp-format", fmt);
-    if (key && key !== "mcpServers") args.push("--client-mcp-key-path", key);
-    if (attach) args.push("--client-mcp-attach", attach);
-    if (app) args.push("--client-app-bundle", app);
-    if (cli) args.push("--client-command", cli);
-    if (configs) args.push("--client-config-paths", configs);
-    const res = await runCli(args);
-    if (res && res.code === 0) {
-      closeModal();
-      modalNotice("ok", "已完成", `已添加客户端「${name}」`);
-      refreshBlocks(["agents", "mainstream"]);
-    } else {
-      btn.disabled = false;
-      btn.textContent = "添加";
-      modalNotice("err", "操作失败", (res && res.stderr) || "添加失败");
-    }
-  };
-}
 
 // ---------------- skills dir / merge ----------------
 
@@ -12126,84 +12367,6 @@ async function openMergePreview() {
 let MERGE_PAGE_SIZE = loadPageSize("merge");
 let _mergePage = 1;
 
-function renderMergePreview(data) {
-  _mergePage = 1;
-  const scan = data.scan || {};
-  const changes = data.changes || {};
-  const fix = data.fix || {};
-  const rows = scan.results || [];
-
-  // 从全量 results 自算汇总（覆盖 broken_link，保证与表格行数一致）
-  const sum = { total: rows.length, correct: 0, real_dir: 0, missing: 0, wrong_link: 0, broken_link: 0, skipped: 0 };
-  rows.forEach((r) => { if (sum[r.status] != null) sum[r.status]++; });
-  const needAction = sum.real_dir + sum.wrong_link + sum.broken_link
-    + rows.filter((r) => r.status === "missing" && (r.install_state || "none") !== "none").length;
-
-  const statCards = [
-    { n: sum.total, l: "总路径", c: "" },
-    { n: sum.correct, l: "正确（symlink）", c: "ok" },
-    { n: needAction, l: "待修复", c: "err" },
-    { n: sum.missing, l: "缺失", c: "err" },
-    { n: sum.wrong_link + sum.broken_link, l: "错误指向 / 断链", c: "warn" },
-    { n: sum.skipped, l: "跳过（工具自有）", c: "" },
-  // S9：复用上面 renderStats 用的同一份 card() —— 原来这里是第二份手写实现，
-  // 两份的 class 组装与无障碍属性只能各自演化（card() 还带 title 提示）。
-  ].map((s) => statCard(s.n, s.l, s.c)).join("");
-
-  mountModal(`<div class="modal-backdrop"><div class="modal modal-form modal-lg">
-    <div class="form-title">一键合并预览</div>
-    <div class="form-sub">以下为 dry-run 预览；确认后将真实写入（带备份回滚）。</div>
-
-    <div class="merge-legend">
-      <div class="skill-legend">
-        <span class="legend-label">当前状态</span>
-        <span class="legend-item"><span class="legend-swatch ok"></span>正确（已是 symlink）</span>
-        <span class="legend-item"><span class="legend-swatch err"></span>缺失</span>
-        <span class="legend-item"><span class="legend-swatch warn"></span>错误指向 / 断链</span>
-        <span class="legend-item"><span class="legend-swatch err"></span>真实目录（独立目录）</span>
-        <span class="legend-item"><span class="legend-swatch na"></span>跳过</span>
-      </div>
-      <div class="skill-legend">
-        <span class="legend-label">合并后</span>
-        <span class="legend-item"><span class="legend-swatch ok"></span>保持不动</span>
-        <span class="legend-item"><span class="legend-swatch err"></span>创建 / 改为 symlink</span>
-        <span class="legend-item"><span class="legend-swatch warn"></span>重建 symlink</span>
-        <span class="legend-note">symlink = 软链接到统一技能仓库；未安装或工具自有目录不会改动</span>
-      </div>
-    </div>
-
-    <div class="stat-grid" style="grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:var(--gap-4)">${statCards}</div>
-
-    <div class="merge-sec-title">合并清单 <span class="merge-sec-n">${sum.total} 个客户端</span></div>
-    <div class="table-scroll"><table class="merge-table">
-      <thead><tr>
-        <th>客户端</th><th>类型</th><th>Skills 路径</th><th>当前状态</th><th>合并后</th>
-      </tr></thead>
-      <tbody id="merge-tbody"></tbody>
-    </table></div>
-    <div id="merge-pager"></div>
-
-    ${renderMergeChanges(data)}
-
-    <div class="form-actions">
-      <button class="btn-cancel" id="mg-cancel">取消</button>
-      <button id="mg-apply" class="btn-save" ${needAction === 0 ? "disabled" : ""}>
-        ${needAction === 0 ? "无需合并" : `确认实写（${needAction} 项）`}
-      </button>
-    </div>
-  </div></div>`);
-
-  $("mg-cancel").onclick = () => { closeModal(); showBanner("warn", "已取消合并。"); };
-  $("mg-apply").onclick = async () => {
-    closeModal();
-    showBanner("warn", "正在执行合并（实写）…");
-    const apply = await runCli(["--fix-skills"], "执行链接修复：自动备份，失败回滚");
-    if (apply && apply.code === 0) { showBanner("ok", "合并完成：" + (apply.stdout || "").split("\n").slice(0, 2).join(" ")); refreshBlocks(["agents", "mainstream", "skills"]); }
-    else showBanner("err", (apply && apply.stderr) || "合并失败（已回滚）");
-  };
-
-  renderMergeRows(rows);
-}
 
 
 
@@ -12226,40 +12389,6 @@ const AUTH_SOURCE_FIELDS = {
 
 // 绑定认证方式联动：token 显示输入框，引用型显示来源输入行 + 状态。
 // onModeChange(mode) 由调用方决定额外行为（如清空明文输入）。
-function bindAuthModeBlock(prefix, ep, onModeChange) {
-  const sourceField = $(`${prefix}-auth-source`);
-  const tokenField = $(`${prefix}-token-field`);
-  const sourceInput = $(`${prefix}-auth-source-input`);
-  const hint = $(`${prefix}-auth-hint`);
-  if (!sourceField || !tokenField || !sourceInput) return null;
-  // 明文 token 只在「编辑」弹窗里可能已有值；快照脱敏后后端只告诉我们
-  // auth_token 是否存在，弹窗不预填明文（提示占位符说明），避免回显。
-  if (ep && ep.auth_token && ep.auth_token !== "<redacted>") $(`${prefix}-token`).value = ep.auth_token;
-  const sync = () => {
-    const mode = document.querySelector(`input[name="${prefix}-auth-mode"]:checked`).value;
-    hint.textContent = AUTH_MODES[mode].hint;
-    tokenField.style.display = mode === "token" ? "" : "none";
-    sourceField.style.display = mode === "token" ? "none" : "";
-    if (mode !== "token") {
-      const field = AUTH_SOURCE_FIELDS[mode];
-      $(`${prefix}-auth-source-label`).textContent = field.label;
-      sourceInput.placeholder = field.placeholder;
-      $(`${prefix}-auth-source-actions`).innerHTML =
-        `<button type="button" class="ghost sm" id="${prefix}-auth-check">检测来源</button>` +
-        `<span class="cred-status" id="${prefix}-auth-status" role="status">未检测</span>` +
-        `<span class="note">${escapeHtml(field.hint)}</span>`;
-      $(`${prefix}-auth-check`).onclick = () => checkAuthSource(prefix, mode);
-    }
-    if (onModeChange) onModeChange(mode);
-  };
-  document.querySelectorAll(`input[name="${prefix}-auth-mode"]`).forEach(r => r.addEventListener("change", () => {
-    // 切换模式时清空上一模式的来源值，避免把变量名带到钥匙串服务名里
-    sourceInput.value = "";
-    sync();
-  }));
-  sync();
-  return sync;
-}
 
 // 读取当前弹窗里选中的认证方式与来源值
 
@@ -12723,45 +12852,6 @@ function runSkillMenu(pm, skill) {
   else if (pm === "delete") confirmDeleteSkill(skill);
 }
 
-function toggleAgentMenu(btnEl, name) {
-  const root = $("pop-root");
-  if (!root) return;
-  if (root.innerHTML) { root.innerHTML = ""; return; }
-  const rect = btnEl ? btnEl.getBoundingClientRect() : null;
-  const left = rect ? Math.max(12, rect.right - 176) : window.innerWidth - 200;
-  const top = rect ? rect.bottom + 6 : 120;
-  const a = (SNAP && SNAP.agents || []).find((x) => x.name === name);
-  const isConfigOnly = !!(a && a.install_state === "config_only");
-  const needSkills = needFixSkillsFor(a);
-  const needMcp = needFixMcpFor(a);
-  const needRules = needFixRulesFor(a);
-  const fixItems = (needSkills || needMcp || needRules)
-    ? `<div class="pm-sep"></div>
-       ${needSkills ? `<button class="pm-item" data-pm="fix-skills" data-name="${escapeHtml(name)}">${ICONS.check}<span>修复 Skills</span></button>` : ""}
-       ${needMcp ? `<button class="pm-item" data-pm="fix-mcp" data-name="${escapeHtml(name)}">${ICONS.check}<span>修复 MCP</span></button>` : ""}
-       ${needRules ? `<button class="pm-item" data-pm="fix-rules" data-name="${escapeHtml(name)}">${ICONS.check}<span>写入共享约束</span></button>` : ""}`
-    : "";
-  const cleanupItem = isConfigOnly
-    ? `<div class="pm-sep"></div>
-       <button class="pm-item danger" data-pm="cleanup-config" data-name="${escapeHtml(name)}">${ICONS.cross}<span>删除（含残留配置）</span></button>`
-    : "";
-  root.innerHTML = `<div class="pop-menu" style="left:${left}px;top:${top}px">
-    <button class="pm-item" data-pm="detail" data-name="${escapeHtml(name)}">${ICONS.info}<span>查看详情</span></button>
-    <button class="pm-item" data-pm="rescan" data-name="${escapeHtml(name)}">${ICONS.search}<span>重新扫描</span></button>
-    ${fixItems}${cleanupItem}
-    <div class="pm-sep"></div>
-    <button class="pm-item danger" data-pm="remove" data-name="${escapeHtml(name)}">${ICONS.cross}<span>移出管理</span></button>
-  </div>`;
-  setupMenuA11y(root);
-  // 自检（v0.44.2）：判定依据落到控制台，出现「格子黄但菜单没有修复项」时可直接核对。
-  console.info("[agent-menu]", name, {
-    needSkills, needMcp, needRules,
-    rulesPaths: (((typeof RULES_DATA !== "undefined" && RULES_DATA && RULES_DATA.rows) || []).find((r) => r.name === name) || {}).paths || [],
-    sharedState: (((typeof SHARED_AUDIT !== "undefined" && SHARED_AUDIT && SHARED_AUDIT.rows) || []).find((r) => r.name === name) || {}).state,
-    sharedBytes: (typeof SHARED_RULES !== "undefined" && SHARED_RULES && (SHARED_RULES.content || "").length) || 0,
-    items: [...root.querySelectorAll("[data-pm]")].map((b) => b.dataset.pm),
-  });
-}
 function runAgentMenu(pm, name) {
   closePop();
   if (pm === "detail") showAgentDetail(name);
@@ -12926,33 +13016,7 @@ let LAST_DIFF = null;
 
 
 /** 「保持」：把一条变更加入忽略清单，然后刷新面板。 */
-async function ignoreChange(dim, name, type) {
-  const fp = `${dim}:${name}:${type}`;
-  const res = await runCli(["--ignore-change", fp]);
-  if (!res || res.code !== 0) {
-    showBanner("err", "加入忽略清单失败：" + (cliFailLines(res) || cliErrDetail(res)));
-    return;
-  }
-  showBanner("ok", `已保持「${name}」，后续不再提醒这条变更。`);
-  await runSnapshot();
-}
 
-async function removeMcpEntry(name, key, high, reason) {
-  const msg = high
-    ? `「${key}」疑似客户端自带${reason ? `（${reason}）` : ""}，删除可能破坏该客户端的功能。\n原配置会先备份。确认继续？`
-    : `将从 ${name} 的 MCP 配置中移除条目「${key}」。\n原配置会先备份，可用「从备份恢复」还原。继续？`;
-  const ok = high
-    ? await confirmTypedKeyModal("删除疑似客户端自带条目", msg, key)
-    : await confirmModal("删除 MCP 条目", msg, true, "删除");
-  if (!ok) return;
-  await runTaskModal(`删除 ${name} 的 ${key}`, async () => {
-    const args = ["--remove-mcp-entry", key, "--client", name, "--format", "json"];
-    if (high) args.push("--force-high-risk");
-    const res = await runCli(args);
-    if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
-    return mcpResultToTask(res, `已删除 ${key}`);
-  }, () => refreshBlocks(["agents", "mcp"]));
-}
 
 
 
