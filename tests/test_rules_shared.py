@@ -702,15 +702,14 @@ class WiringTest(unittest.TestCase):
         """
         root = Path(__file__).resolve().parents[1]
         gui = (root / "gui/dashboard.html").read_text(encoding="utf-8")
-        lst = gui[gui.index("function renderHomeListView("):]
-        lst = lst[: lst.index("\nfunction ")]
+        from _js_source import function_body
+        lst = function_body(gui, "renderHomeListView")
         self.assertIn("hasSharedContent", lst, "约束列必须知道共享内容是否存在")
         self.assertRegex(lst, r'ruleCls = "warn"', "有文件但缺共享内容时应为 warn")
         self.assertRegex(lst, r'ruleCls = "ok"', "已含共享内容时应为 ok")
         self.assertRegex(lst, r'ruleCls = "";', "没有约束文件时应为中性")
         # 卡片侧同样按共享状态给徽标
-        card = gui[gui.index("function _agentRulesSummary("):]
-        card = card[: card.index("\nfunction ")]
+        card = function_body(gui, "_agentRulesSummary")
         self.assertIn("SHARED_AUDIT", card, "卡片摘要必须读共享状态")
         self.assertIn("已包含当前共享约束", card, "卡片摘要必须把共享状态并进提示")
         self.assertIn("covered", card, "语义一致（covered）也必须算已含（v0.43.0）")

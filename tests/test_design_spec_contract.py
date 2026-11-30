@@ -1198,10 +1198,8 @@ class RowStatusCellUniformityTest(unittest.TestCase):
 
     def _row_renderer_body(self) -> str:
         """取出主列表行的渲染函数体（renderHomeListView）。"""
-        src = _src()
-        i = src.index("function renderHomeListView(")
-        j = src.index("\nfunction ", i + 10)
-        return src[i:j]
+        from _js_source import function_body
+        return function_body(_src(), "renderHomeListView")
 
     def test_status_and_skills_cells_are_icons(self):
         """安装 / 技能目录 两列必须用 `.al-ico` 图标徽标。"""
@@ -1254,9 +1252,8 @@ class RowStatusCellUniformityTest(unittest.TestCase):
                          "安装/技能目录的 data-help 应为纯图例行（# 开头）")
         self.assertIn("|#.ok:", src, "MCP 的 data-help 应含色点图例行")
         # 2) showThTip 有图例行的渲染逻辑
-        i = src.index("function showThTip(")
-        j = src.index("\n}\n", i) + 3
-        fn = src[i:j]
+        from _js_source import function_body
+        fn = function_body(src, "showThTip")
         self.assertIn('line.startsWith("#")', fn, "showThTip 应识别 # 图例行")
         for marker in ("tt-legend", "tt-item", "tt-dot", "ICONS[icon]"):
             with self.subTest(marker=marker):
@@ -1655,9 +1652,8 @@ class SharedStateIsColorOnlyTest(unittest.TestCase):
 
     def test_no_text_badge_in_rules_cell(self):
         src = _src()
-        start = src.index("function renderHomeListView(")
-        end = src.index("\nfunction ", start + 30)
-        body = src[start:end]
+        from _js_source import function_body
+        body = function_body(src, "renderHomeListView")
         self.assertNotIn("${sharedSpan}", body, "约束单元格不得再渲染文字徽标")
         self.assertIn("fullTip", body, "共享状态并进数字标签的 title")
 
