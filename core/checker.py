@@ -183,8 +183,31 @@ def check_path(
         # 用 realpath 解析完整符号链接链
         real_path = os.path.realpath(expanded_path)
 
-        # 检查解析后的真实路径是否等于统一目录
-        if os.path.normpath(real_path) == os.path.normpath(expanded_unified):
+        # 检查解析后的真实路径是否等于统一目录。
+        #
+        # ## 两侧必须同口径（2026-11-30 评审 S1）
+        #
+        # 原写法只对左侧 realpath，右侧是 `normpath(expanduser(unified))`。
+        # macOS 上 `/tmp` → `/private/tmp`、`/var` → `/private/var`，因此
+        # 只要统一目录位于临时卷或任何经过符号链接的路径下，**正确链接也会
+        # 被判成 wrong_link**：
+        #
+        #     realpath(link) = /private/var/.../unify
+        #     expanded_unified =     /var/.../unify     ← 永不相等
+        #
+        # 下游代价很大：`fixer.py` 对 wrong_link 直接 os.unlink() 拆掉重建，
+        # 且该分支**不填 backup_path**（只有 real_dir 分支填）。
+        #
+        # `samefile` 会解析链接链并比较 inode，是最准确的判据；目标不存在时
+        # 抛 OSError，回落 realpath 字符串比较（此时链接本身已是 broken_link，
+        # 不影响正确链接的判定）。
+        try:
+            is_correct = os.path.samefile(real_path, expanded_unified)
+        except OSError:
+            is_correct = os.path.normpath(real_path) == os.path.normpath(
+                os.path.realpath(expanded_unified)
+            )
+        if is_correct:
             result["status"] = "correct"
         else:
             result["status"] = "wrong_link"
