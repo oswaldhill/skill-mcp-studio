@@ -4769,7 +4769,94 @@ const SMS = (() => {
       return true;
     }
 
-    return { runCli, showBusy, pollScanProgress, refreshBlocks, registerBlockRenderer };
+    /* ── 任务弹框与全量快照拉取（第⑥步）──
+       `runTaskModal(title, run, refresh)` 是「单步任务的一体化弹框」：
+       过程与结果同一个框，`run` 收到 `step` 回调在真实动作完成处调用，
+       界面才追加一行 —— 绝不编造步骤（见函数内注释）。
+       `loadInternal` 拉一次全量 `--management` 快照并渲染。 */
+    async function runTaskModal(title, run, refresh) {
+      // 单步任务的一体化弹框：过程与结果**同一个框**，结束后原地转态。
+      //
+      // 2026-11-06 用户要求「逐条都改成真实逐条进度」之前的写法：stages 是一串写死
+      // 的文案，setInterval 每 800ms 点亮一条 —— 命令早已跑完，进度条还在爬；命令
+      // 失败时它却已经把「校验回写」点亮成绿色。**那不是进度，是动画。**
+      //
+      // 现在 run 收到一个 `step` 回调：调用方在**真实动作完成处**调用 step(文字, ok)，
+      // 界面才追加一行。没有真实动作可报时（例如一次 CLI 调用就结束），就不报 —
+      // 界面显示「正在执行…」，绝不编造步骤。
+      //
+      // 第四个参数 `stages`（写死的环节列表）已删除：它曾经的唯一用途就是「假装
+      // 推进」，删掉它才能保证没人再往回调里塞一份与真实执行无关的文案。
+      mountModal(`<div class="modal-backdrop"><div class="modal cfm-card progress-card task-card">
+        <div class="prog-spinner" aria-hidden="true"></div>
+        <div class="cfm-title">${escapeHtml(title)}</div>
+        <div class="prog-body" id="prog-body"></div>
+        <div class="cfm-msg prog-count" id="prog-count">正在执行…</div>
+      </div></div>`);
+      _progressSteps = [];
+
+      let ok = false, message = "", detail = "", detailHtml = "";
+      try {
+        const r = (await run(progressStep)) || {};
+        ok = !!r.ok;
+        message = r.message || (ok ? "完成" : "失败");
+        detail = stripAnsi(r.detail || "");
+        // 结构化结果（Git 源等）由调用方渲染成已转义的 HTML 片段；
+        // 有它就**不再**输出原始文本——两套并列只会让弹框变长。
+        detailHtml = stripAnsi(r.detailHtml || "");
+      } catch (err) {
+        ok = false;
+        message = "工具运行失败";
+        detail = stripAnsi(String((err && err.message) || err));
+      }
+      progressFinish(
+        ok ? (title + " · 完成") : (title + " · 未完成"),
+        ok,
+        [message, detail].filter(Boolean).join("\n"),
+        detailHtml,
+      );
+      // 兜底：局部刷新全部数据块（--management --only），不再回落到全量审计。
+      //
+      // 历史问题：兜底曾是 loadInternal(false)，即整份 --management 重扫全部技能与
+      // 客户端（快照约 556KB）。于是任何忘了传 refresh 的调用点，操作一结束就会弹出
+      // 「更新审计：扫描全部技能与客户端」并阻塞等待 —— 而用户要的只是把刚改完的那部分
+      // 状态刷新出来。
+      //
+      // 耗时注记：这条路径一度要等 18-30 秒，但主因不是扫描，而是引擎侧
+      // repo_skill_names 缺少缓存（已在 097ad39 修复，现全量约 1.4 秒）。所以「不回落到
+      // 全量」的理由首先是**语义**（操作只该刷新它影响的部分），其次才是速度。
+      //
+      // 各调用点应尽量显式传入精确的块（如 refreshBlocks(["agents","mcp"])）；
+      // 万一漏传，这里也只做局部刷新，代价是可能少刷某个块，而不是多等一次整份重扫。
+      const ALL_BLOCKS = ["agents", "skills", "mcp", "endpoints", "mainstream", "settings"];
+      const doRefresh = (typeof refresh === "function") ? refresh : () => refreshBlocks(ALL_BLOCKS);
+      doRefresh();
+    }
+
+    function loadInternal(discover) {
+      return (async () => {
+        const args = ["--management", "--format", "json"];
+        if (discover) args.push("--discover");
+        // 文案里的耗时与实测保持同步：此处是全量出口（含 --discover），修掉引擎侧重复
+        // 扫描的缺陷（097ad39）后实测约 1-2 秒；此前写「约 30 秒」是准确的，但已过时，
+        // 会让人误以为要等半分钟。
+        const mgmt = await runCli(args, "更新审计：扫描全部技能与客户端（约 2 秒）");
+        if (mgmt && mgmt.code === 0) { render(JSON.parse(mgmt.stdout)); clearBanner(); return; }
+        // mgmt === null：runCli 已经抛出并显示了具体原因（未检测到 CLI / 安全边界拦截 /
+        // 命令执行失败）。此处**不能再覆盖**成「扫描失败」—— 那会把唯一有用的诊断信息抹掉，
+        // 让用户只看到一条无从下手的红横幅。
+        if (!mgmt) return;
+        // 被「取消」按钮终止的进程退出码同样非 0，且 stderr 为空。Rust 侧已用
+        // CANCELLED 区分「被杀」与「自己失败」，信封里就带 cancelled 字段；
+        // 不读它就等于把「用户主动取消」误报成故障。
+        if (mgmt.cancelled) { showBanner("warn", "已取消扫描，正在运行的进程已终止。"); return; }
+        const code = mgmt.code === undefined || mgmt.code === null ? "未知" : mgmt.code;
+        showBanner("err", "扫描失败（退出码 " + code + "）：" + (mgmt.stderr || "进程无 stderr 输出"));
+      })();
+    }
+
+    return { runCli, showBusy, pollScanProgress, refreshBlocks, registerBlockRenderer,
+             runTaskModal, loadInternal };
   })();
 
   /* ── L2-f render：整页渲染（第①步）── */
@@ -5386,6 +5473,8 @@ const showThTip = SMS.ui.showThTip;
 const togglePathPop = SMS.ui.togglePathPop;
 const copyTextToClipboard = SMS.ui.copyTextToClipboard;
 const renderAgents = SMS.agents.renderAgents;
+const runTaskModal = SMS.cli.runTaskModal;
+const loadInternal = SMS.cli.loadInternal;
 const bindHomeCardEvents = SMS.agents.bindHomeCardEvents;
 const renderHomeCardsView = SMS.agents.renderHomeCardsView;
 
@@ -5727,64 +5816,6 @@ function confirmTypedKeyModal(title, message, keyName) {
  * 省略时的兜底也不再做全量审计（见下方 doRefresh），只做一次局部状态刷新。
  */
 
-async function runTaskModal(title, run, refresh) {
-  // 单步任务的一体化弹框：过程与结果**同一个框**，结束后原地转态。
-  //
-  // 2026-11-06 用户要求「逐条都改成真实逐条进度」之前的写法：stages 是一串写死
-  // 的文案，setInterval 每 800ms 点亮一条 —— 命令早已跑完，进度条还在爬；命令
-  // 失败时它却已经把「校验回写」点亮成绿色。**那不是进度，是动画。**
-  //
-  // 现在 run 收到一个 `step` 回调：调用方在**真实动作完成处**调用 step(文字, ok)，
-  // 界面才追加一行。没有真实动作可报时（例如一次 CLI 调用就结束），就不报 —
-  // 界面显示「正在执行…」，绝不编造步骤。
-  //
-  // 第四个参数 `stages`（写死的环节列表）已删除：它曾经的唯一用途就是「假装
-  // 推进」，删掉它才能保证没人再往回调里塞一份与真实执行无关的文案。
-  mountModal(`<div class="modal-backdrop"><div class="modal cfm-card progress-card task-card">
-    <div class="prog-spinner" aria-hidden="true"></div>
-    <div class="cfm-title">${escapeHtml(title)}</div>
-    <div class="prog-body" id="prog-body"></div>
-    <div class="cfm-msg prog-count" id="prog-count">正在执行…</div>
-  </div></div>`);
-  _progressSteps = [];
-
-  let ok = false, message = "", detail = "", detailHtml = "";
-  try {
-    const r = (await run(progressStep)) || {};
-    ok = !!r.ok;
-    message = r.message || (ok ? "完成" : "失败");
-    detail = stripAnsi(r.detail || "");
-    // 结构化结果（Git 源等）由调用方渲染成已转义的 HTML 片段；
-    // 有它就**不再**输出原始文本——两套并列只会让弹框变长。
-    detailHtml = stripAnsi(r.detailHtml || "");
-  } catch (err) {
-    ok = false;
-    message = "工具运行失败";
-    detail = stripAnsi(String((err && err.message) || err));
-  }
-  progressFinish(
-    ok ? (title + " · 完成") : (title + " · 未完成"),
-    ok,
-    [message, detail].filter(Boolean).join("\n"),
-    detailHtml,
-  );
-  // 兜底：局部刷新全部数据块（--management --only），不再回落到全量审计。
-  //
-  // 历史问题：兜底曾是 loadInternal(false)，即整份 --management 重扫全部技能与
-  // 客户端（快照约 556KB）。于是任何忘了传 refresh 的调用点，操作一结束就会弹出
-  // 「更新审计：扫描全部技能与客户端」并阻塞等待 —— 而用户要的只是把刚改完的那部分
-  // 状态刷新出来。
-  //
-  // 耗时注记：这条路径一度要等 18-30 秒，但主因不是扫描，而是引擎侧
-  // repo_skill_names 缺少缓存（已在 097ad39 修复，现全量约 1.4 秒）。所以「不回落到
-  // 全量」的理由首先是**语义**（操作只该刷新它影响的部分），其次才是速度。
-  //
-  // 各调用点应尽量显式传入精确的块（如 refreshBlocks(["agents","mcp"])）；
-  // 万一漏传，这里也只做局部刷新，代价是可能少刷某个块，而不是多等一次整份重扫。
-  const ALL_BLOCKS = ["agents", "skills", "mcp", "endpoints", "mainstream", "settings"];
-  const doRefresh = (typeof refresh === "function") ? refresh : () => refreshBlocks(ALL_BLOCKS);
-  doRefresh();
-}
 
 const CLASS_TRANSLATE = { attached: "已挂载", legacy: "旧通道", unmanaged: "未纳管" };
 const CLASS_COLOR = { attached: "ok", legacy: "err", unmanaged: "" };
@@ -7992,27 +8023,6 @@ async function doRescan(btnEl) {
 
 // 只重取指定块并只重渲染受影响的面板；不触碰审计结论的其余部分。
 
-function loadInternal(discover) {
-  return (async () => {
-    const args = ["--management", "--format", "json"];
-    if (discover) args.push("--discover");
-    // 文案里的耗时与实测保持同步：此处是全量出口（含 --discover），修掉引擎侧重复
-    // 扫描的缺陷（097ad39）后实测约 1-2 秒；此前写「约 30 秒」是准确的，但已过时，
-    // 会让人误以为要等半分钟。
-    const mgmt = await runCli(args, "更新审计：扫描全部技能与客户端（约 2 秒）");
-    if (mgmt && mgmt.code === 0) { render(JSON.parse(mgmt.stdout)); clearBanner(); return; }
-    // mgmt === null：runCli 已经抛出并显示了具体原因（未检测到 CLI / 安全边界拦截 /
-    // 命令执行失败）。此处**不能再覆盖**成「扫描失败」—— 那会把唯一有用的诊断信息抹掉，
-    // 让用户只看到一条无从下手的红横幅。
-    if (!mgmt) return;
-    // 被「取消」按钮终止的进程退出码同样非 0，且 stderr 为空。Rust 侧已用
-    // CANCELLED 区分「被杀」与「自己失败」，信封里就带 cancelled 字段；
-    // 不读它就等于把「用户主动取消」误报成故障。
-    if (mgmt.cancelled) { showBanner("warn", "已取消扫描，正在运行的进程已终止。"); return; }
-    const code = mgmt.code === undefined || mgmt.code === null ? "未知" : mgmt.code;
-    showBanner("err", "扫描失败（退出码 " + code + "）：" + (mgmt.stderr || "进程无 stderr 输出"));
-  })();
-}
 
 // 刷新审计：按钮进入 loading 态 + 防重复点击，重新拉取管理快照。
 // 快照是整份的（概览/IDE-Agent/Skills/MCP 同源），故各页共用此逻辑；toast 文案
