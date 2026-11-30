@@ -7197,9 +7197,422 @@ const SMS = (() => {
       return items;
     }
 
+    /* ── 第 4 轮：Agent 设置与表格（2 个）── */
+    function openAgentSettings(name) {
+      const tools = (SNAP && SNAP.mainstream_tools) || [];
+      const t = tools.find((x) => x.name === name);
+      if (!t) { showBanner("err", "未找到 Agent: " + name); return; }
+
+      const appBundles = [...(t.app_bundles || [])];
+      const commands = [...(t.commands || [])];
+      const configPaths = [...(t.config_paths || [])];
+      const skillsPath = (t.skills_paths || [])[0] || "";
+      const mcpConfigPath = t.config_path || "";
+      const scanDir = t.scan_dir || "";
+      // v0.39.1 用户反馈：这个编辑弹框里没有「约束文件」字段（只有 APP/CLI/CONFIG/目录），
+      // 规则路径改不了。补成与其它路径同构的多值字段。
+      const rulesPaths = [...(t.rules_paths || [])];
+
+      // kind: "file" / "dir" / "exec"（命令名，选可执行文件后取文件名）
+      function renderPathFields(id, arr, placeholder, kind) {
+        const browse = kind
+          ? `<button class="ghost sm pf-browse" data-kind="${kind}" title="${kind === "exec" ? "选择可执行文件" : "从本机选择"}">浏览</button>`
+          : "";
+        // 空数组也要渲染一行空输入：此前只剩一个「+ 添加路径」，整块看起来像漏了字段
+        const rows = arr.length ? arr : [""];
+        return rows.map((v, i) => `<div class="path-field-row" data-idx="${i}">
+          <input type="text" class="pf-${id}" value="${escapeHtml(v)}" placeholder="${placeholder}" />
+          ${browse}
+          <button class="ghost sm pf-rm" data-idx="${i}" title="移除这一行">×</button>
+        </div>`).join("") + `<button class="path-field-add pf-add" data-pf="${id}" data-placeholder="${placeholder}" data-kind="${kind || ""}">+ 添加路径</button>`;
+      }
+
+      mountModal(`<div class="modal-backdrop"><div class="modal modal-form modal-md">
+        <div class="form-title">${escapeHtml(name)} · 设置</div>
+        <div class="form-sub">类型：${escapeHtml(t.type || "")}</div>
+
+        <div class="agent-settings-section">
+          <h4>App Bundle 路径</h4>
+          <div class="agent-settings-hint">macOS 应用包（.app）的位置，用于判定是否已安装。</div>
+          <div id="as-app">${renderPathFields("app", appBundles, "/Applications/App.app", "file")}</div>
+        </div>
+
+        <div class="agent-settings-section">
+          <h4>CLI 命令</h4>
+          <div class="agent-settings-hint">终端里可执行的名字（如 cursor、code）。点「浏览」选可执行文件会自动取文件名。</div>
+          <div id="as-cli">${renderPathFields("cli", commands, "command-name", "exec")}</div>
+        </div>
+
+        <div class="agent-settings-section">
+          <h4>Config 路径</h4>
+          <div class="agent-settings-hint">该客户端的设置 / MCP 配置文件位置，可多行。</div>
+          <div id="as-cfg">${renderPathFields("cfg", configPaths, "~/.app/mcp.json", "file")}</div>
+        </div>
+
+        <div class="agent-settings-section">
+          <h4>约束文件</h4>
+          <div class="agent-settings-hint">该 Agent 的用户级规则文件（如 AGENTS.md、CLAUDE.md）。留空则回落到内置默认值。</div>
+          <div id="as-rules">${renderPathFields("rules", rulesPaths, "~/.app/RULES.md", "file")}</div>
+        </div>
+
+        <div class="agent-settings-section">
+          <h4>目录设置</h4>
+          <div class="form-field"><label>Skills 路径</label>
+            <div class="path-field-row">
+              <input type="text" id="as-skills" value="${escapeHtml(skillsPath)}" placeholder="~/.app/skills" />
+              <button class="ghost sm" id="as-skills-pick" data-kind="dir">浏览</button>
+            </div>
+          </div>
+          <div class="form-field"><label>MCP 配置文件</label>
+            <div class="path-field-row">
+              <input type="text" id="as-mcp-cfg" value="${escapeHtml(mcpConfigPath)}" placeholder="~/.app/mcp.json" />
+              <button class="ghost sm" id="as-mcp-cfg-pick" data-kind="file">浏览</button>
+            </div>
+          </div>
+          <div class="form-field"><label>默认扫描目录</label>
+            <div class="path-field-row">
+              <input type="text" id="as-scan" value="${escapeHtml(scanDir)}" placeholder="~/.config/app/skills" />
+              <button class="ghost sm" id="as-scan-pick" data-kind="dir">浏览</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn-cancel" id="as-cancel">取消</button>
+          <button class="btn-save" id="as-save">保存</button>
+        </div>
+      </div></div>`);
+
+      const bindPf = (pfId) => {
+        const container = document.getElementById("as-" + pfId);
+        if (!container) return;
+        container.querySelectorAll(".pf-rm").forEach(btn => {
+          btn.onclick = () => btn.closest(".path-field-row").remove();
+        });
+        const wireBrowse = (scope) => {
+          scope.querySelectorAll(".pf-browse").forEach(btn => {
+            btn.onclick = async () => {
+              const kind = btn.dataset.kind || "file";
+              const input = btn.previousElementSibling;
+              let picked = await pickPath(kind === "exec" ? "file" : kind, input && input.value);
+              if (!picked) return;
+              // 命令名只存 basename：detect_installation 用 shutil.which 查 PATH，
+              // 塞完整路径会让「命令是否存在」的判定与用户预期不一致。
+              if (kind === "exec") picked = picked.split(/[\\/]/).pop();
+              input.value = picked;
+            };
+          });
+        };
+        wireBrowse(container);
+        container.querySelectorAll(".pf-add").forEach(btn => {
+          btn.onclick = () => {
+            const pf = btn.dataset.pf;
+            const ph = btn.dataset.placeholder;
+            const kind = btn.dataset.kind || "";
+            const row = document.createElement("div");
+            row.className = "path-field-row";
+            row.innerHTML = `<input type="text" class="pf-${pf}" placeholder="${ph}" />`
+              + (kind ? `<button class="ghost sm pf-browse" data-kind="${kind}">浏览</button>` : "")
+              + `<button class="ghost sm pf-rm">×</button>`;
+            row.querySelector(".pf-rm").onclick = () => row.remove();
+            wireBrowse(row);
+            btn.before(row);
+          };
+        });
+      };
+      bindPf("app");
+      bindPf("cli");
+      bindPf("cfg");
+      bindPf("rules");
+
+      [["as-skills-pick", "as-skills"], ["as-mcp-cfg-pick", "as-mcp-cfg"], ["as-scan-pick", "as-scan"]]
+        .forEach(([btnId, inputId]) => {
+          const btn = $(btnId);
+          if (!btn) return;
+          btn.onclick = async () => {
+            const picked = await pickPath(btn.dataset.kind || "file", ($(inputId) || {}).value);
+            if (picked) $(inputId).value = picked;
+          };
+        });
+
+      $("as-cancel").onclick = closeModal;
+      $("as-save").onclick = async () => {
+        const collect = (pfId) => {
+          const inputs = document.querySelectorAll(".pf-" + pfId);
+          return Array.from(inputs).map(el => el.value.trim()).filter(Boolean);
+        };
+        const newApp = collect("app");
+        const newCli = collect("cli");
+        const newCfg = collect("cfg");
+        const newSkills = $("as-skills").value.trim();
+        const newMcpCfg = $("as-mcp-cfg").value.trim();
+        const newScan = $("as-scan").value.trim();
+
+        const args = ["--update-client", name];
+        if (newApp.length) args.push("--app-bundles", newApp.join(","));
+        if (newCli.length) args.push("--commands", newCli.join(","));
+        if (newCfg.length) args.push("--config-paths", newCfg.join(","));
+        if (newSkills) args.push("--skills-path", newSkills);
+        if (newMcpCfg) args.push("--mcp-config-path", newMcpCfg);
+        if (newScan) args.push("--scan-dir", newScan);
+
+        const res = await runCli(args);
+        if (!(res && res.code === 0)) {
+          closeModal();
+          showBanner("err", (res && res.stderr) || "更新失败");
+          return;
+        }
+        // 约束文件走路径覆盖层（--set-tool-path），与「编辑路径」弹框同一条通道：
+        // 注册表里的 rules_paths 是厂商默认值，--update-client 写的是 discovered_tools，
+        // 两者不是同一份数据。清空则清除覆盖、回落到默认值。
+        const newRules = collect("rules");
+        const rulesChanged = newRules.join("\n") !== rulesPaths.join("\n");
+        if (rulesChanged) {
+          const rArgs = newRules.length
+            ? ["--set-tool-path", name, "rules_paths", newRules.join("\n"), "--format", "json"]
+            : ["--reset-tool-path", name, "rules_paths", "--format", "json"];
+          const rres = await runCli(rArgs);
+          let x = null;
+          try { x = JSON.parse(stripAnsi((rres && rres.stdout) || "{}")); } catch (e) { x = null; }
+          if (!x || !x.ok) {
+            closeModal();
+            showBanner("err", "约束文件保存失败：" + ((x && x.reason) || cliErrDetail(rres)));
+            return;
+          }
+        }
+        closeModal();
+        showBanner("ok", name + " 配置已更新");
+        refreshBlocks(["agents", "mainstream"]);
+      };
+    }
+
+    function renderAgentsTable(page) {
+      const el = $("settings-agents-table");
+      if (!el) return;
+      // 约束数据按需加载：用户可能直接进设置页 → IDE/Agent tab，从没走过
+      // 主页的 switchPage("agents")。没数据时卡片里不会出现「约束」行（静默缺失），
+      // 所以在这里补一次；失败有 RULES_ERROR 兜底，不会反复重试。
+      if (typeof RULES_DATA !== "undefined" && !RULES_DATA && !RULES_ERROR
+          && typeof loadRules === "function") {
+        loadRules();
+      }
+      _agentsPage = page;
+      const tools = (SNAP && SNAP.mainstream_tools) || [];
+      const grouped = _groupBy(tools, t => t.type || "Other");
+
+      // 顶部工具栏：搜索 + 视图切换（卡片 / 列表）
+      el.innerHTML = `<div class="agent-toolbar">
+          <input type="text" class="agent-search" id="agent-search" placeholder="搜索名称或路径…" />
+          <span class="view-toggle" role="group" aria-label="视图切换">
+            <button type="button" class="seg-btn" data-aview="cards">卡片</button>
+            <button type="button" class="seg-btn" data-aview="list">列表</button>
+          </span>
+        </div>
+        <div id="agent-view-body"></div>`;
+
+      const body = $("agent-view-body");
+      const bindToggle = () => {
+        const sc = el.querySelector(".view-toggle");
+        if (sc) sc.querySelectorAll("[data-aview]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.aview === _agentsView);
+          b.addEventListener("click", () => {
+            _agentsView = b.dataset.aview; saveStore("agent-view", _agentsView);
+            sc.querySelectorAll("[data-aview]").forEach((x) => x.classList.toggle("active", x.dataset.aview === _agentsView));
+            renderAgentsTable(_agentsPage);
+          });
+        });
+      };
+      bindToggle();
+
+      // 搜索输入（统一起状态，交由两个视图各自处理）
+      const searchBox = $("agent-search");
+      searchBox.addEventListener("input", () => {
+        const q = searchBox.value.trim().toLowerCase();
+        if (_agentsView === "list") { renderListView(q); return; }
+        document.querySelectorAll(".agent-card").forEach(card => {
+          card.style.display = !q || (card.dataset.search || "").includes(q) ? "" : "none";
+        });
+        document.querySelectorAll(".agent-group").forEach(g => {
+          g.style.display = [...g.querySelectorAll(".agent-card")].some(c => c.style.display !== "none") ? "" : "none";
+        });
+      });
+
+      if (_agentsView === "list") { renderListView(""); return; }
+      renderCardView();
+
+      function renderCardView() {
+        // 卡片视图：全量分组渲染，每组可折叠（默认全部展开）
+        const sections = grouped.map(([type, items]) => {
+          const color = _typeColor(type);
+          const soft = _hexToRgba(color, 0.10) || "var(--accent-bg)";
+          const bd = _hexToRgba(color, 0.30) || "var(--accent-border)";
+          const cards = items.map((t, i) => {
+            const app = t.app_bundles || [];
+            const cli = t.commands || [];
+            const cfg = t.config_paths || [];
+            const totalPaths = app.length + cli.length + cfg.length;
+            const hay = [t.name, t.type, ...app, ...cli, ...cfg].join(" ").toLowerCase();
+            return `<article class="agent-card" data-search="${escapeHtml(hay)}"
+              style="--tc:${color}; --tc-soft:${soft}; --tc-border:${bd}; animation-delay:${Math.min(i * 45, 270)}ms">
+              <div class="ac-head">
+                <span class="ac-name">${escapeHtml(t.name)}</span>
+                <span class="ac-type">${escapeHtml(t.type || "Other")}</span>
+              </div>
+              <div class="ac-paths">
+                <div class="ac-path-row"><span class="ac-path-label" data-k="app">APP</span><div class="ac-path-list">${_acPathVals(app)}</div></div>
+                <div class="ac-path-row"><span class="ac-path-label" data-k="cli">CLI</span><div class="ac-path-list">${_acPathVals(cli)}</div></div>
+                <div class="ac-path-row"><span class="ac-path-label" data-k="cfg">CONFIG</span><div class="ac-path-list">${_acPathVals(cfg)}</div></div>
+                ${_agentRulesSummary(t) ? `<div class="ac-path-row"><span class="ac-path-label" data-k="rules">RULES</span><div class="ac-path-list">${_agentRulesSummary(t)}</div></div>` : ""}
+              </div>
+              <!-- 能力摘要（2026-10-12 用户要求）：详情里的内容要在**卡片上**直接可见，
+                   不必点进弹窗。与主页卡片同构（.ac-meta / .ac-meta-row）。 -->
+              <div class="ac-meta">
+                <div class="ac-meta-row"><span class="k">Skills</span><span class="v">${_agentSkillsSummary(t)}</span></div>
+                <div class="ac-meta-row"><span class="k">MCP</span><span class="v">${_agentMcpSummary(t)}</span></div>
+
+              </div>
+              <div class="ac-foot">
+                <span class="ac-count">${totalPaths} 条路径</span>
+                <button class="ghost sm btn-agent-detail" data-name="${escapeHtml(t.name)}">详情</button>
+              </div>
+            </article>`;
+          }).join("");
+          return `<div class="agent-group">
+            <div class="agent-group-title" style="--tc:${color}; --tc-soft:${soft}">
+              <span class="agt-caret"></span>
+              <span class="agt-dot" style="background:${color}"></span>
+              <span class="agt-label">${escapeHtml(type)}</span>
+              <span class="agt-count">${items.length}</span>
+              <span class="agt-rule"></span>
+            </div>
+            <div class="agent-cards">${cards}</div>
+          </div>`;
+        }).join("");
+        body.innerHTML = `<div class="agent-grid">${sections}</div>
+          <div class="note" style="margin-top:var(--sp-4)">共 ${tools.length} 个 Agent/IDE，${grouped.length} 个分组。<span class="hint-q" role="img" tabindex="0" aria-label="关于卡片视图的路径来源" data-tip="此处路径为内置注册表收录的默认安装位置 / 命令名 / 配置路径，非检测本机是否安装；「未收录」表示注册表未配置该默认项。点击组标题可折叠，点击路径可复制，点「详情」编辑完整配置。" title="此处路径为内置注册表收录的默认安装位置 / 命令名 / 配置路径，非检测本机是否安装；「未收录」表示注册表未配置该默认项。点击组标题可折叠，点击路径可复制，点「详情」编辑完整配置。">?</span></div>`;
+
+        // 分组折叠：点击组标题切换 collapsed
+        body.querySelectorAll(".agent-group-title").forEach((g) => {
+          g.addEventListener("click", () => g.closest(".agent-group").classList.toggle("collapsed"));
+        });
+        bindCopy();
+        bindDetail();
+      }
+
+      function renderListView(q) {
+        // 列表视图：分类 chips 筛选 + 按分类分组表格（与卡片一致的分类语义）
+        let list = tools;
+        if (q) list = list.filter((t) =>
+          [t.name, t.type, ...(t.aliases||[]), ...(t.app_bundles||[]), ...(t.commands||[]), ...(t.config_paths||[])]
+            .join(" ").toLowerCase().includes(q));
+        if (_agentsTypeFilter && _agentsTypeFilter !== "all") {
+          list = list.filter((t) => (t.type || "Other") === _agentsTypeFilter);
+        }
+
+        // 分类 chips（全部 + 各分类计数）
+        const typeCount = {};
+        tools.forEach((t) => { const k = t.type || "Other"; typeCount[k] = (typeCount[k] || 0) + 1; });
+        const typeOrder = ["AI Agent", "AI IDE", "IDE Plugin"];
+        const chips = [`<button type="button" class="agent-chip ${_agentsTypeFilter==="all"?"active":""}" data-type-filter="all">全部<span class="chip-count">${tools.length}</span></button>`]
+          .concat(typeOrder
+            .filter((k) => typeCount[k])
+            .map((k) => `<button type="button" class="agent-chip ${_agentsTypeFilter===k?"active":""}" data-type-filter="${escapeHtml(k)}">${escapeHtml(k)}<span class="chip-count">${typeCount[k]}</span></button>`))
+          .join("");
+
+        // 按分类分组（保留定义顺序）
+        const groupedList = _groupBy(list, (t) => t.type || "Other");
+        groupedList.sort((a, b) => {
+          const ia = typeOrder.indexOf(a[0]); const ib = typeOrder.indexOf(b[0]);
+          return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+        });
+
+        const metric = (label, n, hit) => `<span class="al-metric${hit ? " hit" : ""}">${label} <b>${n}</b></span>`;
+        const groupRows = groupedList.map(([type, items]) => {
+          const rows = items.map((t) => {
+            const app = t.app_bundles || [];
+            const cli = t.commands || [];
+            const cfg = t.config_paths || [];
+            return `<tr class="al-row" data-name="${escapeHtml(t.name)}">
+              <td><span class="al-name">${escapeHtml(t.name)}</span>${(t.aliases||[]).length ? `<span class="al-type"> · ${escapeHtml(t.aliases.join(", "))}</span>` : ""}</td>
+              <td><span class="al-type">${escapeHtml(t.type || "Other")}</span></td>
+              <td><div class="al-metrics">${metric("APP", app.length, app.length>0)}${metric("CLI", cli.length, cli.length>0)}${metric("CONFIG", cfg.length, cfg.length>0)}</div></td>
+              <td><div class="al-metrics">${_agentSkillsSummary(t)}${_agentMcpSummary(t)}${_agentRulesSummary(t)}</div></td>
+              <td class="al-op-cell"><button class="ghost sm btn-agent-detail" data-name="${escapeHtml(t.name)}">详情</button></td>
+            </tr>`;
+          }).join("");
+          return `<tr class="al-group-head" data-group="${escapeHtml(type)}">
+              <td colspan="5"><span class="al-group-label"><span class="agt-caret"></span><span class="al-group-name">${escapeHtml(type)}</span><span class="al-group-count">${items.length}</span><span class="al-group-metric">${_agentsTypeFilter==="all" ? "" : ""}</span></span></td>
+            </tr>${rows}`;
+        }).join("");
+
+        body.innerHTML = `<div class="agent-list-wrap">
+            <div class="agent-chips" id="agent-chips">${chips}</div>
+            <div class="agent-list-count">共 ${list.length} 个 Agent/IDE（分 ${groupedList.length} 类）${q ? `，匹配「${escapeHtml(q)}」` : ""}</div>
+            <div class="table-scroll"><table class="agent-list-table">
+              <thead><tr><th>名称</th><th>类型</th><th>路径指标</th><th>能力摘要（Skills / MCP）</th><th class="al-op-cell">操作</th></tr></thead>
+              <tbody>${groupRows || '<tr><td colspan="5" class="path-none">无匹配结果</td></tr>'}</tbody>
+            </table></div>
+          </div>`;
+
+        bindChips();
+        bindGroupCollapse();
+        bindDetail();
+      }
+
+      function bindChips() {
+        body.querySelectorAll("[data-type-filter]").forEach((b) => {
+          b.addEventListener("click", () => {
+            _agentsTypeFilter = b.dataset.typeFilter;
+            saveStore("agent-type-filter", _agentsTypeFilter);
+            renderAgentsTable(0);
+          });
+        });
+      }
+
+      function bindGroupCollapse() {
+        body.querySelectorAll("tr.al-group-head").forEach((g) => {
+          g.addEventListener("click", () => {
+            g.classList.toggle("collapsed");
+            let sib = g.nextElementSibling;
+            while (sib && sib.classList.contains("al-row")) {
+              sib.classList.toggle("collapsed", g.classList.contains("collapsed"));
+              sib = sib.nextElementSibling;
+            }
+          });
+        });
+      }
+
+      function bindCopy() {
+        body.querySelectorAll(".ac-path-val").forEach((p) => {
+          p.addEventListener("click", () => {
+            const text = p.textContent;
+            const done = (ok) => showBanner(ok ? "ok" : "err", ok ? `已复制：${text}` : "复制失败，请检查剪贴板权限");
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).then(() => done(true)).catch(() => {
+                try {
+                  const ta = document.createElement("textarea");
+                  ta.value = text; document.body.appendChild(ta); ta.select();
+                  document.execCommand("copy"); document.body.removeChild(ta); done(true);
+                } catch (_) { done(false); }
+              });
+            } else done(false);
+          });
+        });
+      }
+
+      function bindDetail() {
+        body.querySelectorAll(".btn-agent-detail").forEach((b) => {
+          b.addEventListener("click", () => openAgentSettings(b.dataset.name));
+        });
+      }
+    }
+
     return { renderAgents, bindHomeCardEvents, renderHomeCardsView,
              cleanupConfigFor, fixMcpFor, fixSkillsFor, showAgentDetail, renderHomeListView,
-             renderEndpointCredentials, _agentRulesSummary };
+             renderEndpointCredentials, _agentRulesSummary,
+      openAgentSettings,
+      renderAgentsTable,
+    };
   })();
 
   /* ── L2-h settings：设置页（收尾，进行中）──
@@ -8005,6 +8418,9 @@ const loadSharedRules = SMS.settings.loadSharedRules;
 const renderEndpointLibrary = SMS.settings.renderEndpointLibrary;
 const sharedRulesCard = SMS.settings.sharedRulesCard;
 const switchSettingsTab = SMS.settings.switchSettingsTab;
+const openAgentSettings = SMS.agents.openAgentSettings;
+const renderAgentsTable = SMS.agents.renderAgentsTable;
+
 /* ── 第 3 轮垫片 ── */
 const applySharedRules = SMS.settings.applySharedRules;
 const toggleSharedRules = SMS.settings.toggleSharedRules;
@@ -8868,226 +9284,6 @@ const PAGINATION_WINDOW = 2;
 // 约束文件摘要（v0.38.0）：合并进 Agent 卡片 / 列表行，不再单独开卡。
 // 有官方约定的客户端显示「N/M」徽标 + 「查看」；无约定的返回空串（该行不出现）。
 
-function renderAgentsTable(page) {
-  const el = $("settings-agents-table");
-  if (!el) return;
-  // 约束数据按需加载：用户可能直接进设置页 → IDE/Agent tab，从没走过
-  // 主页的 switchPage("agents")。没数据时卡片里不会出现「约束」行（静默缺失），
-  // 所以在这里补一次；失败有 RULES_ERROR 兜底，不会反复重试。
-  if (typeof RULES_DATA !== "undefined" && !RULES_DATA && !RULES_ERROR
-      && typeof loadRules === "function") {
-    loadRules();
-  }
-  _agentsPage = page;
-  const tools = (SNAP && SNAP.mainstream_tools) || [];
-  const grouped = _groupBy(tools, t => t.type || "Other");
-
-  // 顶部工具栏：搜索 + 视图切换（卡片 / 列表）
-  el.innerHTML = `<div class="agent-toolbar">
-      <input type="text" class="agent-search" id="agent-search" placeholder="搜索名称或路径…" />
-      <span class="view-toggle" role="group" aria-label="视图切换">
-        <button type="button" class="seg-btn" data-aview="cards">卡片</button>
-        <button type="button" class="seg-btn" data-aview="list">列表</button>
-      </span>
-    </div>
-    <div id="agent-view-body"></div>`;
-
-  const body = $("agent-view-body");
-  const bindToggle = () => {
-    const sc = el.querySelector(".view-toggle");
-    if (sc) sc.querySelectorAll("[data-aview]").forEach((b) => {
-      b.classList.toggle("active", b.dataset.aview === _agentsView);
-      b.addEventListener("click", () => {
-        _agentsView = b.dataset.aview; saveStore("agent-view", _agentsView);
-        sc.querySelectorAll("[data-aview]").forEach((x) => x.classList.toggle("active", x.dataset.aview === _agentsView));
-        renderAgentsTable(_agentsPage);
-      });
-    });
-  };
-  bindToggle();
-
-  // 搜索输入（统一起状态，交由两个视图各自处理）
-  const searchBox = $("agent-search");
-  searchBox.addEventListener("input", () => {
-    const q = searchBox.value.trim().toLowerCase();
-    if (_agentsView === "list") { renderListView(q); return; }
-    document.querySelectorAll(".agent-card").forEach(card => {
-      card.style.display = !q || (card.dataset.search || "").includes(q) ? "" : "none";
-    });
-    document.querySelectorAll(".agent-group").forEach(g => {
-      g.style.display = [...g.querySelectorAll(".agent-card")].some(c => c.style.display !== "none") ? "" : "none";
-    });
-  });
-
-  if (_agentsView === "list") { renderListView(""); return; }
-  renderCardView();
-
-  function renderCardView() {
-    // 卡片视图：全量分组渲染，每组可折叠（默认全部展开）
-    const sections = grouped.map(([type, items]) => {
-      const color = _typeColor(type);
-      const soft = _hexToRgba(color, 0.10) || "var(--accent-bg)";
-      const bd = _hexToRgba(color, 0.30) || "var(--accent-border)";
-      const cards = items.map((t, i) => {
-        const app = t.app_bundles || [];
-        const cli = t.commands || [];
-        const cfg = t.config_paths || [];
-        const totalPaths = app.length + cli.length + cfg.length;
-        const hay = [t.name, t.type, ...app, ...cli, ...cfg].join(" ").toLowerCase();
-        return `<article class="agent-card" data-search="${escapeHtml(hay)}"
-          style="--tc:${color}; --tc-soft:${soft}; --tc-border:${bd}; animation-delay:${Math.min(i * 45, 270)}ms">
-          <div class="ac-head">
-            <span class="ac-name">${escapeHtml(t.name)}</span>
-            <span class="ac-type">${escapeHtml(t.type || "Other")}</span>
-          </div>
-          <div class="ac-paths">
-            <div class="ac-path-row"><span class="ac-path-label" data-k="app">APP</span><div class="ac-path-list">${_acPathVals(app)}</div></div>
-            <div class="ac-path-row"><span class="ac-path-label" data-k="cli">CLI</span><div class="ac-path-list">${_acPathVals(cli)}</div></div>
-            <div class="ac-path-row"><span class="ac-path-label" data-k="cfg">CONFIG</span><div class="ac-path-list">${_acPathVals(cfg)}</div></div>
-            ${_agentRulesSummary(t) ? `<div class="ac-path-row"><span class="ac-path-label" data-k="rules">RULES</span><div class="ac-path-list">${_agentRulesSummary(t)}</div></div>` : ""}
-          </div>
-          <!-- 能力摘要（2026-10-12 用户要求）：详情里的内容要在**卡片上**直接可见，
-               不必点进弹窗。与主页卡片同构（.ac-meta / .ac-meta-row）。 -->
-          <div class="ac-meta">
-            <div class="ac-meta-row"><span class="k">Skills</span><span class="v">${_agentSkillsSummary(t)}</span></div>
-            <div class="ac-meta-row"><span class="k">MCP</span><span class="v">${_agentMcpSummary(t)}</span></div>
-
-          </div>
-          <div class="ac-foot">
-            <span class="ac-count">${totalPaths} 条路径</span>
-            <button class="ghost sm btn-agent-detail" data-name="${escapeHtml(t.name)}">详情</button>
-          </div>
-        </article>`;
-      }).join("");
-      return `<div class="agent-group">
-        <div class="agent-group-title" style="--tc:${color}; --tc-soft:${soft}">
-          <span class="agt-caret"></span>
-          <span class="agt-dot" style="background:${color}"></span>
-          <span class="agt-label">${escapeHtml(type)}</span>
-          <span class="agt-count">${items.length}</span>
-          <span class="agt-rule"></span>
-        </div>
-        <div class="agent-cards">${cards}</div>
-      </div>`;
-    }).join("");
-    body.innerHTML = `<div class="agent-grid">${sections}</div>
-      <div class="note" style="margin-top:var(--sp-4)">共 ${tools.length} 个 Agent/IDE，${grouped.length} 个分组。<span class="hint-q" role="img" tabindex="0" aria-label="关于卡片视图的路径来源" data-tip="此处路径为内置注册表收录的默认安装位置 / 命令名 / 配置路径，非检测本机是否安装；「未收录」表示注册表未配置该默认项。点击组标题可折叠，点击路径可复制，点「详情」编辑完整配置。" title="此处路径为内置注册表收录的默认安装位置 / 命令名 / 配置路径，非检测本机是否安装；「未收录」表示注册表未配置该默认项。点击组标题可折叠，点击路径可复制，点「详情」编辑完整配置。">?</span></div>`;
-
-    // 分组折叠：点击组标题切换 collapsed
-    body.querySelectorAll(".agent-group-title").forEach((g) => {
-      g.addEventListener("click", () => g.closest(".agent-group").classList.toggle("collapsed"));
-    });
-    bindCopy();
-    bindDetail();
-  }
-
-  function renderListView(q) {
-    // 列表视图：分类 chips 筛选 + 按分类分组表格（与卡片一致的分类语义）
-    let list = tools;
-    if (q) list = list.filter((t) =>
-      [t.name, t.type, ...(t.aliases||[]), ...(t.app_bundles||[]), ...(t.commands||[]), ...(t.config_paths||[])]
-        .join(" ").toLowerCase().includes(q));
-    if (_agentsTypeFilter && _agentsTypeFilter !== "all") {
-      list = list.filter((t) => (t.type || "Other") === _agentsTypeFilter);
-    }
-
-    // 分类 chips（全部 + 各分类计数）
-    const typeCount = {};
-    tools.forEach((t) => { const k = t.type || "Other"; typeCount[k] = (typeCount[k] || 0) + 1; });
-    const typeOrder = ["AI Agent", "AI IDE", "IDE Plugin"];
-    const chips = [`<button type="button" class="agent-chip ${_agentsTypeFilter==="all"?"active":""}" data-type-filter="all">全部<span class="chip-count">${tools.length}</span></button>`]
-      .concat(typeOrder
-        .filter((k) => typeCount[k])
-        .map((k) => `<button type="button" class="agent-chip ${_agentsTypeFilter===k?"active":""}" data-type-filter="${escapeHtml(k)}">${escapeHtml(k)}<span class="chip-count">${typeCount[k]}</span></button>`))
-      .join("");
-
-    // 按分类分组（保留定义顺序）
-    const groupedList = _groupBy(list, (t) => t.type || "Other");
-    groupedList.sort((a, b) => {
-      const ia = typeOrder.indexOf(a[0]); const ib = typeOrder.indexOf(b[0]);
-      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-    });
-
-    const metric = (label, n, hit) => `<span class="al-metric${hit ? " hit" : ""}">${label} <b>${n}</b></span>`;
-    const groupRows = groupedList.map(([type, items]) => {
-      const rows = items.map((t) => {
-        const app = t.app_bundles || [];
-        const cli = t.commands || [];
-        const cfg = t.config_paths || [];
-        return `<tr class="al-row" data-name="${escapeHtml(t.name)}">
-          <td><span class="al-name">${escapeHtml(t.name)}</span>${(t.aliases||[]).length ? `<span class="al-type"> · ${escapeHtml(t.aliases.join(", "))}</span>` : ""}</td>
-          <td><span class="al-type">${escapeHtml(t.type || "Other")}</span></td>
-          <td><div class="al-metrics">${metric("APP", app.length, app.length>0)}${metric("CLI", cli.length, cli.length>0)}${metric("CONFIG", cfg.length, cfg.length>0)}</div></td>
-          <td><div class="al-metrics">${_agentSkillsSummary(t)}${_agentMcpSummary(t)}${_agentRulesSummary(t)}</div></td>
-          <td class="al-op-cell"><button class="ghost sm btn-agent-detail" data-name="${escapeHtml(t.name)}">详情</button></td>
-        </tr>`;
-      }).join("");
-      return `<tr class="al-group-head" data-group="${escapeHtml(type)}">
-          <td colspan="5"><span class="al-group-label"><span class="agt-caret"></span><span class="al-group-name">${escapeHtml(type)}</span><span class="al-group-count">${items.length}</span><span class="al-group-metric">${_agentsTypeFilter==="all" ? "" : ""}</span></span></td>
-        </tr>${rows}`;
-    }).join("");
-
-    body.innerHTML = `<div class="agent-list-wrap">
-        <div class="agent-chips" id="agent-chips">${chips}</div>
-        <div class="agent-list-count">共 ${list.length} 个 Agent/IDE（分 ${groupedList.length} 类）${q ? `，匹配「${escapeHtml(q)}」` : ""}</div>
-        <div class="table-scroll"><table class="agent-list-table">
-          <thead><tr><th>名称</th><th>类型</th><th>路径指标</th><th>能力摘要（Skills / MCP）</th><th class="al-op-cell">操作</th></tr></thead>
-          <tbody>${groupRows || '<tr><td colspan="5" class="path-none">无匹配结果</td></tr>'}</tbody>
-        </table></div>
-      </div>`;
-
-    bindChips();
-    bindGroupCollapse();
-    bindDetail();
-  }
-
-  function bindChips() {
-    body.querySelectorAll("[data-type-filter]").forEach((b) => {
-      b.addEventListener("click", () => {
-        _agentsTypeFilter = b.dataset.typeFilter;
-        saveStore("agent-type-filter", _agentsTypeFilter);
-        renderAgentsTable(0);
-      });
-    });
-  }
-
-  function bindGroupCollapse() {
-    body.querySelectorAll("tr.al-group-head").forEach((g) => {
-      g.addEventListener("click", () => {
-        g.classList.toggle("collapsed");
-        let sib = g.nextElementSibling;
-        while (sib && sib.classList.contains("al-row")) {
-          sib.classList.toggle("collapsed", g.classList.contains("collapsed"));
-          sib = sib.nextElementSibling;
-        }
-      });
-    });
-  }
-
-  function bindCopy() {
-    body.querySelectorAll(".ac-path-val").forEach((p) => {
-      p.addEventListener("click", () => {
-        const text = p.textContent;
-        const done = (ok) => showBanner(ok ? "ok" : "err", ok ? `已复制：${text}` : "复制失败，请检查剪贴板权限");
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(() => done(true)).catch(() => {
-            try {
-              const ta = document.createElement("textarea");
-              ta.value = text; document.body.appendChild(ta); ta.select();
-              document.execCommand("copy"); document.body.removeChild(ta); done(true);
-            } catch (_) { done(false); }
-          });
-        } else done(false);
-      });
-    });
-  }
-
-  function bindDetail() {
-    body.querySelectorAll(".btn-agent-detail").forEach((b) => {
-      b.addEventListener("click", () => openAgentSettings(b.dataset.name));
-    });
-  }
-}
 
 // 系统文件/目录选择器（v0.39.2）：路径字段此前只能手输，用户要求「加类似浏览的按钮，
 // 通过 GUI 选电脑上的文件」。Tauri v2 的 dialog 插件已注册（lib.rs + capabilities），
@@ -9100,193 +9296,6 @@ let _homeCache = null;
 
 
 // ---------------- Agent 设置子页面 ----------------
-function openAgentSettings(name) {
-  const tools = (SNAP && SNAP.mainstream_tools) || [];
-  const t = tools.find((x) => x.name === name);
-  if (!t) { showBanner("err", "未找到 Agent: " + name); return; }
-
-  const appBundles = [...(t.app_bundles || [])];
-  const commands = [...(t.commands || [])];
-  const configPaths = [...(t.config_paths || [])];
-  const skillsPath = (t.skills_paths || [])[0] || "";
-  const mcpConfigPath = t.config_path || "";
-  const scanDir = t.scan_dir || "";
-  // v0.39.1 用户反馈：这个编辑弹框里没有「约束文件」字段（只有 APP/CLI/CONFIG/目录），
-  // 规则路径改不了。补成与其它路径同构的多值字段。
-  const rulesPaths = [...(t.rules_paths || [])];
-
-  // kind: "file" / "dir" / "exec"（命令名，选可执行文件后取文件名）
-  function renderPathFields(id, arr, placeholder, kind) {
-    const browse = kind
-      ? `<button class="ghost sm pf-browse" data-kind="${kind}" title="${kind === "exec" ? "选择可执行文件" : "从本机选择"}">浏览</button>`
-      : "";
-    // 空数组也要渲染一行空输入：此前只剩一个「+ 添加路径」，整块看起来像漏了字段
-    const rows = arr.length ? arr : [""];
-    return rows.map((v, i) => `<div class="path-field-row" data-idx="${i}">
-      <input type="text" class="pf-${id}" value="${escapeHtml(v)}" placeholder="${placeholder}" />
-      ${browse}
-      <button class="ghost sm pf-rm" data-idx="${i}" title="移除这一行">×</button>
-    </div>`).join("") + `<button class="path-field-add pf-add" data-pf="${id}" data-placeholder="${placeholder}" data-kind="${kind || ""}">+ 添加路径</button>`;
-  }
-
-  mountModal(`<div class="modal-backdrop"><div class="modal modal-form modal-md">
-    <div class="form-title">${escapeHtml(name)} · 设置</div>
-    <div class="form-sub">类型：${escapeHtml(t.type || "")}</div>
-
-    <div class="agent-settings-section">
-      <h4>App Bundle 路径</h4>
-      <div class="agent-settings-hint">macOS 应用包（.app）的位置，用于判定是否已安装。</div>
-      <div id="as-app">${renderPathFields("app", appBundles, "/Applications/App.app", "file")}</div>
-    </div>
-
-    <div class="agent-settings-section">
-      <h4>CLI 命令</h4>
-      <div class="agent-settings-hint">终端里可执行的名字（如 cursor、code）。点「浏览」选可执行文件会自动取文件名。</div>
-      <div id="as-cli">${renderPathFields("cli", commands, "command-name", "exec")}</div>
-    </div>
-
-    <div class="agent-settings-section">
-      <h4>Config 路径</h4>
-      <div class="agent-settings-hint">该客户端的设置 / MCP 配置文件位置，可多行。</div>
-      <div id="as-cfg">${renderPathFields("cfg", configPaths, "~/.app/mcp.json", "file")}</div>
-    </div>
-
-    <div class="agent-settings-section">
-      <h4>约束文件</h4>
-      <div class="agent-settings-hint">该 Agent 的用户级规则文件（如 AGENTS.md、CLAUDE.md）。留空则回落到内置默认值。</div>
-      <div id="as-rules">${renderPathFields("rules", rulesPaths, "~/.app/RULES.md", "file")}</div>
-    </div>
-
-    <div class="agent-settings-section">
-      <h4>目录设置</h4>
-      <div class="form-field"><label>Skills 路径</label>
-        <div class="path-field-row">
-          <input type="text" id="as-skills" value="${escapeHtml(skillsPath)}" placeholder="~/.app/skills" />
-          <button class="ghost sm" id="as-skills-pick" data-kind="dir">浏览</button>
-        </div>
-      </div>
-      <div class="form-field"><label>MCP 配置文件</label>
-        <div class="path-field-row">
-          <input type="text" id="as-mcp-cfg" value="${escapeHtml(mcpConfigPath)}" placeholder="~/.app/mcp.json" />
-          <button class="ghost sm" id="as-mcp-cfg-pick" data-kind="file">浏览</button>
-        </div>
-      </div>
-      <div class="form-field"><label>默认扫描目录</label>
-        <div class="path-field-row">
-          <input type="text" id="as-scan" value="${escapeHtml(scanDir)}" placeholder="~/.config/app/skills" />
-          <button class="ghost sm" id="as-scan-pick" data-kind="dir">浏览</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="form-actions">
-      <button class="btn-cancel" id="as-cancel">取消</button>
-      <button class="btn-save" id="as-save">保存</button>
-    </div>
-  </div></div>`);
-
-  const bindPf = (pfId) => {
-    const container = document.getElementById("as-" + pfId);
-    if (!container) return;
-    container.querySelectorAll(".pf-rm").forEach(btn => {
-      btn.onclick = () => btn.closest(".path-field-row").remove();
-    });
-    const wireBrowse = (scope) => {
-      scope.querySelectorAll(".pf-browse").forEach(btn => {
-        btn.onclick = async () => {
-          const kind = btn.dataset.kind || "file";
-          const input = btn.previousElementSibling;
-          let picked = await pickPath(kind === "exec" ? "file" : kind, input && input.value);
-          if (!picked) return;
-          // 命令名只存 basename：detect_installation 用 shutil.which 查 PATH，
-          // 塞完整路径会让「命令是否存在」的判定与用户预期不一致。
-          if (kind === "exec") picked = picked.split(/[\\/]/).pop();
-          input.value = picked;
-        };
-      });
-    };
-    wireBrowse(container);
-    container.querySelectorAll(".pf-add").forEach(btn => {
-      btn.onclick = () => {
-        const pf = btn.dataset.pf;
-        const ph = btn.dataset.placeholder;
-        const kind = btn.dataset.kind || "";
-        const row = document.createElement("div");
-        row.className = "path-field-row";
-        row.innerHTML = `<input type="text" class="pf-${pf}" placeholder="${ph}" />`
-          + (kind ? `<button class="ghost sm pf-browse" data-kind="${kind}">浏览</button>` : "")
-          + `<button class="ghost sm pf-rm">×</button>`;
-        row.querySelector(".pf-rm").onclick = () => row.remove();
-        wireBrowse(row);
-        btn.before(row);
-      };
-    });
-  };
-  bindPf("app");
-  bindPf("cli");
-  bindPf("cfg");
-  bindPf("rules");
-
-  [["as-skills-pick", "as-skills"], ["as-mcp-cfg-pick", "as-mcp-cfg"], ["as-scan-pick", "as-scan"]]
-    .forEach(([btnId, inputId]) => {
-      const btn = $(btnId);
-      if (!btn) return;
-      btn.onclick = async () => {
-        const picked = await pickPath(btn.dataset.kind || "file", ($(inputId) || {}).value);
-        if (picked) $(inputId).value = picked;
-      };
-    });
-
-  $("as-cancel").onclick = closeModal;
-  $("as-save").onclick = async () => {
-    const collect = (pfId) => {
-      const inputs = document.querySelectorAll(".pf-" + pfId);
-      return Array.from(inputs).map(el => el.value.trim()).filter(Boolean);
-    };
-    const newApp = collect("app");
-    const newCli = collect("cli");
-    const newCfg = collect("cfg");
-    const newSkills = $("as-skills").value.trim();
-    const newMcpCfg = $("as-mcp-cfg").value.trim();
-    const newScan = $("as-scan").value.trim();
-
-    const args = ["--update-client", name];
-    if (newApp.length) args.push("--app-bundles", newApp.join(","));
-    if (newCli.length) args.push("--commands", newCli.join(","));
-    if (newCfg.length) args.push("--config-paths", newCfg.join(","));
-    if (newSkills) args.push("--skills-path", newSkills);
-    if (newMcpCfg) args.push("--mcp-config-path", newMcpCfg);
-    if (newScan) args.push("--scan-dir", newScan);
-
-    const res = await runCli(args);
-    if (!(res && res.code === 0)) {
-      closeModal();
-      showBanner("err", (res && res.stderr) || "更新失败");
-      return;
-    }
-    // 约束文件走路径覆盖层（--set-tool-path），与「编辑路径」弹框同一条通道：
-    // 注册表里的 rules_paths 是厂商默认值，--update-client 写的是 discovered_tools，
-    // 两者不是同一份数据。清空则清除覆盖、回落到默认值。
-    const newRules = collect("rules");
-    const rulesChanged = newRules.join("\n") !== rulesPaths.join("\n");
-    if (rulesChanged) {
-      const rArgs = newRules.length
-        ? ["--set-tool-path", name, "rules_paths", newRules.join("\n"), "--format", "json"]
-        : ["--reset-tool-path", name, "rules_paths", "--format", "json"];
-      const rres = await runCli(rArgs);
-      let x = null;
-      try { x = JSON.parse(stripAnsi((rres && rres.stdout) || "{}")); } catch (e) { x = null; }
-      if (!x || !x.ok) {
-        closeModal();
-        showBanner("err", "约束文件保存失败：" + ((x && x.reason) || cliErrDetail(rres)));
-        return;
-      }
-    }
-    closeModal();
-    showBanner("ok", name + " 配置已更新");
-    refreshBlocks(["agents", "mainstream"]);
-  };
-}
 
 // 后台巡检状态：由 CLI --get-setting 填充（renderSettings 会读它渲染）。
 //
