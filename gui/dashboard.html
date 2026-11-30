@@ -5762,8 +5762,78 @@ const SMS = (() => {
       });
     }
 
+    /* ── 端点凭据渲染 + 约束摘要（收尾）── */
+    function renderEndpointCredentials(reports) {
+      const body = $("endpoint-cred-body");
+      if (!body) return;
+      if (!reports.length) { body.innerHTML = '<div class="empty">无端点<div class="empty-cta">先在「MCP 端点库」添加端点</div></div>'; return; }
+      const rows = reports.map((r) => {
+        const canStoreSource = r.mode === "keychain" || r.mode === "file";
+        const stateBadge = !r.configured ? '<span class="cred-status warn">未配置</span>'
+          : r.available ? '<span class="cred-status ok">可用</span>'
+          : '<span class="cred-status err">取不到</span>';
+        // 空来源占位用 "-"（规范禁止 em-dash，见 DESIGN.md §0 质量规则）
+        const source = r.source ? `<code class="mono">${escapeHtml(r.source)}</code>` : '<span class="faint">-</span>';
+        return `<tr>
+          <td class="mono">${escapeHtml(r.endpoint_key)}</td>
+          <td>${escapeHtml(AUTH_MODES[r.mode] ? AUTH_MODES[r.mode].label : r.mode)}</td>
+          <td>${source}</td>
+          <td>${stateBadge}${r.masked ? ` <code class="mono">${escapeHtml(r.masked)}</code>` : ""}</td>
+          <td>
+            <button class="ghost sm" data-action="check-credential" data-key="${escapeHtml(r.endpoint_key)}">检测</button>
+            ${canStoreSource ? `<button class="ghost sm" data-action="store-credential" data-key="${escapeHtml(r.endpoint_key)}">存入</button>` : ""}
+          </td>
+        </tr>`;
+      }).join("");
+      body.innerHTML = `<div class="table-scroll"><table><thead><tr><th>端点 key</th><th>认证方式</th><th>来源</th><th>状态</th><th style="width:132px">操作</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+
+    function _agentRulesSummary(t) {
+      const rows = (typeof RULES_DATA !== "undefined" && RULES_DATA && RULES_DATA.rows) || [];
+      const row = rows.find((r) => r.name === t.name);
+      const paths = (row && row.paths) || [];
+      if (!paths.length) return "";
+      const hit = paths.filter((p) => p.exists).length;
+      const total = paths.length;
+      const cls = hit === total ? "ok" : (hit > 0 ? "warn" : "");
+      const tip = paths.map((p) => `${p.path}${p.exists ? "" : "（未配置）"}`).join("；");
+      // 每个路径一枚 `.ac-path-val` 胶囊（与 APP/CLI/CONFIG 同款），点击打开只读预览；
+      // 状态徽标贴在第一行右侧（`.ac-path-badges`，与 Skills 行同一位置）。
+      const items = paths.map((p, idx) => {
+        // 共享约束块状态（v0.40.3）：用户要求「从约束对应的框里能看出到底有没有加上
+      // 我要求的那部分约束」。有审计结果时，把共享块的四态并进同一枚徽标。
+      const shared = (typeof SHARED_AUDIT !== "undefined" && SHARED_AUDIT && SHARED_AUDIT.rows || [])
+        .find((r) => r.name === t.name);
+      const sharedOn = shared ? shared.enabled !== false : true;
+      const sharedState = shared && sharedOn ? shared.state : "";
+      // 共享块状态只用 N/M 的颜色表达（v0.45.2，与主表一致）。
+      // 此前同一状态被表达两次：颜色 + 一枚文字徽标，用户明确说「多文字完全是多此一举」。
+      // 细节并进 title：悬停 N/M 就能看到差在哪里、下一步做什么。
+      const sharedTip = {
+        current: "已包含当前共享约束",
+        covered: "文件里已有同义内容（语义一致）",
+        stale: "共享内容改过，这里还是旧版；可用「写入共享约束」更新",
+        absent: "文件里没有共享块；可用「写入共享约束」写入",
+        missing: "约束文件还不存在",
+      }[sharedState] || "";
+      const fullTip = sharedTip ? `${tip}｜${sharedTip}` : tip;
+      const badge = idx === 0
+          ? `<span class="ac-path-badges">
+              <span class="tag ${cls}" title="${escapeHtml(fullTip)}">${hit}/${total}</span>
+            </span>`
+          : "";
+        return `<div class="ac-path-item">
+          <button type="button" class="ac-path-val rules-path-btn" data-action="view-rules"
+            data-client="${escapeHtml(t.name)}" data-index="${idx}"
+            title="预览 ${escapeHtml(p.path)}">${escapeHtml(_shortPath(p.path))}</button>${badge}
+        </div>`;
+      }).join("");
+      return items;
+    }
+
     return { renderAgents, bindHomeCardEvents, renderHomeCardsView,
-             cleanupConfigFor, fixMcpFor, fixSkillsFor, showAgentDetail, renderHomeListView };
+             cleanupConfigFor, fixMcpFor, fixSkillsFor, showAgentDetail, renderHomeListView,
+             renderEndpointCredentials, _agentRulesSummary };
   })();
 
   /* ── L2-h settings：设置页（收尾，进行中）──
@@ -5961,6 +6031,9 @@ const loadSharedRules = SMS.settings.loadSharedRules;
 const renderEndpointLibrary = SMS.settings.renderEndpointLibrary;
 const sharedRulesCard = SMS.settings.sharedRulesCard;
 const switchSettingsTab = SMS.settings.switchSettingsTab;
+const renderEndpointCredentials = SMS.agents.renderEndpointCredentials;
+const _agentRulesSummary = SMS.agents._agentRulesSummary;
+
 
 
 const bindHomeCardEvents = SMS.agents.bindHomeCardEvents;
@@ -6791,30 +6864,6 @@ async function confirmDeleteSkill(skill) {
 // 表格一屏列出所有端点：模式 / 来源 / 状态 / 操作（检测、存入、移除）。
 // 只有 keychain / file 两种模式能「存入」——env 由用户自己的 shell 管，
 // token 明文走端点编辑弹窗。
-function renderEndpointCredentials(reports) {
-  const body = $("endpoint-cred-body");
-  if (!body) return;
-  if (!reports.length) { body.innerHTML = '<div class="empty">无端点<div class="empty-cta">先在「MCP 端点库」添加端点</div></div>'; return; }
-  const rows = reports.map((r) => {
-    const canStoreSource = r.mode === "keychain" || r.mode === "file";
-    const stateBadge = !r.configured ? '<span class="cred-status warn">未配置</span>'
-      : r.available ? '<span class="cred-status ok">可用</span>'
-      : '<span class="cred-status err">取不到</span>';
-    // 空来源占位用 "-"（规范禁止 em-dash，见 DESIGN.md §0 质量规则）
-    const source = r.source ? `<code class="mono">${escapeHtml(r.source)}</code>` : '<span class="faint">-</span>';
-    return `<tr>
-      <td class="mono">${escapeHtml(r.endpoint_key)}</td>
-      <td>${escapeHtml(AUTH_MODES[r.mode] ? AUTH_MODES[r.mode].label : r.mode)}</td>
-      <td>${source}</td>
-      <td>${stateBadge}${r.masked ? ` <code class="mono">${escapeHtml(r.masked)}</code>` : ""}</td>
-      <td>
-        <button class="ghost sm" data-action="check-credential" data-key="${escapeHtml(r.endpoint_key)}">检测</button>
-        ${canStoreSource ? `<button class="ghost sm" data-action="store-credential" data-key="${escapeHtml(r.endpoint_key)}">存入</button>` : ""}
-      </td>
-    </tr>`;
-  }).join("");
-  body.innerHTML = `<div class="table-scroll"><table><thead><tr><th>端点 key</th><th>认证方式</th><th>来源</th><th>状态</th><th style="width:132px">操作</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-}
 
 // 读取状态（不读凭据内容：钥匙串读取会弹授权，只在用户点「检测」时才读）
 async function loadEndpointCredentials() {
@@ -7046,48 +7095,6 @@ const PAGINATION_WINDOW = 2;
 
 // 约束文件摘要（v0.38.0）：合并进 Agent 卡片 / 列表行，不再单独开卡。
 // 有官方约定的客户端显示「N/M」徽标 + 「查看」；无约定的返回空串（该行不出现）。
-function _agentRulesSummary(t) {
-  const rows = (typeof RULES_DATA !== "undefined" && RULES_DATA && RULES_DATA.rows) || [];
-  const row = rows.find((r) => r.name === t.name);
-  const paths = (row && row.paths) || [];
-  if (!paths.length) return "";
-  const hit = paths.filter((p) => p.exists).length;
-  const total = paths.length;
-  const cls = hit === total ? "ok" : (hit > 0 ? "warn" : "");
-  const tip = paths.map((p) => `${p.path}${p.exists ? "" : "（未配置）"}`).join("；");
-  // 每个路径一枚 `.ac-path-val` 胶囊（与 APP/CLI/CONFIG 同款），点击打开只读预览；
-  // 状态徽标贴在第一行右侧（`.ac-path-badges`，与 Skills 行同一位置）。
-  const items = paths.map((p, idx) => {
-    // 共享约束块状态（v0.40.3）：用户要求「从约束对应的框里能看出到底有没有加上
-  // 我要求的那部分约束」。有审计结果时，把共享块的四态并进同一枚徽标。
-  const shared = (typeof SHARED_AUDIT !== "undefined" && SHARED_AUDIT && SHARED_AUDIT.rows || [])
-    .find((r) => r.name === t.name);
-  const sharedOn = shared ? shared.enabled !== false : true;
-  const sharedState = shared && sharedOn ? shared.state : "";
-  // 共享块状态只用 N/M 的颜色表达（v0.45.2，与主表一致）。
-  // 此前同一状态被表达两次：颜色 + 一枚文字徽标，用户明确说「多文字完全是多此一举」。
-  // 细节并进 title：悬停 N/M 就能看到差在哪里、下一步做什么。
-  const sharedTip = {
-    current: "已包含当前共享约束",
-    covered: "文件里已有同义内容（语义一致）",
-    stale: "共享内容改过，这里还是旧版；可用「写入共享约束」更新",
-    absent: "文件里没有共享块；可用「写入共享约束」写入",
-    missing: "约束文件还不存在",
-  }[sharedState] || "";
-  const fullTip = sharedTip ? `${tip}｜${sharedTip}` : tip;
-  const badge = idx === 0
-      ? `<span class="ac-path-badges">
-          <span class="tag ${cls}" title="${escapeHtml(fullTip)}">${hit}/${total}</span>
-        </span>`
-      : "";
-    return `<div class="ac-path-item">
-      <button type="button" class="ac-path-val rules-path-btn" data-action="view-rules"
-        data-client="${escapeHtml(t.name)}" data-index="${idx}"
-        title="预览 ${escapeHtml(p.path)}">${escapeHtml(_shortPath(p.path))}</button>${badge}
-    </div>`;
-  }).join("");
-  return items;
-}
 
 function renderAgentsTable(page) {
   const el = $("settings-agents-table");
