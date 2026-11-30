@@ -174,7 +174,17 @@ def _screen_locked():
         out = subprocess.run(["swift", path], capture_output=True, text=True, timeout=120)
     finally:
         os.unlink(path)
-    return {"1": True, "0": False}.get((out.stdout or "").strip())
+    raw = (out.stdout or "").strip()
+    if raw == "1":
+        return True
+    if raw == "0":
+        return False
+    # 键不存在（解锁后 CGSSessionCopyCurrentDictionary 不再带这个键）也视为未锁定。
+    # 早期版本把 None 当「无法判定」并打印提示 —— 实测解锁后该键确实消失，
+    # 那样会一直输出误导性的「结果可能不可信」。
+    if raw in ("nil", ""):
+        return False
+    return None
 
 
 def main(argv: list[str]) -> int:

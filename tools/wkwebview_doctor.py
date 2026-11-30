@@ -89,6 +89,9 @@ def main(argv: list[str]) -> int:
     if code == 0 and out.strip():
         locked = out.strip()
 
+    # 解锁后该键会从 CGSession 字典中消失（返回 nil）—— 那是「未锁定」而非「未知」
+    if locked in ("nil", ""):
+        locked = "0"
     if locked == "1":
         print("  ⛔ 屏幕已锁定（CGSSessionScreenIsLocked = 1）")
         problems.append("屏幕处于锁定状态 —— 此时任何窗口验证都不可信")

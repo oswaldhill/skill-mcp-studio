@@ -353,13 +353,14 @@ python3 tools/app_visual_check.py             # 真机六页
       （Node 执行产物后检查 10 个代表符号不出现在全局；负向验证可抓到植入泄漏）
 - [x] 2096 测试全绿、skipped=4
 - [x] `ci_parity.sh` 全绿
-- [ ] `tools/app_visual_check.py` 通过 + 六页截图人工确认
-      —— **blocked_capability**：屏幕锁定（`CGSSessionScreenIsLocked = 1`），
-      锁屏时窗口不参与合成，此验证无法执行。解锁后按 §九 补做
+- [x] `tools/app_visual_check.py` 通过 + 六页截图人工确认
+      —— 2026-11-30 10:35 屏幕解锁后完成：六页全过
+      （受管 21 / 已安装 5 / 技能 172 / MCP 2 / DSH 9、v0.51.0 build 229），
+      概览页与 Skills 页截图已人工核对，无白屏/错位/裁切
 - [x] `DESIGN.md` 含「JS 命名与作用域约定」章节（§3c，HTML 侧同步）
 - [x] 每批独立提交，历史可回溯（9 个提交）
 
-**9 / 10 项完成。**
+**10 / 10 项完成 —— G1 验收完成。**
 
 ## 与目标字面要求的差距（如实说明）
 
