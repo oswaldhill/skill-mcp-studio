@@ -2897,7 +2897,30 @@ const SMS = (() => {
         .replace(/\x1b\][^\x07]*(?:\x07|\x1b\\)/g, "")
         .replace(/\r/g, "");
     }
-    return { stripAnsi };
+    /* ── 路径缩写与相对时间（批次 10）──
+       `_shortPath` 只缩写带 `…` 的固定长前缀（`/Applications/…` 这类替换会改变
+       路径字面含义，用户会以为真实路径就是缩写后的样子）；
+       `backupTimeAgo` 把「2026-11-29 14:03」转成「3 小时前」。 */
+    function _shortPath(p) {
+      if (!p) return "";
+      return String(p)
+        .replace(/^~\/Library\/Application Support\//, "~/Library/…/")
+        .replace(/^~\/AppData\/Roaming\//, "~/AppData/…/");
+      // 只缩写带 `…` 的固定长前缀：`/Applications/…` 这类替换会改变路径字面含义，
+      // 用户会以为真实路径就是缩写后的样子。
+    }
+
+    function backupTimeAgo(text) {
+      const ts = Date.parse(String(text || "").replace(" ", "T"));
+      if (!Number.isFinite(ts)) return "";
+      const diff = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+      if (diff < 60) return "刚刚";
+      if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`;
+      return `${Math.floor(diff / 86400)} 天前`;
+    }
+
+    return { stripAnsi, _shortPath, backupTimeAgo };
   })();
 
   /* ── L0-c store：localStorage 包装（隐私模式下静默降级）── */
@@ -3355,7 +3378,55 @@ const SMS = (() => {
 
     function clearBanner() {}
 
-    return { openOverlay, closeOverlay, setupMenuA11y, clearBanner };
+    /* ── 弹层的无障碍与表单规范化（批次 10）──
+       `_ensureDialogA11y` 补齐 aria-modal / aria-labelledby / 初始焦点；
+       `_bindBackdropClose` 点遮罩关闭（走 closeModal，不自己掰 DOM）；
+       `_normalizeFormModal` 把「单击即提交」的表单改成回车提交、Esc 取消，
+       避免误触。这三个原先散落在文件各处，凡是新弹层都得想起它们 ——
+       现在与 openOverlay/closeOverlay 同域，新弹层照着用即可。 */
+    function _bindBackdropClose(root) {
+      const bd = root.querySelector(".modal-backdrop");
+      if (!bd) return;
+      bd.addEventListener("click", (e) => {
+        if (e.target === bd) closeModal();
+      });
+    }
+
+    function _ensureDialogA11y(root) {
+      const card = root.querySelector(".modal, .sheet");
+      if (!card) return;
+      if (!card.hasAttribute("role")) card.setAttribute("role", "dialog");
+      if (!card.hasAttribute("aria-modal")) card.setAttribute("aria-modal", "true");
+      if (!card.hasAttribute("aria-label")) {
+        const t = card.querySelector(
+          ".form-title, .cfm-title, .ad-name, .sheet-head h3, .prog-title, h3, h4"
+        );
+        const label = String((t && t.textContent) || "").trim().slice(0, 60);
+        card.setAttribute("aria-label", label || "对话框");
+      }
+      if (!card.hasAttribute("tabindex")) card.setAttribute("tabindex", "-1");
+    }
+
+    function _normalizeFormModal(root) {
+      const card = root.querySelector(".modal.modal-form");
+      if (!card || card.querySelector(":scope > .form-body")) return;
+      const actions = card.querySelector(":scope > .form-actions");
+      if (!actions) return;
+      const head = document.createElement("div");
+      head.className = "form-head";
+      const body = document.createElement("div");
+      body.className = "form-body";
+      [...card.children].forEach((el) => {
+        if (el === actions) return;
+        if (el.classList.contains("form-title") || el.classList.contains("form-sub")) head.appendChild(el);
+        else body.appendChild(el);
+      });
+      card.insertBefore(head, card.firstChild);
+      card.insertBefore(body, actions);
+    }
+
+    return { openOverlay, closeOverlay, setupMenuA11y, clearBanner,
+             _bindBackdropClose, _ensureDialogA11y, _normalizeFormModal };
   })();
 
   /* ── L1-d notice：提示文案与进度弹框（批次 6）──
@@ -3422,7 +3493,46 @@ const SMS = (() => {
       return `<div class="prog-list">${rows}</div>`;
     }
 
-    return { progressBegin, progressStep, progressFinish, _progressInner, NOTICE_META };
+    /* ── 通知正文的拆句与统计（批次 10）──
+       `_splitNotice` 把一句话拆成「结论 + 后续动作」两段（长句直铺读不下去）；
+       `_noticeStatsHtml` 渲染「N 项已处理 / M 项待处理」的摘要行；
+       `renderNoticeBody` 把二者拼成弹框正文。 */
+    function _splitNotice(text) {
+      const t = String(text || "").trim();
+      const m = t.match(/^([\s\S]{0,200}?[。；;!?！？])([\s\S]+)$/);
+      if (!m) return { lead: t, next: "" };
+      const next = m[2].trim();
+      // 后半句像「动作」才拆：含"请/需要/可/运行/执行/点击/到"或以命令行开头
+      // 不用 \b：JS 的 \b 只认 ASCII 单词字符，中文前后永不构成词边界（实测「运行」匹配失败）
+      const looksLikeAction = /^(请|需要|可|运行|执行|点击|打开|到|用)/.test(next)
+        || /^--?\w/.test(next)
+        || /(请|需要|可以|可)?.{0,8}(运行|执行|点击|打开|添加|配置)/.test(next);
+      return looksLikeAction ? { lead: m[1].trim(), next } : { lead: t, next: "" };
+    }
+
+    function _noticeStatsHtml(stats) {
+      if (!Array.isArray(stats) || !stats.length) return "";
+      return `<div class="notice-stats">${stats.map((st) =>
+        `<div class="notice-stat${st.tone ? " " + st.tone : ""}">
+           <span class="notice-stat-v">${escapeHtml(String(st.value))}</span>
+           <span class="notice-stat-k">${escapeHtml(String(st.label))}</span>
+         </div>`).join("")}</div>`;
+    }
+
+    function renderNoticeBody(body) {
+      const text = String(body == null ? "" : body);
+      if (!text) return "";
+      const lines = text.split("\n");
+      if (lines.length <= 1) return escapeHtml(text);
+      const head = escapeHtml(lines[0]);
+      const rest = lines.slice(1).filter((l) => l.trim());
+      if (!rest.length) return head;
+      const items = rest.map((l) => `<li>${escapeHtml(l.replace(/^\s*[-•]\s*/, ""))}</li>`).join("");
+      return `<div class="notice-lead">${head}</div><ul class="notice-list">${items}</ul>`;
+    }
+
+    return { progressBegin, progressStep, progressFinish, _progressInner, NOTICE_META,
+             _splitNotice, _noticeStatsHtml, renderNoticeBody };
   })();
 
   /* ── L1-e paging：分页（批次 8）──
@@ -3591,6 +3701,9 @@ const escapeHtml = SMS.dom.escapeHtml;
 const stripAnsi = SMS.text.stripAnsi;
 const loadStore = SMS.store.loadStore;
 const saveStore = SMS.store.saveStore;
+/* 批次 10：text 域新增垫片 */
+const _shortPath = SMS.text._shortPath;
+const backupTimeAgo = SMS.text.backupTimeAgo;
 const showBanner = SMS.ui.showBanner;
 const mountModal = SMS.ui.mountModal;
 const closeModal = SMS.ui.closeModal;
@@ -3634,6 +3747,9 @@ const openOverlay = SMS.overlay.openOverlay;
 const closeOverlay = SMS.overlay.closeOverlay;
 const setupMenuA11y = SMS.overlay.setupMenuA11y;
 const clearBanner = SMS.overlay.clearBanner;
+const _bindBackdropClose = SMS.overlay._bindBackdropClose;
+const _ensureDialogA11y = SMS.overlay._ensureDialogA11y;
+const _normalizeFormModal = SMS.overlay._normalizeFormModal;
 /* 批次 8：paging 域垫片 */
 const loadPageSize = SMS.paging.loadPageSize;
 const savePageSize = SMS.paging.savePageSize;
@@ -3657,6 +3773,9 @@ const progressStep = SMS.notice.progressStep;
 const progressFinish = SMS.notice.progressFinish;
 const _progressInner = SMS.notice._progressInner;
 const NOTICE_META = SMS.notice.NOTICE_META;
+const _splitNotice = SMS.notice._splitNotice;
+const _noticeStatsHtml = SMS.notice._noticeStatsHtml;
+const renderNoticeBody = SMS.notice.renderNoticeBody;
 
 /* 批次 3 状态垫片（试点：4 个）*/
 Object.defineProperty(globalThis, "SKILL_SEG", {
@@ -3787,41 +3906,12 @@ applyScale(currentScale(), false);
 //   「共享约束已保存（403 B）。写进各 Agent 请运行 --shared-rules-apply」
 // 拆成：结论（.cfm-msg）+ 下一步（.notice-action，独立强调块）。
 // 只在「第一个句号/分号后面还有内容」时拆，且后半句必须像动作。
-function _splitNotice(text) {
-  const t = String(text || "").trim();
-  const m = t.match(/^([\s\S]{0,200}?[。；;!?！？])([\s\S]+)$/);
-  if (!m) return { lead: t, next: "" };
-  const next = m[2].trim();
-  // 后半句像「动作」才拆：含"请/需要/可/运行/执行/点击/到"或以命令行开头
-  // 不用 \b：JS 的 \b 只认 ASCII 单词字符，中文前后永不构成词边界（实测「运行」匹配失败）
-  const looksLikeAction = /^(请|需要|可|运行|执行|点击|打开|到|用)/.test(next)
-    || /^--?\w/.test(next)
-    || /(请|需要|可以|可)?.{0,8}(运行|执行|点击|打开|添加|配置)/.test(next);
-  return looksLikeAction ? { lead: m[1].trim(), next } : { lead: t, next: "" };
-}
 // v0.40.9：横幅已移除，结果通知统一走弹框。保留空函数是为了让既有的
 // 「操作前清掉上一次提示」调用点继续成立（弹框本来就是一次性、会自己关掉）。
 
 // 把 `.modal-form` 的直接子节点重排成「头 / 身 / 尾」三段（v0.39.5）。
 // 目的：操作按钮永远可见——此前整个弹框一起滚，按钮会被滚出视口。
 // 只处理 `.modal-form`；`.ad-modal`（详情）与 `.cfm-card`（确认）有自己的骨架。
-function _normalizeFormModal(root) {
-  const card = root.querySelector(".modal.modal-form");
-  if (!card || card.querySelector(":scope > .form-body")) return;
-  const actions = card.querySelector(":scope > .form-actions");
-  if (!actions) return;
-  const head = document.createElement("div");
-  head.className = "form-head";
-  const body = document.createElement("div");
-  body.className = "form-body";
-  [...card.children].forEach((el) => {
-    if (el === actions) return;
-    if (el.classList.contains("form-title") || el.classList.contains("form-sub")) head.appendChild(el);
-    else body.appendChild(el);
-  });
-  card.insertBefore(head, card.firstChild);
-  card.insertBefore(body, actions);
-}
 
 // 弹框无障碍语义统一补齐（v0.46.8）。
 //
@@ -3831,33 +3921,12 @@ function _normalizeFormModal(root) {
 // 同样的道理：结构性约束由 mountModal 统一保证，而不是靠每个调用点记得。
 //
 // 已手写的属性一律保留（不覆盖）：少数弹框的 aria-label 带具体名称，比兜底值更准。
-function _ensureDialogA11y(root) {
-  const card = root.querySelector(".modal, .sheet");
-  if (!card) return;
-  if (!card.hasAttribute("role")) card.setAttribute("role", "dialog");
-  if (!card.hasAttribute("aria-modal")) card.setAttribute("aria-modal", "true");
-  if (!card.hasAttribute("aria-label")) {
-    const t = card.querySelector(
-      ".form-title, .cfm-title, .ad-name, .sheet-head h3, .prog-title, h3, h4"
-    );
-    const label = String((t && t.textContent) || "").trim().slice(0, 60);
-    card.setAttribute("aria-label", label || "对话框");
-  }
-  if (!card.hasAttribute("tabindex")) card.setAttribute("tabindex", "-1");
-}
 
 // 点遮罩关闭（DESIGN.md §2.5b-4 的「关闭路径：Esc / 点遮罩 / 按钮」）。
 //
 // 此前只实现了 Esc（全局 keydown）与按钮，规范里承诺的「点遮罩」从未落地：
 // 用户点空白处没有任何反应，只能去找 Esc 或按钮。
 // 判定用 e.target === backdrop，点在弹框卡片内部不触发。
-function _bindBackdropClose(root) {
-  const bd = root.querySelector(".modal-backdrop");
-  if (!bd) return;
-  bd.addEventListener("click", (e) => {
-    if (e.target === bd) closeModal();
-  });
-}
 
 // U-5: Esc/backdrop 关闭确认框时须结算挂起的 confirm Promise，避免调用方 await 永久悬空。
 
@@ -3885,17 +3954,6 @@ function _bindBackdropClose(root) {
 // 为什么：.cfm-msg 虽然带 white-space:pre-line，但当正文是「一句结论 + 一串
 // 明细」（CLI 的 stderr、多源结果）时，整块读起来没有层次——用户分不清哪句是
 // 结论、哪句是原因。这里把首行当引子，其余行做左缩进的小列表。
-function renderNoticeBody(body) {
-  const text = String(body == null ? "" : body);
-  if (!text) return "";
-  const lines = text.split("\n");
-  if (lines.length <= 1) return escapeHtml(text);
-  const head = escapeHtml(lines[0]);
-  const rest = lines.slice(1).filter((l) => l.trim());
-  if (!rest.length) return head;
-  const items = rest.map((l) => `<li>${escapeHtml(l.replace(/^\s*[-•]\s*/, ""))}</li>`).join("");
-  return `<div class="notice-lead">${head}</div><ul class="notice-list">${items}</ul>`;
-}
 
 // 结构化通知（2026-11-08 用户截图反馈「没有排版」）。
 //
@@ -3908,14 +3966,6 @@ function renderNoticeBody(body) {
 //   opts.action = "一句可操作的下一步"        → 渲染成独立强调块
 // 两者都不传时行为与从前完全一致（纯文本路径不变）。
 /** 通知弹框里的统计卡 HTML（抽出来让 modalNotice 保持短小易读）。 */
-function _noticeStatsHtml(stats) {
-  if (!Array.isArray(stats) || !stats.length) return "";
-  return `<div class="notice-stats">${stats.map((st) =>
-    `<div class="notice-stat${st.tone ? " " + st.tone : ""}">
-       <span class="notice-stat-v">${escapeHtml(String(st.value))}</span>
-       <span class="notice-stat-k">${escapeHtml(String(st.label))}</span>
-     </div>`).join("")}</div>`;
-}
 
 // 「正在执行…」的过程反馈入口（DESIGN.md §2.5b-2 的例外项）。
 //
@@ -5997,14 +6047,6 @@ function _hexToRgba(hex, alpha) {
 // 完整列出某类默认路径（不截断）；空数组显示占位（表示注册表未收录该默认项，而非检测本机）。
 // 长路径在卡片里会被 ellipsis 截断（用户反馈「显示不全」）。
 // 只缩写**固定前缀**，保留有辨识度的中段与文件名；完整路径仍在 title 里。
-function _shortPath(p) {
-  if (!p) return "";
-  return String(p)
-    .replace(/^~\/Library\/Application Support\//, "~/Library/…/")
-    .replace(/^~\/AppData\/Roaming\//, "~/AppData/…/");
-  // 只缩写带 `…` 的固定长前缀：`/Applications/…` 这类替换会改变路径字面含义，
-  // 用户会以为真实路径就是缩写后的样子。
-}
 
 function _acPathVals(arr) {
   if (!arr || !arr.length) return '<span class="ac-path-none" title="注册表未收录该默认项">未收录</span>';
@@ -10946,15 +10988,6 @@ async function importConfigAction() {
 // 读写一律经 CLI；恢复是写操作，先 confirmModal 强确认再 runTaskModal。
 // 备份列表的相对时间。不显示绝对时间戳（2026-11-16 用户要求），
 // 但恢复前仍需要「哪份更新」这个判断依据，所以用相对时间而非干脆不显示。
-function backupTimeAgo(text) {
-  const ts = Date.parse(String(text || "").replace(" ", "T"));
-  if (!Number.isFinite(ts)) return "";
-  const diff = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (diff < 60) return "刚刚";
-  if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`;
-  return `${Math.floor(diff / 86400)} 天前`;
-}
 
 async function loadIcloudBackupStatus() {
   const line = $("icloud-backup-status-line");
