@@ -78,7 +78,34 @@ class FrontendWritePathTest(unittest.TestCase):
     def test_partial_refresh_helpers_exist(self):
         self.assertIn("async function refreshBlocks(", self.src)
         self.assertIn("function mergePatch(", self.src)
-        self.assertIn("const BLOCK_RENDERERS = {", self.src)
+        # G1 环拆解第④步：`BLOCK_RENDERERS` 常量表改成了注册式
+        # （`registerBlockRenderer`），依赖方向从「刷新层认识所有渲染函数」
+        # 反转为「渲染函数向刷新层注册」。守的东西不变：块名必须能查到渲染器。
+        self.assertIn("registerBlockRenderer", self.src)
+        self.assertIn("blockRenderers[", self.src)
+
+    def test_every_requested_block_is_registered(self):
+        """每个会被 `refreshBlocks([...])` 请求的块名，都必须有对应的注册。
+
+        ## 为什么需要这条
+
+        第④步把写死的 `BLOCK_RENDERERS` 改成注册式后，块名→渲染器 的对应
+        从「编译期可见」变成「运行期填充」。若某处请求了未注册的块，
+        `refreshBlocks` 会 warn 并跳过 —— 该块**永不刷新**，而且界面上看不出来。
+
+        静态比对能提前发现这类遗漏。
+        """
+        import re
+        registered = set(re.findall(r'registerBlockRenderer\("([\w-]+)"', self.src))
+        requested: set[str] = set()
+        for arg in re.findall(r'refreshBlocks\(\[([^\]]*)\]\)', self.src):
+            requested |= set(re.findall(r'"([\w-]+)"', arg))
+        self.assertTrue(registered, "没有任何块注册 —— registerBlockRenderer 未被调用")
+        missing = sorted(requested - registered)
+        self.assertEqual(
+            missing, [],
+            f"这些块会被请求刷新但未注册渲染器，将静默失效: {missing}",
+        )
 
     def test_writes_use_partial_refresh(self):
         """端点增删改只需要端点库——这是用户点名的场景。"""
