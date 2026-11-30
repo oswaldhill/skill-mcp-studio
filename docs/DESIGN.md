@@ -2843,23 +2843,77 @@ null 软删除，**不绑定活动端点**）。两处同源：概览页显示�
 
 ### 内部组织：SMS 命名空间
 
-包裹之内仍用 `SMS.<域>` 分层，让「哪块代码属于哪个功能」一目了然：
+包裹之内仍用 `SMS.<域>` 分层，让「哪块代码属于哪个功能」一目了然。
+**当前 17 个域、220 个函数**，按依赖层级从下往上排列：
 
 ```js
 const SMS = (() => {
-  const dom   = (() => { /* $, escapeHtml */ })();     // L0 纯工具
-  const text  = (() => { /* stripAnsi */ })();
+  // ── L0 纯工具 ──
+  const dom   = (() => { /* $, escapeHtml */ })();
+  const text  = (() => { /* stripAnsi, _shortPath, backupTimeAgo */ })();
   const store = (() => { /* loadStore, saveStore */ })();
-  const ui    = (() => { /* 弹框/通知/进度，含私有状态 */ })();
-  const skillsState = (() => { /* 技能页筛选/分页状态 */ })();
-  return { dom, text, store, ui, skillsState };
+  // ── L1 基础原语（含私有状态）──
+  const ui          = (() => { /* 弹框/通知/进度/徽标/表单取值，41 个 */ })();
+  const skillsState = (() => { /* 技能页筛选/分页状态，0 个函数 */ })();
+  const skills      = (() => { /* 技能分类/渲染/写操作，34 个 */ })();
+  const appearance  = (() => { /* 主题/缩放/首页视图，8 个 */ })();
+  const overlay     = (() => { /* 遮罩/对话框无障碍，7 个 */ })();
+  const notice      = (() => { /* 通知正文渲染，7 个 */ })();
+  const paging      = (() => { /* 分页条与页大小，3 个 */ })();
+  // ── L2 业务域 ──
+  const mcp      = (() => { /* 客户端/端点/认证/渲染，37 个 */ })();
+  const merge    = (() => { /* 合并预览与待修复判定，3 个 */ })();
+  const changes  = (() => { /* 快照对比与变更渲染，9 个 */ })();
+  const cli      = (() => { /* runCli/忙碌态/任务弹框/块刷新，9 个 */ })();
+  const render   = (() => { /* 整页渲染与设置页，8 个 */ })();
+  const agents   = (() => { /* IDE/Agent 面板与写操作，20 个 */ })();
+  const settings = (() => { /* 配置/备份/共享约束，27 个 */ })();
+
+  return { dom, text, store, ui, skillsState, skills, appearance, overlay,
+           notice, paging, mcp, merge, changes, cli, render, agents, settings };
 })();
 ```
+
+> 函数计数含域内嵌套定义，口径与 `tools/check_top_level_symbols.py` 一致。
 
 **域的划分依据是「被谁调用」，不是「叫什么名字」**：
 
 - 被全仓广泛调用的（`$` 430+ 次、`modalNotice` 103 次）放在下层
 - 只在单一页面内使用的放进对应的域
+
+### 环是怎么解的：注册式而非直接互调
+
+域切分后期会遇到「两个函数互相调用」的死结，例如：
+
+```
+renderSettings → setPatrolSetting → renderSettings   // 设置页
+showSkillDetail → setSkillState → showSkillDetail    // 技能页
+```
+
+若直接互调，两者必须同域，且迁移时形成「谁也不能先走」的僵局。
+解法是**注册式反转依赖方向**：
+
+```js
+// SMS.cli 内：只认注册表，不认识任何具体函数
+const blockRenderers = {};
+function registerBlockRenderer(name, fn) { blockRenderers[name] = fn; }
+
+// 各处（渲染函数就绪后）自己声明
+SMS.cli.registerBlockRenderer("skills", () => { renderOverview(); renderSkills(); });
+```
+
+写操作侧同理，完成后调 `runUiSink("settings")` 而不是 `renderSettings()`。
+依赖从**环形**变成**单向**，两个函数得以分别迁入各自域。
+
+**查不到时必须明确告警，不能静默跳过** —— 静默会让某块永不刷新且无人察觉：
+
+```js
+const fn = blockRenderers[b];
+if (fn) fn(); else console.warn("[refreshBlocks] 未注册的块:", b);
+```
+
+配套护栏 `test_every_requested_block_is_registered`：静态比对「被请求的块名」
+与「已注册的块名」，不一致即红。
 
 ### 状态私有化
 
