@@ -114,34 +114,10 @@ def function_body(src: str, name: str, *, include_signature: bool = True) -> str
         i += 1
     assert i < len(src) and src[i] == "{", f"function {name} 参数后不是 {{"
 
-    # 括号配对（跳过字符串与注释，避免把字面量里的括号计入）
-    clean_from = i
+    # 括号配对：统一用 _scan_balanced（字符串/模板串/注释/正则都跳过）
+    clean_from = i          # i 此时指向函数体开头的 '{'
+    j = _scan_balanced(src, clean_from)
     depth = 0
-    j = clean_from
-    n = len(src)
-    while j < n:
-        c = src[j]
-        if c in "\"'`":
-            j = _skip_string(src, j)
-            continue
-        if c == "/" and j + 1 < n and src[j + 1] == "/":
-            while j < n and src[j] != "\n":
-                j += 1
-            continue
-        if c == "/" and j + 1 < n and src[j + 1] == "*":
-            j += 2
-            while j < n - 1 and not (src[j] == "*" and src[j + 1] == "/"):
-                j += 1
-            j += 2
-            continue
-        if c == "{":
-            depth += 1
-        elif c == "}":
-            depth -= 1
-            if depth == 0:
-                j += 1
-                break
-        j += 1
 
     assert depth == 0, f"function {name} 的花括号未闭合"
     return src[start:j] if include_signature else src[clean_from:j]
@@ -153,3 +129,146 @@ def has_function(src: str, name: str) -> bool:
     pat = re.compile(rf"^[ \t]*(?:async\s+)?function\s+{re.escape(base)}\s*\(",
                      re.M)
     return bool(pat.search(src))
+
+
+def _scan_balanced(src: str, start: int) -> int:
+    """从 `start`（指向 `{`）扫描，返回配对 `}` 之后的位置。
+
+    四种"会骗过朴素计数"的结构全部跳过：
+    字符串、模板串、行/块注释、**正则字面量**。
+
+    正则字面量是最后一个补上的：`/^https?:\/\//i` 里的 `/` 曾被当成行注释
+    起点，导致它后面真正的代码被跳过、括号计错 —— `openExternal` 因此被
+    截成半截（345 字符而非 656）。
+    """
+    depth = 0
+    i = start
+    n = len(src)
+    while i < n:
+        c = src[i]
+
+        # 字符串
+        if c in "\"'":
+            quote = c
+            i += 1
+            while i < n:
+                if src[i] == "\\":
+                    i += 2
+                    continue
+                if src[i] == quote:
+                    i += 1
+                    break
+                i += 1
+            continue
+
+        # 模板串：必须递归处理 ${...} —— 里面可能有嵌套模板串与花括号，
+        # 整段跳过会把「内层反引号」误当成外层结束（renderMergeRows 曾因此
+        # 提取出 6 万字符）。
+        if c == "`":
+            i += 1
+            while i < n:
+                if src[i] == "\\":
+                    i += 2
+                    continue
+                if src[i] == "$" and i + 1 < n and src[i + 1] == "{":
+                    # ${ 后的表达式：用括号配对跳到对应的 }
+                    i += 2
+                    d2 = 1
+                    while i < n and d2:
+                        ch = src[i]
+                        if ch in "\"'":
+                            q = ch
+                            i += 1
+                            while i < n:
+                                if src[i] == "\\":
+                                    i += 2
+                                    continue
+                                if src[i] == q:
+                                    i += 1
+                                    break
+                                i += 1
+                            continue
+                        if ch == "`":
+                            # 嵌套模板串
+                            i += 1
+                            while i < n:
+                                if src[i] == "\\":
+                                    i += 2
+                                    continue
+                                if src[i] == "`":
+                                    i += 1
+                                    break
+                                i += 1
+                            continue
+                        if ch == "{":
+                            d2 += 1
+                        elif ch == "}":
+                            d2 -= 1
+                            if d2 == 0:
+                                i += 1
+                                break
+                        i += 1
+                    continue
+                if src[i] == "`":
+                    i += 1
+                    break
+                i += 1
+            continue
+
+        # 行注释
+        if c == "/" and i + 1 < n and src[i + 1] == "/":
+            while i < n and src[i] != "\n":
+                i += 1
+            continue
+
+        # 块注释
+        if c == "/" and i + 1 < n and src[i + 1] == "*":
+            i += 2
+            while i < n - 1 and not (src[i] == "*" and src[i + 1] == "/"):
+                i += 1
+            i += 2
+            continue
+
+        # 正则字面量
+        if c == "/":
+            k = i - 1
+            while k >= 0 and src[k] in " \t\n":
+                k -= 1
+            prev = src[k] if k >= 0 else ""
+            starts_regex = prev == "" or prev in "=([{,:;!&|?+-*%~^<>"
+            if starts_regex:
+                m = i + 1
+                in_class = False
+                closed = False
+                while m < n:
+                    ch = src[m]
+                    if ch == "\\":
+                        m += 2
+                        continue
+                    if ch == "\n":
+                        break
+                    if ch == "[":
+                        in_class = True
+                    elif ch == "]":
+                        in_class = False
+                    elif ch == "/" and not in_class:
+                        m += 1
+                        while m < n and src[m].isalpha():
+                            m += 1
+                        closed = True
+                        break
+                    m += 1
+                if closed:
+                    i = m
+                    continue
+            i += 1
+            continue
+
+        if c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return n
