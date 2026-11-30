@@ -2919,7 +2919,8 @@ class PaginationConsistencyTest(unittest.TestCase):
         fstart = src.index("function paginationBar(page, pages, opts) {")
         lines = src.splitlines()
         def find_line(prefix: str) -> int:
-            return next(k for k, line in enumerate(lines) if line.startswith(prefix))
+            # G1 后这些声明缩进 4 格收在 SMS.paging 域内，不能再用 startswith 精确匹配
+            return next(k for k, line in enumerate(lines) if line.strip().startswith(prefix))
 
         blocks = [
             "\n".join(lines[find_line("const PAGE_SIZE_OPTIONS"):find_line("function savePageSize")]),
