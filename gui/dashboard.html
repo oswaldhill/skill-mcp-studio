@@ -3138,6 +3138,19 @@ const SMS = (() => {
       }
     }
 
+    /* 侧栏分组初始化（批次 13）：读保存的折叠态并绑定点击。 */
+    function initNavGroups() {
+      document.querySelectorAll(".nav-group-label").forEach((lbl) => {
+        const g = lbl.dataset.group;
+        applyNavGroup(g, loadStore("navgroup-" + g, "0") === "1");
+        lbl.addEventListener("click", () => {
+          const cur = loadStore("navgroup-" + g, "0") === "1";
+          saveStore("navgroup-" + g, cur ? "0" : "1");
+          applyNavGroup(g, !cur);
+        });
+      });
+    }
+
     return {
       get pendingConfirm() { return pendingConfirm; },
       set pendingConfirm(v) { pendingConfirm = v; },
@@ -3152,7 +3165,7 @@ const SMS = (() => {
 
       showBanner, mountModal, closeModal, modalNotice, confirmModal,
       cliErrDetail, cliFailLines, setBusyProgress, hideBusy,
-      _typeColor, dotFor, TYPE_COLORS, statusTag, statCard, applyNavGroup,
+      _typeColor, dotFor, TYPE_COLORS, statusTag, statCard, applyNavGroup, initNavGroups,
     };
   })();
 
@@ -3761,10 +3774,76 @@ const SMS = (() => {
       return AUTH_MODES[mode] ? mode : "token";
     }
 
+    /* ── MCP 认证形态（批次 13）──
+       `_manualOnly` 判断「支持 MCP 但不能自动写配置」（需用户手动配）；
+       `authBadge` 渲染已配置/未配置的小徽标；
+       `authModeBlock` 渲染认证方式的单选组。 */
+    function _manualOnly(c) {
+      return _supportsMcp(c) && !_autoConfigurable(c);
+    }
+
+    function authBadge(ep) {
+      const mode = endpointAuthMode(ep);
+      const configured = mode === "token"
+        ? Boolean(ep && ep.auth_token)
+        : Boolean(ep && (ep.auth_token_env || ep.auth_keychain || ep.auth_file));
+      const source = mode === "env" ? (ep.auth_token_env || "")
+        : mode === "keychain" ? (ep.auth_keychain || "")
+        : mode === "file" ? (ep.auth_file || "") : "";
+      const text = mode === "token" ? (configured ? "token" : "token · 未配置")
+        : (configured ? source : `${mode} · 未声明来源`);
+      const cls = mode === "token" ? "auth-badge" : "auth-badge is-ref";
+      return `<span class="${cls}" title="${escapeHtml(AUTH_MODES[mode].label)}">${escapeHtml(text)}</span>`;
+    }
+
+    function authModeBlock(prefix, ep) {
+      const mode = endpointAuthMode(ep);
+      const opts = Object.entries(AUTH_MODES).map(([key, meta]) =>
+        `<label class="auth-mode-opt"><input type="radio" name="${prefix}-auth-mode" value="${key}" ${key === mode ? "checked" : ""} /> ${meta.label}</label>`
+      ).join("");
+      const sourceValue = mode === "env" ? (ep.auth_token_env || "")
+        : mode === "keychain" ? (ep.auth_keychain || "")
+        : mode === "file" ? (ep.auth_file || "") : "";
+      return `<div class="form-field">
+          <label id="${prefix}-auth-mode-label">认证方式</label>
+          <div class="auth-mode-row" role="radiogroup" aria-labelledby="${prefix}-auth-mode-label">${opts}</div>
+          <div class="note" id="${prefix}-auth-hint" style="margin-top:var(--sp-2)">${escapeHtml(AUTH_MODES[mode].hint)}</div>
+        </div>
+        <div id="${prefix}-auth-source" class="form-field" style="display:none">
+          <label id="${prefix}-auth-source-label" for="${prefix}-auth-source-input">来源</label>
+          <div class="cred-source-row"><input type="text" id="${prefix}-auth-source-input" placeholder="" /></div>
+          <div class="cred-source-actions" id="${prefix}-auth-source-actions"></div>
+        </div>
+        <div class="form-field" id="${prefix}-token-field">
+          <label for="${prefix}-token">认证 Token（可选）</label>
+          <div class="token-row">
+            <input type="password" id="${prefix}-token" placeholder="Bearer token 或 API key" autocomplete="off" />
+            <button type="button" class="token-toggle" id="${prefix}-token-toggle" aria-label="显示或隐藏 Token">显示</button>
+          </div>
+        </div>`;
+    }
+
+    /* 「∑」摘要：一个 Agent 的 MCP 配置路径与已挂端点计数（批次 13）。 */
+    function _agentMcpSummary(t) {
+      const path = t.mcp_config_path || "";
+      // 未安装时该路径只是注册表默认值，与 Skills 目录同性质 → 一并淡化，三行保持一致
+      const dimCls = t.installed ? "" : " is-dim";
+      const pathTag = path
+        ? `<span class="ac-path-val${dimCls}" title="${escapeHtml(path)}（点击复制）">${escapeHtml(path)}</span>`
+        : '<span class="ac-path-none">未收录配置</span>';
+      const attach = (t.mcp_attach || []).filter(Boolean);
+      const n = attach.length;
+      const countTag = n
+        ? `<span class="tag" title="${t.has_explicit_attach ? "手动指定端点" : "自动挂载全部可用端点"}">${n} 个端点</span>`
+        : '<span class="tag" title="未声明挂载端点（非故障）">无端点</span>';
+      return pathTag + countTag;
+    }
+
     return { _supportsMcp, _mcpEndpointScope, needFixMcpFor, mcpResultToTask,
              AUTH_MODES, _agentsForPanel,
              probeVerdict, probeVerdictFromRecord, _autoConfigurable,
-             _acPathVals, endpointAuthMode };
+             _acPathVals, endpointAuthMode, _manualOnly, authBadge, authModeBlock,
+             _agentMcpSummary };
   })();
 
   /* ── L2-d merge（批次 12）──
@@ -3798,7 +3877,175 @@ const SMS = (() => {
     return { mergePatch, mergeActionOf };
   })();
 
-  return { dom, text, store, ui, skillsState, skills, appearance, overlay, notice, paging, mcp, merge };
+  /* ── L2-e changes（批次 13）──
+     变更渲染的三条路径：
+       · `renderMergeChanges`  —— MCP 工具级合并预览
+       · `renderOverviewChanges` —— 概览页「最近变更」面板
+       · `renderChangesResult`  —— 全量检查的结果区
+     三者输入结构不同、互不调用，放在一处是为了让「变更怎么展示」有统一入口。 */
+  const changes = (() => {
+    function renderMergeChanges(data) {
+      const changes = data.changes || {};
+      const parts = [];
+      const add = changes.tools_added || [];
+      const rem = changes.tools_removed || [];
+      const chg = changes.tools_status_changed || [];
+      const sc = changes.summary_changes || {};
+
+      if (add.length) {
+        parts.push(`<table class="merge-table">
+          <thead><tr><th colspan="3">🆕 新增工具（${add.length}）</th></tr>
+          <tr><th>工具</th><th>Skills 路径</th><th>状态</th></tr></thead>
+          <tbody>${add.map((t) => `<tr>
+            <td>${escapeHtml(t.name || "-")}</td>
+            <td class="mono path-cell" title="${escapeHtml(t.path || "")}">${escapeHtml(t.path || "-")}</td>
+            <td>${statusTag(t.status)}</td></tr>`).join("")}</tbody></table>`);
+      }
+      if (rem.length) {
+        parts.push(`<table class="merge-table">
+          <thead><tr><th colspan="2"><span class="th-ico">${ICONS.trash}</span>移除工具（${rem.length}）</th></tr>
+          <tr><th>工具</th><th>Skills 路径</th></tr></thead>
+          <tbody>${rem.map((t) => `<tr>
+            <td>${escapeHtml(t.name || "-")}</td>
+            <td class="mono path-cell" title="${escapeHtml(t.path || "")}">${escapeHtml(t.path || "-")}</td></tr>`).join("")}</tbody></table>`);
+      }
+      if (chg.length) {
+        parts.push(`<table class="merge-table">
+          <thead><tr><th colspan="4"><span class="th-ico">${ICONS.refresh}</span>状态变化（${chg.length}）</th></tr>
+          <tr><th>工具</th><th>Skills 路径</th><th>之前</th><th>现在</th></tr></thead>
+          <tbody>${chg.map((t) => `<tr>
+            <td>${escapeHtml(t.name || "-")}</td>
+            <td class="mono path-cell" title="${escapeHtml(t.path || "")}">${escapeHtml(t.path || "-")}</td>
+            <td>${statusTag(t.from)}</td><td>${statusTag(t.to)}</td></tr>`).join("")}</tbody></table>`);
+      }
+      const scRows = [];
+      Object.keys(sc).forEach((k) => {
+        const v = sc[k];
+        const sign = v.diff > 0 ? "+" : "";
+        scRows.push(`<tr><td class="mono">${escapeHtml(k)}</td><td class="mono">${escapeHtml(String(v.from))}</td><td class="mono">${escapeHtml(String(v.to))}</td><td class="mono">${sign}${escapeHtml(String(v.diff))}</td></tr>`);
+      });
+      if (scRows.length) {
+        parts.push(`<table class="merge-table">
+          <thead><tr><th colspan="4"><span class="th-ico">${ICONS.chart}</span>统计变化</th></tr>
+          <tr><th>指标</th><th>之前</th><th>现在</th><th>增减</th></tr></thead>
+          <tbody>${scRows.join("")}</tbody></table>`);
+      }
+
+      if (!parts.length) return "";
+
+      const last = changes.last_scan_time ? `上次扫描：${escapeHtml(changes.last_scan_time)}` : "首次扫描";
+      return `<details class="merge-changes-fold">
+        <summary><span class="fold-caret">›</span>变更报告${last ? `<span class="merge-sec-n" style="margin-left:var(--sp-0b)">${last}</span>` : ""}</summary>
+        <div class="merge-changes">${parts.join("")}</div>
+      </details>`;
+    }
+
+    function renderOverviewChanges(el, diff) {
+      if (!el) return;
+      if (diff.is_first) {
+        el.innerHTML = '<div class="hint">已建立基线快照。下次对比起，这里会显示具体变化。</div>';
+        return;
+      }
+      const s = diff.summary || {};
+      const totals = diff.totals || {};
+      const total = (s.agents || 0) + (s.mcp || 0) + (s.skills || 0);
+
+      if (!total) {
+        // 无变更也要有信息量：说清「对比了什么」，而不是留一片空。
+        el.innerHTML = '<div class="hint">自上次快照以来未发现变更'
+          + `（当前：IDE/Agent ${totals.agents || 0}、MCP ${totals.mcp || 0}、技能 ${totals.skills || 0}）</div>`;
+        return;
+      }
+
+      const dims = [["agents", "IDE/Agent"], ["mcp", "MCP"], ["skills", "技能"]];
+      let html = '<div class="chg-toolbar"><div class="chg-summary">';
+      for (const [k, label] of dims) {
+        const n = s[k] || 0;
+        if (!n) continue;
+        html += `<span class="chg-pill hot">${label} <b>${n}</b></span>`;
+      }
+      html += '</div></div>';
+
+      // 每条变更一行摘要，最多 5 条，其余以「还有 N 条」带过。
+      const rows = [];
+      for (const ch of (diff.changes || [])) rows.push(ch);
+      const shown = rows.slice(0, 5);
+      // 复用详情页已有的 chg-card / chg-head / chg-dim / chg-name 结构，
+      // 不新造类（本项目门禁会拦「markup 里出现 CSS 未定义的幽灵类」）。
+      html += '<div class="chg-list">';
+      for (const ch of shown) {
+        const label = ch.dimension === "skills" ? "技能"
+                    : ch.dimension === "mcp" ? "MCP" : "IDE/Agent";
+        html += `<div class="chg-card"><div class="chg-head">`
+              + `<span class="chg-dim">${escapeHtml(label)}</span>`
+              + `<span class="chg-name">${escapeHtml(ch.name || "")}</span></div>`
+              + `<div class="chg-detail">${escapeHtml(ch.type || "")}</div></div>`;
+      }
+      if (rows.length > shown.length) {
+        html += `<div class="hint">还有 ${rows.length - shown.length} 条，点「查看详情」</div>`;
+      }
+      html += '</div>';
+      el.innerHTML = html;
+    }
+
+    function renderChangesResult(el, diff) {
+      LAST_DIFF = diff;
+      if (diff.is_first) {
+        el.innerHTML = '<div class="hint">首次快照，已保存基线（data/last_snapshot.yaml）</div>';
+        return;
+      }
+      const s = diff.summary || {};
+      const totals = diff.totals || {};
+      const total = (s.agents || 0) + (s.mcp || 0) + (s.skills || 0);
+
+      // 顶部：当前规模 + 变更数（无变更时也有信息量，不是一片 0）
+      const dims = [["agents", "IDE/Agent"], ["mcp", "MCP"], ["skills", "Skill"]];
+      let toolbar = '<div class="chg-toolbar"><div class="chg-summary">';
+      for (const [k, label] of dims) {
+        const n = totals[k] || 0;
+        const d = s[k] || 0;
+        toolbar += `<span class="chg-pill${d > 0 ? " hot" : ""}">${label} <b>${n}</b>${d > 0 ? ` +${d}` : ""}</span>`;
+      }
+      toolbar += "</div>";
+      if (diff.ignored_count > 0) {
+        toolbar += `<span class="hint">已忽略 ${diff.ignored_count} 条</span>`;
+      }
+      toolbar += "</div>";
+
+      if (total === 0) {
+        el.innerHTML = toolbar + '<div class="hint">配置无变更</div>';
+        return;
+      }
+
+      let html = toolbar + '<div class="chg-list">';
+      for (const [dim, changes] of Object.entries(diff.dimensions || {})) {
+        if (!changes || !changes.length) continue;
+        for (const c of changes) {
+          const name = escapeHtml(c.name || "?");
+          const detail = escapeHtml(c.detail || "");
+          const type = escapeHtml(c.type || "");
+          // 用类型判断状态色：新增=ok，移除=err，其余=warn
+          const cls = /added/.test(c.type || "") ? "ok" : /removed/.test(c.type || "") ? "err" : "";
+          html +=
+            `<div class="chg-card ${cls}">` +
+            '<div class="chg-main">' +
+            `<div class="chg-head"><span class="chg-dim">${escapeHtml(dim)}</span>` +
+            `<span class="chg-name">${name}</span></div>` +
+            `<div class="chg-detail">${detail}</div>` +
+            "</div>" +
+            '<div class="chg-actions">' +
+            `<button class="chg-btn" data-action="ignore-change" data-dim="${escapeHtml(dim)}" data-name="${name}" data-type="${type}" title="保持现状，不再重复提醒">保持</button>` +
+            "</div></div>";
+        }
+      }
+      html += "</div>";
+      el.innerHTML = html;
+    }
+
+    return { renderMergeChanges, renderOverviewChanges, renderChangesResult };
+  })();
+
+  return { dom, text, store, ui, skillsState, skills, appearance, overlay, notice, paging, mcp, merge, changes };
 })();
 
 /* ── 批次 1 垫片：既有调用点无需改动（批次 8 收敛）── */
@@ -3820,6 +4067,15 @@ const probeVerdictFromRecord = SMS.mcp.probeVerdictFromRecord;
 const _autoConfigurable = SMS.mcp._autoConfigurable;
 const _acPathVals = SMS.mcp._acPathVals;
 const endpointAuthMode = SMS.mcp.endpointAuthMode;
+const _manualOnly = SMS.mcp._manualOnly;
+const authBadge = SMS.mcp.authBadge;
+const authModeBlock = SMS.mcp.authModeBlock;
+const initNavGroups = SMS.ui.initNavGroups;
+const _agentMcpSummary = SMS.mcp._agentMcpSummary;
+const renderMergeChanges = SMS.changes.renderMergeChanges;
+const renderOverviewChanges = SMS.changes.renderOverviewChanges;
+const renderChangesResult = SMS.changes.renderChangesResult;
+
 const applyNavGroup = SMS.ui.applyNavGroup;
 const mergePatch = SMS.merge.mergePatch;
 const mergeActionOf = SMS.merge.mergeActionOf;
@@ -4377,17 +4633,6 @@ window.addEventListener("scroll", () => {
 }, true);
 
 // ---------------- 可折叠侧栏分组 ----------------
-function initNavGroups() {
-  document.querySelectorAll(".nav-group-label").forEach((lbl) => {
-    const g = lbl.dataset.group;
-    applyNavGroup(g, loadStore("navgroup-" + g, "0") === "1");
-    lbl.addEventListener("click", () => {
-      const cur = loadStore("navgroup-" + g, "0") === "1";
-      saveStore("navgroup-" + g, cur ? "0" : "1");
-      applyNavGroup(g, !cur);
-    });
-  });
-}
 
 
 const kv = (k, v, mono) => `<div class="row"><span class="k">${escapeHtml(k)}</span><span class="v ${mono ? "mono" : ""}">${v}</span></div>`;
@@ -6060,9 +6305,6 @@ function renderMcpClients(mcp, endpoints) {
 // 能否由本工具自动写入配置。没有 config_path 的客户端只能由用户在应用内手动接入。
 
 // 支持 MCP 但只能手动接入（如 ima.copilot 的 MCP 广场）。
-function _manualOnly(c) {
-  return _supportsMcp(c) && !_autoConfigurable(c);
-}
 
 // ---------------- MCP 端点计数口径（唯一真源） ----------------
 //
@@ -6130,20 +6372,6 @@ function _groupBy(list, fn) {
 // 用户要求（2026-10-12）：详情里的内容要在卡片/列表上直接可见，而不是必须点进去。
 // 这里只做**摘要**（计数 + 关键路径 + 状态标签），完整清单仍在详情里，避免卡片过高。
 
-function _agentMcpSummary(t) {
-  const path = t.mcp_config_path || "";
-  // 未安装时该路径只是注册表默认值，与 Skills 目录同性质 → 一并淡化，三行保持一致
-  const dimCls = t.installed ? "" : " is-dim";
-  const pathTag = path
-    ? `<span class="ac-path-val${dimCls}" title="${escapeHtml(path)}（点击复制）">${escapeHtml(path)}</span>`
-    : '<span class="ac-path-none">未收录配置</span>';
-  const attach = (t.mcp_attach || []).filter(Boolean);
-  const n = attach.length;
-  const countTag = n
-    ? `<span class="tag" title="${t.has_explicit_attach ? "手动指定端点" : "自动挂载全部可用端点"}">${n} 个端点</span>`
-    : '<span class="tag" title="未声明挂载端点（非故障）">无端点</span>';
-  return pathTag + countTag;
-}
 
 // 约束文件摘要（v0.38.0）：合并进 Agent 卡片 / 列表行，不再单独开卡。
 // 有官方约定的客户端显示「N/M」徽标 + 「查看」；无约定的返回空串（该行不出现）。
@@ -11277,61 +11505,6 @@ function renderMergeRows(rows) {
   }
 }
 
-function renderMergeChanges(data) {
-  const changes = data.changes || {};
-  const parts = [];
-  const add = changes.tools_added || [];
-  const rem = changes.tools_removed || [];
-  const chg = changes.tools_status_changed || [];
-  const sc = changes.summary_changes || {};
-
-  if (add.length) {
-    parts.push(`<table class="merge-table">
-      <thead><tr><th colspan="3">🆕 新增工具（${add.length}）</th></tr>
-      <tr><th>工具</th><th>Skills 路径</th><th>状态</th></tr></thead>
-      <tbody>${add.map((t) => `<tr>
-        <td>${escapeHtml(t.name || "-")}</td>
-        <td class="mono path-cell" title="${escapeHtml(t.path || "")}">${escapeHtml(t.path || "-")}</td>
-        <td>${statusTag(t.status)}</td></tr>`).join("")}</tbody></table>`);
-  }
-  if (rem.length) {
-    parts.push(`<table class="merge-table">
-      <thead><tr><th colspan="2"><span class="th-ico">${ICONS.trash}</span>移除工具（${rem.length}）</th></tr>
-      <tr><th>工具</th><th>Skills 路径</th></tr></thead>
-      <tbody>${rem.map((t) => `<tr>
-        <td>${escapeHtml(t.name || "-")}</td>
-        <td class="mono path-cell" title="${escapeHtml(t.path || "")}">${escapeHtml(t.path || "-")}</td></tr>`).join("")}</tbody></table>`);
-  }
-  if (chg.length) {
-    parts.push(`<table class="merge-table">
-      <thead><tr><th colspan="4"><span class="th-ico">${ICONS.refresh}</span>状态变化（${chg.length}）</th></tr>
-      <tr><th>工具</th><th>Skills 路径</th><th>之前</th><th>现在</th></tr></thead>
-      <tbody>${chg.map((t) => `<tr>
-        <td>${escapeHtml(t.name || "-")}</td>
-        <td class="mono path-cell" title="${escapeHtml(t.path || "")}">${escapeHtml(t.path || "-")}</td>
-        <td>${statusTag(t.from)}</td><td>${statusTag(t.to)}</td></tr>`).join("")}</tbody></table>`);
-  }
-  const scRows = [];
-  Object.keys(sc).forEach((k) => {
-    const v = sc[k];
-    const sign = v.diff > 0 ? "+" : "";
-    scRows.push(`<tr><td class="mono">${escapeHtml(k)}</td><td class="mono">${escapeHtml(String(v.from))}</td><td class="mono">${escapeHtml(String(v.to))}</td><td class="mono">${sign}${escapeHtml(String(v.diff))}</td></tr>`);
-  });
-  if (scRows.length) {
-    parts.push(`<table class="merge-table">
-      <thead><tr><th colspan="4"><span class="th-ico">${ICONS.chart}</span>统计变化</th></tr>
-      <tr><th>指标</th><th>之前</th><th>现在</th><th>增减</th></tr></thead>
-      <tbody>${scRows.join("")}</tbody></table>`);
-  }
-
-  if (!parts.length) return "";
-
-  const last = changes.last_scan_time ? `上次扫描：${escapeHtml(changes.last_scan_time)}` : "首次扫描";
-  return `<details class="merge-changes-fold">
-    <summary><span class="fold-caret">›</span>变更报告${last ? `<span class="merge-sec-n" style="margin-left:var(--sp-0b)">${last}</span>` : ""}</summary>
-    <div class="merge-changes">${parts.join("")}</div>
-  </details>`;
-}
 
 
 // ---------------- 端点凭据（auth_mode，v0.31.4 之后） ----------------
@@ -11340,19 +11513,6 @@ function renderMergeChanges(data) {
 // 端点当前的凭据模式（缺省 = token，与后端 normalize_auth_mode 一致）
 
 // 端点库「认证」列：模式名 + 是否已配置。**只读元信息，不含任何凭据值**。
-function authBadge(ep) {
-  const mode = endpointAuthMode(ep);
-  const configured = mode === "token"
-    ? Boolean(ep && ep.auth_token)
-    : Boolean(ep && (ep.auth_token_env || ep.auth_keychain || ep.auth_file));
-  const source = mode === "env" ? (ep.auth_token_env || "")
-    : mode === "keychain" ? (ep.auth_keychain || "")
-    : mode === "file" ? (ep.auth_file || "") : "";
-  const text = mode === "token" ? (configured ? "token" : "token · 未配置")
-    : (configured ? source : `${mode} · 未声明来源`);
-  const cls = mode === "token" ? "auth-badge" : "auth-badge is-ref";
-  return `<span class="${cls}" title="${escapeHtml(AUTH_MODES[mode].label)}">${escapeHtml(text)}</span>`;
-}
 
 // 凭据来源输入区的字段：模式 → { 输入框 id 后缀, 参数名, 占位符, 标签 }
 const AUTH_SOURCE_FIELDS = {
@@ -11362,32 +11522,6 @@ const AUTH_SOURCE_FIELDS = {
 };
 
 // 生成「认证方式」选块 + 随模式切换的来源输入行。prefix 区分新增(ep)/编辑(ee)两个弹窗。
-function authModeBlock(prefix, ep) {
-  const mode = endpointAuthMode(ep);
-  const opts = Object.entries(AUTH_MODES).map(([key, meta]) =>
-    `<label class="auth-mode-opt"><input type="radio" name="${prefix}-auth-mode" value="${key}" ${key === mode ? "checked" : ""} /> ${meta.label}</label>`
-  ).join("");
-  const sourceValue = mode === "env" ? (ep.auth_token_env || "")
-    : mode === "keychain" ? (ep.auth_keychain || "")
-    : mode === "file" ? (ep.auth_file || "") : "";
-  return `<div class="form-field">
-      <label id="${prefix}-auth-mode-label">认证方式</label>
-      <div class="auth-mode-row" role="radiogroup" aria-labelledby="${prefix}-auth-mode-label">${opts}</div>
-      <div class="note" id="${prefix}-auth-hint" style="margin-top:var(--sp-2)">${escapeHtml(AUTH_MODES[mode].hint)}</div>
-    </div>
-    <div id="${prefix}-auth-source" class="form-field" style="display:none">
-      <label id="${prefix}-auth-source-label" for="${prefix}-auth-source-input">来源</label>
-      <div class="cred-source-row"><input type="text" id="${prefix}-auth-source-input" placeholder="" /></div>
-      <div class="cred-source-actions" id="${prefix}-auth-source-actions"></div>
-    </div>
-    <div class="form-field" id="${prefix}-token-field">
-      <label for="${prefix}-token">认证 Token（可选）</label>
-      <div class="token-row">
-        <input type="password" id="${prefix}-token" placeholder="Bearer token 或 API key" autocomplete="off" />
-        <button type="button" class="token-toggle" id="${prefix}-token-toggle" aria-label="显示或隐藏 Token">显示</button>
-      </div>
-    </div>`;
-}
 
 // 绑定认证方式联动：token 显示输入框，引用型显示来源输入行 + 状态。
 // onModeChange(mode) 由调用方决定额外行为（如清空明文输入）。
@@ -12418,107 +12552,7 @@ async function runOverviewSnapshot() {
   renderOverviewChanges(el, diff);
 }
 
-function renderOverviewChanges(el, diff) {
-  if (!el) return;
-  if (diff.is_first) {
-    el.innerHTML = '<div class="hint">已建立基线快照。下次对比起，这里会显示具体变化。</div>';
-    return;
-  }
-  const s = diff.summary || {};
-  const totals = diff.totals || {};
-  const total = (s.agents || 0) + (s.mcp || 0) + (s.skills || 0);
 
-  if (!total) {
-    // 无变更也要有信息量：说清「对比了什么」，而不是留一片空。
-    el.innerHTML = '<div class="hint">自上次快照以来未发现变更'
-      + `（当前：IDE/Agent ${totals.agents || 0}、MCP ${totals.mcp || 0}、技能 ${totals.skills || 0}）</div>`;
-    return;
-  }
-
-  const dims = [["agents", "IDE/Agent"], ["mcp", "MCP"], ["skills", "技能"]];
-  let html = '<div class="chg-toolbar"><div class="chg-summary">';
-  for (const [k, label] of dims) {
-    const n = s[k] || 0;
-    if (!n) continue;
-    html += `<span class="chg-pill hot">${label} <b>${n}</b></span>`;
-  }
-  html += '</div></div>';
-
-  // 每条变更一行摘要，最多 5 条，其余以「还有 N 条」带过。
-  const rows = [];
-  for (const ch of (diff.changes || [])) rows.push(ch);
-  const shown = rows.slice(0, 5);
-  // 复用详情页已有的 chg-card / chg-head / chg-dim / chg-name 结构，
-  // 不新造类（本项目门禁会拦「markup 里出现 CSS 未定义的幽灵类」）。
-  html += '<div class="chg-list">';
-  for (const ch of shown) {
-    const label = ch.dimension === "skills" ? "技能"
-                : ch.dimension === "mcp" ? "MCP" : "IDE/Agent";
-    html += `<div class="chg-card"><div class="chg-head">`
-          + `<span class="chg-dim">${escapeHtml(label)}</span>`
-          + `<span class="chg-name">${escapeHtml(ch.name || "")}</span></div>`
-          + `<div class="chg-detail">${escapeHtml(ch.type || "")}</div></div>`;
-  }
-  if (rows.length > shown.length) {
-    html += `<div class="hint">还有 ${rows.length - shown.length} 条，点「查看详情」</div>`;
-  }
-  html += '</div>';
-  el.innerHTML = html;
-}
-
-function renderChangesResult(el, diff) {
-  LAST_DIFF = diff;
-  if (diff.is_first) {
-    el.innerHTML = '<div class="hint">首次快照，已保存基线（data/last_snapshot.yaml）</div>';
-    return;
-  }
-  const s = diff.summary || {};
-  const totals = diff.totals || {};
-  const total = (s.agents || 0) + (s.mcp || 0) + (s.skills || 0);
-
-  // 顶部：当前规模 + 变更数（无变更时也有信息量，不是一片 0）
-  const dims = [["agents", "IDE/Agent"], ["mcp", "MCP"], ["skills", "Skill"]];
-  let toolbar = '<div class="chg-toolbar"><div class="chg-summary">';
-  for (const [k, label] of dims) {
-    const n = totals[k] || 0;
-    const d = s[k] || 0;
-    toolbar += `<span class="chg-pill${d > 0 ? " hot" : ""}">${label} <b>${n}</b>${d > 0 ? ` +${d}` : ""}</span>`;
-  }
-  toolbar += "</div>";
-  if (diff.ignored_count > 0) {
-    toolbar += `<span class="hint">已忽略 ${diff.ignored_count} 条</span>`;
-  }
-  toolbar += "</div>";
-
-  if (total === 0) {
-    el.innerHTML = toolbar + '<div class="hint">配置无变更</div>';
-    return;
-  }
-
-  let html = toolbar + '<div class="chg-list">';
-  for (const [dim, changes] of Object.entries(diff.dimensions || {})) {
-    if (!changes || !changes.length) continue;
-    for (const c of changes) {
-      const name = escapeHtml(c.name || "?");
-      const detail = escapeHtml(c.detail || "");
-      const type = escapeHtml(c.type || "");
-      // 用类型判断状态色：新增=ok，移除=err，其余=warn
-      const cls = /added/.test(c.type || "") ? "ok" : /removed/.test(c.type || "") ? "err" : "";
-      html +=
-        `<div class="chg-card ${cls}">` +
-        '<div class="chg-main">' +
-        `<div class="chg-head"><span class="chg-dim">${escapeHtml(dim)}</span>` +
-        `<span class="chg-name">${name}</span></div>` +
-        `<div class="chg-detail">${detail}</div>` +
-        "</div>" +
-        '<div class="chg-actions">' +
-        `<button class="chg-btn" data-action="ignore-change" data-dim="${escapeHtml(dim)}" data-name="${name}" data-type="${type}" title="保持现状，不再重复提醒">保持</button>` +
-        "</div></div>";
-    }
-  }
-  html += "</div>";
-  el.innerHTML = html;
-}
 
 /** 「保持」：把一条变更加入忽略清单，然后刷新面板。 */
 async function ignoreChange(dim, name, type) {
