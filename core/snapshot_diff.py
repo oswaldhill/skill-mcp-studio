@@ -20,22 +20,48 @@ LAST_SNAPSHOT_PATH = os.path.normpath(
 
 
 def save_last_snapshot(snap: Dict[str, Any]) -> str:
-    """持久化当前快照到 data/last_snapshot.yaml（只保存对比所需字段）。"""
+    """持久化当前快照到 data/last_snapshot.yaml（只保存对比所需字段）。
+
+    ## 必须原子写（2026-11-30 评审 M6）
+
+    原来直接 `open(..., "w")` 截断写。配合 :func:`load_last_snapshot` 的
+    `except: return None`，写一半崩溃会产生一个**静默失效链**：
+
+        写一半崩溃 → 下次 load 返回 None → 调用方判 is_first=True
+        → has_changes=False → 所有待通知变更被丢弃，且无任何告警
+
+    原子写保证「要么是完整的新快照，要么是完整的旧快照」，破坏该链条。
+    """
+    from file_atomic import atomic_write
+
     os.makedirs(os.path.dirname(LAST_SNAPSHOT_PATH), exist_ok=True)
     slim = _slim_snapshot(snap)
-    with open(LAST_SNAPSHOT_PATH, "w", encoding="utf-8") as f:
-        yaml.safe_dump(slim, f, default_flow_style=False, allow_unicode=True, sort_keys=False)
+    payload = yaml.safe_dump(
+        slim, default_flow_style=False, allow_unicode=True, sort_keys=False
+    )
+    atomic_write(LAST_SNAPSHOT_PATH, payload, 0o600)
     return LAST_SNAPSHOT_PATH
 
 
 def load_last_snapshot() -> Optional[Dict[str, Any]]:
-    """读取上次快照；不存在返回 None。"""
+    """读取上次快照；不存在返回 None。
+
+    解析失败（文件损坏）时**返回 None 但发出警告**，而不是静默吞掉 ——
+    静默会让「快照损坏」与「首次运行」无法区分，变更通知会悄悄停摆
+    （见 :func:`save_last_snapshot` 的说明）。
+    """
     if not os.path.exists(LAST_SNAPSHOT_PATH):
         return None
     try:
         with open(LAST_SNAPSHOT_PATH, "r", encoding="utf-8") as f:
             return yaml.safe_load(f) or {}
-    except Exception:
+    except Exception as exc:   # noqa: BLE001 - 任何解析失败都要可观测
+        import sys as _sys
+
+        print(
+            f"[snapshot_diff] 上次快照无法解析，本次按「无历史」处理：{exc}",
+            file=_sys.stderr,
+        )
         return None
 
 

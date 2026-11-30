@@ -235,20 +235,6 @@ def _find_duplicate_functions(lines: list[str]) -> dict:
             out[name] = len(indents)
     return out
 
-    return {
-        "whole_file_iife": wrapped,
-        "top_level_functions": [f for f in top_funcs if f not in ALLOWED_TOP_LEVEL],
-        "top_level_variables": top_vars,
-        "padding_aliases": padding,
-        "destructured": destructured,
-        "duplicate_functions": dict(dup),
-        "counts": {
-            "top_level_functions": len([f for f in top_funcs if f not in ALLOWED_TOP_LEVEL]),
-            "top_level_variables": len(top_vars) + len(destructured),
-            "padding_aliases": len(padding),
-            "duplicate_functions": len(dup),
-        },
-    }
 
 
 def main(argv: list[str]) -> int:

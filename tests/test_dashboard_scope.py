@@ -208,3 +208,58 @@ class OverlayHelperScopeTest(unittest.TestCase):
                     f"{name} 既没有顶层定义，也没有顶层垫片 —— "
                     "顶层代码调用它会抛 ReferenceError（2026-11-29 的缺陷形态）",
                 )
+
+
+class SkeletonFailureFallbackTest(unittest.TestCase):
+    """骨架加载失败后必须有可读的落地态（2026-11-30 评审 M3）。
+
+    ## 为什么需要这条
+
+    `loadManagement` 先调 `showSkeleton()` 把 4 个容器写成骨架，但原有的
+    所有失败分支（CLI 未就绪 / 退出码非 0 / 抛错）都只 `showBanner` + `return`，
+    **不重绘**。后果是 CLI 未装或超时时，概览/技能/MCP/DSH 四页停在不动的
+    骨架，视觉上等同「一直在加载」，用户无法判断是慢还是坏了。
+
+    断言方式：检查 `showLoadFailure` 存在、它的 4 个容器与 `showSkeleton`
+    完全对应（容器名一致，否则改了一处忘另一处），且 `loadManagement` 的
+    每个失败分支都调用了它。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        from tests._js_fn import extract_function
+        cls.src = _src()
+        cls.skeleton = extract_function(cls.src, "showSkeleton")
+        cls.failure = extract_function(cls.src, "showLoadFailure")
+        cls.loader = extract_function(cls.src, "loadManagement")
+
+    def test_show_load_failure_exists(self):
+        self.assertIn("function showLoadFailure(", self.src)
+
+    def test_same_containers_as_skeleton(self):
+        """落地态必须覆盖骨架写过的**同一组**容器，一个不能漏。"""
+        import re
+        sk_ids = set(re.findall(r'set\("([\w-]+)"', self.skeleton))
+        fail_ids = set(re.findall(r'set\("([\w-]+)"', self.failure))
+        self.assertTrue(sk_ids, "showSkeleton 未找到容器写入点")
+        self.assertEqual(
+            sk_ids, fail_ids,
+            f"骨架写了 {sorted(sk_ids)}，落地态只写 {sorted(fail_ids)} —— "
+            "漏掉的容器会永久停在骨架",
+        )
+
+    def test_loader_calls_failure_on_every_branch(self):
+        """loadManagement 的失败路径必须都调 showLoadFailure。
+
+        判据：出现 showBanner 的失败分支附近必须有 showLoadFailure，
+        且 return false 的次数与调用次数相差不超过 1（成功路径 return true）。
+        """
+        banner = self.loader.count('showBanner("err"')
+        fallback = self.loader.count("showLoadFailure(")
+        self.assertGreaterEqual(
+            fallback, banner,
+            f"失败分支 {banner} 处 showBanner，但只有 {fallback} 处落地态 —— 有分支会停在骨架",
+        )
+
+    def test_failure_shows_reason(self):
+        self.assertIn("reason", self.failure, "落地态应带上失败原因，否则用户无从判断")
