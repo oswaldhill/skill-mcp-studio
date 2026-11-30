@@ -1198,7 +1198,7 @@ class RowStatusCellUniformityTest(unittest.TestCase):
 
     def _row_renderer_body(self) -> str:
         """取出主列表行的渲染函数体（renderHomeListView）。"""
-        from _js_source import function_body
+        from tests._js_fn import extract_function as function_body
         return function_body(_src(), "renderHomeListView")
 
     def test_status_and_skills_cells_are_icons(self):
@@ -1252,7 +1252,7 @@ class RowStatusCellUniformityTest(unittest.TestCase):
                          "安装/技能目录的 data-help 应为纯图例行（# 开头）")
         self.assertIn("|#.ok:", src, "MCP 的 data-help 应含色点图例行")
         # 2) showThTip 有图例行的渲染逻辑
-        from _js_source import function_body
+        from tests._js_fn import extract_function as function_body
         fn = function_body(src, "showThTip")
         self.assertIn('line.startsWith("#")', fn, "showThTip 应识别 # 图例行")
         for marker in ("tt-legend", "tt-item", "tt-dot", "ICONS[icon]"):
@@ -1652,7 +1652,7 @@ class SharedStateIsColorOnlyTest(unittest.TestCase):
 
     def test_no_text_badge_in_rules_cell(self):
         src = _src()
-        from _js_source import function_body
+        from tests._js_fn import extract_function as function_body
         body = function_body(src, "renderHomeListView")
         self.assertNotIn("${sharedSpan}", body, "约束单元格不得再渲染文字徽标")
         self.assertIn("fullTip", body, "共享状态并进数字标签的 title")
@@ -1660,9 +1660,8 @@ class SharedStateIsColorOnlyTest(unittest.TestCase):
     def test_no_state_labels_as_badges(self):
         """约束单元格里不得把状态文案渲染成可见徽标（只能进 title）。"""
         src = _src()
-        start = src.index("function renderHomeListView(")
-        end = src.index("\nfunction ", start + 30)
-        cell = src[start:end]
+        from tests._js_fn import extract_function
+        cell = extract_function(src, "renderHomeListView")
         # 状态文案只能出现在 SHARED_HINT 映射（title 用）里
         self.assertIn("SHARED_HINT", cell, "状态应转成提示文案")
         # 三重检查，任一命中即失败：
@@ -1678,9 +1677,8 @@ class SharedStateIsColorOnlyTest(unittest.TestCase):
 
     def test_card_badge_is_count_only(self):
         src = _src()
-        start = src.index("function _agentRulesSummary(")
-        end = src.index("\nfunction ", start + 30)
-        body = src[start:end]
+        from tests._js_fn import extract_function
+        body = extract_function(src, "_agentRulesSummary")
         self.assertNotIn("${sharedText}", body, "设置页卡片也不得渲染文字徽标")
         self.assertIn("fullTip", body)
 

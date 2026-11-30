@@ -197,10 +197,11 @@ class RealProgressStepsTest(unittest.TestCase):
 
     def test_task_modal_has_no_fake_stage_timer(self):
         # 只看**代码**（剥掉注释）：注释里会提到 setInterval 解释历史，那不算违规。
-        src = _src()
-        i = src.find("async function runTaskModal")
-        self.assertGreater(i, 0)
-        body = _strip_js_comments(src[i:src.find("\nfunction ", i + 10)])
+        # 用 tests._js_fn.extract_function 求边界（按括号配平，不依赖缩进）。
+        # 原来 `src.find("\nfunction ", i+10)` 在函数迁入 SMS 域后失效：
+        # 同级函数缩进 4 格，找不到就一路切到文件尾，把无关代码也纳入断言。
+        from tests._js_fn import extract_function
+        body = _strip_js_comments(extract_function(_src(), "runTaskModal"))
         self.assertNotIn(
             "setInterval", body,
             "runTaskModal 仍在用定时器「假装」推进进度 —— 它与真实执行无关",
