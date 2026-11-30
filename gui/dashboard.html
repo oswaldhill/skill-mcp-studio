@@ -4042,7 +4042,14 @@ const SMS = (() => {
       el.innerHTML = html;
     }
 
-    return { renderMergeChanges, renderOverviewChanges, renderChangesResult };
+    /* 概览页「变更」列表的渲染：只读 data，无外部依赖。 */
+    function renderChanges() {
+      const el = $("changes-result");
+      if (!el) return;
+      el.innerHTML = '<div class="hint">点击「运行快照对比」获取最新变更详情</div>';
+    }
+
+    return { renderMergeChanges, renderOverviewChanges, renderChangesResult, renderChanges };
   })();
 
   /* ── L0-d cli：CLI 调用与忙碌态（批次 14）──
@@ -4113,7 +4120,95 @@ const SMS = (() => {
     return { runCli, showBusy, pollScanProgress };
   })();
 
-  return { dom, text, store, ui, skillsState, skills, appearance, overlay, notice, paging, mcp, merge, changes, cli };
+  /* ── L2-f render：整页渲染（第①步）── */
+  const render = (() => {
+    function renderEndpointStatus() {
+      const el = $("endpoint-status");
+      if (!el) return;
+      const st = ENDPOINT_STATUS;
+
+      // 全量检查统一视图（v0.30.2 重设计：两列分组网格 + 状态点行——信息稀疏
+      // 时表格形式感大于信息量）。3 维度（变更对比）与端点（连通性）各一组；
+      // 有变更时明细行内展开（该行下 name: detail），不跳转变更详情页。
+      // 与托盘红点同判据（--snapshot 的 has_changes）。
+      const DIMS = [["agents", "IDE / Agent"], ["mcp", "MCP"], ["skills", "Skill"]];
+      let dimsRows = "";
+      let dimsVerdict = "";
+      if (SNAPSHOT_DIFF_CACHE) {
+        const d = SNAPSHOT_DIFF_CACHE;
+        const s = d.summary || {};
+        dimsRows = DIMS.map(([key, label]) => {
+          const n = s[key] || 0;
+          const dotCls = n ? "warn" : "ok";
+          const txt = d.is_first ? "基线已保存" : (n ? `${n} 项变更` : "稳定");
+          // 变更明细行内展开：每条一行小字（name: detail），直接跟在该行内
+          const items = ((d.dimensions || {})[key] || []).map((c) =>
+            `<div class="note">${escapeHtml(String(c.name || "?"))}: ${escapeHtml(String(c.detail || ""))}</div>`
+          ).join("");
+          return `<div class="fc-row"><span class="dot ${dotCls}"></span>` +
+            `<span class="fc-name">${label}</span><span class="fc-state">${txt}</span>${items}</div>`;
+        }).join("");
+        const anyChange = d.has_changes;
+        dimsVerdict = `<span class="tag ${anyChange ? "warn" : "ok"}">${d.is_first ? "首次基线" : (anyChange ? "检测到变更" : "全部稳定")}</span>`;
+      }
+
+      // 未检查（页面加载即渲染）：先判空再走后续分支——判空必须独立于
+      // SNAPSHOT_DIFF_CACHE 块（曾因声明块前移残留孤立右花括号被误包进
+      // 块内，st=null 时落到 st.kind 抛 TypeError，2026-10-22 实测）。
+      if (!st) {
+        el.innerHTML =
+          (dimsVerdict ? `<div style="margin-bottom:var(--sp-2)">${dimsVerdict}</div>` : "") +
+          (dimsRows ? '<div class="fc-grid"><div><div class="fc-group-title">变更对比 · 3 维度</div>' + dimsRows + "</div></div>" : "") +
+          '<div class="empty">尚未检查：点右上「重新全量检查」后显示 3 维度配置审计与端点连通性结果。</div>';
+        return;
+      }
+
+      // 多端点整体检查（kind=endpoint-status-all）：与 3 维度同网格呈现。
+      if (st.kind === "endpoint-status-all") {
+        const s = st.summary || {};
+        const allOk = s.failed === 0 && s.total > 0;
+        const verdict = allOk ? "全部连通" : (s.ok ? "部分不通" : "全部不通");
+        const vCls = allOk ? "ok" : "err";
+        const epRows = (st.endpoints || []).map((ep) => {
+          const state = ep.state || "not_run";
+          // 未检查（not_run）用中性空 class——「没测过」既不是通过也不是故障，
+          // 用警告色会让人误以为端点有问题（§2.5 状态覆盖原则，同旧版口径）。
+          const dotCls = state === "ok" ? "ok" : state === "failed" ? "err" : "";
+          const label = state === "ok" ? "连通" : state === "failed" ? "不通" : "未检查";
+          const ms = state === "ok" ? ` <span class="mono muted">${ep.elapsed_ms || 0}ms</span>` : "";
+          const err = ep.error ? `<div class="note">${escapeHtml(String(ep.error))}</div>` : "";
+          return `<div class="fc-row"><span class="dot ${dotCls}"></span>` +
+            `<span class="fc-name">${escapeHtml(ep.endpoint?.name || "?")}</span>` +
+            `<span class="fc-state">${label}${ms}</span>${err}</div>`;
+        }).join("");
+        el.innerHTML =
+          `<div style="margin-bottom:var(--sp-2)">${dimsVerdict} <span class="tag ${vCls}">${escapeHtml(verdict)}</span>` +
+          ` <span class="muted">${s.ok}/${s.total} 连通</span></div>` +
+          '<div class="fc-grid">' +
+          '<div><div class="fc-group-title">变更对比 · 3 维度</div>' + dimsRows + "</div>" +
+          '<div><div class="fc-group-title">端点连通性</div>' + epRows + "</div>" +
+          "</div>";
+        return;
+      }
+
+      // 执行失败（CLI 返回 error JSON、无 state 字段，如 active_profile 大小写
+      // 不匹配导致 profile 解析失败）：明确红色「检查执行失败」+ 错误详情，
+      // **不得**落到下面的 "not_run" 分支画成「尚未检查」——实测误导（用户
+      // 看到的是"没测过"，实际是"测不了"）。
+      if (st.error && !st.state) {
+        el.innerHTML =
+          '<div style="margin-bottom:var(--sp-2)"><span class="tag err">检查执行失败</span></div>' +
+          `<div class="fc-row"><span class="dot err"></span><span class="fc-name">错误</span>` +
+          `<span class="fc-state">${escapeHtml(String(st.error))}</span></div>`;
+        return;
+      }
+
+    }
+
+    return { renderEndpointStatus };
+  })();
+
+  return { dom, text, store, ui, skillsState, skills, appearance, overlay, notice, paging, mcp, merge, changes, cli, render };
 })();
 
 /* ── 批次 1 垫片：既有调用点无需改动（批次 8 收敛）── */
@@ -4146,6 +4241,8 @@ const renderChangesResult = SMS.changes.renderChangesResult;
 const runCli = SMS.cli.runCli;
 const showBusy = SMS.cli.showBusy;
 const pollScanProgress = SMS.cli.pollScanProgress;
+const renderEndpointStatus = SMS.render.renderEndpointStatus;
+const renderChanges = SMS.changes.renderChanges;
 
 const applyNavGroup = SMS.ui.applyNavGroup;
 const mergePatch = SMS.merge.mergePatch;
@@ -7000,11 +7097,6 @@ const PATROL_INTERVAL_OPTS = [5, 15, 30, 60, 120];
 const PATROL_INTERVAL_MIN = 5;      // CLI 侧同样钳到 >=5（见 scan.py --set-setting）
 const PATROL_INTERVAL_DEFAULT = 15;
 
-function renderChanges() {
-  const el = $("changes-result");
-  if (!el) return;
-  el.innerHTML = '<div class="hint">点击「运行快照对比」获取最新变更详情</div>';
-}
 
 // ---------------- DSH 插件（v0.31.4） ----------------
 // 数据来自 --dsh-plugins（只读）。三种状态必须分开显示，因为它们对应三件不同的
@@ -7927,88 +8019,6 @@ async function reprobeEndpoints(btnEl) {
 //   ok      → 绿色，列出工具数/耗时/检查时间
 //   failed  → 红色，列出具体错误
 //   未检查  → 灰色，提示「尚未检查，点按钮开始」
-function renderEndpointStatus() {
-  const el = $("endpoint-status");
-  if (!el) return;
-  const st = ENDPOINT_STATUS;
-
-  // 全量检查统一视图（v0.30.2 重设计：两列分组网格 + 状态点行——信息稀疏
-  // 时表格形式感大于信息量）。3 维度（变更对比）与端点（连通性）各一组；
-  // 有变更时明细行内展开（该行下 name: detail），不跳转变更详情页。
-  // 与托盘红点同判据（--snapshot 的 has_changes）。
-  const DIMS = [["agents", "IDE / Agent"], ["mcp", "MCP"], ["skills", "Skill"]];
-  let dimsRows = "";
-  let dimsVerdict = "";
-  if (SNAPSHOT_DIFF_CACHE) {
-    const d = SNAPSHOT_DIFF_CACHE;
-    const s = d.summary || {};
-    dimsRows = DIMS.map(([key, label]) => {
-      const n = s[key] || 0;
-      const dotCls = n ? "warn" : "ok";
-      const txt = d.is_first ? "基线已保存" : (n ? `${n} 项变更` : "稳定");
-      // 变更明细行内展开：每条一行小字（name: detail），直接跟在该行内
-      const items = ((d.dimensions || {})[key] || []).map((c) =>
-        `<div class="note">${escapeHtml(String(c.name || "?"))}: ${escapeHtml(String(c.detail || ""))}</div>`
-      ).join("");
-      return `<div class="fc-row"><span class="dot ${dotCls}"></span>` +
-        `<span class="fc-name">${label}</span><span class="fc-state">${txt}</span>${items}</div>`;
-    }).join("");
-    const anyChange = d.has_changes;
-    dimsVerdict = `<span class="tag ${anyChange ? "warn" : "ok"}">${d.is_first ? "首次基线" : (anyChange ? "检测到变更" : "全部稳定")}</span>`;
-  }
-
-  // 未检查（页面加载即渲染）：先判空再走后续分支——判空必须独立于
-  // SNAPSHOT_DIFF_CACHE 块（曾因声明块前移残留孤立右花括号被误包进
-  // 块内，st=null 时落到 st.kind 抛 TypeError，2026-10-22 实测）。
-  if (!st) {
-    el.innerHTML =
-      (dimsVerdict ? `<div style="margin-bottom:var(--sp-2)">${dimsVerdict}</div>` : "") +
-      (dimsRows ? '<div class="fc-grid"><div><div class="fc-group-title">变更对比 · 3 维度</div>' + dimsRows + "</div></div>" : "") +
-      '<div class="empty">尚未检查：点右上「重新全量检查」后显示 3 维度配置审计与端点连通性结果。</div>';
-    return;
-  }
-
-  // 多端点整体检查（kind=endpoint-status-all）：与 3 维度同网格呈现。
-  if (st.kind === "endpoint-status-all") {
-    const s = st.summary || {};
-    const allOk = s.failed === 0 && s.total > 0;
-    const verdict = allOk ? "全部连通" : (s.ok ? "部分不通" : "全部不通");
-    const vCls = allOk ? "ok" : "err";
-    const epRows = (st.endpoints || []).map((ep) => {
-      const state = ep.state || "not_run";
-      // 未检查（not_run）用中性空 class——「没测过」既不是通过也不是故障，
-      // 用警告色会让人误以为端点有问题（§2.5 状态覆盖原则，同旧版口径）。
-      const dotCls = state === "ok" ? "ok" : state === "failed" ? "err" : "";
-      const label = state === "ok" ? "连通" : state === "failed" ? "不通" : "未检查";
-      const ms = state === "ok" ? ` <span class="mono muted">${ep.elapsed_ms || 0}ms</span>` : "";
-      const err = ep.error ? `<div class="note">${escapeHtml(String(ep.error))}</div>` : "";
-      return `<div class="fc-row"><span class="dot ${dotCls}"></span>` +
-        `<span class="fc-name">${escapeHtml(ep.endpoint?.name || "?")}</span>` +
-        `<span class="fc-state">${label}${ms}</span>${err}</div>`;
-    }).join("");
-    el.innerHTML =
-      `<div style="margin-bottom:var(--sp-2)">${dimsVerdict} <span class="tag ${vCls}">${escapeHtml(verdict)}</span>` +
-      ` <span class="muted">${s.ok}/${s.total} 连通</span></div>` +
-      '<div class="fc-grid">' +
-      '<div><div class="fc-group-title">变更对比 · 3 维度</div>' + dimsRows + "</div>" +
-      '<div><div class="fc-group-title">端点连通性</div>' + epRows + "</div>" +
-      "</div>";
-    return;
-  }
-
-  // 执行失败（CLI 返回 error JSON、无 state 字段，如 active_profile 大小写
-  // 不匹配导致 profile 解析失败）：明确红色「检查执行失败」+ 错误详情，
-  // **不得**落到下面的 "not_run" 分支画成「尚未检查」——实测误导（用户
-  // 看到的是"没测过"，实际是"测不了"）。
-  if (st.error && !st.state) {
-    el.innerHTML =
-      '<div style="margin-bottom:var(--sp-2)"><span class="tag err">检查执行失败</span></div>' +
-      `<div class="fc-row"><span class="dot err"></span><span class="fc-name">错误</span>` +
-      `<span class="fc-state">${escapeHtml(String(st.error))}</span></div>`;
-    return;
-  }
-
-}
 
   // ---------------- 技能使用统计（FEAT-10） ----------------
   // 判据全部在后端（core/skill_usage.py）：只认工具调用记录里的技能路径。
