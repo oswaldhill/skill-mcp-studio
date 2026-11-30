@@ -3312,6 +3312,27 @@ const SMS = (() => {
       set("dsh-body", '<div class="cards">' + skCard(3) + "</div>");
     }
 
+    /* 骨架加载失败时的落地态（2026-11-30 评审 M3）。
+
+       原来 `showSkeleton()` 之后的所有失败分支只 `showBanner` + `return`，
+       **不重绘** —— 而骨架已经把 4 个容器写满，于是 CLI 未装或超时时，
+       概览/技能/MCP/DSH 四页停在不动的骨架，视觉上等同「一直在加载」，
+       用户无从判断是慢还是坏了。
+
+       这里把骨架替换成明确的失败提示。刻意**不做重试按钮**：顶部横幅已有
+       诊断信息，重试由用户点「刷新」即可，不再造一套状态。 */
+    function showLoadFailure(reason) {
+      const card = (title, hint) =>
+        `<div class="card"><div class="empty"><strong>${title}</strong>`
+        + `<div class="hint" style="margin-top:var(--gap-1)">${hint}</div></div></div>`;
+      const msg = reason ? `（${String(reason).slice(0, 120)}）` : "";
+      const set = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
+      set("agents-list", card("未能加载 Agent 列表", "数据未取到" + msg + "，点右上角「刷新」重试。"));
+      set("skills-list", card("未能加载技能列表", "数据未取到" + msg + "，点右上角「刷新」重试。"));
+      set("mcp-clients", card("未能加载 MCP 客户端", "数据未取到" + msg + "，点右上角「刷新」重试。"));
+      set("dsh-body", card("未能读取 DSH 插件", "数据未取到" + msg + "，点「重新读取」重试。"));
+    }
+
     function showToast(kind, text, opts = {}) {
       const root = $("toast-root");
       if (!root) return;
@@ -3639,6 +3660,7 @@ const SMS = (() => {
       hideThTip,
       setInlineBusy,
       showSkeleton,
+      showLoadFailure,
       showToast,
       confirmTypedKeyModal,
       openExternal,
@@ -7283,10 +7305,15 @@ const SMS = (() => {
         // mgmt === null 时 runCli 已透出具体错误（CLI 未装/安全边界/连接失败），此处不再覆盖。
         if (mgmt && mgmt.code !== 0) {
           showBanner("err", "管理快照失败：" + mgmt.stderr);
+          showLoadFailure(mgmt.stderr);
+        } else {
+          // 没有 mgmt 也没有 code：runCli 已弹横幅，这里补一个可读的落地态
+          showLoadFailure("CLI 未就绪或执行被拦截");
         }
         return false;
       } catch (err) {
         showBanner("err", "工具运行失败（非审计结论）：" + err);
+        showLoadFailure(err);
         return false;
       }
     }
@@ -9446,6 +9473,7 @@ const closePop = SMS.ui.closePop;
 const hideThTip = SMS.ui.hideThTip;
 const setInlineBusy = SMS.ui.setInlineBusy;
 const showSkeleton = SMS.ui.showSkeleton;
+const showLoadFailure = SMS.ui.showLoadFailure;
 const showToast = SMS.ui.showToast;
 const confirmTypedKeyModal = SMS.ui.confirmTypedKeyModal;
 const openExternal = SMS.ui.openExternal;

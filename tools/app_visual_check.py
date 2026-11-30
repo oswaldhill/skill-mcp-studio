@@ -159,7 +159,6 @@ def _screen_locked():
     2026-11-30 的教训：当时把锁屏导致的「截图看不到窗口、AX 读不到内容」
     误判成 WKWebView 合成层故障，排查了十几轮才发现真相。此检查用于避免重蹈。
     """
-    import os
     import tempfile
     src = (
         "import CoreGraphics\n"
