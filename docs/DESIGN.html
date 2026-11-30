@@ -2990,9 +2990,47 @@ sharedRow.state === "current"      → ok
 
       <h3>内部组织：SMS 命名空间</h3>
       <p>包裹之内仍用 <code>SMS.&lt;域&gt;</code> 分层，让「哪块代码属于哪个功能」一目了然。
-        <strong>域的划分依据是「被谁调用」，不是「叫什么名字」</strong>：被全仓广泛调用的
+        <strong>当前 17 个域、220 个函数</strong>，按依赖层级从下往上排列：</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>层级</th><th>域</th><th>函数数</th><th>内容</th></tr></thead>
+          <tbody>
+            <tr><td>L0 纯工具</td><td><code>dom</code> / <code>text</code> / <code>store</code></td><td>0 / 5 / 2</td><td><code>$</code>、<code>escapeHtml</code>、<code>stripAnsi</code>、读写 localStorage</td></tr>
+            <tr><td rowspan="7">L1 基础原语</td><td><code>ui</code></td><td>41</td><td>弹框/通知/进度/徽标/表单取值</td></tr>
+            <tr><td><code>skillsState</code></td><td>0</td><td>技能页筛选/分页状态（只有变量，经访问器暴露）</td></tr>
+            <tr><td><code>skills</code></td><td>34</td><td>技能分类/表格渲染/写操作</td></tr>
+            <tr><td><code>appearance</code></td><td>8</td><td>主题/缩放/首页视图</td></tr>
+            <tr><td><code>overlay</code></td><td>7</td><td>遮罩与对话框无障碍</td></tr>
+            <tr><td><code>notice</code></td><td>7</td><td>通知正文渲染</td></tr>
+            <tr><td><code>paging</code></td><td>3</td><td>分页条与页大小</td></tr>
+            <tr><td rowspan="7">L2 业务域</td><td><code>mcp</code></td><td>37</td><td>客户端/端点/认证/渲染</td></tr>
+            <tr><td><code>merge</code></td><td>3</td><td>合并预览与待修复判定</td></tr>
+            <tr><td><code>changes</code></td><td>9</td><td>快照对比与变更渲染</td></tr>
+            <tr><td><code>cli</code></td><td>9</td><td><code>runCli</code>/忙碌态/任务弹框/块刷新</td></tr>
+            <tr><td><code>render</code></td><td>8</td><td>整页渲染与设置页</td></tr>
+            <tr><td><code>agents</code></td><td>20</td><td>IDE/Agent 面板与写操作</td></tr>
+            <tr><td><code>settings</code></td><td>27</td><td>配置/备份/共享约束</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>函数计数含域内嵌套定义，口径与 <code>tools/check_top_level_symbols.py</code> 一致。</p>
+      <p><strong>域的划分依据是「被谁调用」，不是「叫什么名字」</strong>：被全仓广泛调用的
         （<code>$</code> 430+ 次、<code>modalNotice</code> 103 次）放在下层；只在单一页面内
         使用的放进对应的域。</p>
+
+      <h3>环是怎么解的：注册式而非直接互调</h3>
+      <p>域切分后期会遇到「两个函数互相调用」的死结，例如
+        <code>renderSettings</code> 与 <code>setPatrolSetting</code>、
+        <code>showSkillDetail</code> 与 <code>setSkillState</code>。若直接互调，两者必须同域，
+        且迁移时形成「谁也不能先走」的僵局。</p>
+      <p>解法是<strong>注册式反转依赖方向</strong>：<code>SMS.cli</code> 内只维护一张注册表
+        （<code>registerBlockRenderer</code> / <code>runUiSink</code>），不认识任何具体函数；
+        各处渲染函数就绪后自己声明「我能重绘哪些块」。写操作侧同理，完成后调
+        <code>runUiSink("settings")</code> 而不是 <code>renderSettings()</code>。
+        依赖从<strong>环形</strong>变成<strong>单向</strong>，两个函数得以分别迁入各自域。</p>
+      <p><strong>查不到时必须明确告警，不能静默跳过</strong> —— 静默会让某块永不刷新且无人察觉。
+        配套护栏 <code>test_every_requested_block_is_registered</code> 静态比对「被请求的块名」
+        与「已注册的块名」，不一致即红。</p>
 
       <h3>状态私有化</h3>
       <p>可变状态应放在域闭包内、通过访问器暴露，<strong>不要裸挂在顶层</strong>。</p>
