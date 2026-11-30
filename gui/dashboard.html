@@ -5766,7 +5766,133 @@ const SMS = (() => {
              cleanupConfigFor, fixMcpFor, fixSkillsFor, showAgentDetail, renderHomeListView };
   })();
 
-  return { dom, text, store, ui, skillsState, skills, appearance, overlay, notice, paging, mcp, merge, changes, cli, render, agents };
+  /* ── L2-h settings：设置页（收尾，进行中）──
+     已迁入：设置页的子视图切换、共享约束读写、iCloud 备份状态、端点库渲染、
+     共享约束卡片。
+
+     待迁：`renderSettings` 本体（2 万字符）依赖 `setPatrolSetting`，
+     而后者又回调 `renderSettings` —— 这一对是设置页内部的环，
+     需要单独设计（见 docs/reviews/G1-任务刷新环拆解方案.md）。 */
+  const settings = (() => {
+    async function loadIcloudBackupStatus() {
+      const line = $("icloud-backup-status-line");
+      if (!line) return;
+      const res = await runCli(["--icloud-backup-status", "--format", "json"], "读取 iCloud 备份状态");
+      let d = null;
+      try { d = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { d = null; }
+      // 动作按钮跟着状态走：只有「可用」时才出现备份按钮，只有「有备份」时才出现恢复。
+      // 没有任何可执行动作时给一个点不动的按钮，比不给按钮更让人困惑。
+      const backupBtn = `<button type="button" class="ghost sm" data-action="icloud-backup">立即备份</button>`;
+      if (!d) {
+        line.innerHTML = '<span class="tag err">读取失败</span>' + backupBtn;
+        return;
+      }
+      if (!d.available) {
+        line.innerHTML = '<span class="tag warn">不可用</span>'
+          + `<span class="muted" style="font-size:var(--fs-xs)">${escapeHtml(d.reason || "iCloud 备份不可用")}</span>`;
+        return;
+      }
+      const items = d.items || [];
+      if (!items.length) {
+        // 空态：讲清「还没有」并把人推向唯一的下一步（立即备份）。
+        line.innerHTML = '<span class="tag">尚无备份</span>'
+          + '<span class="muted" style="font-size:var(--fs-xs)">iCloud 上还没有可恢复的备份</span>'
+          + backupBtn;
+        return;
+      }
+      // 有备份：只保留最新一份，所以直接展示这一份的状态，不再列成清单。
+      // 相对时间而非绝对时间戳（2026-11-16 用户要求：时间戳属可识别信息）。
+      // 「清理旧备份」不是主操作（正常不会有旧份），放在最右作为兜底。
+      const latest = items[0];
+      const mb = ((d.bytes || 0) / 1024 / 1024).toFixed(2);
+      line.innerHTML = '<span class="tag ok">已备份</span>'
+        + `<span style="font-size:var(--fs-sm)">${escapeHtml(backupTimeAgo(latest.mtime_text))}</span>`
+        + `<span class="muted" style="font-size:var(--fs-xs)">${mb} MB</span>`
+        + backupBtn
+        + `<button type="button" class="btn-soft sm" data-action="restore-icloud-backup" data-id="${escapeHtml(latest.id)}">恢复</button>`
+        + (items.length > 1
+          ? `<button type="button" class="tag tag-btn" data-action="prune-icloud-backups" title="删除除最新一份以外的旧备份">清理 ${items.length - 1} 份旧备份</button>`
+          : "");
+    }
+
+    async function loadSharedRules() {
+      const res = await runCli(["--shared-rules-get", "--format", "json"]);
+      let payload = null;
+      try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+      SHARED_RULES = payload && payload.ok ? payload : null;
+      const box = $("shared-rules-text");
+      if (box && !box.dataset.dirty) box.value = (SHARED_RULES && SHARED_RULES.content) || "";
+    }
+
+    function renderEndpointLibrary() {
+      const el = $("settings-endpoints");
+      if (!el) return;
+      const mcp = (SNAP && SNAP.mcp) || {};
+      const endpoints = mcp.endpoints || [];
+      if (!endpoints.length) { el.innerHTML = '<div class="empty">无端点，点「添加端点」。</div>'; return; }
+      // 「认证」列：显示凭据来源，**不回显任何凭据值**。
+      // 此前「编辑」按钮把 auth_token 塞进 data-auth_token 属性 —— 等于把明文令牌
+      // 写进 DOM 属性，快照/开发者工具/复制页面都能读到。现在明文不再离开后端
+      // （快照已脱敏），编辑弹窗也按 auth_mode 只显示「已配置/未配置」。
+      el.innerHTML = '<div class="table-scroll"><table><thead><tr><th>端点 key</th><th>name</th><th>地址 / 命令</th><th>transport</th><th>认证</th><th style="width:168px">操作</th></tr></thead><tbody>' +
+        endpoints.map((ep) => {
+          const isStdio = (ep.transport || "streamable-http") === "stdio";
+          const address = isStdio ? (ep.command || "-") : (ep.url || "");
+          return `<tr>
+            <td class="mono">${escapeHtml(ep.key)}</td>
+            <td class="mono">${escapeHtml(ep.name || "")}</td>
+            <td class="mono" title="${escapeHtml(address)}">${escapeHtml(address)}</td>
+            <td>${isStdio ? '<span class="tag">stdio</span>' : '<span class="tag tag-blue">http</span>'}</td>
+            <td>${authBadge(ep)}</td>
+            <td>
+              <button class="ghost sm" data-action="edit-endpoint" data-key="${escapeHtml(ep.key)}">编辑</button>
+              <button class="ghost sm" data-action="test-endpoint" data-key="${escapeHtml(ep.key)}">测试</button>
+              <button class="danger sm" data-action="rm-endpoint" data-key="${escapeHtml(ep.key)}">删除</button>
+            </td>
+          </tr>`;
+        }).join("") + "</tbody></table></div>";
+    }
+
+    function sharedRulesCard() {
+      return `<div class="settings-card" id="shared-rules-card">
+        <h4>共享约束</h4>
+        <div class="rows">
+          <div class="row row-block">
+            <span class="k">约束内容</span>
+            <span class="v"><textarea id="shared-rules-text" rows="5" spellcheck="false"
+              aria-label="共享约束内容"
+              placeholder="例如：- 所有回答使用简体中文&#10;- 提交前必须跑全量测试"></textarea></span>
+          </div>
+        </div>
+        <div class="card-link">
+          <div class="grow note">这里只保存内容。写进各 Agent 需另行执行同步命令（只替换 shared-rules 标记块，你自己的规则不动；写前自动备份）。</div>
+          <button class="primary" data-action="shared-rules-save">保存</button>
+        </div>
+      </div>`;
+    }
+
+    function switchSettingsTab(tab) {
+      if (tab) _settingsTab = tab;
+      const tabs = $("settings-tabs");
+      if (tabs) {
+        tabs.querySelectorAll(".settings-tab").forEach((t) => {
+          const on = t.dataset.stab === _settingsTab;
+          t.classList.toggle("active", on);
+          t.setAttribute("aria-selected", on ? "true" : "false");
+        });
+      }
+      document.querySelectorAll(".settings-tab-panel").forEach((p) => {
+        p.classList.toggle("hidden", p.dataset.panel !== _settingsTab);
+      });
+      if (_settingsTab === "general") { loadMarketSources(); loadSkillBackupStats(); loadGithubTokenStatus(); loadWebdavStatus(); loadGitSources(); }
+      initWebdavActions();
+    }
+
+    return { loadIcloudBackupStatus, loadSharedRules, renderEndpointLibrary,
+             sharedRulesCard, switchSettingsTab };
+  })();
+
+  return { dom, text, store, ui, skillsState, skills, appearance, overlay, notice, paging, mcp, merge, changes, cli, render, agents, settings };
 })();
 
 /* ── 块刷新注册（第④步）──
@@ -5830,6 +5956,12 @@ const fixMcpFor = SMS.agents.fixMcpFor;
 const fixSkillsFor = SMS.agents.fixSkillsFor;
 const showAgentDetail = SMS.agents.showAgentDetail;
 const renderHomeListView = SMS.agents.renderHomeListView;
+const loadIcloudBackupStatus = SMS.settings.loadIcloudBackupStatus;
+const loadSharedRules = SMS.settings.loadSharedRules;
+const renderEndpointLibrary = SMS.settings.renderEndpointLibrary;
+const sharedRulesCard = SMS.settings.sharedRulesCard;
+const switchSettingsTab = SMS.settings.switchSettingsTab;
+
 
 const bindHomeCardEvents = SMS.agents.bindHomeCardEvents;
 const renderHomeCardsView = SMS.agents.renderHomeCardsView;
@@ -6379,23 +6511,6 @@ const settingsCard = (title, rowsHtml, extra) => `<div class="settings-card"><h4
 // 设置页只负责**维护这段内容**；写进各 Agent 是一次独立动作，不在设置里做
 // （同步能力仍在 CLI：--shared-rules-apply [CLIENT...]）。
 // 各 Agent 是否已包含共享内容，看本页 Agent 列表「约束」列的颜色（绿 = 已含）。
-function sharedRulesCard() {
-  return `<div class="settings-card" id="shared-rules-card">
-    <h4>共享约束</h4>
-    <div class="rows">
-      <div class="row row-block">
-        <span class="k">约束内容</span>
-        <span class="v"><textarea id="shared-rules-text" rows="5" spellcheck="false"
-          aria-label="共享约束内容"
-          placeholder="例如：- 所有回答使用简体中文&#10;- 提交前必须跑全量测试"></textarea></span>
-      </div>
-    </div>
-    <div class="card-link">
-      <div class="grow note">这里只保存内容。写进各 Agent 需另行执行同步命令（只替换 shared-rules 标记块，你自己的规则不动；写前自动备份）。</div>
-      <button class="primary" data-action="shared-rules-save">保存</button>
-    </div>
-  </div>`;
-}
 
 // 概览渲染后初始化输入框（首次渲染才拉内容）
 function bindSharedRulesBox() {
@@ -6776,34 +6891,6 @@ function openStoreCredentialModal(key) {
 }
 
 // ---------------- 端点库（设置页内嵌） ----------------
-function renderEndpointLibrary() {
-  const el = $("settings-endpoints");
-  if (!el) return;
-  const mcp = (SNAP && SNAP.mcp) || {};
-  const endpoints = mcp.endpoints || [];
-  if (!endpoints.length) { el.innerHTML = '<div class="empty">无端点，点「添加端点」。</div>'; return; }
-  // 「认证」列：显示凭据来源，**不回显任何凭据值**。
-  // 此前「编辑」按钮把 auth_token 塞进 data-auth_token 属性 —— 等于把明文令牌
-  // 写进 DOM 属性，快照/开发者工具/复制页面都能读到。现在明文不再离开后端
-  // （快照已脱敏），编辑弹窗也按 auth_mode 只显示「已配置/未配置」。
-  el.innerHTML = '<div class="table-scroll"><table><thead><tr><th>端点 key</th><th>name</th><th>地址 / 命令</th><th>transport</th><th>认证</th><th style="width:168px">操作</th></tr></thead><tbody>' +
-    endpoints.map((ep) => {
-      const isStdio = (ep.transport || "streamable-http") === "stdio";
-      const address = isStdio ? (ep.command || "-") : (ep.url || "");
-      return `<tr>
-        <td class="mono">${escapeHtml(ep.key)}</td>
-        <td class="mono">${escapeHtml(ep.name || "")}</td>
-        <td class="mono" title="${escapeHtml(address)}">${escapeHtml(address)}</td>
-        <td>${isStdio ? '<span class="tag">stdio</span>' : '<span class="tag tag-blue">http</span>'}</td>
-        <td>${authBadge(ep)}</td>
-        <td>
-          <button class="ghost sm" data-action="edit-endpoint" data-key="${escapeHtml(ep.key)}">编辑</button>
-          <button class="ghost sm" data-action="test-endpoint" data-key="${escapeHtml(ep.key)}">测试</button>
-          <button class="danger sm" data-action="rm-endpoint" data-key="${escapeHtml(ep.key)}">删除</button>
-        </td>
-      </tr>`;
-    }).join("") + "</tbody></table></div>";
-}
 
 // ---------------- MCP（业务视图） ----------------
 
@@ -7942,22 +8029,6 @@ function renderSettings() {
 
 // 设置页子页切换
 let _settingsTab = "appearance";
-function switchSettingsTab(tab) {
-  if (tab) _settingsTab = tab;
-  const tabs = $("settings-tabs");
-  if (tabs) {
-    tabs.querySelectorAll(".settings-tab").forEach((t) => {
-      const on = t.dataset.stab === _settingsTab;
-      t.classList.toggle("active", on);
-      t.setAttribute("aria-selected", on ? "true" : "false");
-    });
-  }
-  document.querySelectorAll(".settings-tab-panel").forEach((p) => {
-    p.classList.toggle("hidden", p.dataset.panel !== _settingsTab);
-  });
-  if (_settingsTab === "general") { loadMarketSources(); loadSkillBackupStats(); loadGithubTokenStatus(); loadWebdavStatus(); loadGitSources(); }
-  initWebdavActions();
-}
 
 function renderAll() {
   renderOverview();
@@ -10838,14 +10909,6 @@ async function reprobeEndpoints(btnEl) {
 // ---------------- 共享约束（v0.40.0） ----------------
 // 三个动作：保存内容 / 检查同步 / 同步到全部。
 // 检查是只读的（--shared-rules-audit），同步才写文件，且逐 Agent 独立成败。
-async function loadSharedRules() {
-  const res = await runCli(["--shared-rules-get", "--format", "json"]);
-  let payload = null;
-  try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
-  SHARED_RULES = payload && payload.ok ? payload : null;
-  const box = $("shared-rules-text");
-  if (box && !box.dataset.dirty) box.value = (SHARED_RULES && SHARED_RULES.content) || "";
-}
 
 async function saveSharedRules() {
   const box = $("shared-rules-text");
@@ -11451,46 +11514,6 @@ async function importConfigAction() {
 // 备份列表的相对时间。不显示绝对时间戳（2026-11-16 用户要求），
 // 但恢复前仍需要「哪份更新」这个判断依据，所以用相对时间而非干脆不显示。
 
-async function loadIcloudBackupStatus() {
-  const line = $("icloud-backup-status-line");
-  if (!line) return;
-  const res = await runCli(["--icloud-backup-status", "--format", "json"], "读取 iCloud 备份状态");
-  let d = null;
-  try { d = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { d = null; }
-  // 动作按钮跟着状态走：只有「可用」时才出现备份按钮，只有「有备份」时才出现恢复。
-  // 没有任何可执行动作时给一个点不动的按钮，比不给按钮更让人困惑。
-  const backupBtn = `<button type="button" class="ghost sm" data-action="icloud-backup">立即备份</button>`;
-  if (!d) {
-    line.innerHTML = '<span class="tag err">读取失败</span>' + backupBtn;
-    return;
-  }
-  if (!d.available) {
-    line.innerHTML = '<span class="tag warn">不可用</span>'
-      + `<span class="muted" style="font-size:var(--fs-xs)">${escapeHtml(d.reason || "iCloud 备份不可用")}</span>`;
-    return;
-  }
-  const items = d.items || [];
-  if (!items.length) {
-    // 空态：讲清「还没有」并把人推向唯一的下一步（立即备份）。
-    line.innerHTML = '<span class="tag">尚无备份</span>'
-      + '<span class="muted" style="font-size:var(--fs-xs)">iCloud 上还没有可恢复的备份</span>'
-      + backupBtn;
-    return;
-  }
-  // 有备份：只保留最新一份，所以直接展示这一份的状态，不再列成清单。
-  // 相对时间而非绝对时间戳（2026-11-16 用户要求：时间戳属可识别信息）。
-  // 「清理旧备份」不是主操作（正常不会有旧份），放在最右作为兜底。
-  const latest = items[0];
-  const mb = ((d.bytes || 0) / 1024 / 1024).toFixed(2);
-  line.innerHTML = '<span class="tag ok">已备份</span>'
-    + `<span style="font-size:var(--fs-sm)">${escapeHtml(backupTimeAgo(latest.mtime_text))}</span>`
-    + `<span class="muted" style="font-size:var(--fs-xs)">${mb} MB</span>`
-    + backupBtn
-    + `<button type="button" class="btn-soft sm" data-action="restore-icloud-backup" data-id="${escapeHtml(latest.id)}">恢复</button>`
-    + (items.length > 1
-      ? `<button type="button" class="tag tag-btn" data-action="prune-icloud-backups" title="删除除最新一份以外的旧备份">清理 ${items.length - 1} 份旧备份</button>`
-      : "");
-}
 
 function icloudBackupAction() {
   runTaskModal("备份到 iCloud", async () => {
