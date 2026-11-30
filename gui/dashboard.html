@@ -2924,6 +2924,26 @@ const SMS = (() => {
     let busyTimer = null;
     let busyPoll = null;
     let busyCancelled = false;
+
+    /* ── L1-f 类型配色与状态点（批次 9）──
+       `TYPE_COLORS` 是三种客户端类型的主色；`_typeColor` 按包含关系取色，
+       `dotFor` 把安装状态映射成圆点色（ok/warn/faint）。 */
+    const TYPE_COLORS = {
+      "AI IDE": "#2563EB",
+      "IDE Plugin": "#7C3AED",
+      "AI Agent": "#059669",
+    };
+
+    function _typeColor(type) {
+      for (const [k, v] of Object.entries(TYPE_COLORS)) if ((type||"").includes(k)) return v;
+      return "var(--muted)";
+    }
+
+    function dotFor(installed, state) {
+      if (state === "config_only") return "warn";
+      return installed ? "ok" : "faint";
+    }
+
     function showBanner(kind, text) {
       const k = NOTICE_META[kind] ? kind : "info";
       modalNotice(k, NOTICE_META[k].label, text);
@@ -3069,6 +3089,7 @@ const SMS = (() => {
 
       showBanner, mountModal, closeModal, modalNotice, confirmModal,
       cliErrDetail, cliFailLines, setBusyProgress, hideBusy,
+      _typeColor, dotFor, TYPE_COLORS,
     };
   })();
 
@@ -3472,7 +3493,96 @@ const SMS = (() => {
              PAGE_SIZE_OPTIONS, PAGE_SIZE_DEFAULT };
   })();
 
-  return { dom, text, store, ui, skillsState, skills, appearance, overlay, notice, paging };
+  /* ── L2-c mcp：MCP 端点判定与写操作结果整形（批次 9）──
+     `AUTH_MODES` 是四种凭据来源（token/env/keychain/file）的文案表；
+     其余 4 个函数负责「客户端是否支持 MCP」「端点覆盖范围」「是否需要修复」
+     以及把 CLI 的写操作结果整形成可展示的任务记录。 */
+  const mcp = (() => {
+    const AUTH_MODES = {
+      token: { label: "明文 Token", hint: "填在下面的输入框，会写进各客户端配置的 Authorization 头。" },
+      env: { label: "环境变量", hint: "配置只写变量名，由客户端自己从环境变量取值。GUI 由 launchd 启动，读不到 shell profile。" },
+      keychain: { label: "系统钥匙串", hint: "凭据存 macOS 登录钥匙串（或 Linux Secret Service），配置里只写服务名。" },
+      file: { label: "凭据文件", hint: "凭据存本机 0600 文件，配置里只写文件路径。" },
+    };
+
+    function _supportsMcp(c) {
+      if (!c) return false;
+      if (c.supports_mcp === undefined) return !!c.config_path;
+      return !!c.supports_mcp;
+    }
+
+    function _mcpEndpointScope(c) {
+      const all = ((SNAP && SNAP.mcp && SNAP.mcp.endpoint_keys) || []).filter((k) => typeof k === 'string' && k);
+      const declared = (c && Array.isArray(c.mcp_attach)) ? c.mcp_attach.filter((k) => typeof k === 'string' && k) : [];
+      // 快照没有 endpoint_keys 时退回申报列表：宁可回到旧口径，也不能让分母变 0
+      // 把所有客户端显示成「无端点」。
+      const denominators = all.length ? all : declared;
+      return { all, declared, denominators };
+    }
+
+    function needFixMcpFor(a) {
+      const fixable = !!(a && a.installed && a.fix_supported);
+      if (!fixable) return false;
+      if (!a.mcp_config_path) return false;
+      const eps = (SNAP && SNAP.mcp && SNAP.mcp.endpoint_status) || {};
+      const attachKeys = (a.mcp_attach && a.mcp_attach.length) ? a.mcp_attach : [];
+      if (!attachKeys.length) return false;
+      let configured = 0;
+      for (const key of attachKeys) {
+        const s = eps[key];
+        const rec = (s && s.records || []).find((r) => r.name === a.name) || null;
+        if (rec && rec.mcp_configured) configured++;
+      }
+      return configured < attachKeys.length;
+    }
+
+    function mcpResultToTask(res, okMessage) {
+      let payload = null;
+      try { payload = JSON.parse(stripAnsi((res && res.stdout) || "")); } catch (e) { payload = null; }
+      if (!payload || typeof payload !== "object" || !payload.status) {
+        return { ok: false, message: "未识别到结构化结果", detail: cliFailLines(res) || cliErrDetail(res) };
+      }
+      const skippedList = payload.skipped_high_risk || [];
+      const skippedText = skippedList.length
+        ? `已跳过 ${skippedList.length} 条疑似客户端自带：${skippedList.map((s) => s.key).join("、")}` : "";
+      const skippedDetail = skippedList.map((s) => `- ${s.key}：${s.reason || "疑似客户端自带"}`).join("\n");
+      const attach = (payload.attach_updated || []).length
+        ? `（已同步摘除挂载声明：${payload.attach_updated.join("、")}）` : "";
+      switch (payload.status) {
+        case "updated": {
+          const count = (payload.removed || []).length;
+          return { ok: true, message: okMessage + (count > 1 ? `（共 ${count} 条）` : "") + attach + (skippedText ? `（${skippedText}）` : "") };
+        }
+        case "unchanged":
+          // 命中 0 条且确有被跳过高危的条目时，不能报「成功」——用户看到的应是「没清掉」。
+          if (skippedDetail) {
+            return { ok: false, message: "未清理任何条目（疑似客户端自带的条目默认不清理）", detail: skippedDetail };
+          }
+          return { ok: true, message: "没有匹配到要移除的条目" };
+        case "dry-run":
+          return { ok: true, message: "预演完成（未改动配置）", detail: payload.message || "" };
+        case "refused":
+          return {
+            ok: false,
+            message: "已拒绝" + (skippedText ? `（${skippedText}）` : ""),
+            detail: [payload.message, ...(payload.high_risk || []).map((h) => `- ${h.key}：${h.risk_reason || ""}`)].join("\n"),
+          };
+        case "missing":
+          return { ok: false, message: "配置文件缺失，未做改动", detail: payload.message };
+        case "unsupported":
+          return { ok: false, message: "该客户端不支持配置写入", detail: payload.message };
+        case "error":
+          return { ok: false, message: "操作未完成", detail: payload.message || cliErrDetail(res) };
+        default: // 未知状态（CLI 新增 status 时兜底）
+          return { ok: false, message: "操作未完成（" + payload.status + "）", detail: payload.message || cliErrDetail(res) };
+      }
+    }
+
+    return { _supportsMcp, _mcpEndpointScope, needFixMcpFor, mcpResultToTask,
+             AUTH_MODES };
+  })();
+
+  return { dom, text, store, ui, skillsState, skills, appearance, overlay, notice, paging, mcp };
 })();
 
 /* ── 批次 1 垫片：既有调用点无需改动（批次 8 收敛）── */
@@ -3530,6 +3640,17 @@ const savePageSize = SMS.paging.savePageSize;
 const paginationBar = SMS.paging.paginationBar;
 const PAGE_SIZE_OPTIONS = SMS.paging.PAGE_SIZE_OPTIONS;
 const PAGE_SIZE_DEFAULT = SMS.paging.PAGE_SIZE_DEFAULT;
+/* 批次 9：mcp 域垫片 */
+const _supportsMcp = SMS.mcp._supportsMcp;
+const _mcpEndpointScope = SMS.mcp._mcpEndpointScope;
+const needFixMcpFor = SMS.mcp.needFixMcpFor;
+const mcpResultToTask = SMS.mcp.mcpResultToTask;
+const AUTH_MODES = SMS.mcp.AUTH_MODES;
+
+/* 批次 9：UI 辅助垫片 */
+const _typeColor = SMS.ui._typeColor;
+const dotFor = SMS.ui.dotFor;
+const TYPE_COLORS = SMS.ui.TYPE_COLORS;
 /* 批次 6：notice 域垫片 */
 const progressBegin = SMS.notice.progressBegin;
 const progressStep = SMS.notice.progressStep;
@@ -4121,10 +4242,6 @@ function initNavGroups() {
   });
 }
 
-function dotFor(installed, state) {
-  if (state === "config_only") return "warn";
-  return installed ? "ok" : "faint";
-}
 
 const kv = (k, v, mono) => `<div class="row"><span class="k">${escapeHtml(k)}</span><span class="v ${mono ? "mono" : ""}">${v}</span></div>`;
 const settingsCard = (title, rowsHtml, extra) => `<div class="settings-card"><h4>${escapeHtml(title)}</h4><div class="rows" style="font-size:var(--fs-sm)">${rowsHtml}</div>${extra || ""}</div>`;
@@ -5813,11 +5930,6 @@ function renderMcpClients(mcp, endpoints) {
 //   * supports_mcp      产品是否支持 MCP —— 后端显式声明优先；
 //   * auto_configurable 是否有可写配置文件 —— 决定能否「一键修复 / 回流」。
 // 旧快照没有这两个字段时，按 config_path 是否为空回退（保持历史行为）。
-function _supportsMcp(c) {
-  if (!c) return false;
-  if (c.supports_mcp === undefined) return !!c.config_path;
-  return !!c.supports_mcp;
-}
 
 // 能否由本工具自动写入配置。没有 config_path 的客户端只能由用户在应用内手动接入。
 function _autoConfigurable(c) {
@@ -5847,14 +5959,6 @@ function _manualOnly(c) {
 // 申报列表仍然有用：它表达「这个客户端**期望**挂哪些」，用于区分「本来就
 // 不该挂」与「该挂但没挂」。因此本函数返回的 denominator 是端点库全集，
 // declared 单独保留，供提示文案说明差异。
-function _mcpEndpointScope(c) {
-  const all = ((SNAP && SNAP.mcp && SNAP.mcp.endpoint_keys) || []).filter((k) => typeof k === 'string' && k);
-  const declared = (c && Array.isArray(c.mcp_attach)) ? c.mcp_attach.filter((k) => typeof k === 'string' && k) : [];
-  // 快照没有 endpoint_keys 时退回申报列表：宁可回到旧口径，也不能让分母变 0
-  // 把所有客户端显示成「无端点」。
-  const denominators = all.length ? all : declared;
-  return { all, declared, denominators };
-}
 
 // ---------------- 设置（通用配置） ----------------
 // IDE/Agent 分页
@@ -5879,15 +5983,6 @@ let _agentsTypeFilter = loadStore("agent-type-filter", "all"); // all | 具体�
 const PAGINATION_WINDOW = 2;
 
 
-const TYPE_COLORS = {
-  "AI IDE": "#2563EB",
-  "IDE Plugin": "#7C3AED",
-  "AI Agent": "#059669",
-};
-function _typeColor(type) {
-  for (const [k, v] of Object.entries(TYPE_COLORS)) if ((type||"").includes(k)) return v;
-  return "var(--muted)";
-}
 
 // "#RRGGBB" / "#RGB" -> "rgba(r,g,b,alpha)"；非 hex 返回 null（回退到默认软色）。
 function _hexToRgba(hex, alpha) {
@@ -11167,13 +11262,6 @@ function statusTag(status) {
 // ---------------- 端点凭据（auth_mode，v0.31.4 之后） ----------------
 // 单一事实来源：模式取值与中文标签。后端 core/auth_secret.py 的 AUTH_MODES 必须
 // 与这里的键一一对应（tests/test_dashboard_auth_ui.py 守住这条一致性）。
-const AUTH_MODES = {
-  token: { label: "明文 Token", hint: "填在下面的输入框，会写进各客户端配置的 Authorization 头。" },
-  env: { label: "环境变量", hint: "配置只写变量名，由客户端自己从环境变量取值。GUI 由 launchd 启动，读不到 shell profile。" },
-  keychain: { label: "系统钥匙串", hint: "凭据存 macOS 登录钥匙串（或 Linux Secret Service），配置里只写服务名。" },
-  file: { label: "凭据文件", hint: "凭据存本机 0600 文件，配置里只写文件路径。" },
-};
-
 // 端点当前的凭据模式（缺省 = token，与后端 normalize_auth_mode 一致）
 function endpointAuthMode(ep) {
   const mode = String((ep && ep.auth_mode) || "token").toLowerCase();
@@ -11878,21 +11966,6 @@ function needFixRulesFor(a) {
   return !(shared.state === "current" || shared.state === "covered");
 }
 
-function needFixMcpFor(a) {
-  const fixable = !!(a && a.installed && a.fix_supported);
-  if (!fixable) return false;
-  if (!a.mcp_config_path) return false;
-  const eps = (SNAP && SNAP.mcp && SNAP.mcp.endpoint_status) || {};
-  const attachKeys = (a.mcp_attach && a.mcp_attach.length) ? a.mcp_attach : [];
-  if (!attachKeys.length) return false;
-  let configured = 0;
-  for (const key of attachKeys) {
-    const s = eps[key];
-    const rec = (s && s.records || []).find((r) => r.name === a.name) || null;
-    if (rec && rec.mcp_configured) configured++;
-  }
-  return configured < attachKeys.length;
-}
 
 // S7：触发按钮声明了 aria-haspopup="menu"，弹层就必须真是菜单语义 ——
 // 否则读屏不会进入菜单模式（打开后焦点也不进入，键盘用户要自己 Tab 过去）。
@@ -12234,47 +12307,6 @@ async function cleanLegacyMcp(name) {
  * 纯 JSON，故这里直接 JSON.parse，不再做 legacy 路径那种 stdout 字符串匹配。
  * status 取值：updated / unchanged / refused / missing / unsupported / error / dry-run。
  */
-function mcpResultToTask(res, okMessage) {
-  let payload = null;
-  try { payload = JSON.parse(stripAnsi((res && res.stdout) || "")); } catch (e) { payload = null; }
-  if (!payload || typeof payload !== "object" || !payload.status) {
-    return { ok: false, message: "未识别到结构化结果", detail: cliFailLines(res) || cliErrDetail(res) };
-  }
-  const skippedList = payload.skipped_high_risk || [];
-  const skippedText = skippedList.length
-    ? `已跳过 ${skippedList.length} 条疑似客户端自带：${skippedList.map((s) => s.key).join("、")}` : "";
-  const skippedDetail = skippedList.map((s) => `- ${s.key}：${s.reason || "疑似客户端自带"}`).join("\n");
-  const attach = (payload.attach_updated || []).length
-    ? `（已同步摘除挂载声明：${payload.attach_updated.join("、")}）` : "";
-  switch (payload.status) {
-    case "updated": {
-      const count = (payload.removed || []).length;
-      return { ok: true, message: okMessage + (count > 1 ? `（共 ${count} 条）` : "") + attach + (skippedText ? `（${skippedText}）` : "") };
-    }
-    case "unchanged":
-      // 命中 0 条且确有被跳过高危的条目时，不能报「成功」——用户看到的应是「没清掉」。
-      if (skippedDetail) {
-        return { ok: false, message: "未清理任何条目（疑似客户端自带的条目默认不清理）", detail: skippedDetail };
-      }
-      return { ok: true, message: "没有匹配到要移除的条目" };
-    case "dry-run":
-      return { ok: true, message: "预演完成（未改动配置）", detail: payload.message || "" };
-    case "refused":
-      return {
-        ok: false,
-        message: "已拒绝" + (skippedText ? `（${skippedText}）` : ""),
-        detail: [payload.message, ...(payload.high_risk || []).map((h) => `- ${h.key}：${h.risk_reason || ""}`)].join("\n"),
-      };
-    case "missing":
-      return { ok: false, message: "配置文件缺失，未做改动", detail: payload.message };
-    case "unsupported":
-      return { ok: false, message: "该客户端不支持配置写入", detail: payload.message };
-    case "error":
-      return { ok: false, message: "操作未完成", detail: payload.message || cliErrDetail(res) };
-    default: // 未知状态（CLI 新增 status 时兜底）
-      return { ok: false, message: "操作未完成（" + payload.status + "）", detail: payload.message || cliErrDetail(res) };
-  }
-}
 
 async function runSnapshot() {
   await runTaskModal("运行快照对比", async () => {
