@@ -3126,6 +3126,17 @@ const SMS = (() => {
       clearInterval(_busyPoll); _busyPoll = null;
       const el = $("busy-root"); if (el) closeOverlay(el);
     }
+    function applyNavGroup(g, collapsed) {
+      const lbl = document.querySelector('.nav-group-label[data-group="' + g + '"]');
+      if (!lbl) return;
+      lbl.classList.toggle("collapsed", collapsed);
+      lbl.setAttribute("aria-expanded", String(!collapsed));
+      let n = lbl.nextElementSibling;
+      while (n && !n.classList.contains("nav-group-label")) {
+        if (n.classList.contains("nav-item")) n.classList.toggle("hidden-by-group", collapsed);
+        n = n.nextElementSibling;
+      }
+    }
 
     return {
       get pendingConfirm() { return pendingConfirm; },
@@ -3141,7 +3152,7 @@ const SMS = (() => {
 
       showBanner, mountModal, closeModal, modalNotice, confirmModal,
       cliErrDetail, cliFailLines, setBusyProgress, hideBusy,
-      _typeColor, dotFor, TYPE_COLORS, statusTag, statCard,
+      _typeColor, dotFor, TYPE_COLORS, statusTag, statCard, applyNavGroup,
     };
   })();
 
@@ -3722,12 +3733,72 @@ const SMS = (() => {
     function _agentsForPanel() {
       return ((SNAP && SNAP.agents) || []).filter((a) => a.is_agent !== false);
     }
+    function probeVerdict(probe) {
+      const p = probe || {};
+      const err = String(p.error || "").trim();
+      if (err === "not probed") return "unknown";
+      const init = !!p.initialize_ok;
+      const tools = !!p.tools_list_ok;
+      // 既没有成功标记、也没有任何错误信息 => 快照没带探活结果
+      if (!init && !tools && !err) return "unknown";
+      return init && tools && !err ? "ok" : "fail";
+    }
+    function probeVerdictFromRecord(rec) {
+      if (!rec) return "unknown";
+      return rec.mcp_initialize_ok && rec.mcp_tools_list_ok ? "ok" : "fail";
+    }
+    function _autoConfigurable(c) {
+      if (!c) return false;
+      if (c.auto_configurable === undefined) return !!c.config_path;
+      return !!c.auto_configurable;
+    }
+    function _acPathVals(arr) {
+      if (!arr || !arr.length) return '<span class="ac-path-none" title="注册表未收录该默认项">未收录</span>';
+      return arr.map((p) => `<span class="ac-path-val" title="${escapeHtml(p)}（点击复制）">${escapeHtml(_shortPath(p))}</span>`).join("");
+    }
+    function endpointAuthMode(ep) {
+      const mode = String((ep && ep.auth_mode) || "token").toLowerCase();
+      return AUTH_MODES[mode] ? mode : "token";
+    }
 
     return { _supportsMcp, _mcpEndpointScope, needFixMcpFor, mcpResultToTask,
-             AUTH_MODES, _agentsForPanel };
+             AUTH_MODES, _agentsForPanel,
+             probeVerdict, probeVerdictFromRecord, _autoConfigurable,
+             _acPathVals, endpointAuthMode };
   })();
 
-  return { dom, text, store, ui, skillsState, skills, appearance, overlay, notice, paging, mcp };
+  /* ── L2-d merge（批次 12）──
+     合并预览：`mergePatch` 把 diff patch 浅合并到当前快照（嵌套对象不进），
+     `mergeActionOf` 把一个差异行映射成「该做什么」的文案与色。 */
+  const merge = (() => {
+    function mergePatch(patch) {
+      Object.keys(patch || {}).forEach((k) => {
+        const v = patch[k];
+        const cur = SNAP ? SNAP[k] : undefined;
+        const bothPlain =
+          v && typeof v === "object" && !Array.isArray(v) &&
+          cur && typeof cur === "object" && !Array.isArray(cur);
+        if (bothPlain) Object.assign(cur, v);
+        else if (SNAP) SNAP[k] = v;
+      });
+    }
+
+    function mergeActionOf(row) {
+      const s = row.status;
+      const present = (row.install_state || "none") !== "none";
+      if (s === "correct") return { label: "保持不动", cls: "ok" };
+      if (s === "real_dir") return { label: "备份原目录 → 改为 symlink", cls: "err" };
+      if (s === "wrong_link" || s === "broken_link") return { label: "重建 symlink", cls: "warn" };
+      if (s === "missing") return present
+        ? { label: "创建 symlink", cls: "err" }
+        : { label: "跳过（未安装）", cls: "" };
+      return { label: "跳过（工具自有目录）", cls: "" };
+    }
+
+    return { mergePatch, mergeActionOf };
+  })();
+
+  return { dom, text, store, ui, skillsState, skills, appearance, overlay, notice, paging, mcp, merge };
 })();
 
 /* ── 批次 1 垫片：既有调用点无需改动（批次 8 收敛）── */
@@ -3744,6 +3815,14 @@ const linkFormText = SMS.text.linkFormText;
 const statusTag = SMS.ui.statusTag;
 const statCard = SMS.ui.statCard;
 const _agentsForPanel = SMS.mcp._agentsForPanel;
+const probeVerdict = SMS.mcp.probeVerdict;
+const probeVerdictFromRecord = SMS.mcp.probeVerdictFromRecord;
+const _autoConfigurable = SMS.mcp._autoConfigurable;
+const _acPathVals = SMS.mcp._acPathVals;
+const endpointAuthMode = SMS.mcp.endpointAuthMode;
+const applyNavGroup = SMS.ui.applyNavGroup;
+const mergePatch = SMS.merge.mergePatch;
+const mergeActionOf = SMS.merge.mergeActionOf;
 const showBanner = SMS.ui.showBanner;
 const mountModal = SMS.ui.mountModal;
 const closeModal = SMS.ui.closeModal;
@@ -4133,17 +4212,6 @@ const CLASS_COLOR = { attached: "ok", legacy: "err", unmanaged: "" };
 
 // Skills 目录扫描状态：中文标签 + 色彩 class（correct=绿 / 需修复=红 / 指向异常=黄 / 跳过=灰）
 // 每个 status 对应的「合并动作」说明（表格「合并后」列使用）
-function mergeActionOf(row) {
-  const s = row.status;
-  const present = (row.install_state || "none") !== "none";
-  if (s === "correct") return { label: "保持不动", cls: "ok" };
-  if (s === "real_dir") return { label: "备份原目录 → 改为 symlink", cls: "err" };
-  if (s === "wrong_link" || s === "broken_link") return { label: "重建 symlink", cls: "warn" };
-  if (s === "missing") return present
-    ? { label: "创建 symlink", cls: "err" }
-    : { label: "跳过（未安装）", cls: "" };
-  return { label: "跳过（工具自有目录）", cls: "" };
-}
 
 // ---------------- 图标库（内联 SVG，禁用 emoji 图标） ----------------
 // 所有图标为装饰性（语义由相邻文本/aria-label 承担），统一 aria-hidden
@@ -4309,17 +4377,6 @@ window.addEventListener("scroll", () => {
 }, true);
 
 // ---------------- 可折叠侧栏分组 ----------------
-function applyNavGroup(g, collapsed) {
-  const lbl = document.querySelector('.nav-group-label[data-group="' + g + '"]');
-  if (!lbl) return;
-  lbl.classList.toggle("collapsed", collapsed);
-  lbl.setAttribute("aria-expanded", String(!collapsed));
-  let n = lbl.nextElementSibling;
-  while (n && !n.classList.contains("nav-group-label")) {
-    if (n.classList.contains("nav-item")) n.classList.toggle("hidden-by-group", collapsed);
-    n = n.nextElementSibling;
-  }
-}
 function initNavGroups() {
   document.querySelectorAll(".nav-group-label").forEach((lbl) => {
     const g = lbl.dataset.group;
@@ -4342,23 +4399,9 @@ const settingsCard = (title, rowsHtml, extra) => `<div class="settings-card"><h4
 //   "fail"    —— 确实探活过但未通过（超时、鉴权、无工具等）
 //   "unknown" —— 尚未探活（未开启 live_probe，或快照未携带 probe）
 // 关键点：「未探活」不能算作「不正常」，否则会把没探测过的端点误报为故障。
-function probeVerdict(probe) {
-  const p = probe || {};
-  const err = String(p.error || "").trim();
-  if (err === "not probed") return "unknown";
-  const init = !!p.initialize_ok;
-  const tools = !!p.tools_list_ok;
-  // 既没有成功标记、也没有任何错误信息 => 快照没带探活结果
-  if (!init && !tools && !err) return "unknown";
-  return init && tools && !err ? "ok" : "fail";
-}
 
 // 从审计记录（per-record 的 mcp_initialize_ok / mcp_tools_list_ok）取同一套三态。
 // 记录里没有错误文本，因此只区分「通过 / 未通过 / 无记录」。
-function probeVerdictFromRecord(rec) {
-  if (!rec) return "unknown";
-  return rec.mcp_initialize_ok && rec.mcp_tools_list_ok ? "ok" : "fail";
-}
 
 // FEAT-6: IDE/Agent 面板的数据源。`is_agent === false` 的条目是「非 IDE/Agent 的
 // 工具/管理器」（如 CC Switch：供应商切换器，同时是统一技能库的挂载点）——它们只在
@@ -6015,11 +6058,6 @@ function renderMcpClients(mcp, endpoints) {
 // 旧快照没有这两个字段时，按 config_path 是否为空回退（保持历史行为）。
 
 // 能否由本工具自动写入配置。没有 config_path 的客户端只能由用户在应用内手动接入。
-function _autoConfigurable(c) {
-  if (!c) return false;
-  if (c.auto_configurable === undefined) return !!c.config_path;
-  return !!c.auto_configurable;
-}
 
 // 支持 MCP 但只能手动接入（如 ima.copilot 的 MCP 广场）。
 function _manualOnly(c) {
@@ -6081,10 +6119,6 @@ function _hexToRgba(hex, alpha) {
 // 长路径在卡片里会被 ellipsis 截断（用户反馈「显示不全」）。
 // 只缩写**固定前缀**，保留有辨识度的中段与文件名；完整路径仍在 title 里。
 
-function _acPathVals(arr) {
-  if (!arr || !arr.length) return '<span class="ac-path-none" title="注册表未收录该默认项">未收录</span>';
-  return arr.map((p) => `<span class="ac-path-val" title="${escapeHtml(p)}（点击复制）">${escapeHtml(_shortPath(p))}</span>`).join("");
-}
 
 function _groupBy(list, fn) {
   const m = new Map();
@@ -7513,17 +7547,6 @@ const BLOCK_RENDERERS = {
 // **必须是深合并**：``--only endpoints`` 只返回 ``mcp.endpoints``，若在此处整块
 // 覆盖 ``SNAP.mcp``，就会把没请求的 ``endpoint_status`` / ``clients`` 一起抹掉，
 // 面板会突然空掉。对象逐子键覆盖、数组整体替换，正好符合「只动返回的部分」。
-function mergePatch(patch) {
-  Object.keys(patch || {}).forEach((k) => {
-    const v = patch[k];
-    const cur = SNAP ? SNAP[k] : undefined;
-    const bothPlain =
-      v && typeof v === "object" && !Array.isArray(v) &&
-      cur && typeof cur === "object" && !Array.isArray(cur);
-    if (bothPlain) Object.assign(cur, v);
-    else if (SNAP) SNAP[k] = v;
-  });
-}
 
 // 只重取指定块并只重渲染受影响的面板；不触碰审计结论的其余部分。
 async function refreshBlocks(blocks) {
@@ -11315,10 +11338,6 @@ function renderMergeChanges(data) {
 // 单一事实来源：模式取值与中文标签。后端 core/auth_secret.py 的 AUTH_MODES 必须
 // 与这里的键一一对应（tests/test_dashboard_auth_ui.py 守住这条一致性）。
 // 端点当前的凭据模式（缺省 = token，与后端 normalize_auth_mode 一致）
-function endpointAuthMode(ep) {
-  const mode = String((ep && ep.auth_mode) || "token").toLowerCase();
-  return AUTH_MODES[mode] ? mode : "token";
-}
 
 // 端点库「认证」列：模式名 + 是否已配置。**只读元信息，不含任何凭据值**。
 function authBadge(ep) {
