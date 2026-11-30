@@ -659,14 +659,40 @@ class WiringTest(unittest.TestCase):
         # 位置：设置页 agents tab，且不再出现在概览
         self.assertIn('data-panel="agents">${sharedRulesCard()}', gui,
                       "卡片必须挂在设置页 IDE / Agent tab")
-        # v0.40.8：「设置里应该只保存，不需要同步」——卡片里不得出现同步动作
-        card = gui[gui.index("function sharedRulesCard()"):]
-        card = card[: card.index("\n}")]
+        # v0.40.8：「设置里应该只保存，不需要同步」——卡片里不得出现同步动作。
+        # 用括号配对求函数收尾：G1 后该函数缩进 4 格收在 SMS.settings 域内，
+        # 按 "\n}" 找边界会一直找到文件里下一个顶格收尾。
+        start = gui.index("function sharedRulesCard()")
+        brace = gui.index("{", start)
+        depth, end = 0, brace
+        while end < len(gui):
+            if gui[end] == "{":
+                depth += 1
+            elif gui[end] == "}":
+                depth -= 1
+                if depth == 0:
+                    end += 1
+                    break
+            end += 1
+        card = gui[start:end]
         self.assertIn('data-action="shared-rules-save"', card, "卡片必须有「保存」")
         self.assertNotIn('shared-rules-apply', card, "卡片里不应有同步按钮")
         self.assertNotIn('shared-rules-audit', card, "卡片里不应有检查按钮")
-        ov = gui[gui.index("function renderOverview()"):]
-        ov = ov[: ov.index("\nfunction ")]
+        # 概览渲染函数同样用括号配对取（G1 后它缩进 4 格在 SMS.render 域内，
+        # 按 "\nfunction " 找边界会一路切到文件尾，把整份脚本当成「概览」）。
+        ov_start = gui.index("function renderOverview()")
+        ov_brace = gui.index("{", ov_start)
+        d2, ov_end = 0, ov_brace
+        while ov_end < len(gui):
+            if gui[ov_end] == "{":
+                d2 += 1
+            elif gui[ov_end] == "}":
+                d2 -= 1
+                if d2 == 0:
+                    ov_end += 1
+                    break
+            ov_end += 1
+        ov = gui[ov_start:ov_end]
         self.assertNotIn("sharedRulesCard()", ov, "概览页不应再渲染该卡片")
 
     def test_rules_cell_uses_three_color_states(self):
