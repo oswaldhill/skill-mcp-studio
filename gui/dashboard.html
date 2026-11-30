@@ -4590,7 +4590,39 @@ const SMS = (() => {
       }).catch(() => {});
     }
 
-    return { runCli, showBusy, pollScanProgress };
+    /* ── 块刷新注册表（第④步）──
+       原先 `BLOCK_RENDERERS` 是一张写死的常量表，直接把 10+ 个渲染函数
+       钉在了刷新层里 —— 刷新层因此无法先于渲染层迁走。
+
+       改成注册式后依赖方向反转：渲染层在各自域内 `registerBlockRenderer`
+       声明「我能重绘哪些块」，刷新层只查表。查不到时**明确告警**而不是
+       静默跳过 —— 静默会让某块永不刷新且无人察觉。 */
+    const blockRenderers = {};
+    function registerBlockRenderer(name, fn) { blockRenderers[name] = fn; }
+
+    async function refreshBlocks(blocks) {
+      const want = Array.isArray(blocks) ? blocks.slice() : [blocks];
+      if (!tauriInvoke || !want.length) return true;
+      const mgmt = await runCli(["--management", "--only", want.join(","), "--format", "json"]);
+      if (!mgmt || mgmt.code !== 0) {
+        // mgmt === null 时 runCli 已透出具体原因（CLI 未装/安全边界/执行失败），此处不覆盖。
+        if (mgmt) showBanner("err", "局部刷新失败：" + mgmt.stderr);
+        return false;
+      }
+      mergePatch(JSON.parse(mgmt.stdout));
+      const done = new Set();
+      want.forEach((b) => {
+        if (done.has(b)) return;
+        done.add(b);
+        const fn = blockRenderers[b];
+        if (fn) fn();
+        else console.warn("[refreshBlocks] 未注册的块:", b);
+      });
+      clearBanner();
+      return true;
+    }
+
+    return { runCli, showBusy, pollScanProgress, refreshBlocks, registerBlockRenderer };
   })();
 
   /* ── L2-f render：整页渲染（第①步）── */
@@ -4847,6 +4879,18 @@ const SMS = (() => {
 
   return { dom, text, store, ui, skillsState, skills, appearance, overlay, notice, paging, mcp, merge, changes, cli, render };
 })();
+
+/* ── 块刷新注册（第④步）──
+   各块名 → 负责重绘它的渲染函数。原先这张表叫 BLOCK_RENDERERS，
+   写死在刷新层里；现在由「谁渲染谁注册」，刷新层不再认识任何渲染函数。
+
+   注册顺序不影响正确性（刷新是按键查表，不是顺序执行）。 */
+SMS.cli.registerBlockRenderer("endpoints", () => { renderMcp(); renderEndpointStatus(); });
+SMS.cli.registerBlockRenderer("mcp",       () => { renderMcp(); renderEndpointStatus(); });
+SMS.cli.registerBlockRenderer("agents",    () => { renderOverview(); renderAgents(); });
+SMS.cli.registerBlockRenderer("skills",    () => { renderOverview(); renderSkills(); });
+SMS.cli.registerBlockRenderer("mainstream",() => { renderOverview(); });
+SMS.cli.registerBlockRenderer("settings",  () => { loadPatrolSettings().then(renderSettings); });
 
 /* ── 批次 1 垫片：既有调用点无需改动（批次 8 收敛）── */
 const $ = SMS.dom.$;
@@ -7901,16 +7945,6 @@ async function doRescan(btnEl) {
 // 与后端的契约：``--management --only <blocks>`` 只返回被请求的块，
 // **未请求的块不出现**（而不是出现空值），因此前端能区分「这块没刷新」与
 // 「这块是空的」。
-const BLOCK_RENDERERS = {
-  // endpoints 与 mcp 都只影响 MCP 面板与端点状态区。
-  endpoints: () => { renderMcp(); renderEndpointStatus(); },
-  mcp: () => { renderMcp(); renderEndpointStatus(); },
-  agents: () => { renderOverview(); renderAgents(); },
-  skills: () => { renderOverview(); renderSkills(); },
-  mainstream: () => { renderOverview(); },
-  settings: () => { loadPatrolSettings().then(renderSettings); },
-};
-
 // 把局部快照合并进 SNAP。
 //
 // **必须是深合并**：``--only endpoints`` 只返回 ``mcp.endpoints``，若在此处整块
@@ -7918,26 +7952,6 @@ const BLOCK_RENDERERS = {
 // 面板会突然空掉。对象逐子键覆盖、数组整体替换，正好符合「只动返回的部分」。
 
 // 只重取指定块并只重渲染受影响的面板；不触碰审计结论的其余部分。
-async function refreshBlocks(blocks) {
-  const want = Array.isArray(blocks) ? blocks.slice() : [blocks];
-  if (!tauriInvoke || !want.length) return true;
-  const mgmt = await runCli(["--management", "--only", want.join(","), "--format", "json"]);
-  if (!mgmt || mgmt.code !== 0) {
-    // mgmt === null 时 runCli 已透出具体原因（CLI 未装/安全边界/执行失败），此处不覆盖。
-    if (mgmt) showBanner("err", "局部刷新失败：" + mgmt.stderr);
-    return false;
-  }
-  mergePatch(JSON.parse(mgmt.stdout));
-  const done = new Set();
-  want.forEach((b) => {
-    if (done.has(b)) return;
-    done.add(b);
-    const fn = BLOCK_RENDERERS[b];
-    if (fn) fn();
-  });
-  clearBanner();
-  return true;
-}
 
 function loadInternal(discover) {
   return (async () => {
