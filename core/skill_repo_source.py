@@ -89,6 +89,39 @@ def _resolve_rename(line: str) -> str:
 #: 「同步前需先提交或还原」——实测 lark-unified 正是如此（2026-11-15）。
 MACHINE_LOCAL_FILES = frozenset({"_skillhub_meta.json"})
 
+#: 本机杂物：文件名**前缀**匹配。这些是本工具自己产生的备份/临时文件，
+#: 与用户内容无关，不应让所属技能被判成「有未提交修改」。
+#:
+#: ## 为什么需要（2026-11-30 用户反馈）
+#:
+#: `file_atomic.backup_path()` 生成形如 `SKILL.md.bak-20261130-221500-123456`
+#: 的备份。这些文件是**未跟踪**的（`??`），而 dirty 判定用的是
+#: `git status --porcelain` 的原始输出 —— 未跟踪文件同样出现在里面。
+#:
+#: 实测后果：一个 `hermes-continuity/SKILL.md.bak-20261122` 让该技能永远显示
+#: 「仓库形态来源：本地有未提交修改，同步前需先提交或还原」，即使用户已经
+#: 提交了真实改动。用户无从判断这是备份的锅。
+#:
+#: 注意区分「未跟踪」的两类：
+#:   · 本机杂物（备份/临时）→ 过滤掉，它不是用户内容
+#:   · 用户新增的真实文件（如新写的脚本）→ **保留**，那确实需要提交
+#: 所以只按文件名前缀过滤，不搞「一律忽略 ?? 」。
+MACHINE_LOCAL_PREFIXES = (
+    ".bak-",
+    ".tmp-",
+    ".swp",
+    "~",
+)
+
+
+def _is_machine_local(name: str) -> bool:
+    """文件名是否为本机杂物（备份/临时），而非用户内容。"""
+    if name in MACHINE_LOCAL_FILES:
+        return True
+    # `SKILL.md.bak-20261122`：备份是**在原名后追加** `.bak-*`，
+    # 因此要检查「文件名里是否含本机杂物标记」，不是简单 startswith。
+    return any(marker in name for marker in (".bak-", ".tmp-", ".swp")) or name.endswith("~")
+
 #: 文件重命名的 git 简写：`old => new` 或 `dir/{a => b}`
 _RENAME_RE = re.compile(r"^(.*?)\{(.*?) => (.*?)\}(.*)$")
 
@@ -114,7 +147,7 @@ def filter_machine_local(paths) -> tuple:
         if not line:
             continue
         variants = _expand_rename(line)
-        if any(v.rsplit("/", 1)[-1] in MACHINE_LOCAL_FILES for v in variants):
+        if any(_is_machine_local(v.rsplit("/", 1)[-1]) for v in variants):
             dropped.append(line)
         else:
             kept.append(line)
