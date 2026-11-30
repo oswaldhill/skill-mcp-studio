@@ -243,11 +243,14 @@ class AgentMenuRulesEntryTest(unittest.TestCase):
         self.assertEqual(ghosts, [], f"无条件写入不存在的节点：{ghosts}")
 
     def test_audit_host_write_is_guarded(self):
-        """auditSharedRules 写状态区必须判空。"""
-        start = self.gui.index("async function auditSharedRules()")
-        rest = self.gui[start:]
-        nxt = rest.find("\nasync function ", 10)
-        body = rest[: nxt if nxt > 0 else 4000]
+        """写状态区必须判空。
+
+        职责已拆分：`auditSharedRules` 只负责调 CLI 并把结果交给
+        `renderSharedAudit`，**判空与写入落在后者**。本用例跟着职责走 ——
+        守的东西不变（host 可能为 null，写入不能无条件）。
+        """
+        from _js_source import function_body
+        body = function_body(self.gui, "renderSharedAudit")
         self.assertIn("if (host) {", body, "host 可能为 null，写入必须判空")
         self.assertNotRegex(body, r"\n  host\.innerHTML = ", "不得无条件写 host.innerHTML")
 

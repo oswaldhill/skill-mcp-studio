@@ -3278,6 +3278,168 @@ const SMS = (() => {
       } else done(false);
     }
 
+    /* ── 第 1 轮批量（12 个零依赖函数）── */
+    function closePop() { PALETTE.open = false; $("pop-root").innerHTML = ""; }
+
+    function hideThTip() {
+      const root = $("pop-root");
+      if (root && root.querySelector(".th-tip")) root.innerHTML = "";
+    }
+
+    function setInlineBusy(label) {
+      showBusy(label);
+    }
+
+    function showSkeleton() {
+      const skCard = (n) => Array.from({ length: n }, () =>
+        '<div class="card card-skeleton"><div class="sk-line" style="width:45%"></div>'
+        + '<div class="sk-line" style="width:65%"></div><div class="sk-line"></div>'
+        + '<div class="sk-line" style="width:80%"></div></div>').join("");
+      // 表格骨架：形状对齐技能表（名称 / 分类 / 同步 / 用途 / 启用 / 操作）
+      const skRow = (n) => Array.from({ length: n }, () =>
+        '<tr class="sk-row"><td colspan="6"><div class="sk-line"></div></td></tr>').join("");
+      const set = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
+      set("agents-list", '<div class="cards">' + skCard(6) + "</div>");
+      set("skills-list", '<table class="skill-table"><tbody>' + skRow(5) + "</tbody></table>");
+      set("mcp-clients", '<div class="cards">' + skCard(3) + "</div>");
+      set("dsh-body", '<div class="cards">' + skCard(3) + "</div>");
+    }
+
+    function showToast(kind, text, opts = {}) {
+      const root = $("toast-root");
+      if (!root) return;
+      const el = document.createElement("div");
+      el.className = "toast " + kind;
+      const ico = opts.loading
+        ? '<span class="t-ico t-spin">' + ICONS.info + '</span>'
+        : '<span class="t-ico">' + (ICONS[kind] || ICONS.info) + '</span>';
+      el.innerHTML = ico + '<span class="t-msg"></span>';
+      el.querySelector(".t-msg").textContent = text;
+      root.appendChild(el);
+      if (!opts.persist) {
+        const ttl = kind === "err" ? 6000 : 3200;
+        setTimeout(() => {
+          el.style.transition = "opacity .2s var(--ease), transform .2s var(--ease)";
+          el.style.opacity = "0"; el.style.transform = "translateY(6px)";
+          setTimeout(() => el.remove(), 200);
+        }, ttl);
+      }
+      return el;
+    }
+
+    function confirmTypedKeyModal(title, message, keyName) {
+      return new Promise((resolve) => {
+        mountModal(`<div class="modal-backdrop"><div class="modal cfm-card cfm-danger">
+          <div class="cfm-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">${NOTICE_META.warn.path}</svg></div>
+          <div class="cfm-title">${escapeHtml(title)}</div>
+          <div class="cfm-msg">${escapeHtml(message)}</div>
+          <div class="cfm-typed"><input id="cfm-typed-input" type="text" autocomplete="off" spellcheck="false"
+            placeholder="输入 ${escapeHtml(keyName)} 以确认" aria-label="输入条目名以确认" /></div>
+          <div class="actions">
+            <button class="cfm-btn-cancel" id="cfm-no">取消</button>
+            <button class="cfm-btn-danger" id="cfm-yes" disabled>删除</button>
+          </div>
+        </div></div>`);
+        const input = $("cfm-typed-input");
+        const yes = $("cfm-yes");
+        input.oninput = () => { yes.disabled = input.value.trim() !== keyName; };
+        $("cfm-no").onclick = () => { closeModal(); resolve(false); };
+        yes.onclick = () => { if (yes.disabled) return; closeModal(); resolve(true); };
+      });
+    }
+
+    async function openExternal(url) {
+      if (!url) return;
+      // S5：scheme 白名单必须在**回退之前**。原来 open_url 被拒时不 return，而是继续
+      // 落到 window.open(url)；而 url 来自 SKILL.md frontmatter（第三方内容），
+      // escapeHtml 只解决 HTML 转义、不解决 scheme —— javascript:/file: 会走到平台。
+      if (!/^https?:\/\//i.test(url)) {
+        modalNotice("err", "操作失败", "仅支持 http(s) 链接");
+        return;
+      }
+      if (tauriInvoke) {
+        try { await tauriInvoke("open_url", { url }); return; }
+        catch (err) {
+          // 安全边界拒了它就不该再交给平台 —— 直接提示，不回退。
+          console.error("open_url error:", err);
+          modalNotice("err", "操作失败", "打开链接失败（已被安全边界拒绝或系统调用失败）");
+          return;
+        }
+      }
+      window.open(url, "_blank", "noopener");
+    }
+
+    function setDshNavCount(d) {
+      const el = $("count-dsh");
+      if (!el) return;
+      const ok = d && !d.error && Array.isArray(d.profiles) && d.profiles.length > 0;
+      el.textContent = ok ? String((d.summary || {}).plugins || 0) : "-";
+    }
+
+    function toggleSkillMenu(btnEl, skill) {
+      const root = $("pop-root");
+      if (!root) return;
+      if (root.innerHTML) { root.innerHTML = ""; return; }
+      const rect = btnEl ? btnEl.getBoundingClientRect() : null;
+      const left = rect ? Math.max(12, rect.right - 176) : window.innerWidth - 200;
+      const top = rect ? rect.bottom + 6 : 120;
+      // v0.31.0：outdated 技能的 kebab 加「升级」项（升级入口之二；入口之一是
+      // 更新列的可点击 tag——用户反馈「升级按钮融合到扩展按钮中」）
+      const upgradable = SKILL_UPDATES && (SKILL_UPDATES[skill] || {}).state === "outdated";
+      const upgradeItem = upgradable
+        ? `<button class="pm-item" data-spm="upgrade" data-skill="${escapeHtml(skill)}">${ICONS.refresh}<span>升级到最新版</span></button>`
+        : "";
+      root.innerHTML = `<div class="pop-menu" style="left:${left}px;top:${top}px">
+        <button class="pm-item" data-spm="detail" data-skill="${escapeHtml(skill)}">${ICONS.info}<span>查看详情</span></button>
+        ${upgradeItem}
+        <button class="pm-item" data-spm="backup" data-skill="${escapeHtml(skill)}">${ICONS.box}<span>备份</span></button>
+        <button class="pm-item" data-spm="rollback" data-skill="${escapeHtml(skill)}">${ICONS.refresh}<span>回滚到升级前</span></button>
+        <button class="pm-item" data-spm="export" data-skill="${escapeHtml(skill)}">${ICONS.download}<span>导出 zip</span></button>
+        <button class="pm-item" data-spm="rename" data-skill="${escapeHtml(skill)}">${ICONS.edit}<span>编辑名称 / 描述</span></button>
+        <div class="pm-sep"></div>
+        <button class="pm-item danger" data-spm="delete" data-skill="${escapeHtml(skill)}">${ICONS.cross}<span>删除（软删除）</span></button>
+      </div>`;
+      setupMenuA11y(root);
+    }
+
+    function bindSharedRulesBox() {
+      const box = $("shared-rules-text");
+      if (!box || box.dataset.bound) return;
+      box.dataset.bound = "1";
+      box.addEventListener("input", () => { box.dataset.dirty = "1"; });
+      loadSharedRules();
+    }
+
+    function readAuthFields(prefix) {
+      const mode = document.querySelector(`input[name="${prefix}-auth-mode"]:checked`).value;
+      const args = ["--endpoint-auth-mode", mode];
+      if (mode !== "token") {
+        const value = ($(`${prefix}-auth-source-input`) || {}).value;
+        const v = (value || "").trim();
+        if (!v) return { mode, error: `请填写${AUTH_SOURCE_FIELDS[mode].label}` };
+        args.push(AUTH_SOURCE_FIELDS[mode].arg, v);
+      }
+      return { mode, args };
+    }
+
+    async function checkAuthSource(prefix, mode) {
+      const statusEl = $(`${prefix}-auth-status`);
+      if (!statusEl) return;
+      const value = ($(`${prefix}-auth-source-input`).value || "").trim();
+      if (!value) { statusEl.className = "cred-status warn"; statusEl.textContent = "请先填写来源"; return; }
+      statusEl.className = "cred-status";
+      statusEl.textContent = "检测中…";
+      const flag = mode === "env" ? "--endpoint-auth-env" : mode === "keychain" ? "--endpoint-auth-keychain" : "--endpoint-auth-file";
+      // 借用 --test-endpoint 的内联参数入口做探测：端点可能尚未入库，直接给声明。
+      const res = await runCli(["--test-endpoint", "__auth_probe__", flag, value, "--endpoint-auth-mode", mode]);
+      let data = {};
+      try { data = JSON.parse((res && res.stdout) || "{}"); } catch (e) { data = {}; }
+      if (data.ok) { statusEl.className = "cred-status ok"; statusEl.textContent = "可用"; return; }
+      const err = String(data.error || "").replace(/^凭据不可用（\w+）：/, "");
+      statusEl.className = "cred-status err";
+      statusEl.textContent = err || "不可用";
+    }
+
     return {
       get pendingConfirm() { return pendingConfirm; },
       set pendingConfirm(v) { pendingConfirm = v; },
@@ -3294,6 +3456,18 @@ const SMS = (() => {
       cliErrDetail, cliFailLines, setBusyProgress, hideBusy,
       _groupBy, _hexToRgba, showThTip, togglePathPop, copyTextToClipboard,
       _typeColor, dotFor, TYPE_COLORS, statusTag, statCard, applyNavGroup, initNavGroups,
+      closePop,
+      hideThTip,
+      setInlineBusy,
+      showSkeleton,
+      showToast,
+      confirmTypedKeyModal,
+      openExternal,
+      setDshNavCount,
+      toggleSkillMenu,
+      bindSharedRulesBox,
+      readAuthFields,
+      checkAuthSource,
     };
   })();
 
@@ -3744,6 +3918,95 @@ const SMS = (() => {
       renderSkillList();
     }
 
+    /* ── 第 1 轮批量（3 个零依赖函数）── */
+    async function confirmDeleteSkill(skill) {
+      const ok = await confirmModal("删除技能", `将把 ${skill} 移到统一目录的 _trash/ 回收目录（删除前自动备份到 _backup/，可恢复）。确定继续？`, true, "删除");
+      if (!ok) return;
+      if (!tauriInvoke) { modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行"); return; }
+      await runTaskModal(`删除 ${skill}`, async () => {
+        const res = await runCli(["--delete-skill", skill]);
+        if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
+        if (res.code === 0) return { ok: true, message: `${skill} 已移入 _trash/（备份在 _backup/）` };
+        return { ok: false, message: "删除失败", detail: cliErrDetail(res) };
+      }, () => refreshBlocks(["skills", "agents"]));
+    }
+
+    function initSkillToolbar() {
+      const seg = $("skill-seg");
+      if (seg) {
+        seg.querySelectorAll("[data-seg]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.seg === skillSeg());
+          b.addEventListener("click", () => {
+            SKILL_SEG = b.dataset.seg; saveStore("skill-seg", SKILL_SEG);
+            seg.querySelectorAll("[data-seg]").forEach((x) => x.classList.toggle("active", x.dataset.seg === SKILL_SEG));
+            renderSkillList();
+            // v0.31.0：切到「可升级」但从未检查过（SKILL_UPDATES=null，重开
+            // 应用即归零）→ 自动触发检查更新——否则该段恒空，用户误以为
+            // 「没有可升级的」（实测踩过：CLI 23 outdated，GUI 空列表）。
+            if (SKILL_SEG === "updatable" && !SKILL_UPDATES) {
+              runSkillCheckUpdates(null);
+            }
+          });
+        });
+      }
+      const sc = document.querySelector(".view-toggle");
+      if (sc) {
+        sc.querySelectorAll("[data-view]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.view === skillView());
+          b.addEventListener("click", () => {
+            SKILL_VIEW = b.dataset.view; saveStore("skill-view", SKILL_VIEW);
+            sc.querySelectorAll("[data-view]").forEach((x) => x.classList.toggle("active", x.dataset.view === SKILL_VIEW));
+            renderSkillList();
+          });
+        });
+      }
+    }
+
+    async function runSkillRollback(name) {
+      const res = await runCli(["--list-skill-backups", name, "--format", "json"]);
+      let backups = [];
+      if (res && res.code === 0) {
+        try { backups = (JSON.parse(res.stdout || "{}").backups) || []; } catch (_) { backups = []; }
+      }
+      if (!backups.length) {
+        mountModal(`<div class="modal-backdrop"><div class="modal cfm-card">
+          <div class="cfm-title">无可回滚的备份</div>
+          <div class="cfm-msg">${escapeHtml(name)} 没有升级前备份。备份只在升级时自动生成；若该技能从未升级过，或备份已清理，就没有可回滚的版本。</div>
+          <div class="actions"><button class="cfm-btn-cancel" id="rb-close">关闭</button></div>
+        </div></div>`);
+        const c = $("rb-close");
+        if (c) c.onclick = closeModal;
+        return;
+      }
+
+      const latest = backups[0];
+      const when = latest.mtime_text || latest.name || "最近一次";
+      const sizeText = latest.size ? `${Math.max(1, Math.round(latest.size / 1024))} KB` : "";
+      mountModal(`<div class="modal-backdrop"><div class="modal cfm-card">
+        <div class="cfm-title">回滚到升级前？</div>
+        <div class="cfm-msg">将把 ${escapeHtml(name)} 替换为备份版本（${escapeHtml(when)}${sizeText ? ` · ${sizeText}` : ""}）。
+    当前版本会先另存为 ${escapeHtml(name)}.before-restore-&lt;时间戳&gt;，回滚本身也可撤销。</div>
+        <div class="actions">
+          <button class="cfm-btn-cancel" id="rb-cancel">取消</button>
+          <button class="cfm-btn-danger" id="rb-ok">回滚</button>
+        </div>
+      </div></div>`);
+
+      $("rb-cancel").onclick = closeModal;
+      $("rb-ok").onclick = async () => {
+        const btn = $("rb-ok");
+        if (btn) { btn.disabled = true; btn.textContent = "回滚中…"; }
+        const r = await runCli(["--skill-rollback", name, "--yes", "--format", "json"]);
+        let payload = {};
+        try { payload = JSON.parse((r && r.stdout) || "{}"); } catch (_) { payload = {}; }
+        const ok = r && r.code === 0 && payload.ok;
+        closeModal();
+        modalNotice(ok ? "ok" : "err", ok ? "回滚完成" : "回滚失败",
+          ok ? `${name} 已回滚到升级前版本` : (payload.reason || (r && r.stderr) || "未知错误"));
+        if (ok) await refreshBlocks(["skills"]);
+      };
+    }
+
     return {
       renderSkills,
       syncCell, renderSkillList, renderSkillCatChips, renderSkillPager,
@@ -3759,6 +4022,9 @@ const SMS = (() => {
       skillTriggers,
       skillUsage,
       skillView,
+      confirmDeleteSkill,
+      initSkillToolbar,
+      runSkillRollback,
     };
   })();
 
@@ -4458,12 +4724,390 @@ const SMS = (() => {
       renderNativeIdentity();
     }
 
+    /* ── 第 1 轮批量（12 个零依赖函数）── */
+    async function cleanLegacyMcp(name) {
+      const ok = await confirmModal("清理旧 MCP", `将直接移除 ${name} 的旧 Hermes/legacy 通道条目（旧通道），原配置会先备份。若该旧通道是它当前唯一的连接，删除后可用「修复 MCP」重新接入。未纳管条目不会被删除。继续？`, true, "清理");
+      if (!ok) return;
+      await runTaskModal(`清理 ${name} 的旧 MCP`, async () => {
+        const res = await runCli(["--remove-legacy-mcp", "--client", name]);
+        if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
+        const out = res.stdout || "";
+        if (out.includes("旧通道条目已移除")) {
+          return { ok: true, message: `${name} 的旧通道已清理` };
+        } else if (out.includes("没有残留的旧通道条目")) {
+          return { ok: true, message: `${name} 已无旧通道，无需清理` };
+        } else if (out.includes("未安装") || out.includes("not-installed")) {
+          return { ok: false, message: `${name} 未安装，无法清理` };
+        }
+        return { ok: false, message: "清理未完成", detail: cliFailLines(res) || "未识别到清理结果标记" };
+      }, () => refreshBlocks(["agents", "mcp"]));
+    }
+
+    async function confirmRemoveClient(name) {
+      const ok = await confirmModal("移出管理", `确认将 ${name} 移出管理？将在本机停用该客户端（不删共享注册表）、删除其残留配置文件与 skills 链接（统一仓库内容不受影响，配置会先备份）。`, true, "移出");
+      if (!ok) return;
+      await runTaskModal(`移出 ${name}`, async () => {
+        const res = await runCli(["--remove-client", name]);
+        if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
+        if (res.code === 0) return { ok: true, message: `${name} 已移出管理` };
+        return { ok: false, message: "移出失败", detail: cliErrDetail(res) };
+      }, () => refreshBlocks(["agents", "skills", "mainstream"]));
+    }
+
+    async function removeEndpoint(key) {
+      const ok = await confirmModal("删除端点", `确认删除端点 ${key}？此操作不可撤销。`, true, "删除");
+      if (!ok) return;
+      showBanner("warn", "正在删除端点…");
+      runCli(["--remove-endpoint", key]).then((res) => {
+        if (res && res.code === 0) { modalNotice("ok", "已完成", "端点已删除"); refreshBlocks(["endpoints"]); }
+        else modalNotice("err", "操作失败", (res && res.stderr) || "删除失败");
+      }).catch((err) => {
+        modalNotice("err", "操作失败", "删除失败：" + (err && err.message || err));
+      });
+    }
+
+    async function removeMcpClassEntries(name, cls) {
+      // 必须在弹窗被 confirmModal 覆盖之前读取勾选框状态。
+      const box = $("mcpcls-include-high");
+      const include = !!(box && box.checked);
+      const label = { legacy: "旧通道", unmanaged: "未纳管", attached: "已挂载" }[cls] || cls;
+      const ok = await confirmModal(
+        `清理全部${label}`,
+        `将移除 ${name} 的全部「${label}」MCP 条目${include ? "（含疑似客户端自带）" : "（默认跳过疑似客户端自带的条目）"}。\n原配置会先备份。继续？`,
+        true,
+      );
+      if (!ok) return;
+      await runTaskModal(`清理 ${name} 的${label}`, async () => {
+        const args = ["--remove-mcp-class", cls, "--client", name, "--format", "json"];
+        if (include) args.push("--include-high-risk");
+        const res = await runCli(args);
+        if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
+        return mcpResultToTask(res, `${label}已清理`);
+      }, () => refreshBlocks(["agents", "mcp"]));
+    }
+
+    async function nativeIdentityCall(args) {
+      const res = await runCli([...args, "--format", "json"]);
+      if (!res) throw new Error("需要桌面 CLI 才能执行此操作");
+      let data;
+      try { data = JSON.parse(res.stdout); } catch (_) { throw new Error("原生身份命令没有返回有效回执"); }
+      if (data.error_code) throw new Error(data.error_code);
+      if (res.code !== 0 && !data.status) throw new Error("原生身份操作失败");
+      return data;
+    }
+
+    async function showConfigBackups(name) {
+      const res = await runCli(["--list-config-backups", "--client", name, "--format", "json"]);
+      let payload = null;
+      try { payload = JSON.parse(stripAnsi((res && res.stdout) || "")); } catch (e) { payload = null; }
+      const backups = (payload && payload.backups) || [];
+      const rows = backups.map((b) => `<div class="ad-entry">
+          <span class="ad-e-key">${escapeHtml(b.mtime_text)}</span>
+          <span class="ad-e-loc" title="${escapeHtml(b.path)}">${escapeHtml(b.suffix || b.path)}</span>
+          <span class="ad-e-loc">${b.size} B</span>
+          <button class="ad-clean" type="button" data-action="restore-config-backup"
+            data-name="${escapeHtml(name)}" data-path="${escapeHtml(b.path)}">还原到此版本</button>
+        </div>`).join("");
+      const emptyNote = (res && payload)
+        ? '<div class="ad-none">无备份</div>'
+        : `<div class="ad-none">无法读取备份列表：${escapeHtml(cliFailLines(res) || cliErrDetail(res))}</div>`;
+      mountModal(`<div class="modal-backdrop"><div class="modal ad-modal">
+        <div class="ad-head"><div class="ad-head-top"><span class="ad-type">${escapeHtml(name)}</span></div>
+          <div class="ad-name">配置备份（${backups.length}）</div></div>
+        <div class="ad-body"><div class="ad-section"><div class="ad-entries">${rows || emptyNote}</div></div></div>
+        <div class="ad-foot"><button class="btn-cancel close-push" id="cfgbak-close">关闭</button></div>
+        <div class="ad-foot-note">还原是整文件覆盖：该配置文件的全部后续改动都会被回退，不只是 MCP 段落。还原前会把当前文件另存为一份新备份。</div>
+      </div></div>`);
+      $("cfgbak-close").onclick = closeModal;
+    }
+
+    function showMcpClass(name, cls) {
+      const mcpCl = (SNAP && SNAP.mcp && SNAP.mcp.clients || []).find((c) => c.name === name);
+      const inv = (mcpCl && mcpCl.inventory) || [];
+      const items = inv.filter((e) => (e.classification || "unmanaged") === cls);
+      const titleMap = { legacy: "旧通道（已失效）", unmanaged: "未纳管条目", attached: "已挂载端点" };
+      const title = titleMap[cls] || "MCP 条目";
+      const a = (SNAP && SNAP.agents || []).find((x) => x.name === name);
+      const fixable = !!(a && a.fix_supported);
+      const highCount = items.filter((e) => e.high_risk).length;
+
+      const rows = items.map((e) => {
+        const locType = e.url ? "URL" : (e.command ? "命令" : "");
+        const locDetail = e.url ? escapeHtml(e.url) : (e.command ? escapeHtml(e.command) : "");
+        const risk = e.high_risk
+          ? `<span class="tag warn" title="${escapeHtml(e.risk_reason || "")}">疑似客户端自带</span>` : "";
+        const del = fixable
+          ? `<button class="ad-clean" type="button" data-action="remove-mcp-entry"
+               data-name="${escapeHtml(name)}" data-key="${escapeHtml(e.key)}"
+               data-high="${e.high_risk ? "1" : "0"}"
+               data-reason="${escapeHtml(e.risk_reason || "")}">删除</button>`
+          : "";
+        return `<div class="ad-entry mcp-entry">
+          <span class="ad-e-key">${escapeHtml(e.key)}</span>
+          <span class="tag ${cls === "legacy" ? "warn" : ""}">${escapeHtml(CLASS_TRANSLATE[cls] || title)}</span>
+          ${risk}
+          <span class="ad-e-loc" title="${locDetail}">${locType ? `<span class="mcp-loc-type">${locType}</span> ${locDetail}` : `<span class="ad-none">无地址</span>`}</span>
+          ${del}
+        </div>`;
+      }).join("");
+
+      // 批量清理：默认跳过高风险条目，勾选后才纳入（checkbox 只在确有条目可勾时出现）
+      const bulk = (fixable && items.length)
+        ? `<div class="ad-cleanbar">
+             <span class="ad-clean-note">共 ${items.length} 条${highCount ? `，其中 ${highCount} 条疑似客户端自带` : ""}</span>
+             ${highCount ? `<label class="note" style="display:inline-flex;align-items:center;gap:var(--gap-2)">
+               <input type="checkbox" id="mcpcls-include-high" />
+               包含疑似客户端自带（${highCount}）
+             </label>` : ""}
+             <button class="ad-clean-btn" type="button" data-action="remove-mcp-class"
+               data-name="${escapeHtml(name)}" data-class="${escapeHtml(cls)}">清理全部${escapeHtml(title)}</button>
+           </div>`
+        : "";
+
+      const footNote = fixable
+        ? "删除前会自动备份到 <配置文件名>.bak-<时间戳>；需要时可用「从备份恢复」还原（还原为整文件覆盖）。"
+        : "该客户端不支持配置写入（fix_supported=false），因此不提供删除。";
+
+      mountModal(`<div class="modal-backdrop"><div class="modal ad-modal">
+        <div class="ad-head">
+          <div class="ad-head-top"><span class="ad-type">${escapeHtml(name)}</span><span class="tag ${cls === "legacy" ? "warn" : ""}">${escapeHtml(title)}</span></div>
+          <div class="ad-name">${escapeHtml(title)}</div>
+        </div>
+        <div class="ad-body">
+          <div class="ad-section">
+            <div class="ad-entries">${rows || '<div class="ad-none">无条目</div>'}</div>
+            ${bulk}
+          </div>
+        </div>
+        <div class="ad-foot">
+          ${fixable ? `<button class="btn-soft" type="button" data-action="show-config-backups" data-name="${escapeHtml(name)}">从备份恢复</button>` : ""}
+          <button class="btn-cancel close-push" id="mcpcls-close">关闭</button>
+        </div>
+        <div class="ad-foot-note">${escapeHtml(footNote)}</div>
+      </div></div>`);
+      $("mcpcls-close").onclick = closeModal;
+    }
+
+    async function testEndpointConnection(key, url, token, transport, command, authArgs) {
+      const panel = $("ep-test-panel") || $("ee-test-panel");
+      if (!panel) return;
+      panel.className = "test-panel show loading";
+      panel.innerHTML = '<div class="tp-head">正在探测端点…</div>';
+      try {
+        // 探测「尚未入库」的新端点：内联传 url / transport / token，后端据此组装临时条目，
+        // 不再要求 key 已存在于端点库（否则新增端点时测试会误报「端点不存在」）。
+        const args = ["--test-endpoint", key, "--endpoint-transport", transport];
+        const isStdio = transport === "stdio";
+        if (isStdio) {
+          const cmd = (command || "").trim();
+          if (!cmd) { panel.className = "test-panel show err"; panel.innerHTML = '<div class="tp-head">探测失败</div><div class="tp-err">stdio 端点需要填写本地命令</div>'; return; }
+          args.push("--endpoint-command", cmd);
+        } else if (!url) {
+          panel.className = "test-panel show err";
+          panel.innerHTML = '<div class="tp-head">探测失败</div><div class="tp-err">请先填写 URL</div>';
+          return;
+        } else {
+          args.push("--endpoint-url", url);
+        }
+        // 认证：引用型只传声明（后端按引用取真值探测），明文型传 token。
+        if (authArgs && authArgs.length) args.push(...authArgs);
+        else if (token) args.push("--endpoint-auth-token", token);
+        const res = await runCli(args);
+        if (!res || res.code === undefined) {
+          panel.className = "test-panel show err";
+          panel.innerHTML = '<div class="tp-head">探测失败</div><div class="tp-err">无法连接 CLI</div>';
+          return;
+        }
+        const data = JSON.parse(res.stdout || "{}");
+        if (data.ok) {
+          const tools = (data.tool_names || []).map(t => `<span class="tp-tool">${escapeHtml(t)}</span>`).join("");
+          panel.className = "test-panel show ok";
+          panel.innerHTML = `<div class="tp-head">连接成功 - ${data.tool_names ? data.tool_names.length : 0} 个工具（${escapeHtml(data.transport || "streamable-http")}）</div>
+            ${tools ? '<div class="tp-tools">'+tools+'</div>' : ''}`;
+        } else {
+          panel.className = "test-panel show err";
+          panel.innerHTML = `<div class="tp-head">探测失败</div><div class="tp-err">${escapeHtml(data.error || "未知错误")}</div>`;
+        }
+      } catch (e) {
+        panel.className = "test-panel show err";
+        panel.innerHTML = `<div class="tp-head">探测异常</div><div class="tp-err">${escapeHtml(e.message || String(e))}</div>`;
+      }
+    }
+
+    async function testStoredEndpoint(key) {
+      // 从快照取端点摘要（name / url / command / transport / 认证方式；凭据已脱敏）
+      const mcp = (SNAP && SNAP.mcp) || {};
+      const ep = (mcp.endpoints || []).find(e => e.key === key) || {};
+      const isStdio = (ep.transport || "streamable-http") === "stdio";
+      const address = isStdio ? (ep.command || "-") : (ep.url || "-");
+
+      mountModal(`<div class="modal-backdrop"><div class="modal modal-form test-modal">
+        <div class="form-title">测试连接 - ${escapeHtml(key)}</div>
+        <div class="form-sub">正在探测 MCP 端点，请稍候…</div>
+        <div class="ts-body" id="ts-body">
+          <div class="ts-loading"><div class="ts-spinner"></div>正在初始化连接…</div>
+        </div>
+        <div class="form-actions">
+          <button class="btn-cancel" id="ts-close">关闭</button>
+        </div>
+      </div></div>`);
+
+      $("ts-close").onclick = closeModal;
+
+      try {
+        const res = await runCli(["--test-endpoint", key]);
+        if (!res || res.code === undefined) throw new Error("无法连接 CLI");
+        const data = JSON.parse(res.stdout || "{}");
+        const body = $("ts-body");
+        const summary = `<div class="ts-summary">
+            <span class="k">端点</span><span class="v">${escapeHtml(key)}</span>
+            <span class="k">名称</span><span class="v">${escapeHtml(ep.name || "-")}</span>
+            <span class="k">传输</span><span class="v">${escapeHtml(data.transport || ep.transport || "streamable-http")}</span>
+            <span class="k">地址</span><span class="v">${escapeHtml(address)}</span>
+          </div>`;
+        if (data.ok) {
+          const tools = data.tool_names || [];
+          body.innerHTML = `<div class="ts-result ok">
+              <div class="ts-badge">连接成功</div>
+              ${summary}
+              <div class="ts-tools-label">发现 ${tools.length} 个工具</div>
+              ${tools.length
+                ? '<div class="ts-tools">' + tools.map(t => `<span class="ts-tool">${escapeHtml(t)}</span>`).join("") + '</div>'
+                : '<div class="ts-empty">该端点未返回任何工具</div>'}
+            </div>`;
+        } else {
+          body.innerHTML = `<div class="ts-result err">
+              <div class="ts-badge">连接失败</div>
+              ${summary}
+              <div class="ts-error">${escapeHtml(data.error || "未知错误")}</div>
+            </div>`;
+        }
+      } catch (e) {
+        $("ts-body").innerHTML = `<div class="ts-result err">
+            <div class="ts-badge">探测异常</div>
+            <div class="ts-error">${escapeHtml(e.message || String(e))}</div>
+          </div>`;
+      }
+    }
+
+    function openUnifiedDirModal() {
+      const current = (SNAP && SNAP.skills && SNAP.skills.unified_dir) || "";
+      const hasDialog = !!(window.__TAURI_PLUGIN_DIALOG__ && window.__TAURI_PLUGIN_DIALOG__.open);
+
+      mountModal(`<div class="modal-backdrop"><div class="modal modal-form">
+        <div class="form-title">设置统一技能目录</div>
+        <div class="form-sub">所有客户端将统一指向此目录下的技能。</div>
+        <div class="form-row">
+          <div class="form-field" style="flex:1">
+            <input type="text" id="ud-path" placeholder="~/.skills-manager/skills" value="${escapeHtml(current)}" />
+          </div>
+          ${hasDialog ? '<button type="button" id="ud-pick" class="btn-cancel" style="padding: var(--sp-3) var(--sp-6);font-size:var(--fs-sm);border-radius:var(--r-control)">选择文件夹</button>' : ''}
+        </div>
+        <div class="form-actions">
+          <button class="btn-cancel" id="ud-cancel">取消</button>
+          <button id="ud-save" class="btn-save">保存</button>
+        </div>
+      </div></div>`);
+      $("ud-cancel").onclick = closeModal;
+      $("ud-save").onclick = async () => {
+        const dir = $("ud-path").value.trim();
+        if (!dir) { showBanner("err", "目录不能为空"); return; }
+        const res = await runCli(["--set-unified-dir", dir]);
+        closeModal();
+        if (res && res.code === 0) { showBanner("ok", "统一目录已更新"); refreshBlocks(["agents", "mainstream"]); }
+        else showBanner("err", (res && res.stderr) || "设置失败");
+      };
+      if (hasDialog) {
+        $("ud-pick").onclick = async () => {
+          try {
+            const selected = await window.__TAURI_PLUGIN_DIALOG__.open({ directory: true, multiple: false, title: "选择统一技能目录" });
+            if (selected && typeof selected === "string") $("ud-path").value = selected;
+          } catch (e) { console.error("folder picker error:", e); }
+        };
+      }
+    }
+
+    function renderMergeRows(rows) {
+      const tbody = $("merge-tbody");
+      const pager = $("merge-pager");
+      if (!tbody) return;
+      const pageCount = Math.max(1, Math.ceil(rows.length / MERGE_PAGE_SIZE));
+      if (_mergePage > pageCount) _mergePage = pageCount;
+      const start = (_mergePage - 1) * MERGE_PAGE_SIZE;
+      const items = rows.slice(start, start + MERGE_PAGE_SIZE);
+
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">没有扫描到的客户端</td></tr>';
+      } else {
+        tbody.innerHTML = items.map((r) => {
+          const st = SKILL_STATUS[r.status] || { label: r.status || "未知", cls: "" };
+          const act = mergeActionOf(r);
+          return `<tr>
+            <td>${escapeHtml(r.tool_name || "-")}</td>
+            <td class="mono muted">${escapeHtml(r.type || "-")}</td>
+            <td class="mono path-cell" title="${escapeHtml(r.path || "")}">${escapeHtml(r.path || "-")}</td>
+            <td><span class="tag ${st.cls}">${escapeHtml(st.label)}</span></td>
+            <td class="wrap-cell"><span class="tag ${act.cls}">${escapeHtml(act.label)}</span></td>
+          </tr>`;
+        }).join("");
+      }
+
+      if (pager) {
+        // 单页时也要渲染：每页条数选择器在只有一页时仍需可改（否则用户没法调整）。
+        // 这依赖 paginationBar 的「pages<=1 返回空串」——所以单页这里改用它，
+        // 让 total/perPage 照常输出，只由 paginationBar 决定页码部分为空。
+        pager.innerHTML = paginationBar(_mergePage - 1, pageCount, { total: rows.length, perPage: MERGE_PAGE_SIZE })
+          || `<div class="pagination"><span class="pg-range">共 ${rows.length} 条</span><label class="pg-size">每页 <select class="pg-size-sel" aria-label="每页显示条数">${PAGE_SIZE_OPTIONS.map((n) => `<option value="${n}"${n === MERGE_PAGE_SIZE ? " selected" : ""}>${n} 条/页</option>`).join("")}</select></label></div>`;
+        pager.querySelectorAll("[data-sp]").forEach((b) => {
+          b.onclick = () => {
+            _mergePage = parseInt(b.dataset.sp, 10) + 1;
+            renderMergeRows(rows);
+          };
+        });
+        const sel = pager.querySelector(".pg-size-sel");
+        if (sel) {
+          sel.onchange = () => {
+            const v = parseInt(sel.value, 10);
+            if (!PAGE_SIZE_OPTIONS.includes(v)) return;
+            MERGE_PAGE_SIZE = v;
+            savePageSize("merge", v);
+            _mergePage = 1;
+            renderMergeRows(rows);
+          };
+        }
+      }
+    }
+
+    async function _homeDir() {
+      if (_homeCache !== null) return _homeCache;
+      try {
+        const core = (window.__TAURI__ && window.__TAURI__.core) || null;
+        _homeCache = core && typeof core.invoke === "function" ? String(await core.invoke("home_dir") || "") : "";
+      } catch (_) {
+        _homeCache = "";
+      }
+      return _homeCache;
+    }
+
     return { _supportsMcp, _mcpEndpointScope, needFixMcpFor, mcpResultToTask,
              AUTH_MODES, _agentsForPanel,
              probeVerdict, probeVerdictFromRecord, _autoConfigurable,
              _acPathVals, endpointAuthMode, _manualOnly, authBadge, authModeBlock,
              _agentMcpSummary,
-             nativeIdentityMarkup, renderNativeIdentity, renderMcpClients, renderMcp };
+             nativeIdentityMarkup, renderNativeIdentity, renderMcpClients, renderMcp,
+      cleanLegacyMcp,
+      confirmRemoveClient,
+      removeEndpoint,
+      removeMcpClassEntries,
+      nativeIdentityCall,
+      showConfigBackups,
+      showMcpClass,
+      testEndpointConnection,
+      testStoredEndpoint,
+      openUnifiedDirModal,
+      renderMergeRows,
+      _homeDir,
+    };
   })();
 
   /* ── L2-d merge（批次 12）──
@@ -4494,7 +5138,39 @@ const SMS = (() => {
       return { label: "跳过（工具自有目录）", cls: "" };
     }
 
-    return { mergePatch, mergeActionOf };
+    /* ── 第 1 轮批量（1 个零依赖函数）── */
+    function needFixRulesFor(a) {
+      if (!(a && a.installed)) return false;
+      const row = ((typeof RULES_DATA !== "undefined" && RULES_DATA && RULES_DATA.rows) || [])
+        .find((r) => r.name === a.name);
+      const paths = (row && row.paths) || [];
+      if (!paths.length) return false;
+      // v0.46.7：缺少约束文件**也要给修复入口**。
+      //
+      // 用户：「这不是我现在写入的问题……如果没有的话，也需要有这个操作按钮」。
+      // 此前是 `if (!paths.some(x => x.exists)) return false`：DSH 的
+      // ~/.dsh/AGENTS.md 不存在时，菜单里根本没有「写入共享约束」，而 CLI 侧
+      // --shared-rules-apply 本来就会新建文件与父目录（write_rules）。
+      // 缺文件是可修复状态，不是「无可写入」。
+      // 但**不能**凭它就去调用 --fix-rules：没声明 rules_paths 的客户端会报错，
+      // 所以只看「至少有一个非目录目标」。
+      if (!paths.some((x) => x.creatable || x.kind !== "dir")) return false;
+      const hasContent = typeof SHARED_RULES !== "undefined"
+        && !!(SHARED_RULES && (SHARED_RULES.content || "").trim());
+      if (!hasContent) return false;
+      const shared = ((typeof SHARED_AUDIT !== "undefined" && SHARED_AUDIT && SHARED_AUDIT.rows) || [])
+        .find((r) => r.name === a.name);
+      // 审计数据缺失时**与约束格同口径**：格子在这种情况下显示黄色（视为未达标），
+      // 菜单也必须给出修复入口。此前这里 `return false`，导致格子黄、菜单却没有项的
+      // 自相矛盾（v0.44.3 实测：SHARED_AUDIT 启动时从未加载）。
+      if (!shared) return true;
+      if (shared.enabled === false) return false;
+      return !(shared.state === "current" || shared.state === "covered");
+    }
+
+    return { mergePatch, mergeActionOf,
+      needFixRulesFor,
+    };
   })();
 
   /* ── L2-e changes（批次 13）──
@@ -4669,7 +5345,45 @@ const SMS = (() => {
       el.innerHTML = '<div class="hint">点击「运行快照对比」获取最新变更详情</div>';
     }
 
-    return { renderMergeChanges, renderOverviewChanges, renderChangesResult, renderChanges };
+    /* ── 第 1 轮批量（2 个零依赖函数）── */
+    async function runSnapshot() {
+      await runTaskModal("运行快照对比", async () => {
+        const res = await runCli(["--snapshot", "--format", "json"]);
+        if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
+        if (res.code !== 0 && res.code !== 2) return { ok: false, message: "快照对比失败", detail: cliFailLines(res) || cliErrDetail(res) };
+        let diff = null;
+        try {
+          // --snapshot --format json 只输出 diff 本身，直接解析整段
+          diff = JSON.parse(res.stdout);
+        } catch(e) {
+          const jsonLine = res.stdout.split("\n").filter(l => l.trim().charCodeAt(0) === 123)[0];
+          try { diff = JSON.parse(jsonLine || String.fromCharCode(123, 125)); } catch(e2) { diff = null; }
+        }
+        const el = $("changes-result");
+        if (el && diff) {
+          renderChangesResult(el, diff);
+        }
+        return { ok: true, message: "快照对比完成" };
+      }, () => {});
+    }
+
+    async function runOverviewSnapshot() {
+      const el = $("overview-changes");
+      if (el) el.innerHTML = '<div class="hint">正在对比…</div>';
+      const res = await runCli(["--snapshot", "--format", "json"]);
+      let diff = null;
+      try { diff = JSON.parse((res && res.stdout) || ""); } catch (e) { diff = null; }
+      if (!diff) {
+        if (el) el.innerHTML = '<div class="hint">对比失败：' + escapeHtml(cliFailLines(res) || "无输出") + '</div>';
+        return;
+      }
+      renderOverviewChanges(el, diff);
+    }
+
+    return { renderMergeChanges, renderOverviewChanges, renderChangesResult, renderChanges,
+      runSnapshot,
+      runOverviewSnapshot,
+    };
   })();
 
   /* ── L0-d cli：CLI 调用与忙碌态（批次 14）──
@@ -5958,8 +6672,196 @@ const SMS = (() => {
       initWebdavActions();
     }
 
+    /* ── 第 1 轮批量（10 个零依赖函数）── */
+    function exportConfigAction() {
+      const input = $("cfg-export-path");
+      const path = (input && input.value || "").trim();
+      if (!path) { modalNotice("err", "操作失败", "请先填写导出路径（绝对路径或 icloud）"); return; }
+      // 回调必须返回 {ok, message, detail}：runTaskModal 判 ok=!!r.ok，而 runCli
+      // 返回 {code, stdout, stderr}（无 ok 字段）——裸传会让成功也显示「失败」
+      // （与「应用预设」的既有包装模式一致；v0.28.0 的两处裸传见同批修复）。
+      runTaskModal("导出配置", async () => {
+        const res = await runCli(["--export-config", path], `导出到 ${path}`);
+        if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
+        if (res.code === 0) return { ok: true, message: `已导出到 ${path}` };
+        return { ok: false, message: "导出失败", detail: cliFailLines(res) || cliErrDetail(res) };
+      }, null);
+    }
+
+    async function importConfigAction() {
+      const input = $("cfg-import-path");
+      const path = (input && input.value || "").trim();
+      if (!path) { modalNotice("err", "操作失败", "请先填写导入包路径（绝对路径或 icloud）"); return; }
+      const ok = await confirmModal("导入配置",
+        "将按「导入值优先、不删除本地已有项」合并导入（端点密钥若已脱敏则保留本地值）。\n写入前自动备份。继续？");
+      if (!ok) return;
+      // 同 exportConfigAction：包装 {ok, message, detail}；redacted 提示（「N 个
+      // 端点的 auth_token 需手动补」）来自 CLI stdout，透传进任务结果（设计 §3.5）。
+      runTaskModal("导入配置", async () => {
+        const res = await runCli(["--import-config", path], `从 ${path} 导入`);
+        if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
+        if (res.code === 0) {
+          const lines = (res.stdout || "").split("\n").map(s => s.trim())
+            .filter(s => /已导入|无变更|auth_token/.test(s));
+          return { ok: true, message: lines[0] || `已从 ${path} 导入`, detail: lines.slice(1).join("\n") || "" };
+        }
+        return { ok: false, message: "导入失败", detail: cliFailLines(res) || cliErrDetail(res) };
+      }, () => refreshBlocks(["settings", "agents"]));
+    }
+
+    function icloudBackupAction() {
+      runTaskModal("备份到 iCloud", async () => {
+        const res = await runCli(["--icloud-backup"], "备份配置到 iCloud");
+        if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
+        if (res.code === 0) {
+          const detail = (res.stdout || "").split("\n").map(s => s.trim()).filter(Boolean).join("\n");
+          return { ok: true, message: "已备份到 iCloud", detail };
+        }
+        return { ok: false, message: "备份失败", detail: cliFailLines(res) || cliErrDetail(res) };
+      }, () => refreshBlocks(["settings"]));
+    }
+
+    async function pruneIcloudBackupsAction() {
+      const ok = await confirmModal("清理 iCloud 旧备份",
+        "备份已改为只保留最新一份，正常情况下不会有旧份。\n"
+        + "本操作会再扫一遍 iCloud 目录，删除除最新一份以外的所有备份。继续？");
+      if (!ok) return;
+      runTaskModal("清理旧备份", async () => {
+        const res = await runCli(["--prune-icloud-backups"], "清理 iCloud 旧备份");
+        if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
+        if (res.code === 0) {
+          const detail = (res.stdout || "").split("\n").map(s => s.trim()).filter(Boolean).join("\n");
+          return { ok: true, message: "已清理", detail };
+        }
+        return { ok: false, message: "清理失败", detail: cliFailLines(res) || cliErrDetail(res) };
+      }, () => refreshBlocks(["settings"]));
+    }
+
+    async function restoreIcloudBackupAction(id) {
+      if (!id) return;
+      const ok = await confirmModal("从 iCloud 备份恢复",
+        `将用备份 ${id} 覆盖当前的 config.yaml 与 data/ 配置。\n`
+        + "恢复前会对每个将被覆盖的文件生成 .bak-<时间戳>，可回退。\n继续？",
+        true, "恢复");
+      if (!ok) return;
+      runTaskModal("恢复 iCloud 备份", async () => {
+        const res = await runCli(["--restore-icloud-backup", id], `恢复 ${id}`);
+        if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
+        if (res.code === 0) {
+          const detail = (res.stdout || "").split("\n").map(s => s.trim()).filter(Boolean).join("\n");
+          return { ok: true, message: "已从备份恢复", detail };
+        }
+        return { ok: false, message: "恢复失败", detail: cliFailLines(res) || cliErrDetail(res) };
+      }, () => refreshBlocks(["settings", "agents"]));
+    }
+
+    async function saveSharedRules() {
+      const box = $("shared-rules-text");
+      const text = ((box && box.value) || "").replace(/\s+$/, "");
+      const res = await runCli(["--shared-rules-set", text, "--format", "json"]);
+      let payload = null;
+      try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+      if (!payload || !payload.ok) {
+        showBanner("err", "保存共享约束失败：" + ((payload && payload.reason) || cliErrDetail(res)));
+        return;
+      }
+      if (box) box.dataset.dirty = "";
+      if (!text) {
+        showBanner("ok", "共享约束已清空（同步功能停用）");
+        return;
+      }
+      // v0.40.8：设置页只保存，不再自动同步进各 Agent（同步是独立动作，走 CLI）
+      showBanner("ok", `共享约束已保存（${payload.bytes} B）。写进各 Agent 请运行 --shared-rules-apply`);
+    }
+
+    function renderSharedAudit(payload, res) {
+      const host = $("shared-rules-status");
+      if (!payload || !payload.ok) {
+        if (host) host.innerHTML = `<div class="empty">检查失败：${escapeHtml(cliErrDetail(res))}</div>`;
+        return false;
+      }
+      SHARED_AUDIT = payload;
+      const sum = payload.summary || {};
+      // v0.40.2：这一段的职责收敛成「这个 Agent 参不参与检查 / 要不要同步进去」。
+      // 具体是哪条路径缺、内容差在哪，放进 title（悬停可见），不再逐条铺满卡片——
+      // 13 个 Agent × 每个两行按钮，会把设置页撑成一张待办清单。
+      // 只读一览：每个 Agent 现在处于哪一态。逐 Agent 开关与逐行写入已按用户要求移除
+      // （v0.40.5），要看某一条的具体路径就悬停状态标签。
+      const rows = (payload.rows || []).map((row) => {
+        const [cls, label] = _sharedStateLabel(row.state);
+        const tip = (row.paths || []).map((x) => `${x.path}：${x.reason || x.state}`).join("；");
+        return `<div class="row">
+          <span class="k">${escapeHtml(row.name)}</span>
+          <span class="v"><span class="tag ${cls}" title="${escapeHtml(tip)}">${label}</span></span>
+        </div>`;
+      }).join("");
+      const summaryEl = $("shared-rules-summary");
+      if (summaryEl) {
+        const onCount = (payload.rows || []).filter((r) => r.enabled !== false).length;
+        summaryEl.textContent = `${onCount}/${sum.clients || 0} 个 Agent 参与 · 已同步 ${sum.current || 0} · 过期 ${sum.stale || 0} · 未包含 ${sum.absent || 0} · 缺文件 ${sum.missing || 0}`;
+      }
+      // 状态区已随 v0.40.7 的卡片精简一并删除，这里必须**判空**：
+      // 审计现在启动时也会跑（v0.44.3），无节点时直接写 innerHTML 会抛 TypeError，
+      // 被全局兜底渲染成「操作失败」弹框（用户截图）。审计的真正消费方是
+      // 主表「约束」列的颜色，状态区只是可选的可视化。
+      if (host) {
+        host.innerHTML = `<div class="rows">${rows || '<div class="row"><span class="v note">没有声明约束文件的客户端</span></div>'}</div>`;
+      }
+      return true;
+    }
+
+    async function loadPatrolSettings() {
+      if (!tauriInvoke) return;             // 浏览器预览态：无 CLI，保持默认值
+      try {
+        const en = await runCli(["--get-setting", "patrol_enabled", "--format", "json"]);
+        const it = await runCli(["--get-setting", "patrol_interval_minutes", "--format", "json"]);
+        if (en && en.value !== undefined) _patrolEnabled = !!en.value;
+        if (it && it.value !== undefined) _patrolInterval = parseInt(it.value, 10) || PATROL_INTERVAL_DEFAULT;
+      } catch (err) {
+        showBanner("warn", "读取后台巡检设置失败：" + String(err && (err.message || err) || err));
+      }
+    }
+
+    async function loadEndpointCredentials() {
+      const body = $("endpoint-cred-body");
+      if (!body) return;
+      const res = await runCli(["--auth-secret-status", "all", "--format", "json"]);
+      if (!res || res.code !== 0) {
+        body.innerHTML = '<div class="empty">凭据状态读取失败<div class="empty-cta">' + escapeHtml(cliErrDetail(res)) + "</div></div>";
+        return;
+      }
+      let data = {};
+      try { data = JSON.parse(res.stdout || "{}"); } catch (e) { data = {}; }
+      renderEndpointCredentials(data.endpoints || []);
+    }
+
+    async function restoreConfigBackup(name, path) {
+      const ok = await confirmModal(
+        "从备份还原",
+        `将用该备份覆盖 ${name} 的整个配置文件（不只是 MCP 段落，全部后续改动都会回退）。\n还原前会把当前文件另存为新备份。\n\n备份：${path}\n\n继续？`,
+        true,
+      );
+      if (!ok) return;
+      await runTaskModal(`还原 ${name} 的配置`, async () => {
+        const res = await runCli(["--restore-config-backup", path, "--client", name, "--format", "json"]);
+        if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
+        return mcpResultToTask(res, `已还原 ${name} 的配置`);
+      }, () => refreshBlocks(["agents", "mcp"]));
+    }
+
     return { loadIcloudBackupStatus, loadSharedRules, renderEndpointLibrary,
-             sharedRulesCard, switchSettingsTab };
+             sharedRulesCard, switchSettingsTab,
+      exportConfigAction,
+      importConfigAction,
+      icloudBackupAction,
+      pruneIcloudBackupsAction,
+      restoreIcloudBackupAction,
+      saveSharedRules,
+      renderSharedAudit,
+      loadPatrolSettings,
+      loadEndpointCredentials,
+      restoreConfigBackup,
+    };
   })();
 
   return { dom, text, store, ui, skillsState, skills, appearance, overlay, notice, paging, mcp, merge, changes, cli, render, agents, settings };
@@ -6031,6 +6933,48 @@ const loadSharedRules = SMS.settings.loadSharedRules;
 const renderEndpointLibrary = SMS.settings.renderEndpointLibrary;
 const sharedRulesCard = SMS.settings.sharedRulesCard;
 const switchSettingsTab = SMS.settings.switchSettingsTab;
+/* ── 第 1 轮批量垫片（40 个）── */
+const closePop = SMS.ui.closePop;
+const hideThTip = SMS.ui.hideThTip;
+const setInlineBusy = SMS.ui.setInlineBusy;
+const showSkeleton = SMS.ui.showSkeleton;
+const showToast = SMS.ui.showToast;
+const confirmTypedKeyModal = SMS.ui.confirmTypedKeyModal;
+const openExternal = SMS.ui.openExternal;
+const setDshNavCount = SMS.ui.setDshNavCount;
+const toggleSkillMenu = SMS.ui.toggleSkillMenu;
+const bindSharedRulesBox = SMS.ui.bindSharedRulesBox;
+const readAuthFields = SMS.ui.readAuthFields;
+const checkAuthSource = SMS.ui.checkAuthSource;
+const exportConfigAction = SMS.settings.exportConfigAction;
+const importConfigAction = SMS.settings.importConfigAction;
+const icloudBackupAction = SMS.settings.icloudBackupAction;
+const pruneIcloudBackupsAction = SMS.settings.pruneIcloudBackupsAction;
+const restoreIcloudBackupAction = SMS.settings.restoreIcloudBackupAction;
+const saveSharedRules = SMS.settings.saveSharedRules;
+const renderSharedAudit = SMS.settings.renderSharedAudit;
+const loadPatrolSettings = SMS.settings.loadPatrolSettings;
+const loadEndpointCredentials = SMS.settings.loadEndpointCredentials;
+const restoreConfigBackup = SMS.settings.restoreConfigBackup;
+const cleanLegacyMcp = SMS.mcp.cleanLegacyMcp;
+const confirmRemoveClient = SMS.mcp.confirmRemoveClient;
+const removeEndpoint = SMS.mcp.removeEndpoint;
+const removeMcpClassEntries = SMS.mcp.removeMcpClassEntries;
+const nativeIdentityCall = SMS.mcp.nativeIdentityCall;
+const showConfigBackups = SMS.mcp.showConfigBackups;
+const showMcpClass = SMS.mcp.showMcpClass;
+const testEndpointConnection = SMS.mcp.testEndpointConnection;
+const testStoredEndpoint = SMS.mcp.testStoredEndpoint;
+const openUnifiedDirModal = SMS.mcp.openUnifiedDirModal;
+const renderMergeRows = SMS.mcp.renderMergeRows;
+const _homeDir = SMS.mcp._homeDir;
+const confirmDeleteSkill = SMS.skills.confirmDeleteSkill;
+const initSkillToolbar = SMS.skills.initSkillToolbar;
+const runSkillRollback = SMS.skills.runSkillRollback;
+const runSnapshot = SMS.changes.runSnapshot;
+const runOverviewSnapshot = SMS.changes.runOverviewSnapshot;
+const needFixRulesFor = SMS.merge.needFixRulesFor;
+
 const renderEndpointCredentials = SMS.agents.renderEndpointCredentials;
 const _agentRulesSummary = SMS.agents._agentRulesSummary;
 
@@ -6326,9 +7270,6 @@ applyScale(currentScale(), false);
 // 整个界面（2026-11-06 用户实测：点刷新后进度框一直不走）。
 // 调用约定：打开后立刻 try/finally，把 hideBusy() 放 finally —— 异常路径
 // 同样要关，否则一次失败就永久锁屏。
-function setInlineBusy(label) {
-  showBusy(label);
-}
 
 // 进度弹框（DESIGN.md §2.5b-2，2026-11-05 用户要求）。
 //
@@ -6349,26 +7290,6 @@ function setInlineBusy(label) {
  * 高风险条目强确认：必须逐字手输条目 key 才解锁删除按钮。
  * 复用 confirmModal 的样式类与 mountModal 挂载方式，不新造视觉与挂载机制。
  */
-function confirmTypedKeyModal(title, message, keyName) {
-  return new Promise((resolve) => {
-    mountModal(`<div class="modal-backdrop"><div class="modal cfm-card cfm-danger">
-      <div class="cfm-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">${NOTICE_META.warn.path}</svg></div>
-      <div class="cfm-title">${escapeHtml(title)}</div>
-      <div class="cfm-msg">${escapeHtml(message)}</div>
-      <div class="cfm-typed"><input id="cfm-typed-input" type="text" autocomplete="off" spellcheck="false"
-        placeholder="输入 ${escapeHtml(keyName)} 以确认" aria-label="输入条目名以确认" /></div>
-      <div class="actions">
-        <button class="cfm-btn-cancel" id="cfm-no">取消</button>
-        <button class="cfm-btn-danger" id="cfm-yes" disabled>删除</button>
-      </div>
-    </div></div>`);
-    const input = $("cfm-typed-input");
-    const yes = $("cfm-yes");
-    input.oninput = () => { yes.disabled = input.value.trim() !== keyName; };
-    $("cfm-no").onclick = () => { closeModal(); resolve(false); };
-    yes.onclick = () => { if (yes.disabled) return; closeModal(); resolve(true); };
-  });
-}
 
 /**
  * 执行任务并用对话框展示「进度 → 结果」。
@@ -6430,27 +7351,6 @@ const iconForKind = (kind) => `<span class="pi-ico">${ICONS.grid}</span>`;
 // 持久化按「列表标识」分别记忆，避免改技能表把其他列表也改掉。
 
 // ---------------- Toast 栈（参考 InstallToast：进度 → 完成） ----------------
-function showToast(kind, text, opts = {}) {
-  const root = $("toast-root");
-  if (!root) return;
-  const el = document.createElement("div");
-  el.className = "toast " + kind;
-  const ico = opts.loading
-    ? '<span class="t-ico t-spin">' + ICONS.info + '</span>'
-    : '<span class="t-ico">' + (ICONS[kind] || ICONS.info) + '</span>';
-  el.innerHTML = ico + '<span class="t-msg"></span>';
-  el.querySelector(".t-msg").textContent = text;
-  root.appendChild(el);
-  if (!opts.persist) {
-    const ttl = kind === "err" ? 6000 : 3200;
-    setTimeout(() => {
-      el.style.transition = "opacity .2s var(--ease), transform .2s var(--ease)";
-      el.style.opacity = "0"; el.style.transform = "translateY(6px)";
-      setTimeout(() => el.remove(), 200);
-    }, ttl);
-  }
-  return el;
-}
 
 // ---------------- ⌘K 命令面板（参考 CommandPalette：↑↓ Enter + 分组） ----------------
 const KIND_RANK = { "页面": 0, "操作": 1, "技能": 2, "主题": 3 };
@@ -6519,7 +7419,6 @@ function runPaletteItem(i) {
   closePop();
   it.run();
 }
-function closePop() { PALETTE.open = false; $("pop-root").innerHTML = ""; }
 
 // 全局键盘：⌘K 开关面板、Esc 逐级关闭、面板内 ↑↓/Enter
 document.addEventListener("keydown", (e) => {
@@ -6586,13 +7485,6 @@ const settingsCard = (title, rowsHtml, extra) => `<div class="settings-card"><h4
 // 各 Agent 是否已包含共享内容，看本页 Agent 列表「约束」列的颜色（绿 = 已含）。
 
 // 概览渲染后初始化输入框（首次渲染才拉内容）
-function bindSharedRulesBox() {
-  const box = $("shared-rules-text");
-  if (!box || box.dataset.bound) return;
-  box.dataset.bound = "1";
-  box.addEventListener("input", () => { box.dataset.dirty = "1"; });
-  loadSharedRules();
-}
 
 // ---------------- IDE / Agent ----------------
 
@@ -6608,10 +7500,6 @@ function bindSharedRulesBox() {
  *  （2026-10-14 用户要求「弹出的内容中最好有图标作为图例」：
  *  文字描述"绿点 已安装"不如直接画出那枚图标直观，且能与列内一一对应）。 */
 
-function hideThTip() {
-  const root = $("pop-root");
-  if (root && root.querySelector(".th-tip")) root.innerHTML = "";
-}
 
 // 列表视图数字徽章气泡：按 kind（app/cli/config/mcp）取对应路径/端点展示，点击路径复制。
 
@@ -6622,26 +7510,6 @@ function hideThTip() {
 // ---------------- Skills ----------------
 
 // 打开官网链接：桌面 App 走 open_url 命令，浏览器预览回退 window.open。
-async function openExternal(url) {
-  if (!url) return;
-  // S5：scheme 白名单必须在**回退之前**。原来 open_url 被拒时不 return，而是继续
-  // 落到 window.open(url)；而 url 来自 SKILL.md frontmatter（第三方内容），
-  // escapeHtml 只解决 HTML 转义、不解决 scheme —— javascript:/file: 会走到平台。
-  if (!/^https?:\/\//i.test(url)) {
-    modalNotice("err", "操作失败", "仅支持 http(s) 链接");
-    return;
-  }
-  if (tauriInvoke) {
-    try { await tauriInvoke("open_url", { url }); return; }
-    catch (err) {
-      // 安全边界拒了它就不该再交给平台 —— 直接提示，不回退。
-      console.error("open_url error:", err);
-      modalNotice("err", "操作失败", "打开链接失败（已被安全边界拒绝或系统调用失败）");
-      return;
-    }
-  }
-  window.open(url, "_blank", "noopener");
-}
 
 
 // 每页条数改为用户可配置（2026-11-06），按 "skills" 分别记住
@@ -6668,36 +7536,6 @@ let _skillFilterSig;
 // 技能表分页：统一走 paginationBar（2026-11-06）。page 传 0 基。
 
 
-function initSkillToolbar() {
-  const seg = $("skill-seg");
-  if (seg) {
-    seg.querySelectorAll("[data-seg]").forEach((b) => {
-      b.classList.toggle("active", b.dataset.seg === skillSeg());
-      b.addEventListener("click", () => {
-        SKILL_SEG = b.dataset.seg; saveStore("skill-seg", SKILL_SEG);
-        seg.querySelectorAll("[data-seg]").forEach((x) => x.classList.toggle("active", x.dataset.seg === SKILL_SEG));
-        renderSkillList();
-        // v0.31.0：切到「可升级」但从未检查过（SKILL_UPDATES=null，重开
-        // 应用即归零）→ 自动触发检查更新——否则该段恒空，用户误以为
-        // 「没有可升级的」（实测踩过：CLI 23 outdated，GUI 空列表）。
-        if (SKILL_SEG === "updatable" && !SKILL_UPDATES) {
-          runSkillCheckUpdates(null);
-        }
-      });
-    });
-  }
-  const sc = document.querySelector(".view-toggle");
-  if (sc) {
-    sc.querySelectorAll("[data-view]").forEach((b) => {
-      b.classList.toggle("active", b.dataset.view === skillView());
-      b.addEventListener("click", () => {
-        SKILL_VIEW = b.dataset.view; saveStore("skill-view", SKILL_VIEW);
-        sc.querySelectorAll("[data-view]").forEach((x) => x.classList.toggle("active", x.dataset.view === SKILL_VIEW));
-        renderSkillList();
-      });
-    });
-  }
-}
 
 function showSkillDetail(skill) {
   const skills = (SNAP && SNAP.skills) || {};
@@ -6848,17 +7686,6 @@ function openRenameSkillModal(skill) {
   };
 }
 
-async function confirmDeleteSkill(skill) {
-  const ok = await confirmModal("删除技能", `将把 ${skill} 移到统一目录的 _trash/ 回收目录（删除前自动备份到 _backup/，可恢复）。确定继续？`, true, "删除");
-  if (!ok) return;
-  if (!tauriInvoke) { modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行"); return; }
-  await runTaskModal(`删除 ${skill}`, async () => {
-    const res = await runCli(["--delete-skill", skill]);
-    if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
-    if (res.code === 0) return { ok: true, message: `${skill} 已移入 _trash/（备份在 _backup/）` };
-    return { ok: false, message: "删除失败", detail: cliErrDetail(res) };
-  }, () => refreshBlocks(["skills", "agents"]));
-}
 
 // ---------------- MCP 端点凭据（设置页 · v0.31.4 之后） ----------------
 // 表格一屏列出所有端点：模式 / 来源 / 状态 / 操作（检测、存入、移除）。
@@ -6866,18 +7693,6 @@ async function confirmDeleteSkill(skill) {
 // token 明文走端点编辑弹窗。
 
 // 读取状态（不读凭据内容：钥匙串读取会弹授权，只在用户点「检测」时才读）
-async function loadEndpointCredentials() {
-  const body = $("endpoint-cred-body");
-  if (!body) return;
-  const res = await runCli(["--auth-secret-status", "all", "--format", "json"]);
-  if (!res || res.code !== 0) {
-    body.innerHTML = '<div class="empty">凭据状态读取失败<div class="empty-cta">' + escapeHtml(cliErrDetail(res)) + "</div></div>";
-    return;
-  }
-  let data = {};
-  try { data = JSON.parse(res.stdout || "{}"); } catch (e) { data = {}; }
-  renderEndpointCredentials(data.endpoints || []);
-}
 
 // 「检测」：真正读一次凭据（钥匙串会弹系统授权），把是否取得到反馈给用户
 async function checkEndpointCredential(key) {
@@ -6958,15 +7773,6 @@ document.addEventListener("change", event => {
   renderNativeIdentity();
 });
 
-async function nativeIdentityCall(args) {
-  const res = await runCli([...args, "--format", "json"]);
-  if (!res) throw new Error("需要桌面 CLI 才能执行此操作");
-  let data;
-  try { data = JSON.parse(res.stdout); } catch (_) { throw new Error("原生身份命令没有返回有效回执"); }
-  if (data.error_code) throw new Error(data.error_code);
-  if (res.code !== 0 && !data.status) throw new Error("原生身份操作失败");
-  return data;
-}
 
 async function nativeIdentityAction(action, button) {
   if (button.disabled) return;
@@ -7322,16 +8128,6 @@ function renderAgentsTable(page) {
 // 且 withGlobalTauri=true，所以直接调 window.__TAURI__.dialog.open。
 // 浏览器预览态没有该对象，返回 null，调用方保持原值不变。
 let _homeCache = null;
-async function _homeDir() {
-  if (_homeCache !== null) return _homeCache;
-  try {
-    const core = (window.__TAURI__ && window.__TAURI__.core) || null;
-    _homeCache = core && typeof core.invoke === "function" ? String(await core.invoke("home_dir") || "") : "";
-  } catch (_) {
-    _homeCache = "";
-  }
-  return _homeCache;
-}
 
 // 从当前值推出「选择器该打开哪个目录」（v0.39.4 用户：不该每次都落到 Documents）。
 // 目录字段直接用值本身；文件字段取所在目录；命令名（不含 /）推不出，返回 null。
@@ -7568,17 +8364,6 @@ let _patrolEnabled = false;
 let _patrolInterval = 15;   // = PATROL_INTERVAL_DEFAULT（见下方常量）
 
 // 从 CLI 拉取真实值（唯一事实来源）。失败时保留上次值并提示，不静默假装成功。
-async function loadPatrolSettings() {
-  if (!tauriInvoke) return;             // 浏览器预览态：无 CLI，保持默认值
-  try {
-    const en = await runCli(["--get-setting", "patrol_enabled", "--format", "json"]);
-    const it = await runCli(["--get-setting", "patrol_interval_minutes", "--format", "json"]);
-    if (en && en.value !== undefined) _patrolEnabled = !!en.value;
-    if (it && it.value !== undefined) _patrolInterval = parseInt(it.value, 10) || PATROL_INTERVAL_DEFAULT;
-  } catch (err) {
-    showBanner("warn", "读取后台巡检设置失败：" + String(err && (err.message || err) || err));
-  }
-}
 
 // 写入走 CLI（带备份 → 原子写 → 校验 → 回滚）；成功后重新拉取以确认落盘值，
 // 而不是直接把本地变量当成已生效 —— 否则 CLI 钳位（如最小值 5）会被界面掩盖。
@@ -7655,12 +8440,6 @@ async function loadDshNavCount(force) {
   }
 }
 
-function setDshNavCount(d) {
-  const el = $("count-dsh");
-  if (!el) return;
-  const ok = d && !d.error && Array.isArray(d.profiles) && d.profiles.length > 0;
-  el.textContent = ok ? String((d.summary || {}).plugins || 0) : "-";
-}
 
 async function loadDshPlugins() {
   const el = $("dsh-body");
@@ -8160,20 +8939,6 @@ async function cancelBusy() {
 // 首屏骨架（v0.47.0 评审 P1-5）：此前只有 agents-list 有占位，
 // skills / mcp / dsh 三个页面在 CLI 返回前是空白直出 —— 数据慢时用户看到的是
 // 「页面坏了」而不是「正在加载」。现在四个数据页各自按自己的最终形状给占位。
-function showSkeleton() {
-  const skCard = (n) => Array.from({ length: n }, () =>
-    '<div class="card card-skeleton"><div class="sk-line" style="width:45%"></div>'
-    + '<div class="sk-line" style="width:65%"></div><div class="sk-line"></div>'
-    + '<div class="sk-line" style="width:80%"></div></div>').join("");
-  // 表格骨架：形状对齐技能表（名称 / 分类 / 同步 / 用途 / 启用 / 操作）
-  const skRow = (n) => Array.from({ length: n }, () =>
-    '<tr class="sk-row"><td colspan="6"><div class="sk-line"></div></td></tr>').join("");
-  const set = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
-  set("agents-list", '<div class="cards">' + skCard(6) + "</div>");
-  set("skills-list", '<table class="skill-table"><tbody>' + skRow(5) + "</tbody></table>");
-  set("mcp-clients", '<div class="cards">' + skCard(3) + "</div>");
-  set("dsh-body", '<div class="cards">' + skCard(3) + "</div>");
-}
 
 async function loadManagement() {
   if (!tauriInvoke) { render(SAMPLE_MGMT); return true; }
@@ -10917,24 +11682,6 @@ async function reprobeEndpoints(btnEl) {
 // 三个动作：保存内容 / 检查同步 / 同步到全部。
 // 检查是只读的（--shared-rules-audit），同步才写文件，且逐 Agent 独立成败。
 
-async function saveSharedRules() {
-  const box = $("shared-rules-text");
-  const text = ((box && box.value) || "").replace(/\s+$/, "");
-  const res = await runCli(["--shared-rules-set", text, "--format", "json"]);
-  let payload = null;
-  try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
-  if (!payload || !payload.ok) {
-    showBanner("err", "保存共享约束失败：" + ((payload && payload.reason) || cliErrDetail(res)));
-    return;
-  }
-  if (box) box.dataset.dirty = "";
-  if (!text) {
-    showBanner("ok", "共享约束已清空（同步功能停用）");
-    return;
-  }
-  // v0.40.8：设置页只保存，不再自动同步进各 Agent（同步是独立动作，走 CLI）
-  showBanner("ok", `共享约束已保存（${payload.bytes} B）。写进各 Agent 请运行 --shared-rules-apply`);
-}
 
 
 async function auditSharedRules() {
@@ -10945,41 +11692,6 @@ async function auditSharedRules() {
 }
 
 // v0.46.7：审计快照的落地与渲染单独拆出来，便于 refreshRulesData 并行取数后一次渲染。
-function renderSharedAudit(payload, res) {
-  const host = $("shared-rules-status");
-  if (!payload || !payload.ok) {
-    if (host) host.innerHTML = `<div class="empty">检查失败：${escapeHtml(cliErrDetail(res))}</div>`;
-    return false;
-  }
-  SHARED_AUDIT = payload;
-  const sum = payload.summary || {};
-  // v0.40.2：这一段的职责收敛成「这个 Agent 参不参与检查 / 要不要同步进去」。
-  // 具体是哪条路径缺、内容差在哪，放进 title（悬停可见），不再逐条铺满卡片——
-  // 13 个 Agent × 每个两行按钮，会把设置页撑成一张待办清单。
-  // 只读一览：每个 Agent 现在处于哪一态。逐 Agent 开关与逐行写入已按用户要求移除
-  // （v0.40.5），要看某一条的具体路径就悬停状态标签。
-  const rows = (payload.rows || []).map((row) => {
-    const [cls, label] = _sharedStateLabel(row.state);
-    const tip = (row.paths || []).map((x) => `${x.path}：${x.reason || x.state}`).join("；");
-    return `<div class="row">
-      <span class="k">${escapeHtml(row.name)}</span>
-      <span class="v"><span class="tag ${cls}" title="${escapeHtml(tip)}">${label}</span></span>
-    </div>`;
-  }).join("");
-  const summaryEl = $("shared-rules-summary");
-  if (summaryEl) {
-    const onCount = (payload.rows || []).filter((r) => r.enabled !== false).length;
-    summaryEl.textContent = `${onCount}/${sum.clients || 0} 个 Agent 参与 · 已同步 ${sum.current || 0} · 过期 ${sum.stale || 0} · 未包含 ${sum.absent || 0} · 缺文件 ${sum.missing || 0}`;
-  }
-  // 状态区已随 v0.40.7 的卡片精简一并删除，这里必须**判空**：
-  // 审计现在启动时也会跑（v0.44.3），无节点时直接写 innerHTML 会抛 TypeError，
-  // 被全局兜底渲染成「操作失败」弹框（用户截图）。审计的真正消费方是
-  // 主表「约束」列的颜色，状态区只是可选的可视化。
-  if (host) {
-    host.innerHTML = `<div class="rows">${rows || '<div class="row"><span class="v note">没有声明约束文件的客户端</span></div>'}</div>`;
-  }
-  return true;
-}
 
 async function toggleSharedRules(client, on) {
   const res = await runCli(["--shared-rules-toggle", client, on ? "off" : "on", "--format", "json"]);
@@ -11071,72 +11783,6 @@ function openToolPathEditor(name) {
 
 
 // ---------------- MCP 条目分类详情（旧通道 / 未纳管 / 已挂载） ----------------
-function showMcpClass(name, cls) {
-  const mcpCl = (SNAP && SNAP.mcp && SNAP.mcp.clients || []).find((c) => c.name === name);
-  const inv = (mcpCl && mcpCl.inventory) || [];
-  const items = inv.filter((e) => (e.classification || "unmanaged") === cls);
-  const titleMap = { legacy: "旧通道（已失效）", unmanaged: "未纳管条目", attached: "已挂载端点" };
-  const title = titleMap[cls] || "MCP 条目";
-  const a = (SNAP && SNAP.agents || []).find((x) => x.name === name);
-  const fixable = !!(a && a.fix_supported);
-  const highCount = items.filter((e) => e.high_risk).length;
-
-  const rows = items.map((e) => {
-    const locType = e.url ? "URL" : (e.command ? "命令" : "");
-    const locDetail = e.url ? escapeHtml(e.url) : (e.command ? escapeHtml(e.command) : "");
-    const risk = e.high_risk
-      ? `<span class="tag warn" title="${escapeHtml(e.risk_reason || "")}">疑似客户端自带</span>` : "";
-    const del = fixable
-      ? `<button class="ad-clean" type="button" data-action="remove-mcp-entry"
-           data-name="${escapeHtml(name)}" data-key="${escapeHtml(e.key)}"
-           data-high="${e.high_risk ? "1" : "0"}"
-           data-reason="${escapeHtml(e.risk_reason || "")}">删除</button>`
-      : "";
-    return `<div class="ad-entry mcp-entry">
-      <span class="ad-e-key">${escapeHtml(e.key)}</span>
-      <span class="tag ${cls === "legacy" ? "warn" : ""}">${escapeHtml(CLASS_TRANSLATE[cls] || title)}</span>
-      ${risk}
-      <span class="ad-e-loc" title="${locDetail}">${locType ? `<span class="mcp-loc-type">${locType}</span> ${locDetail}` : `<span class="ad-none">无地址</span>`}</span>
-      ${del}
-    </div>`;
-  }).join("");
-
-  // 批量清理：默认跳过高风险条目，勾选后才纳入（checkbox 只在确有条目可勾时出现）
-  const bulk = (fixable && items.length)
-    ? `<div class="ad-cleanbar">
-         <span class="ad-clean-note">共 ${items.length} 条${highCount ? `，其中 ${highCount} 条疑似客户端自带` : ""}</span>
-         ${highCount ? `<label class="note" style="display:inline-flex;align-items:center;gap:var(--gap-2)">
-           <input type="checkbox" id="mcpcls-include-high" />
-           包含疑似客户端自带（${highCount}）
-         </label>` : ""}
-         <button class="ad-clean-btn" type="button" data-action="remove-mcp-class"
-           data-name="${escapeHtml(name)}" data-class="${escapeHtml(cls)}">清理全部${escapeHtml(title)}</button>
-       </div>`
-    : "";
-
-  const footNote = fixable
-    ? "删除前会自动备份到 <配置文件名>.bak-<时间戳>；需要时可用「从备份恢复」还原（还原为整文件覆盖）。"
-    : "该客户端不支持配置写入（fix_supported=false），因此不提供删除。";
-
-  mountModal(`<div class="modal-backdrop"><div class="modal ad-modal">
-    <div class="ad-head">
-      <div class="ad-head-top"><span class="ad-type">${escapeHtml(name)}</span><span class="tag ${cls === "legacy" ? "warn" : ""}">${escapeHtml(title)}</span></div>
-      <div class="ad-name">${escapeHtml(title)}</div>
-    </div>
-    <div class="ad-body">
-      <div class="ad-section">
-        <div class="ad-entries">${rows || '<div class="ad-none">无条目</div>'}</div>
-        ${bulk}
-      </div>
-    </div>
-    <div class="ad-foot">
-      ${fixable ? `<button class="btn-soft" type="button" data-action="show-config-backups" data-name="${escapeHtml(name)}">从备份恢复</button>` : ""}
-      <button class="btn-cancel close-push" id="mcpcls-close">关闭</button>
-    </div>
-    <div class="ad-foot-note">${escapeHtml(footNote)}</div>
-  </div></div>`);
-  $("mcpcls-close").onclick = closeModal;
-}
 
 // ---------------- add IDE / API ----------------
 function renderAddPanel(filter) {
@@ -11439,81 +12085,11 @@ function renderAddPanel(filter) {
 }
 
 // ---------------- skills dir / merge ----------------
-function openUnifiedDirModal() {
-  const current = (SNAP && SNAP.skills && SNAP.skills.unified_dir) || "";
-  const hasDialog = !!(window.__TAURI_PLUGIN_DIALOG__ && window.__TAURI_PLUGIN_DIALOG__.open);
-
-  mountModal(`<div class="modal-backdrop"><div class="modal modal-form">
-    <div class="form-title">设置统一技能目录</div>
-    <div class="form-sub">所有客户端将统一指向此目录下的技能。</div>
-    <div class="form-row">
-      <div class="form-field" style="flex:1">
-        <input type="text" id="ud-path" placeholder="~/.skills-manager/skills" value="${escapeHtml(current)}" />
-      </div>
-      ${hasDialog ? '<button type="button" id="ud-pick" class="btn-cancel" style="padding: var(--sp-3) var(--sp-6);font-size:var(--fs-sm);border-radius:var(--r-control)">选择文件夹</button>' : ''}
-    </div>
-    <div class="form-actions">
-      <button class="btn-cancel" id="ud-cancel">取消</button>
-      <button id="ud-save" class="btn-save">保存</button>
-    </div>
-  </div></div>`);
-  $("ud-cancel").onclick = closeModal;
-  $("ud-save").onclick = async () => {
-    const dir = $("ud-path").value.trim();
-    if (!dir) { showBanner("err", "目录不能为空"); return; }
-    const res = await runCli(["--set-unified-dir", dir]);
-    closeModal();
-    if (res && res.code === 0) { showBanner("ok", "统一目录已更新"); refreshBlocks(["agents", "mainstream"]); }
-    else showBanner("err", (res && res.stderr) || "设置失败");
-  };
-  if (hasDialog) {
-    $("ud-pick").onclick = async () => {
-      try {
-        const selected = await window.__TAURI_PLUGIN_DIALOG__.open({ directory: true, multiple: false, title: "选择统一技能目录" });
-        if (selected && typeof selected === "string") $("ud-path").value = selected;
-      } catch (e) { console.error("folder picker error:", e); }
-    };
-  }
-}
 
 // ---------------- 配置导入/导出（v0.30.0 #3，设置页「通用」卡片） ----------------
 // 读写一律经 CLI；导出是写新文件（低风险），导入改配置（先 confirmModal 说明
 // 合并语义，再 runTaskModal 走异步写流）。路径为空时就地 toast，不弹任务模态。
-function exportConfigAction() {
-  const input = $("cfg-export-path");
-  const path = (input && input.value || "").trim();
-  if (!path) { modalNotice("err", "操作失败", "请先填写导出路径（绝对路径或 icloud）"); return; }
-  // 回调必须返回 {ok, message, detail}：runTaskModal 判 ok=!!r.ok，而 runCli
-  // 返回 {code, stdout, stderr}（无 ok 字段）——裸传会让成功也显示「失败」
-  // （与「应用预设」的既有包装模式一致；v0.28.0 的两处裸传见同批修复）。
-  runTaskModal("导出配置", async () => {
-    const res = await runCli(["--export-config", path], `导出到 ${path}`);
-    if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
-    if (res.code === 0) return { ok: true, message: `已导出到 ${path}` };
-    return { ok: false, message: "导出失败", detail: cliFailLines(res) || cliErrDetail(res) };
-  }, null);
-}
 
-async function importConfigAction() {
-  const input = $("cfg-import-path");
-  const path = (input && input.value || "").trim();
-  if (!path) { modalNotice("err", "操作失败", "请先填写导入包路径（绝对路径或 icloud）"); return; }
-  const ok = await confirmModal("导入配置",
-    "将按「导入值优先、不删除本地已有项」合并导入（端点密钥若已脱敏则保留本地值）。\n写入前自动备份。继续？");
-  if (!ok) return;
-  // 同 exportConfigAction：包装 {ok, message, detail}；redacted 提示（「N 个
-  // 端点的 auth_token 需手动补」）来自 CLI stdout，透传进任务结果（设计 §3.5）。
-  runTaskModal("导入配置", async () => {
-    const res = await runCli(["--import-config", path], `从 ${path} 导入`);
-    if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
-    if (res.code === 0) {
-      const lines = (res.stdout || "").split("\n").map(s => s.trim())
-        .filter(s => /已导入|无变更|auth_token/.test(s));
-      return { ok: true, message: lines[0] || `已从 ${path} 导入`, detail: lines.slice(1).join("\n") || "" };
-    }
-    return { ok: false, message: "导入失败", detail: cliFailLines(res) || cliErrDetail(res) };
-  }, () => refreshBlocks(["settings", "agents"]));
-}
 
 // ---------------- iCloud 完整备份（2026-11-16，设置页「通用」卡片） ----------------
 // 与配置导出刻意分开：导出脱敏（换机/分享），备份含明文密钥（灾难恢复）。
@@ -11522,51 +12098,8 @@ async function importConfigAction() {
 // 但恢复前仍需要「哪份更新」这个判断依据，所以用相对时间而非干脆不显示。
 
 
-function icloudBackupAction() {
-  runTaskModal("备份到 iCloud", async () => {
-    const res = await runCli(["--icloud-backup"], "备份配置到 iCloud");
-    if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
-    if (res.code === 0) {
-      const detail = (res.stdout || "").split("\n").map(s => s.trim()).filter(Boolean).join("\n");
-      return { ok: true, message: "已备份到 iCloud", detail };
-    }
-    return { ok: false, message: "备份失败", detail: cliFailLines(res) || cliErrDetail(res) };
-  }, () => refreshBlocks(["settings"]));
-}
 
-async function restoreIcloudBackupAction(id) {
-  if (!id) return;
-  const ok = await confirmModal("从 iCloud 备份恢复",
-    `将用备份 ${id} 覆盖当前的 config.yaml 与 data/ 配置。\n`
-    + "恢复前会对每个将被覆盖的文件生成 .bak-<时间戳>，可回退。\n继续？",
-    true, "恢复");
-  if (!ok) return;
-  runTaskModal("恢复 iCloud 备份", async () => {
-    const res = await runCli(["--restore-icloud-backup", id], `恢复 ${id}`);
-    if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
-    if (res.code === 0) {
-      const detail = (res.stdout || "").split("\n").map(s => s.trim()).filter(Boolean).join("\n");
-      return { ok: true, message: "已从备份恢复", detail };
-    }
-    return { ok: false, message: "恢复失败", detail: cliFailLines(res) || cliErrDetail(res) };
-  }, () => refreshBlocks(["settings", "agents"]));
-}
 
-async function pruneIcloudBackupsAction() {
-  const ok = await confirmModal("清理 iCloud 旧备份",
-    "备份已改为只保留最新一份，正常情况下不会有旧份。\n"
-    + "本操作会再扫一遍 iCloud 目录，删除除最新一份以外的所有备份。继续？");
-  if (!ok) return;
-  runTaskModal("清理旧备份", async () => {
-    const res = await runCli(["--prune-icloud-backups"], "清理 iCloud 旧备份");
-    if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
-    if (res.code === 0) {
-      const detail = (res.stdout || "").split("\n").map(s => s.trim()).filter(Boolean).join("\n");
-      return { ok: true, message: "已清理", detail };
-    }
-    return { ok: false, message: "清理失败", detail: cliFailLines(res) || cliErrDetail(res) };
-  }, () => refreshBlocks(["settings"]));
-}
 
 async function openMergePreview() {
   setInlineBusy("正在生成合并预览（dry-run）…");
@@ -11672,56 +12205,6 @@ function renderMergePreview(data) {
   renderMergeRows(rows);
 }
 
-function renderMergeRows(rows) {
-  const tbody = $("merge-tbody");
-  const pager = $("merge-pager");
-  if (!tbody) return;
-  const pageCount = Math.max(1, Math.ceil(rows.length / MERGE_PAGE_SIZE));
-  if (_mergePage > pageCount) _mergePage = pageCount;
-  const start = (_mergePage - 1) * MERGE_PAGE_SIZE;
-  const items = rows.slice(start, start + MERGE_PAGE_SIZE);
-
-  if (rows.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">没有扫描到的客户端</td></tr>';
-  } else {
-    tbody.innerHTML = items.map((r) => {
-      const st = SKILL_STATUS[r.status] || { label: r.status || "未知", cls: "" };
-      const act = mergeActionOf(r);
-      return `<tr>
-        <td>${escapeHtml(r.tool_name || "-")}</td>
-        <td class="mono muted">${escapeHtml(r.type || "-")}</td>
-        <td class="mono path-cell" title="${escapeHtml(r.path || "")}">${escapeHtml(r.path || "-")}</td>
-        <td><span class="tag ${st.cls}">${escapeHtml(st.label)}</span></td>
-        <td class="wrap-cell"><span class="tag ${act.cls}">${escapeHtml(act.label)}</span></td>
-      </tr>`;
-    }).join("");
-  }
-
-  if (pager) {
-    // 单页时也要渲染：每页条数选择器在只有一页时仍需可改（否则用户没法调整）。
-    // 这依赖 paginationBar 的「pages<=1 返回空串」——所以单页这里改用它，
-    // 让 total/perPage 照常输出，只由 paginationBar 决定页码部分为空。
-    pager.innerHTML = paginationBar(_mergePage - 1, pageCount, { total: rows.length, perPage: MERGE_PAGE_SIZE })
-      || `<div class="pagination"><span class="pg-range">共 ${rows.length} 条</span><label class="pg-size">每页 <select class="pg-size-sel" aria-label="每页显示条数">${PAGE_SIZE_OPTIONS.map((n) => `<option value="${n}"${n === MERGE_PAGE_SIZE ? " selected" : ""}>${n} 条/页</option>`).join("")}</select></label></div>`;
-    pager.querySelectorAll("[data-sp]").forEach((b) => {
-      b.onclick = () => {
-        _mergePage = parseInt(b.dataset.sp, 10) + 1;
-        renderMergeRows(rows);
-      };
-    });
-    const sel = pager.querySelector(".pg-size-sel");
-    if (sel) {
-      sel.onchange = () => {
-        const v = parseInt(sel.value, 10);
-        if (!PAGE_SIZE_OPTIONS.includes(v)) return;
-        MERGE_PAGE_SIZE = v;
-        savePageSize("merge", v);
-        _mergePage = 1;
-        renderMergeRows(rows);
-      };
-    }
-  }
-}
 
 
 
@@ -11779,141 +12262,13 @@ function bindAuthModeBlock(prefix, ep, onModeChange) {
 }
 
 // 读取当前弹窗里选中的认证方式与来源值
-function readAuthFields(prefix) {
-  const mode = document.querySelector(`input[name="${prefix}-auth-mode"]:checked`).value;
-  const args = ["--endpoint-auth-mode", mode];
-  if (mode !== "token") {
-    const value = ($(`${prefix}-auth-source-input`) || {}).value;
-    const v = (value || "").trim();
-    if (!v) return { mode, error: `请填写${AUTH_SOURCE_FIELDS[mode].label}` };
-    args.push(AUTH_SOURCE_FIELDS[mode].arg, v);
-  }
-  return { mode, args };
-}
 
 // 「检测来源」：调 --auth-secret-status，把结果渲染成状态胶囊。
 // check=true 时才真正读内容（钥匙串会弹授权，属于用户主动点击，符合预期）。
-async function checkAuthSource(prefix, mode) {
-  const statusEl = $(`${prefix}-auth-status`);
-  if (!statusEl) return;
-  const value = ($(`${prefix}-auth-source-input`).value || "").trim();
-  if (!value) { statusEl.className = "cred-status warn"; statusEl.textContent = "请先填写来源"; return; }
-  statusEl.className = "cred-status";
-  statusEl.textContent = "检测中…";
-  const flag = mode === "env" ? "--endpoint-auth-env" : mode === "keychain" ? "--endpoint-auth-keychain" : "--endpoint-auth-file";
-  // 借用 --test-endpoint 的内联参数入口做探测：端点可能尚未入库，直接给声明。
-  const res = await runCli(["--test-endpoint", "__auth_probe__", flag, value, "--endpoint-auth-mode", mode]);
-  let data = {};
-  try { data = JSON.parse((res && res.stdout) || "{}"); } catch (e) { data = {}; }
-  if (data.ok) { statusEl.className = "cred-status ok"; statusEl.textContent = "可用"; return; }
-  const err = String(data.error || "").replace(/^凭据不可用（\w+）：/, "");
-  statusEl.className = "cred-status err";
-  statusEl.textContent = err || "不可用";
-}
 
 // ---------------- 端点测试辅助 ----------------
-async function testEndpointConnection(key, url, token, transport, command, authArgs) {
-  const panel = $("ep-test-panel") || $("ee-test-panel");
-  if (!panel) return;
-  panel.className = "test-panel show loading";
-  panel.innerHTML = '<div class="tp-head">正在探测端点…</div>';
-  try {
-    // 探测「尚未入库」的新端点：内联传 url / transport / token，后端据此组装临时条目，
-    // 不再要求 key 已存在于端点库（否则新增端点时测试会误报「端点不存在」）。
-    const args = ["--test-endpoint", key, "--endpoint-transport", transport];
-    const isStdio = transport === "stdio";
-    if (isStdio) {
-      const cmd = (command || "").trim();
-      if (!cmd) { panel.className = "test-panel show err"; panel.innerHTML = '<div class="tp-head">探测失败</div><div class="tp-err">stdio 端点需要填写本地命令</div>'; return; }
-      args.push("--endpoint-command", cmd);
-    } else if (!url) {
-      panel.className = "test-panel show err";
-      panel.innerHTML = '<div class="tp-head">探测失败</div><div class="tp-err">请先填写 URL</div>';
-      return;
-    } else {
-      args.push("--endpoint-url", url);
-    }
-    // 认证：引用型只传声明（后端按引用取真值探测），明文型传 token。
-    if (authArgs && authArgs.length) args.push(...authArgs);
-    else if (token) args.push("--endpoint-auth-token", token);
-    const res = await runCli(args);
-    if (!res || res.code === undefined) {
-      panel.className = "test-panel show err";
-      panel.innerHTML = '<div class="tp-head">探测失败</div><div class="tp-err">无法连接 CLI</div>';
-      return;
-    }
-    const data = JSON.parse(res.stdout || "{}");
-    if (data.ok) {
-      const tools = (data.tool_names || []).map(t => `<span class="tp-tool">${escapeHtml(t)}</span>`).join("");
-      panel.className = "test-panel show ok";
-      panel.innerHTML = `<div class="tp-head">连接成功 - ${data.tool_names ? data.tool_names.length : 0} 个工具（${escapeHtml(data.transport || "streamable-http")}）</div>
-        ${tools ? '<div class="tp-tools">'+tools+'</div>' : ''}`;
-    } else {
-      panel.className = "test-panel show err";
-      panel.innerHTML = `<div class="tp-head">探测失败</div><div class="tp-err">${escapeHtml(data.error || "未知错误")}</div>`;
-    }
-  } catch (e) {
-    panel.className = "test-panel show err";
-    panel.innerHTML = `<div class="tp-head">探测异常</div><div class="tp-err">${escapeHtml(e.message || String(e))}</div>`;
-  }
-}
 
 // 表内「测试」按钮：对已保存端点发起探测，结果用专门的对话框展示
-async function testStoredEndpoint(key) {
-  // 从快照取端点摘要（name / url / command / transport / 认证方式；凭据已脱敏）
-  const mcp = (SNAP && SNAP.mcp) || {};
-  const ep = (mcp.endpoints || []).find(e => e.key === key) || {};
-  const isStdio = (ep.transport || "streamable-http") === "stdio";
-  const address = isStdio ? (ep.command || "-") : (ep.url || "-");
-
-  mountModal(`<div class="modal-backdrop"><div class="modal modal-form test-modal">
-    <div class="form-title">测试连接 - ${escapeHtml(key)}</div>
-    <div class="form-sub">正在探测 MCP 端点，请稍候…</div>
-    <div class="ts-body" id="ts-body">
-      <div class="ts-loading"><div class="ts-spinner"></div>正在初始化连接…</div>
-    </div>
-    <div class="form-actions">
-      <button class="btn-cancel" id="ts-close">关闭</button>
-    </div>
-  </div></div>`);
-
-  $("ts-close").onclick = closeModal;
-
-  try {
-    const res = await runCli(["--test-endpoint", key]);
-    if (!res || res.code === undefined) throw new Error("无法连接 CLI");
-    const data = JSON.parse(res.stdout || "{}");
-    const body = $("ts-body");
-    const summary = `<div class="ts-summary">
-        <span class="k">端点</span><span class="v">${escapeHtml(key)}</span>
-        <span class="k">名称</span><span class="v">${escapeHtml(ep.name || "-")}</span>
-        <span class="k">传输</span><span class="v">${escapeHtml(data.transport || ep.transport || "streamable-http")}</span>
-        <span class="k">地址</span><span class="v">${escapeHtml(address)}</span>
-      </div>`;
-    if (data.ok) {
-      const tools = data.tool_names || [];
-      body.innerHTML = `<div class="ts-result ok">
-          <div class="ts-badge">连接成功</div>
-          ${summary}
-          <div class="ts-tools-label">发现 ${tools.length} 个工具</div>
-          ${tools.length
-            ? '<div class="ts-tools">' + tools.map(t => `<span class="ts-tool">${escapeHtml(t)}</span>`).join("") + '</div>'
-            : '<div class="ts-empty">该端点未返回任何工具</div>'}
-        </div>`;
-    } else {
-      body.innerHTML = `<div class="ts-result err">
-          <div class="ts-badge">连接失败</div>
-          ${summary}
-          <div class="ts-error">${escapeHtml(data.error || "未知错误")}</div>
-        </div>`;
-    }
-  } catch (e) {
-    $("ts-body").innerHTML = `<div class="ts-result err">
-        <div class="ts-badge">探测异常</div>
-        <div class="ts-error">${escapeHtml(e.message || String(e))}</div>
-      </div>`;
-  }
-}
 
 function openAddEndpointModal() {
   mountModal(`<div class="modal-backdrop"><div class="modal modal-form">
@@ -12113,17 +12468,6 @@ function openEditEndpoint(ds) {
   };
 }
 
-async function removeEndpoint(key) {
-  const ok = await confirmModal("删除端点", `确认删除端点 ${key}？此操作不可撤销。`, true, "删除");
-  if (!ok) return;
-  showBanner("warn", "正在删除端点…");
-  runCli(["--remove-endpoint", key]).then((res) => {
-    if (res && res.code === 0) { modalNotice("ok", "已完成", "端点已删除"); refreshBlocks(["endpoints"]); }
-    else modalNotice("err", "操作失败", (res && res.stderr) || "删除失败");
-  }).catch((err) => {
-    modalNotice("err", "操作失败", "删除失败：" + (err && err.message || err));
-  });
-}
 
 // ---------------- global delegation ----------------
 const skillFilterEl = $("skill-filter");
@@ -12357,113 +12701,16 @@ document.addEventListener("keydown", (e) => {
 //   - 该客户端没有官方约定的约束文件（格子是「·」）→ 不修（没地方可写）
 //   - 有约定路径但文件都不存在 → **仍然要修**（v0.46.9：写入会新建文件）
 //   - 至少一个文件存在，且共享内容非空、该 Agent 未达标 → 需要修复
-function needFixRulesFor(a) {
-  if (!(a && a.installed)) return false;
-  const row = ((typeof RULES_DATA !== "undefined" && RULES_DATA && RULES_DATA.rows) || [])
-    .find((r) => r.name === a.name);
-  const paths = (row && row.paths) || [];
-  if (!paths.length) return false;
-  // v0.46.7：缺少约束文件**也要给修复入口**。
-  //
-  // 用户：「这不是我现在写入的问题……如果没有的话，也需要有这个操作按钮」。
-  // 此前是 `if (!paths.some(x => x.exists)) return false`：DSH 的
-  // ~/.dsh/AGENTS.md 不存在时，菜单里根本没有「写入共享约束」，而 CLI 侧
-  // --shared-rules-apply 本来就会新建文件与父目录（write_rules）。
-  // 缺文件是可修复状态，不是「无可写入」。
-  // 但**不能**凭它就去调用 --fix-rules：没声明 rules_paths 的客户端会报错，
-  // 所以只看「至少有一个非目录目标」。
-  if (!paths.some((x) => x.creatable || x.kind !== "dir")) return false;
-  const hasContent = typeof SHARED_RULES !== "undefined"
-    && !!(SHARED_RULES && (SHARED_RULES.content || "").trim());
-  if (!hasContent) return false;
-  const shared = ((typeof SHARED_AUDIT !== "undefined" && SHARED_AUDIT && SHARED_AUDIT.rows) || [])
-    .find((r) => r.name === a.name);
-  // 审计数据缺失时**与约束格同口径**：格子在这种情况下显示黄色（视为未达标），
-  // 菜单也必须给出修复入口。此前这里 `return false`，导致格子黄、菜单却没有项的
-  // 自相矛盾（v0.44.3 实测：SHARED_AUDIT 启动时从未加载）。
-  if (!shared) return true;
-  if (shared.enabled === false) return false;
-  return !(shared.state === "current" || shared.state === "covered");
-}
 
 
 // S7：触发按钮声明了 aria-haspopup="menu"，弹层就必须真是菜单语义 ——
 // 否则读屏不会进入菜单模式（打开后焦点也不进入，键盘用户要自己 Tab 过去）。
 // 统一在 innerHTML 构造完成后补 role，并把焦点送入第一项。
 
-function toggleSkillMenu(btnEl, skill) {
-  const root = $("pop-root");
-  if (!root) return;
-  if (root.innerHTML) { root.innerHTML = ""; return; }
-  const rect = btnEl ? btnEl.getBoundingClientRect() : null;
-  const left = rect ? Math.max(12, rect.right - 176) : window.innerWidth - 200;
-  const top = rect ? rect.bottom + 6 : 120;
-  // v0.31.0：outdated 技能的 kebab 加「升级」项（升级入口之二；入口之一是
-  // 更新列的可点击 tag——用户反馈「升级按钮融合到扩展按钮中」）
-  const upgradable = SKILL_UPDATES && (SKILL_UPDATES[skill] || {}).state === "outdated";
-  const upgradeItem = upgradable
-    ? `<button class="pm-item" data-spm="upgrade" data-skill="${escapeHtml(skill)}">${ICONS.refresh}<span>升级到最新版</span></button>`
-    : "";
-  root.innerHTML = `<div class="pop-menu" style="left:${left}px;top:${top}px">
-    <button class="pm-item" data-spm="detail" data-skill="${escapeHtml(skill)}">${ICONS.info}<span>查看详情</span></button>
-    ${upgradeItem}
-    <button class="pm-item" data-spm="backup" data-skill="${escapeHtml(skill)}">${ICONS.box}<span>备份</span></button>
-    <button class="pm-item" data-spm="rollback" data-skill="${escapeHtml(skill)}">${ICONS.refresh}<span>回滚到升级前</span></button>
-    <button class="pm-item" data-spm="export" data-skill="${escapeHtml(skill)}">${ICONS.download}<span>导出 zip</span></button>
-    <button class="pm-item" data-spm="rename" data-skill="${escapeHtml(skill)}">${ICONS.edit}<span>编辑名称 / 描述</span></button>
-    <div class="pm-sep"></div>
-    <button class="pm-item danger" data-spm="delete" data-skill="${escapeHtml(skill)}">${ICONS.cross}<span>删除（软删除）</span></button>
-  </div>`;
-  setupMenuA11y(root);
-}
 
 // 技能回滚（v0.31.1 GUI 入口）。数据层是 --list-skill-backups /
 // --skill-rollback；界面按「有备份才可回滚」给反馈，不留死路。
 // 与升级流程共用 cfm-card 家族的确认语义（danger 按钮 + 明确代价说明）。
-async function runSkillRollback(name) {
-  const res = await runCli(["--list-skill-backups", name, "--format", "json"]);
-  let backups = [];
-  if (res && res.code === 0) {
-    try { backups = (JSON.parse(res.stdout || "{}").backups) || []; } catch (_) { backups = []; }
-  }
-  if (!backups.length) {
-    mountModal(`<div class="modal-backdrop"><div class="modal cfm-card">
-      <div class="cfm-title">无可回滚的备份</div>
-      <div class="cfm-msg">${escapeHtml(name)} 没有升级前备份。备份只在升级时自动生成；若该技能从未升级过，或备份已清理，就没有可回滚的版本。</div>
-      <div class="actions"><button class="cfm-btn-cancel" id="rb-close">关闭</button></div>
-    </div></div>`);
-    const c = $("rb-close");
-    if (c) c.onclick = closeModal;
-    return;
-  }
-
-  const latest = backups[0];
-  const when = latest.mtime_text || latest.name || "最近一次";
-  const sizeText = latest.size ? `${Math.max(1, Math.round(latest.size / 1024))} KB` : "";
-  mountModal(`<div class="modal-backdrop"><div class="modal cfm-card">
-    <div class="cfm-title">回滚到升级前？</div>
-    <div class="cfm-msg">将把 ${escapeHtml(name)} 替换为备份版本（${escapeHtml(when)}${sizeText ? ` · ${sizeText}` : ""}）。
-当前版本会先另存为 ${escapeHtml(name)}.before-restore-&lt;时间戳&gt;，回滚本身也可撤销。</div>
-    <div class="actions">
-      <button class="cfm-btn-cancel" id="rb-cancel">取消</button>
-      <button class="cfm-btn-danger" id="rb-ok">回滚</button>
-    </div>
-  </div></div>`);
-
-  $("rb-cancel").onclick = closeModal;
-  $("rb-ok").onclick = async () => {
-    const btn = $("rb-ok");
-    if (btn) { btn.disabled = true; btn.textContent = "回滚中…"; }
-    const r = await runCli(["--skill-rollback", name, "--yes", "--format", "json"]);
-    let payload = {};
-    try { payload = JSON.parse((r && r.stdout) || "{}"); } catch (_) { payload = {}; }
-    const ok = r && r.code === 0 && payload.ok;
-    closeModal();
-    modalNotice(ok ? "ok" : "err", ok ? "回滚完成" : "回滚失败",
-      ok ? `${name} 已回滚到升级前版本` : (payload.reason || (r && r.stderr) || "未知错误"));
-    if (ok) await refreshBlocks(["skills"]);
-  };
-}
 
 function runSkillMenu(pm, skill) {
   closePop();
@@ -12524,16 +12771,6 @@ function runAgentMenu(pm, name) {
   else if (pm === "fix-rules") fixRulesFor(name);
   else if (pm === "cleanup-config") cleanupConfigFor(name);
   else if (pm === "remove") confirmRemoveClient(name);
-}
-async function confirmRemoveClient(name) {
-  const ok = await confirmModal("移出管理", `确认将 ${name} 移出管理？将在本机停用该客户端（不删共享注册表）、删除其残留配置文件与 skills 链接（统一仓库内容不受影响，配置会先备份）。`, true, "移出");
-  if (!ok) return;
-  await runTaskModal(`移出 ${name}`, async () => {
-    const res = await runCli(["--remove-client", name]);
-    if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
-    if (res.code === 0) return { ok: true, message: `${name} 已移出管理` };
-    return { ok: false, message: "移出失败", detail: cliErrDetail(res) };
-  }, () => refreshBlocks(["agents", "skills", "mainstream"]));
 }
 
 
@@ -12665,23 +12902,6 @@ async function refreshRulesData(label) {
 }
 
 
-async function cleanLegacyMcp(name) {
-  const ok = await confirmModal("清理旧 MCP", `将直接移除 ${name} 的旧 Hermes/legacy 通道条目（旧通道），原配置会先备份。若该旧通道是它当前唯一的连接，删除后可用「修复 MCP」重新接入。未纳管条目不会被删除。继续？`, true, "清理");
-  if (!ok) return;
-  await runTaskModal(`清理 ${name} 的旧 MCP`, async () => {
-    const res = await runCli(["--remove-legacy-mcp", "--client", name]);
-    if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
-    const out = res.stdout || "";
-    if (out.includes("旧通道条目已移除")) {
-      return { ok: true, message: `${name} 的旧通道已清理` };
-    } else if (out.includes("没有残留的旧通道条目")) {
-      return { ok: true, message: `${name} 已无旧通道，无需清理` };
-    } else if (out.includes("未安装") || out.includes("not-installed")) {
-      return { ok: false, message: `${name} 未安装，无法清理` };
-    }
-    return { ok: false, message: "清理未完成", detail: cliFailLines(res) || "未识别到清理结果标记" };
-  }, () => refreshBlocks(["agents", "mcp"]));
-}
 
 // ---------------- MCP 条目删除 / 批量清理 / 从备份恢复（阶段五） ----------------
 
@@ -12693,26 +12913,6 @@ async function cleanLegacyMcp(name) {
  * status 取值：updated / unchanged / refused / missing / unsupported / error / dry-run。
  */
 
-async function runSnapshot() {
-  await runTaskModal("运行快照对比", async () => {
-    const res = await runCli(["--snapshot", "--format", "json"]);
-    if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
-    if (res.code !== 0 && res.code !== 2) return { ok: false, message: "快照对比失败", detail: cliFailLines(res) || cliErrDetail(res) };
-    let diff = null;
-    try {
-      // --snapshot --format json 只输出 diff 本身，直接解析整段
-      diff = JSON.parse(res.stdout);
-    } catch(e) {
-      const jsonLine = res.stdout.split("\n").filter(l => l.trim().charCodeAt(0) === 123)[0];
-      try { diff = JSON.parse(jsonLine || String.fromCharCode(123, 125)); } catch(e2) { diff = null; }
-    }
-    const el = $("changes-result");
-    if (el && diff) {
-      renderChangesResult(el, diff);
-    }
-    return { ok: true, message: "快照对比完成" };
-  }, () => {});
-}
 
 // 缓存最近一次 diff，供「修复 / 保持」按钮取变更指纹（避免二次请求）
 let LAST_DIFF = null;
@@ -12722,18 +12922,6 @@ let LAST_DIFF = null;
 与 renderChangesResult 的分工：后者是完整详情页（逐条列出、可修复/保持），
 这里只给**结论与量级**，细节交给「查看详情」。首屏不该被 20 条变更占满。
 */
-async function runOverviewSnapshot() {
-  const el = $("overview-changes");
-  if (el) el.innerHTML = '<div class="hint">正在对比…</div>';
-  const res = await runCli(["--snapshot", "--format", "json"]);
-  let diff = null;
-  try { diff = JSON.parse((res && res.stdout) || ""); } catch (e) { diff = null; }
-  if (!diff) {
-    if (el) el.innerHTML = '<div class="hint">对比失败：' + escapeHtml(cliFailLines(res) || "无输出") + '</div>';
-    return;
-  }
-  renderOverviewChanges(el, diff);
-}
 
 
 
@@ -12766,64 +12954,8 @@ async function removeMcpEntry(name, key, high, reason) {
   }, () => refreshBlocks(["agents", "mcp"]));
 }
 
-async function removeMcpClassEntries(name, cls) {
-  // 必须在弹窗被 confirmModal 覆盖之前读取勾选框状态。
-  const box = $("mcpcls-include-high");
-  const include = !!(box && box.checked);
-  const label = { legacy: "旧通道", unmanaged: "未纳管", attached: "已挂载" }[cls] || cls;
-  const ok = await confirmModal(
-    `清理全部${label}`,
-    `将移除 ${name} 的全部「${label}」MCP 条目${include ? "（含疑似客户端自带）" : "（默认跳过疑似客户端自带的条目）"}。\n原配置会先备份。继续？`,
-    true,
-  );
-  if (!ok) return;
-  await runTaskModal(`清理 ${name} 的${label}`, async () => {
-    const args = ["--remove-mcp-class", cls, "--client", name, "--format", "json"];
-    if (include) args.push("--include-high-risk");
-    const res = await runCli(args);
-    if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
-    return mcpResultToTask(res, `${label}已清理`);
-  }, () => refreshBlocks(["agents", "mcp"]));
-}
 
-async function showConfigBackups(name) {
-  const res = await runCli(["--list-config-backups", "--client", name, "--format", "json"]);
-  let payload = null;
-  try { payload = JSON.parse(stripAnsi((res && res.stdout) || "")); } catch (e) { payload = null; }
-  const backups = (payload && payload.backups) || [];
-  const rows = backups.map((b) => `<div class="ad-entry">
-      <span class="ad-e-key">${escapeHtml(b.mtime_text)}</span>
-      <span class="ad-e-loc" title="${escapeHtml(b.path)}">${escapeHtml(b.suffix || b.path)}</span>
-      <span class="ad-e-loc">${b.size} B</span>
-      <button class="ad-clean" type="button" data-action="restore-config-backup"
-        data-name="${escapeHtml(name)}" data-path="${escapeHtml(b.path)}">还原到此版本</button>
-    </div>`).join("");
-  const emptyNote = (res && payload)
-    ? '<div class="ad-none">无备份</div>'
-    : `<div class="ad-none">无法读取备份列表：${escapeHtml(cliFailLines(res) || cliErrDetail(res))}</div>`;
-  mountModal(`<div class="modal-backdrop"><div class="modal ad-modal">
-    <div class="ad-head"><div class="ad-head-top"><span class="ad-type">${escapeHtml(name)}</span></div>
-      <div class="ad-name">配置备份（${backups.length}）</div></div>
-    <div class="ad-body"><div class="ad-section"><div class="ad-entries">${rows || emptyNote}</div></div></div>
-    <div class="ad-foot"><button class="btn-cancel close-push" id="cfgbak-close">关闭</button></div>
-    <div class="ad-foot-note">还原是整文件覆盖：该配置文件的全部后续改动都会被回退，不只是 MCP 段落。还原前会把当前文件另存为一份新备份。</div>
-  </div></div>`);
-  $("cfgbak-close").onclick = closeModal;
-}
 
-async function restoreConfigBackup(name, path) {
-  const ok = await confirmModal(
-    "从备份还原",
-    `将用该备份覆盖 ${name} 的整个配置文件（不只是 MCP 段落，全部后续改动都会回退）。\n还原前会把当前文件另存为新备份。\n\n备份：${path}\n\n继续？`,
-    true,
-  );
-  if (!ok) return;
-  await runTaskModal(`还原 ${name} 的配置`, async () => {
-    const res = await runCli(["--restore-config-backup", path, "--client", name, "--format", "json"]);
-    if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
-    return mcpResultToTask(res, `已还原 ${name} 的配置`);
-  }, () => refreshBlocks(["agents", "mcp"]));
-}
 
 
 async function fixAllSkillsMcp() {
