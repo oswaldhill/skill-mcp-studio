@@ -5640,6 +5640,26 @@ const SMS = (() => {
       });
     }
 
+    /* ── 第 3 轮（1 个）── */
+    async function pickPath(kind, current) {
+      const api = (window.__TAURI__ && window.__TAURI__.dialog) || null;
+      if (!api || typeof api.open !== "function") return null;
+      try {
+        const opts = {
+          directory: kind === "dir",
+          multiple: false,
+          title: kind === "dir" ? "选择目录" : "选择文件",
+        };
+        const start = await _pickerStartDir(kind, current);
+        if (start) opts.defaultPath = start;
+        const picked = await api.open(opts);
+        return typeof picked === "string" && picked ? picked : null;
+      } catch (err) {
+        showBanner("warn", "打开文件选择器失败：" + String((err && err.message) || err));
+        return null;
+      }
+    }
+
     return { _supportsMcp, _mcpEndpointScope, needFixMcpFor, mcpResultToTask,
              AUTH_MODES, _agentsForPanel,
              probeVerdict, probeVerdictFromRecord, _autoConfigurable,
@@ -5664,6 +5684,7 @@ const SMS = (() => {
       loadDshPlugins,
       loadDshNavCount,
       toggleAgentMenu,
+      pickPath,
     };
   })();
 
@@ -5968,11 +5989,33 @@ const SMS = (() => {
       }
     }
 
+    /* ── 第 3 轮（1 个）── */
+    async function openMergePreview() {
+      setInlineBusy("正在生成合并预览（dry-run）…");
+      // 整个流程包在 try/finally 里：下面有三条提前 return，任何一条漏关都会
+      // 把全屏进度框永久留在屏幕上（2026-11-06 实测）。
+      let preview = null;
+      try {
+        preview = await runCli(["--fix-skills", "--dry-run", "--format", "json"], "生成链接修复预览（只读 dry-run）");
+      } finally {
+        hideBusy();
+      }
+      if (!preview || preview.code !== 0) { modalNotice("err", "操作失败", (preview && preview.stderr) || "预览失败"); return; }
+      let data;
+      try { data = JSON.parse(preview.stdout || "{}"); }
+      catch { modalNotice("err", "操作失败", "预览数据解析失败"); return; }
+      if (data.kind !== "fix-skills-preview" || !data.scan) {
+        modalNotice("err", "操作失败", data.error || "预览数据异常"); return;
+      }
+      renderMergePreview(data);
+    }
+
     return { renderMergeChanges, renderOverviewChanges, renderChangesResult, renderChanges,
       runSnapshot,
       runOverviewSnapshot,
       ignoreChange,
       doRescan,
+      openMergePreview,
     };
   })();
 
@@ -6412,7 +6455,26 @@ const SMS = (() => {
       el.innerHTML = summaryBar + tableHtml;
     }
 
-    return { renderEndpointStatus, renderOverview, renderDshPlugins };
+    /* ── 第 3 轮（1 个）── */
+    function switchPage(page) {
+      ACTIVE_PAGE = page;
+      document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.page === page));
+      Object.entries(PAGES).forEach(([k, id]) => {
+        const el = $(id);
+        if (el) el.classList.toggle("hidden", k !== page);
+      });
+      // DSH 插件页的数据不在主快照里（DSH 与本站是两套模型），进页时按需拉一次；
+      // 已拉过则不重拉，避免每次切页都起一次子进程。
+      if (page === "dsh" && !DSH_DATA) loadDshPlugins();
+      if (page === "agents") loadRules();
+      // 概览的「最近变更」进页即取：纯本地对比（读一份 yaml + 生成当前快照），
+      // 不发网络请求。用户进概览就是为了看「现在什么情况」，卡片不该是空壳。
+      if (page === "overview") runOverviewSnapshot();
+    }
+
+    return { renderEndpointStatus, renderOverview, renderDshPlugins,
+      switchPage,
+    };
   })();
 
   /* ── L2-g agents：IDE/Agent 面板（第⑤步）──
@@ -7619,6 +7681,237 @@ const SMS = (() => {
       renderMergeRows(rows);
     }
 
+    /* ── 第 3 轮（4 个）── */
+    async function applySharedRules(client) {
+      const args = ["--shared-rules-apply"];
+      if (client) args.push(client);
+      args.push("--format", "json");
+      const label = client || "全部 Agent";
+      await runTaskModal(`同步共享约束到 ${label}`, async () => {
+        const res = await runCli(args);
+        let payload = null;
+        try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+        if (!payload) return { ok: false, message: "工具未能执行", detail: cliErrDetail(res) };
+        if (!payload.ok) {
+          const failed = (payload.applied || []).filter((r) => !r.ok)
+            .map((r) => `- ${r.client}：${r.reason || "写入失败"}`).join("\n");
+          return { ok: false, message: "部分客户端未完成", detail: failed || "未知原因" };
+        }
+        const changed = (payload.applied || []).reduce((n, r) => n + (r.changed || 0), 0);
+        return { ok: true, message: `${(payload.applied || []).length} 个客户端已处理（${changed} 处更新）` };
+      }, () => auditSharedRules());
+    }
+
+    async function toggleSharedRules(client, on) {
+      const res = await runCli(["--shared-rules-toggle", client, on ? "off" : "on", "--format", "json"]);
+      let payload = null;
+      try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+      if (!payload || !payload.ok) {
+        showBanner("err", "切换失败：" + ((payload && payload.reason) || cliErrDetail(res)));
+        return;
+      }
+      showBanner("ok", `${client} ${payload.enabled ? "已参与" : "已关闭"}共享约束同步`);
+      await auditSharedRules();
+    }
+
+    function openAddEndpointModal() {
+      mountModal(`<div class="modal-backdrop"><div class="modal modal-form">
+        <div class="form-title">添加端点</div>
+        <div class="form-sub">输入 MCP 端点信息，key 为唯一标识符。支持远程（streamable-http）与本地命令（stdio）。</div>
+        <div class="form-field"><label>Key *</label><input type="text" id="ep-key" placeholder="endpoint key（如 my-endpoint）" /></div>
+        <div class="form-field"><label>名称</label><input type="text" id="ep-name" placeholder="MCP server name（如 hermes）" /></div>
+        <div class="form-field"><label>传输类型</label>
+          <div class="transport-row" id="ep-transport-row">
+            <label class="transport-opt"><input type="radio" name="ep-transport" value="streamable-http" checked /> 远程 HTTP</label>
+            <label class="transport-opt"><input type="radio" name="ep-transport" value="stdio" /> 本地命令 (stdio)</label>
+          </div>
+        </div>
+        <div class="form-field" id="ep-url-field"><label>URL *</label><input type="url" id="ep-url" placeholder="https://host/mcp" /></div>
+        <div class="form-field" id="ep-cmd-field" style="display:none"><label>本地命令 *</label><input type="text" id="ep-cmd" placeholder="npx -y @modelcontextprotocol/server-filesystem /path" /></div>
+        ${authModeBlock("ep", { auth_mode: "token" })}
+        <div id="ep-test-panel" class="test-panel"></div>
+        <div class="form-actions">
+          <button class="btn-cancel" id="ep-cancel">取消</button>
+          <button class="btn-test" id="ep-test">测试连接</button>
+          <button id="ep-save" class="btn-save">添加</button>
+        </div>
+      </div></div>`);
+
+      // Token 显示/隐藏切换（引用型的 token 输入框是隐藏的，按钮仍保留以兼容键盘流）
+      $("ep-token-toggle").onclick = () => {
+        const inp = $("ep-token");
+        const btn = $("ep-token-toggle");
+        if (inp.type === "password") { inp.type = "text"; btn.textContent = "隐藏"; }
+        else { inp.type = "password"; btn.textContent = "显示"; }
+      };
+      bindAuthModeBlock("ep", { auth_mode: "token" });
+
+      // 传输类型联动：stdio 显示命令框，HTTP 显示 URL
+      const syncTransport = () => {
+        const mode = document.querySelector('input[name="ep-transport"]:checked').value;
+        const isStdio = mode === "stdio";
+        $("ep-url-field").style.display = isStdio ? "none" : "";
+        $("ep-cmd-field").style.display = isStdio ? "" : "none";
+      };
+      document.querySelectorAll('input[name="ep-transport"]').forEach(r => r.addEventListener("change", syncTransport));
+      syncTransport();
+
+      // 测试连接
+      $("ep-test").onclick = async () => {
+        const key = $("ep-key").value.trim();
+        const url = $("ep-url").value.trim();
+        const token = $("ep-token").value.trim();
+        const transport = document.querySelector('input[name="ep-transport"]:checked').value;
+        const command = $("ep-cmd").value.trim();
+        if (!key) { showBanner("err", "请先填写 Key"); return; }
+        if (transport === "streamable-http" && !url) { showBanner("err", "请先填写 URL"); return; }
+        if (!key) { showBanner("err", "请先填写 Key"); return; }
+        const auth = readAuthFields("ep");
+        if (auth.error) { showBanner("err", auth.error); return; }
+        $("ep-test").disabled = true;
+        $("ep-test").textContent = "探测中…";
+        await testEndpointConnection(key, url, token, transport, command, auth.args);
+        $("ep-test").disabled = false;
+        $("ep-test").textContent = "测试连接";
+      };
+
+      $("ep-cancel").onclick = closeModal;
+      $("ep-save").onclick = async () => {
+        const key = $("ep-key").value.trim();
+        const name = $("ep-name").value.trim();
+        const transport = document.querySelector('input[name="ep-transport"]:checked').value;
+        const url = $("ep-url").value.trim();
+        const command = $("ep-cmd").value.trim();
+        const token = $("ep-token").value.trim();
+        if (!key) { showBanner("err", "key 必填"); return; }
+        if (transport === "streamable-http" && !url) { showBanner("err", "远程端点需要 URL"); return; }
+        if (transport === "stdio" && !command) { showBanner("err", "stdio 端点需要本地命令"); return; }
+        const auth = readAuthFields("ep");
+        if (auth.error) { showBanner("err", auth.error); return; }
+        const args = ["--add-endpoint", key, "--endpoint-name", name || key, "--endpoint-transport", transport];
+        if (transport === "stdio") args.push("--endpoint-command", command);
+        else args.push("--endpoint-url", url);
+        args.push(...auth.args);
+        if (auth.mode === "token") {
+          if (token) args.push("--endpoint-auth-token", token);
+        } else if (token) {
+          // 引用型不存明文：用户在同一次操作里既填了 token 又选了引用来源时，
+          // 解析成「把 token 存进该来源」，而不是丢掉或私存明文（后端同样会拒绝）。
+          showBanner("warn", "已选引用型认证：Token 输入框的值不会被保存。需要入库请用设置页的「存储到该来源」。");
+        }
+        const res = await runCli(args);
+        closeModal();
+        if (res && res.code === 0) { modalNotice("ok", "已完成", "端点已添加"); refreshBlocks(["endpoints"]); }
+        else modalNotice("err", "操作失败", (res && res.stderr) || "添加失败");
+      };
+    }
+
+    function openEditEndpoint(ds) {
+      // 快照里的端点条目（凭据已脱敏）。只用 key 从 data-* 取端点，避免把
+      // auth_token 等敏感字段塞进 DOM 属性（见 renderEndpointLibrary 的说明）。
+      const key = (ds && ds.key) || "";
+      const mcp = (SNAP && SNAP.mcp) || {};
+      const ep = (mcp.endpoints || []).find(e => e.key === key) || { key };
+      const { name, url, transport, command } = ep;
+      const trans = transport === "stdio" ? "stdio" : "streamable-http";
+      const cmdVal = command || "";
+      mountModal(`<div class="modal-backdrop"><div class="modal modal-form">
+        <div class="form-title">编辑端点</div>
+        <div class="form-sub">修改端点 <code class="mono">${escapeHtml(key)}</code> 的配置。</div>
+        <div class="form-field"><label>名称</label><input type="text" id="ee-name" placeholder="name" value="${escapeHtml(name || "")}" /></div>
+        <div class="form-field"><label>传输类型</label>
+          <div class="transport-row" id="ee-transport-row">
+            <label class="transport-opt"><input type="radio" name="ee-transport" value="streamable-http" ${trans==="streamable-http"?"checked":""} /> 远程 HTTP</label>
+            <label class="transport-opt"><input type="radio" name="ee-transport" value="stdio" ${trans==="stdio"?"checked":""} /> 本地命令 (stdio)</label>
+          </div>
+        </div>
+        <div class="form-field" id="ee-url-field"><label>URL *</label><input type="url" id="ee-url" placeholder="url" value="${escapeHtml(url || "")}" /></div>
+        <div class="form-field" id="ee-cmd-field" style="display:${trans==="stdio"?"":"none"}"><label>本地命令 *</label><input type="text" id="ee-cmd" placeholder="npx -y ..." value="${escapeHtml(cmdVal)}" /></div>
+        ${authModeBlock("ee", ep)}
+        <div id="ee-test-panel" class="test-panel"></div>
+        <div class="form-actions">
+          <button class="btn-cancel" id="ee-cancel">取消</button>
+          <button class="btn-test" id="ee-test">测试连接</button>
+          <button id="ee-save" class="btn-save">保存</button>
+        </div>
+      </div></div>`);
+
+      $("ee-token-toggle").onclick = () => {
+        const inp = $("ee-token");
+        const btn = $("ee-token-toggle");
+        if (inp.type === "password") { inp.type = "text"; btn.textContent = "隐藏"; }
+        else { inp.type = "password"; btn.textContent = "显示"; }
+      };
+
+      bindAuthModeBlock("ee", ep);
+      // 预填已存的引用来源（变量名 / 服务名 / 路径 —— 都不是秘密，可以回显）
+      (() => {
+        const mode = endpointAuthMode(ep);
+        const stored = mode === "env" ? (ep.auth_token_env || "")
+          : mode === "keychain" ? (ep.auth_keychain || "")
+          : mode === "file" ? (ep.auth_file || "") : "";
+        if (stored && $("ee-auth-source-input")) $("ee-auth-source-input").value = stored;
+      })();
+
+      // 传输类型联动
+      const syncTransport = () => {
+        const mode = document.querySelector('input[name="ee-transport"]:checked').value;
+        const isStdio = mode === "stdio";
+        $("ee-url-field").style.display = isStdio ? "none" : "";
+        $("ee-cmd-field").style.display = isStdio ? "" : "none";
+      };
+      document.querySelectorAll('input[name="ee-transport"]').forEach(r => r.addEventListener("change", syncTransport));
+      syncTransport();
+
+      // 测试连接（统一用辅助函数；面板 id 不同加载其内部回退）
+      $("ee-test").onclick = async () => {
+        const testUrl = $("ee-url").value.trim();
+        const testToken = $("ee-token").value.trim();
+        const testTransport = document.querySelector('input[name="ee-transport"]:checked').value;
+        const testCommand = $("ee-cmd").value.trim();
+        if (testTransport === "streamable-http" && !testUrl) { showBanner("err", "请先填写 URL"); return; }
+        const auth = readAuthFields("ee");
+        if (auth.error) { showBanner("err", auth.error); return; }
+        $("ee-test").disabled = true;
+        $("ee-test").textContent = "探测中…";
+        await testEndpointConnection(key, testUrl, testToken, testTransport, testCommand, auth.args);
+        $("ee-test").disabled = false;
+        $("ee-test").textContent = "测试连接";
+      };
+
+      $("ee-cancel").onclick = closeModal;
+      $("ee-save").onclick = async () => {
+        const newName = $("ee-name").value.trim();
+        const newTransport = document.querySelector('input[name="ee-transport"]:checked').value;
+        const newUrl = $("ee-url").value.trim();
+        const newCommand = $("ee-cmd").value.trim();
+        const newToken = $("ee-token").value.trim();
+        if (newTransport === "streamable-http" && !newUrl) { showBanner("err", "远程端点需要 URL"); return; }
+        if (newTransport === "stdio" && !newCommand) { showBanner("err", "stdio 端点需要本地命令"); return; }
+        const auth = readAuthFields("ee");
+        if (auth.error) { showBanner("err", auth.error); return; }
+        const args = ["--update-endpoint", key, "--endpoint-transport", newTransport];
+        if (newName) args.push("--endpoint-name", newName);
+        if (newTransport === "stdio") args.push("--set-command", newCommand);
+        else args.push("--endpoint-url", newUrl);
+        args.push(...auth.args);
+        if (auth.mode === "token") {
+          if (newToken) args.push("--endpoint-auth-token", newToken);
+        } else if (newToken) {
+          // 引用型不保存明文；提示用户改用设置页的「存进该来源」把值写进钥匙串 / 文件。
+          const store = await runCli(["--set-auth-secret", key, ...auth.args, "--endpoint-auth-token", newToken]);
+          if (!(store && store.code === 0)) {
+            showBanner("err", "存入来源失败，端点配置未改动");
+            return;
+          }
+        }
+        const res = await runCli(args);
+        closeModal();
+        if (res && res.code === 0) { modalNotice("ok", "已完成", "端点已更新"); refreshBlocks(["endpoints"]); }
+        else modalNotice("err", "操作失败", (res && res.stderr) || "更新失败");
+      };
+    }
+
     return { loadIcloudBackupStatus, loadSharedRules, renderEndpointLibrary,
              sharedRulesCard, switchSettingsTab,
       exportConfigAction,
@@ -7636,6 +7929,10 @@ const SMS = (() => {
       checkEndpointCredential,
       openStoreCredentialModal,
       renderMergePreview,
+      applySharedRules,
+      toggleSharedRules,
+      openAddEndpointModal,
+      openEditEndpoint,
     };
   })();
 
@@ -7708,6 +8005,15 @@ const loadSharedRules = SMS.settings.loadSharedRules;
 const renderEndpointLibrary = SMS.settings.renderEndpointLibrary;
 const sharedRulesCard = SMS.settings.sharedRulesCard;
 const switchSettingsTab = SMS.settings.switchSettingsTab;
+/* ── 第 3 轮垫片 ── */
+const applySharedRules = SMS.settings.applySharedRules;
+const toggleSharedRules = SMS.settings.toggleSharedRules;
+const openAddEndpointModal = SMS.settings.openAddEndpointModal;
+const openEditEndpoint = SMS.settings.openEditEndpoint;
+const pickPath = SMS.mcp.pickPath;
+const openMergePreview = SMS.changes.openMergePreview;
+const switchPage = SMS.render.switchPage;
+
 /* ── 第 2 轮垫片 ── */
 const cancelBusy = SMS.ui.cancelBusy;
 const runPaletteItem = SMS.ui.runPaletteItem;
@@ -8792,24 +9098,6 @@ let _homeCache = null;
 // 从当前值推出「选择器该打开哪个目录」（v0.39.4 用户：不该每次都落到 Documents）。
 // 目录字段直接用值本身；文件字段取所在目录；命令名（不含 /）推不出，返回 null。
 
-async function pickPath(kind, current) {
-  const api = (window.__TAURI__ && window.__TAURI__.dialog) || null;
-  if (!api || typeof api.open !== "function") return null;
-  try {
-    const opts = {
-      directory: kind === "dir",
-      multiple: false,
-      title: kind === "dir" ? "选择目录" : "选择文件",
-    };
-    const start = await _pickerStartDir(kind, current);
-    if (start) opts.defaultPath = start;
-    const picked = await api.open(opts);
-    return typeof picked === "string" && picked ? picked : null;
-  } catch (err) {
-    showBanner("warn", "打开文件选择器失败：" + String((err && err.message) || err));
-    return null;
-  }
-}
 
 // ---------------- Agent 设置子页面 ----------------
 function openAgentSettings(name) {
@@ -9453,21 +9741,6 @@ const PAGES = {
   dsh: "page-dsh", settings: "page-settings",
 };
 let ACTIVE_PAGE = "overview";
-function switchPage(page) {
-  ACTIVE_PAGE = page;
-  document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.page === page));
-  Object.entries(PAGES).forEach(([k, id]) => {
-    const el = $(id);
-    if (el) el.classList.toggle("hidden", k !== page);
-  });
-  // DSH 插件页的数据不在主快照里（DSH 与本站是两套模型），进页时按需拉一次；
-  // 已拉过则不重拉，避免每次切页都起一次子进程。
-  if (page === "dsh" && !DSH_DATA) loadDshPlugins();
-  if (page === "agents") loadRules();
-  // 概览的「最近变更」进页即取：纯本地对比（读一份 yaml + 生成当前快照），
-  // 不发网络请求。用户进概览就是为了看「现在什么情况」，卡片不该是空壳。
-  if (page === "overview") runOverviewSnapshot();
-}
 document.querySelectorAll(".nav-item").forEach((btn) => {
   btn.addEventListener("click", () => switchPage(btn.dataset.page));
 });
@@ -12232,37 +12505,7 @@ async function refreshWithBtn(btnEl) {
 
 // v0.46.7：审计快照的落地与渲染单独拆出来，便于 refreshRulesData 并行取数后一次渲染。
 
-async function toggleSharedRules(client, on) {
-  const res = await runCli(["--shared-rules-toggle", client, on ? "off" : "on", "--format", "json"]);
-  let payload = null;
-  try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
-  if (!payload || !payload.ok) {
-    showBanner("err", "切换失败：" + ((payload && payload.reason) || cliErrDetail(res)));
-    return;
-  }
-  showBanner("ok", `${client} ${payload.enabled ? "已参与" : "已关闭"}共享约束同步`);
-  await auditSharedRules();
-}
 
-async function applySharedRules(client) {
-  const args = ["--shared-rules-apply"];
-  if (client) args.push(client);
-  args.push("--format", "json");
-  const label = client || "全部 Agent";
-  await runTaskModal(`同步共享约束到 ${label}`, async () => {
-    const res = await runCli(args);
-    let payload = null;
-    try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
-    if (!payload) return { ok: false, message: "工具未能执行", detail: cliErrDetail(res) };
-    if (!payload.ok) {
-      const failed = (payload.applied || []).filter((r) => !r.ok)
-        .map((r) => `- ${r.client}：${r.reason || "写入失败"}`).join("\n");
-      return { ok: false, message: "部分客户端未完成", detail: failed || "未知原因" };
-    }
-    const changed = (payload.applied || []).reduce((n, r) => n + (r.changed || 0), 0);
-    return { ok: true, message: `${(payload.applied || []).length} 个客户端已处理（${changed} 处更新）` };
-  }, () => auditSharedRules());
-}
 
 function openToolPathEditor(name) {
   const a = (SNAP && SNAP.mainstream_tools || []).find((x) => x.name === name);
@@ -12342,25 +12585,6 @@ function openToolPathEditor(name) {
 
 
 
-async function openMergePreview() {
-  setInlineBusy("正在生成合并预览（dry-run）…");
-  // 整个流程包在 try/finally 里：下面有三条提前 return，任何一条漏关都会
-  // 把全屏进度框永久留在屏幕上（2026-11-06 实测）。
-  let preview = null;
-  try {
-    preview = await runCli(["--fix-skills", "--dry-run", "--format", "json"], "生成链接修复预览（只读 dry-run）");
-  } finally {
-    hideBusy();
-  }
-  if (!preview || preview.code !== 0) { modalNotice("err", "操作失败", (preview && preview.stderr) || "预览失败"); return; }
-  let data;
-  try { data = JSON.parse(preview.stdout || "{}"); }
-  catch { modalNotice("err", "操作失败", "预览数据解析失败"); return; }
-  if (data.kind !== "fix-skills-preview" || !data.scan) {
-    modalNotice("err", "操作失败", data.error || "预览数据异常"); return;
-  }
-  renderMergePreview(data);
-}
 
 // 合并预览分页状态（临时，仅存于当前打开的预览框）
 // 每页 8 行，避免弹窗默认出现垂直滚动条
@@ -12399,203 +12623,7 @@ const AUTH_SOURCE_FIELDS = {
 
 // 表内「测试」按钮：对已保存端点发起探测，结果用专门的对话框展示
 
-function openAddEndpointModal() {
-  mountModal(`<div class="modal-backdrop"><div class="modal modal-form">
-    <div class="form-title">添加端点</div>
-    <div class="form-sub">输入 MCP 端点信息，key 为唯一标识符。支持远程（streamable-http）与本地命令（stdio）。</div>
-    <div class="form-field"><label>Key *</label><input type="text" id="ep-key" placeholder="endpoint key（如 my-endpoint）" /></div>
-    <div class="form-field"><label>名称</label><input type="text" id="ep-name" placeholder="MCP server name（如 hermes）" /></div>
-    <div class="form-field"><label>传输类型</label>
-      <div class="transport-row" id="ep-transport-row">
-        <label class="transport-opt"><input type="radio" name="ep-transport" value="streamable-http" checked /> 远程 HTTP</label>
-        <label class="transport-opt"><input type="radio" name="ep-transport" value="stdio" /> 本地命令 (stdio)</label>
-      </div>
-    </div>
-    <div class="form-field" id="ep-url-field"><label>URL *</label><input type="url" id="ep-url" placeholder="https://host/mcp" /></div>
-    <div class="form-field" id="ep-cmd-field" style="display:none"><label>本地命令 *</label><input type="text" id="ep-cmd" placeholder="npx -y @modelcontextprotocol/server-filesystem /path" /></div>
-    ${authModeBlock("ep", { auth_mode: "token" })}
-    <div id="ep-test-panel" class="test-panel"></div>
-    <div class="form-actions">
-      <button class="btn-cancel" id="ep-cancel">取消</button>
-      <button class="btn-test" id="ep-test">测试连接</button>
-      <button id="ep-save" class="btn-save">添加</button>
-    </div>
-  </div></div>`);
 
-  // Token 显示/隐藏切换（引用型的 token 输入框是隐藏的，按钮仍保留以兼容键盘流）
-  $("ep-token-toggle").onclick = () => {
-    const inp = $("ep-token");
-    const btn = $("ep-token-toggle");
-    if (inp.type === "password") { inp.type = "text"; btn.textContent = "隐藏"; }
-    else { inp.type = "password"; btn.textContent = "显示"; }
-  };
-  bindAuthModeBlock("ep", { auth_mode: "token" });
-
-  // 传输类型联动：stdio 显示命令框，HTTP 显示 URL
-  const syncTransport = () => {
-    const mode = document.querySelector('input[name="ep-transport"]:checked').value;
-    const isStdio = mode === "stdio";
-    $("ep-url-field").style.display = isStdio ? "none" : "";
-    $("ep-cmd-field").style.display = isStdio ? "" : "none";
-  };
-  document.querySelectorAll('input[name="ep-transport"]').forEach(r => r.addEventListener("change", syncTransport));
-  syncTransport();
-
-  // 测试连接
-  $("ep-test").onclick = async () => {
-    const key = $("ep-key").value.trim();
-    const url = $("ep-url").value.trim();
-    const token = $("ep-token").value.trim();
-    const transport = document.querySelector('input[name="ep-transport"]:checked').value;
-    const command = $("ep-cmd").value.trim();
-    if (!key) { showBanner("err", "请先填写 Key"); return; }
-    if (transport === "streamable-http" && !url) { showBanner("err", "请先填写 URL"); return; }
-    if (!key) { showBanner("err", "请先填写 Key"); return; }
-    const auth = readAuthFields("ep");
-    if (auth.error) { showBanner("err", auth.error); return; }
-    $("ep-test").disabled = true;
-    $("ep-test").textContent = "探测中…";
-    await testEndpointConnection(key, url, token, transport, command, auth.args);
-    $("ep-test").disabled = false;
-    $("ep-test").textContent = "测试连接";
-  };
-
-  $("ep-cancel").onclick = closeModal;
-  $("ep-save").onclick = async () => {
-    const key = $("ep-key").value.trim();
-    const name = $("ep-name").value.trim();
-    const transport = document.querySelector('input[name="ep-transport"]:checked').value;
-    const url = $("ep-url").value.trim();
-    const command = $("ep-cmd").value.trim();
-    const token = $("ep-token").value.trim();
-    if (!key) { showBanner("err", "key 必填"); return; }
-    if (transport === "streamable-http" && !url) { showBanner("err", "远程端点需要 URL"); return; }
-    if (transport === "stdio" && !command) { showBanner("err", "stdio 端点需要本地命令"); return; }
-    const auth = readAuthFields("ep");
-    if (auth.error) { showBanner("err", auth.error); return; }
-    const args = ["--add-endpoint", key, "--endpoint-name", name || key, "--endpoint-transport", transport];
-    if (transport === "stdio") args.push("--endpoint-command", command);
-    else args.push("--endpoint-url", url);
-    args.push(...auth.args);
-    if (auth.mode === "token") {
-      if (token) args.push("--endpoint-auth-token", token);
-    } else if (token) {
-      // 引用型不存明文：用户在同一次操作里既填了 token 又选了引用来源时，
-      // 解析成「把 token 存进该来源」，而不是丢掉或私存明文（后端同样会拒绝）。
-      showBanner("warn", "已选引用型认证：Token 输入框的值不会被保存。需要入库请用设置页的「存储到该来源」。");
-    }
-    const res = await runCli(args);
-    closeModal();
-    if (res && res.code === 0) { modalNotice("ok", "已完成", "端点已添加"); refreshBlocks(["endpoints"]); }
-    else modalNotice("err", "操作失败", (res && res.stderr) || "添加失败");
-  };
-}
-
-function openEditEndpoint(ds) {
-  // 快照里的端点条目（凭据已脱敏）。只用 key 从 data-* 取端点，避免把
-  // auth_token 等敏感字段塞进 DOM 属性（见 renderEndpointLibrary 的说明）。
-  const key = (ds && ds.key) || "";
-  const mcp = (SNAP && SNAP.mcp) || {};
-  const ep = (mcp.endpoints || []).find(e => e.key === key) || { key };
-  const { name, url, transport, command } = ep;
-  const trans = transport === "stdio" ? "stdio" : "streamable-http";
-  const cmdVal = command || "";
-  mountModal(`<div class="modal-backdrop"><div class="modal modal-form">
-    <div class="form-title">编辑端点</div>
-    <div class="form-sub">修改端点 <code class="mono">${escapeHtml(key)}</code> 的配置。</div>
-    <div class="form-field"><label>名称</label><input type="text" id="ee-name" placeholder="name" value="${escapeHtml(name || "")}" /></div>
-    <div class="form-field"><label>传输类型</label>
-      <div class="transport-row" id="ee-transport-row">
-        <label class="transport-opt"><input type="radio" name="ee-transport" value="streamable-http" ${trans==="streamable-http"?"checked":""} /> 远程 HTTP</label>
-        <label class="transport-opt"><input type="radio" name="ee-transport" value="stdio" ${trans==="stdio"?"checked":""} /> 本地命令 (stdio)</label>
-      </div>
-    </div>
-    <div class="form-field" id="ee-url-field"><label>URL *</label><input type="url" id="ee-url" placeholder="url" value="${escapeHtml(url || "")}" /></div>
-    <div class="form-field" id="ee-cmd-field" style="display:${trans==="stdio"?"":"none"}"><label>本地命令 *</label><input type="text" id="ee-cmd" placeholder="npx -y ..." value="${escapeHtml(cmdVal)}" /></div>
-    ${authModeBlock("ee", ep)}
-    <div id="ee-test-panel" class="test-panel"></div>
-    <div class="form-actions">
-      <button class="btn-cancel" id="ee-cancel">取消</button>
-      <button class="btn-test" id="ee-test">测试连接</button>
-      <button id="ee-save" class="btn-save">保存</button>
-    </div>
-  </div></div>`);
-
-  $("ee-token-toggle").onclick = () => {
-    const inp = $("ee-token");
-    const btn = $("ee-token-toggle");
-    if (inp.type === "password") { inp.type = "text"; btn.textContent = "隐藏"; }
-    else { inp.type = "password"; btn.textContent = "显示"; }
-  };
-
-  bindAuthModeBlock("ee", ep);
-  // 预填已存的引用来源（变量名 / 服务名 / 路径 —— 都不是秘密，可以回显）
-  (() => {
-    const mode = endpointAuthMode(ep);
-    const stored = mode === "env" ? (ep.auth_token_env || "")
-      : mode === "keychain" ? (ep.auth_keychain || "")
-      : mode === "file" ? (ep.auth_file || "") : "";
-    if (stored && $("ee-auth-source-input")) $("ee-auth-source-input").value = stored;
-  })();
-
-  // 传输类型联动
-  const syncTransport = () => {
-    const mode = document.querySelector('input[name="ee-transport"]:checked').value;
-    const isStdio = mode === "stdio";
-    $("ee-url-field").style.display = isStdio ? "none" : "";
-    $("ee-cmd-field").style.display = isStdio ? "" : "none";
-  };
-  document.querySelectorAll('input[name="ee-transport"]').forEach(r => r.addEventListener("change", syncTransport));
-  syncTransport();
-
-  // 测试连接（统一用辅助函数；面板 id 不同加载其内部回退）
-  $("ee-test").onclick = async () => {
-    const testUrl = $("ee-url").value.trim();
-    const testToken = $("ee-token").value.trim();
-    const testTransport = document.querySelector('input[name="ee-transport"]:checked').value;
-    const testCommand = $("ee-cmd").value.trim();
-    if (testTransport === "streamable-http" && !testUrl) { showBanner("err", "请先填写 URL"); return; }
-    const auth = readAuthFields("ee");
-    if (auth.error) { showBanner("err", auth.error); return; }
-    $("ee-test").disabled = true;
-    $("ee-test").textContent = "探测中…";
-    await testEndpointConnection(key, testUrl, testToken, testTransport, testCommand, auth.args);
-    $("ee-test").disabled = false;
-    $("ee-test").textContent = "测试连接";
-  };
-
-  $("ee-cancel").onclick = closeModal;
-  $("ee-save").onclick = async () => {
-    const newName = $("ee-name").value.trim();
-    const newTransport = document.querySelector('input[name="ee-transport"]:checked').value;
-    const newUrl = $("ee-url").value.trim();
-    const newCommand = $("ee-cmd").value.trim();
-    const newToken = $("ee-token").value.trim();
-    if (newTransport === "streamable-http" && !newUrl) { showBanner("err", "远程端点需要 URL"); return; }
-    if (newTransport === "stdio" && !newCommand) { showBanner("err", "stdio 端点需要本地命令"); return; }
-    const auth = readAuthFields("ee");
-    if (auth.error) { showBanner("err", auth.error); return; }
-    const args = ["--update-endpoint", key, "--endpoint-transport", newTransport];
-    if (newName) args.push("--endpoint-name", newName);
-    if (newTransport === "stdio") args.push("--set-command", newCommand);
-    else args.push("--endpoint-url", newUrl);
-    args.push(...auth.args);
-    if (auth.mode === "token") {
-      if (newToken) args.push("--endpoint-auth-token", newToken);
-    } else if (newToken) {
-      // 引用型不保存明文；提示用户改用设置页的「存进该来源」把值写进钥匙串 / 文件。
-      const store = await runCli(["--set-auth-secret", key, ...auth.args, "--endpoint-auth-token", newToken]);
-      if (!(store && store.code === 0)) {
-        showBanner("err", "存入来源失败，端点配置未改动");
-        return;
-      }
-    }
-    const res = await runCli(args);
-    closeModal();
-    if (res && res.code === 0) { modalNotice("ok", "已完成", "端点已更新"); refreshBlocks(["endpoints"]); }
-    else modalNotice("err", "操作失败", (res && res.stderr) || "更新失败");
-  };
-}
 
 
 // ---------------- global delegation ----------------
