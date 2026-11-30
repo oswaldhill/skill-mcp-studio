@@ -127,6 +127,17 @@ if ! "$PY" -c 'import sys; raise SystemExit(0 if sys.version_info[:2] >= (3, 11)
   note "✓ Python  $("$PY" --version 2>&1)  [$(command -v "$PY")]  （已回退到 3.11）"
 fi
 
+# 1c) README 规模数字 —— 与代码同源，防止文档漂移。
+#
+# 背景（2026-11-30 评审）：README 里四处规模数字（CLI 参数 / core 模块 /
+# 测试文件 / 页面数）全部过期且无测试守护。手写数字必然过期，因此改为
+# <!--stats:*--> 标记由 tools/sync_readme_stats.py 从代码算出，本门禁只校验
+# 「算出来的」与「README 写的」一致。
+if ! "$PY" tools/sync_readme_stats.py --check; then
+  note "  修正：python3 tools/sync_readme_stats.py --fix"
+  record_failure "README 规模数字与代码不一致"
+fi
+
 # 2a) cargo —— 本地门禁要跑 cargo test（Q0-5）。rustup 默认装在 ~/.cargo/bin，
 #     非交互式 shell 里通常不在 PATH。
 #     探测两处：$HOME/.cargo（rustup 默认落点）与仓库内 .cargo-home（本机长期
