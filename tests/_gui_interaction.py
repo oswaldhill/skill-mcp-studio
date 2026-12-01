@@ -70,6 +70,46 @@ def chrome_available() -> bool:
 
 
 # 探测脚本的骨架：等应用初始化 → 跑用户代码 → 回吐
+#: 让页面认为自己在 Tauri 里，并返回一份**带数据**的 --management 快照。
+#:
+#: ## 为什么需要（2026-12-01）
+#:
+#: 29/80 个按钮是**数据驱动渲染**的（如 `fix-mcp` 需要有客户端行、
+#: `check-credential` 需要有端点），浏览器里 `tauriInvoke` 为 undefined 时
+#: 页面只用空样例，这些按钮根本不出现在 DOM 里 —— 也就永远点不到。
+#:
+#: 这正是 `refreshBlocks` 那类缺陷的温床：**最危险的写操作按钮恰恰最难被点到**。
+#:
+#: 注入后 `runCli` 会拿到这份快照，页面渲染出完整列表，按钮才可覆盖。
+#: 注意：这是**只读 mock** —— 任何写操作命令都返回 `code: 1`，
+#: 保证点击写按钮时不会「成功」，也不会修改任何东西。
+MOCK_IPC = """<script>
+(function () {
+  var MGMT = %s;
+  window.__TAURI__ = {
+    invoke: function (cmd, payload) {
+      if (cmd === "run_cli") {
+        var args = (payload && payload.args) || [];
+        var flag = args[0] || "";
+        // 只读命令返回快照；其余一律失败（写操作在测试里不该"成功"）
+        if (flag === "--management") {
+          return Promise.resolve(JSON.stringify({ code: 0, stdout: JSON.stringify(MGMT), stderr: "" }));
+        }
+        if (flag === "--version") {
+          return Promise.resolve(JSON.stringify({ code: 0, stdout: "0.51.0", stderr: "" }));
+        }
+        return Promise.resolve(JSON.stringify({
+          code: 1, stdout: "", stderr: "mock: 写操作在探针中不执行"
+        }));
+      }
+      if (cmd === "home_dir") return Promise.resolve("/tmp");
+      return Promise.resolve(null);
+    }
+  };
+})();
+</script>"""
+
+
 _HARNESS = """<script>
 (function () {
   // 结果写进属性而非文本：--dump-dom 会对 textContent 做 HTML 转义，
@@ -134,7 +174,27 @@ _HARNESS = """<script>
 </script>"""
 
 
-def run_probe(user_code: str, budget_ms: int = 12000, timeout: int = 180) -> dict:
+_MGMT_CACHE: dict = {}
+
+
+def _management_snapshot() -> dict:
+    """取一份真实的 `--management` 快照（供 mock IPC 使用，结果缓存）。"""
+    if "data" in _MGMT_CACHE:
+        return _MGMT_CACHE["data"]
+    import subprocess
+    import sys as _sys
+
+    proc = subprocess.run(
+        [_sys.executable, str(ROOT / "scan.py"), "--management", "--format", "json"],
+        capture_output=True, text=True, timeout=300,
+    )
+    data = json.loads(proc.stdout)
+    _MGMT_CACHE["data"] = data
+    return data
+
+
+def run_probe(user_code: str, budget_ms: int = 12000, timeout: int = 180,
+              with_data: bool = False) -> dict:
     """在真实 Chrome 里执行 `user_code`（一个 `(api) => value` 的表达式）。
 
     返回 `{"ok": bool, "value"|"error": ...}`。
@@ -148,7 +208,14 @@ def run_probe(user_code: str, budget_ms: int = 12000, timeout: int = 180) -> dic
     html = DIST.read_text(encoding="utf-8")
     injected = _HARNESS.replace("USER_CODE", user_code)
     assert "USER_CODE" not in injected, "探测脚本替换失败"
-    html = html.replace("<head>", "<head>" + injected, 1)
+
+    prefix = ""
+    if with_data:
+        # 注入 mock IPC：必须早于 app.js（defer）执行，所以放 <head> 最前
+        snapshot = json.dumps(_management_snapshot(), ensure_ascii=False)
+        prefix = MOCK_IPC % snapshot
+
+    html = html.replace("<head>", "<head>" + prefix + injected, 1)
 
     # ## 必须写在 dist 目录内
     #
