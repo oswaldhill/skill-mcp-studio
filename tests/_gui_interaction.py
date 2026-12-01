@@ -44,6 +44,7 @@ import json
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -325,21 +326,35 @@ def run_probe(user_code: str, budget_ms: int = 12000, timeout: int = 180,
     page = DIST.parent / probe_name
     try:
         page.write_text(html, encoding="utf-8")
-        proc = subprocess.run(
-            [
-                chrome,
-                "--headless",
-                "--disable-gpu",
-                "--no-sandbox",
-                "--allow-file-access-from-files",
-                "--dump-dom",
-                f"--virtual-time-budget={budget_ms}",
-                page.resolve().as_uri(),
-            ],
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-        )
+        # `--use-mock-keychain` 不可省：无头 Chrome 默认会去 login 钥匙串读写
+        # `Chrome Safe Storage`（Cookie / 密码库的加密密钥）。探针用的是临时
+        # profile，与钥匙串里既有条目的 ACL 对不上 → 每次拉起都弹一个系统级
+        # 「找不到用于储存“Chrome”的钥匙串」窗（2026-12-01 实测：一次
+        # `ci_clean_env_check.sh` 就把弹窗叠了好几层）。改用内存假钥匙串后
+        # 弹窗消失，对 `--dump-dom` 的渲染结果零影响。
+        #
+        # `--user-data-dir` 同样不可省：只加 mock keychain 时 Chrome 仍会在
+        # ~/Library/Application Support/Google/Chrome-headless/ 下新建
+        # scoped_dirXXXXXX 临时 profile（2026-12-01 实测累积 367 个 / 973MB）。
+        # 显式给出临时目录后不再向用户目录堆积，退出即随上下文自动清理。
+        with tempfile.TemporaryDirectory(prefix="dsh-gui-probe-") as profile:
+            proc = subprocess.run(
+                [
+                    chrome,
+                    "--headless",
+                    "--use-mock-keychain",
+                    f"--user-data-dir={profile}",
+                    "--disable-gpu",
+                    "--no-sandbox",
+                    "--allow-file-access-from-files",
+                    "--dump-dom",
+                    f"--virtual-time-budget={budget_ms}",
+                    page.resolve().as_uri(),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+            )
     finally:
         page.unlink(missing_ok=True)
 

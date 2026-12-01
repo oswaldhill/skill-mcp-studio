@@ -111,19 +111,32 @@ def render(chrome: str, url: str, budget_ms: int = 10000) -> tuple[str, str]:
         fh.write(injected)
         probe_path = Path(fh.name)
     try:
-        proc = subprocess.run(
-            [
-                chrome,
-                "--headless",
-                "--disable-gpu",
-                "--no-sandbox",
-                "--allow-file-access-from-files",
-                "--dump-dom",
-                f"--virtual-time-budget={budget_ms}",
-                probe_path.resolve().as_uri(),
-            ],
-            capture_output=True, text=True, timeout=budget_ms / 1000 + 60,
-        )
+        # `--use-mock-keychain`：与 tests/_gui_interaction.py 同理，无头 Chrome
+        # 默认会拿临时 profile 去真实 login 钥匙串取 `Chrome Safe Storage`，
+        # ACL 不匹配时每次运行都弹「找不到用于储存“Chrome”的钥匙串」。本工具
+        # 只做渲染校验，用内存假钥匙串即可，弹窗消失且渲染结果不变。
+        #
+        # `--user-data-dir`：只加 mock keychain 仍不够。2026-12-01 实测：
+        # 带上 --use-mock-keychain 后 Chrome 依然会在
+        # ~/Library/Application Support/Google/Chrome-headless/ 下新建
+        # scoped_dirXXXXXX 临时 profile（累积过 367 个 / 973MB）。显式指定
+        # 一次性目录可让 Chrome 不再向用户目录堆积，退出即随 TemporaryDirectory 清理。
+        with tempfile.TemporaryDirectory(prefix="dsh-render-profile-") as profile:
+            proc = subprocess.run(
+                [
+                    chrome,
+                    "--headless",
+                    "--use-mock-keychain",
+                    f"--user-data-dir={profile}",
+                    "--disable-gpu",
+                    "--no-sandbox",
+                    "--allow-file-access-from-files",
+                    "--dump-dom",
+                    f"--virtual-time-budget={budget_ms}",
+                    probe_path.resolve().as_uri(),
+                ],
+                capture_output=True, text=True, timeout=budget_ms / 1000 + 60,
+            )
     finally:
         probe_path.unlink(missing_ok=True)
     return proc.stdout, proc.stderr
