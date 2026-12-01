@@ -272,7 +272,7 @@ cmd_repair() {
       warn "✗ defaults 写入失败"
       [ -n "$backup" ] && warn "  备份文件: $backup"
       if [ -O "$PREFS_PLIST" ]; then
-        warn "  当前用户拥有 $PREFS_PLIST，但写入仍失败：请检查 ACL/沙箱，"
+        warn "  当前用户拥有 ${PREFS_PLIST}，但写入仍失败：请检查 ACL/沙箱，"
         warn "  或在终端（非沙箱环境）重跑: $0 repair"
       else
         warn "  $PREFS_PLIST 不属于当前用户，可能需要: sudo chown $(id -un) \"$PREFS_PLIST\""
@@ -365,7 +365,7 @@ main() {
     snapshot) cmd_snapshot "$@" ;;
     restore)  cmd_restore "$@" ;;
     ""|-h|--help|help) usage ;;
-    *) die "未知子命令: $sub（可用: check / repair / ensure / snapshot / restore）" ;;
+    *) die "未知子命令: ${sub}（可用: check / repair / ensure / snapshot / restore）" ;;
   esac
 }
 
