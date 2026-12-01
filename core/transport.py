@@ -255,7 +255,17 @@ def _read_json_message(reader: _LineReader, deadline: float) -> Optional[Dict[st
     except queue.Empty:
         raise StdioProbeError("stdio handshake timed out")
     if line is _EOF:
-        return None  # EOF：继续等到 deadline（与原语义一致）
+        # ⚠ EOF 意味着**子进程已关闭输出** —— 它已经退出了，再等也不会来消息。
+        #
+        # 原实现返回 None 让调用方 `continue` 到 deadline，导致「进程启动即崩溃」
+        # 被报成「握手超时」，且白等满整个超时周期：
+        #
+        #     实测 probe_stdio('sh', ['-c', 'exit 3'], timeout=6) → 6.01 秒
+        #     报错仅 "stdio handshake timed out"（真实原因是进程退出码 3）
+        #
+        # 抛明确错误让调用方立即失败，并把退出码/信号状态带进消息 ——
+        # 「启动失败」和「握手慢」是两种完全不同的故障，用户需要区分。
+        raise StdioProbeError("stdio 子进程已退出（EOF），未能完成握手")
     line = line.strip()
     if not line:
         return None

@@ -83,7 +83,14 @@ def atomic_write(path: str, content: str, mode: int) -> None:
         dir=directory, prefix=f".{os.path.basename(target)}.", suffix=".tmp"
     )
     try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        try:
+            handle_ctx = os.fdopen(descriptor, "w", encoding="utf-8")
+        except OSError:
+            # fdopen 失败时 descriptor 尚未交给任何人，必须显式关闭，
+            # 否则 finally 只 unlink 了路径、fd 泄漏（评审「轻微」项）。
+            os.close(descriptor)
+            raise
+        with handle_ctx as handle:
             handle.write(content)
             handle.flush()
             os.fsync(handle.fileno())

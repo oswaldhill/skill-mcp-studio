@@ -84,8 +84,21 @@ class AdviceUiTest(unittest.TestCase):
         self.assertIn('"--usage-since"', body)
 
     def test_reuses_usage_window_helper(self):
-        """DRY：窗口计算只该有一处实现。"""
-        self.assertIn("usageSince(USAGE_DAYS)", _fn("runSkillInsight"))
+        """DRY：窗口计算只该有一处实现。
+
+        2026-12-01：参数从裸 `USAGE_DAYS` 改为**冻结变量** `windowDays`
+        （评审 M2：await 期间用户切换窗口会导致结果与缓存错配）。
+        仍必须经 `usageSince(...)` 这一个入口，不能就地重算。
+        """
+        body = _fn("runSkillInsight")
+        self.assertRegex(
+            body, r"usageSince\(windowDays\)",
+            "窗口计算必须复用 usageSince()，不能就地重算",
+        )
+        self.assertIn(
+            "const windowDays = USAGE_DAYS;", body,
+            "缺少窗口冻结 —— 会把「旧窗口的结果」写进「新窗口的缓存」（M2 回归）",
+        )
 
     def test_long_task_gives_progress_hint(self):
         """内含全量会话扫描（约 35 秒），必须提示，不能让界面看似卡死。"""
@@ -157,7 +170,9 @@ class AdviceUiTest(unittest.TestCase):
         # ADVICE_DATA 由 applyInsight 统一落位（合并后没有独立的取数函数）
         self.assertIn("ADVICE_DATA", _fn("applyInsight"),
                       "ADVICE_DATA 声明了但没有任何落位路径")
-        self.assertIn("usageSince(USAGE_DAYS)", body, "取数必须用唯一的窗口口径")
+        # 2026-12-01：参数改为冻结变量 windowDays（评审 M2），
+        # 口径仍然唯一 —— 判据跟着实现走，但守的东西不变。
+        self.assertRegex(body, r"usageSince\(windowDays\)", "取数必须用唯一的窗口口径")
         self.assertNotIn("ADVICE_DAYS", body, "窗口口径应唯一，不应残留第二个变量")
 
 

@@ -3578,7 +3578,13 @@ const SMS = (() => {
     }
 
     async function refreshWithBtn(btnEl) {
-      if (LOADING) return;
+      if (LOADING) {
+        // 不能静默 return（评审 M1）：用户点的是**另一个**按钮时，
+        // 那个按钮没被禁用，点了毫无反应 —— 用户会以为「点坏了」。
+        // 明确告诉他正在忙，并说明该等哪个操作。
+        showBanner("warn", "上一个操作仍在进行中，请等它完成后再试。");
+        return;
+      }
       LOADING = true;
       const btn = btnEl;
       const orig = btn ? btn.textContent : "";
@@ -5943,7 +5949,13 @@ const SMS = (() => {
     }
 
     async function reprobeEndpoints(btnEl) {
-      if (LOADING) return;
+      if (LOADING) {
+        // 不能静默 return（评审 M1）：用户点的是**另一个**按钮时，
+        // 那个按钮没被禁用，点了毫无反应 —— 用户会以为「点坏了」。
+        // 明确告诉他正在忙，并说明该等哪个操作。
+        showBanner("warn", "上一个操作仍在进行中，请等它完成后再试。");
+        return;
+      }
       LOADING = true;
       // 新一轮检查开始：清掉上一轮的错误横幅。showBanner 无自动消失机制，
       // 不清会永久残留——用户修好配置后旧横幅还挂着「端点检查失败」，看起来
@@ -6392,7 +6404,13 @@ const SMS = (() => {
     }
 
     async function doRescan(btnEl) {
-      if (LOADING) return;
+      if (LOADING) {
+        // 不能静默 return（评审 M1）：用户点的是**另一个**按钮时，
+        // 那个按钮没被禁用，点了毫无反应 —— 用户会以为「点坏了」。
+        // 明确告诉他正在忙，并说明该等哪个操作。
+        showBanner("warn", "上一个操作仍在进行中，请等它完成后再试。");
+        return;
+      }
       LOADING = true;
       const btn = btnEl || $("nav-agents");
       const orig = btn ? btn.textContent : "";
@@ -7388,9 +7406,17 @@ const SMS = (() => {
       });
       // 搜索输入
       const searchBox = $("agent-home-search");
+      // 列表视图的搜索要防抖（评审「轻微」项）：renderHomeListView 会重建
+      // 整张表并重绑监听，每次击键都跑会造成明显卡顿。Skills 页已有 120ms
+      // 防抖，这里对齐同一时长 —— 两页行为不一致本身就是缺陷。
+      let agentFilterTimer = null;
       searchBox.addEventListener("input", () => {
         const q = searchBox.value.trim().toLowerCase();
-        if (homeView() === "list") { renderHomeListView(q); return; }
+        if (homeView() === "list") {
+          if (agentFilterTimer) clearTimeout(agentFilterTimer);
+          agentFilterTimer = setTimeout(() => renderHomeListView(searchBox.value.trim().toLowerCase()), 120);
+          return;
+        }
         document.querySelectorAll("#agent-home-body .agent-card").forEach((card) => {
           card.style.display = !q || (card.dataset.search || "").includes(q) ? "" : "none";
         });
@@ -8583,6 +8609,8 @@ const SMS = (() => {
       </div>`;
     }
 
+let _generalTabLoaded = false;   // general tab 的按需数据是否已拉过
+
     function switchSettingsTab(tab) {
       if (tab) _settingsTab = tab;
       const tabs = $("settings-tabs");
@@ -8596,7 +8624,29 @@ const SMS = (() => {
       document.querySelectorAll(".settings-tab-panel").forEach((p) => {
         p.classList.toggle("hidden", p.dataset.panel !== _settingsTab);
       });
-      if (_settingsTab === "general") { loadMarketSources(); loadSkillBackupStats(); loadGithubTokenStatus(); loadWebdavStatus(); loadGitSources(); }
+      // 切到 general tab 时的按需加载（评审「轻微」项）。
+      //
+      // 原实现每次切 tab 都无条件重跑 5 个 CLI（每个都是一次子进程），
+      // 且全部 fire-and-forget 无 catch —— 任一个失败会冒到全局
+      // unhandledrejection，弹一个失去上下文的错误框。
+      //
+      // 两处改进：
+      //  1. 只在本会话首次进入时拉一次（这些数据不会因切 tab 而变）
+      //  2. 逐个 catch，失败只影响自己那一行，不炸整个页面
+      if (_settingsTab === "general" && !_generalTabLoaded) {
+        _generalTabLoaded = true;
+        for (const [label, fn] of [
+          ["市场源", loadMarketSources],
+          ["技能备份统计", loadSkillBackupStats],
+          ["GitHub Token", loadGithubTokenStatus],
+          ["WebDAV", loadWebdavStatus],
+          ["Git 源", loadGitSources],
+        ]) {
+          Promise.resolve()
+            .then(fn)
+            .catch((e) => console.warn(`[settings] ${label} 加载失败：`, e));
+        }
+      }
       initWebdavActions();
     }
 
@@ -10495,7 +10545,11 @@ let LOADING = false;
     if (btn) btn.disabled = true;
     if (!silent) setInsightStatus(force ? "正在重新统计…" : "统计中… 首次需要通读会话日志");
     const args = ["--skill-insight", "--format", "json"];
-    const since = usageSince(USAGE_DAYS);
+    // 冻结本次查询的窗口：await 期间用户可能切换 USAGE_DAYS。
+    // 不冻结会把「7 天的结果」写进「30 天的缓存」并渲染，
+    // 两个窗口的结论互相覆盖且不可自愈（评审 M2）。
+    const windowDays = USAGE_DAYS;
+    const since = usageSince(windowDays);
     if (since) args.push("--usage-since", since);
     const res = await runCli(args, withBusy
       ? "重新统计技能使用与整理建议：通读会话日志并配对（约 1 分钟）" : null);
@@ -10522,7 +10576,7 @@ let LOADING = false;
       return;
     }
     setInsightStatus("");
-    saveInsightCache(USAGE_DAYS, data);
+    saveInsightCache(windowDays, data);   // 用冻结值，不用全局
     applyInsight(data, Date.now());
   }
 
@@ -13069,6 +13123,11 @@ document.addEventListener("click", (e) => {
   const act = e.target.closest("[data-action]");
   if (act) {
     const a = act.dataset.action;
+    // 先收起已打开的 kebab 菜单再分发（评审「轻微」项）。
+    // 原实现的 closePop() 在处理器**末尾**，而 data-action 分支里大量
+    // 提前 return → 点了菜单项后菜单不关，视觉上像「没生效」。
+    // 放在入口处一次处理，不再依赖每个分支记得写。
+    if ($("pop-root") && $("pop-root").innerHTML) closePop();
     if (a.startsWith("native-")) nativeIdentityAction(a, act);
     else if (a === "git-source-check") runGitSourceAction("检查 Git 源更新", ["--check-git-sources", "--format", "json"], "检查完成");
     else if (a === "git-source-pull") runGitSourceAction("拉取 Git 源（仅快进）", ["--pull-git-sources", "--format", "json"], "拉取完成");

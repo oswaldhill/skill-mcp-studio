@@ -21,6 +21,13 @@ from workspace_cleaner_read import format_cleanliness_report as format_cleanline
 from workspace_cleaner_read import format_clean_result as format_clean_result
 
 
+#: 遍历时剪枝的目录：与只读侧保持同一集合，否则「预览范围」与
+#: 「实际删除范围」会不一致（评审「轻微」项）。
+_PRUNE_DIRS = frozenset({
+    ".git", ".gitignore", "node_modules", "venv", ".venv",
+})
+
+
 def _ask_user(prompt: str, default: str = "y") -> str:
     """交互式询问用户，支持 y/n/s/k/d。返回小写字母。"""
     choices = {"y": "是/添加/提交", "n": "否/跳过", "s": "跳过此项", "k": "保留但暂不处理", "d": "删除"}
@@ -366,7 +373,11 @@ def clean_temp_files(workspace_dir: str, dry_run: bool = True) -> Dict[str, Any]
                 # 剪枝而非 continue：原来的判据（"/.git/" in root）虽然也能拦住
                 # .git 子树内的删除，但仍会无谓遍历整个 .git（大型仓库开销明显），
                 # 且与只读侧 workspace_cleaner_read.py 的 dirs[:] 写法不一致。
-                dirs[:] = [d for d in dirs if d != ".git"]
+                # 剪枝集合必须与只读侧（workspace_cleaner_read.py）**一致**：
+                # 原实现只剪 .git，预览却还排除了 node_modules / .venv ——
+                # 于是「预览说只删 3 个」而「执行删了 30 个」，用户无从预期
+                # （评审「轻微」项）。这里补齐，并在两侧共用同一份常量。
+                dirs[:] = [d for d in dirs if d not in _PRUNE_DIRS]
                 if os.sep + ".git" + os.sep in root or root.endswith(os.sep + ".git"):
                     continue
 

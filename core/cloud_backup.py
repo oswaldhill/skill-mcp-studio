@@ -112,8 +112,24 @@ def backup_root() -> str:
     return os.path.join(os.path.expanduser("~"), ICLOUD_BACKUP_REL)
 
 
+_stamp_seq = 0
+
+
 def _now_stamp() -> str:
-    return datetime.now().strftime("%Y%m%d-%H%M%S")
+    """备份时间戳：``YYYYMMDD-HHMMSS-mmm-NNNN``。
+
+    ## 为什么不能只到秒（2026-11-30 评审 M7）
+
+    原格式只到秒，同一秒内两次备份会**同名**，而 `atomic_write` 会直接覆盖 ——
+    调用方拿到的路径相同，无法察觉「上一份已被盖掉」。
+
+    与 `file_atomic.backup_path` 同一思路：时间戳负责可读排序，
+    进程内序号负责唯一性；mm 级时间戳进一步降低跨进程撞名概率。
+    """
+    global _stamp_seq
+    _stamp_seq += 1
+    return datetime.now().strftime("%Y%m%d-%H%M%S-") + \
+        f"{datetime.now().microsecond // 1000:03d}-{_stamp_seq:04d}"
 
 
 def _app_version() -> str:
@@ -273,16 +289,47 @@ def create_backup(*, dry_run: bool = False) -> Dict[str, Any]:
     }
 
 
+#: 备份名里时间戳可接受的格式，按**新→旧**排列。
+#:
+#: 2026-12-01：备份名加了毫秒与序号（`-mmm-NNNN`）修复同秒覆盖问题。
+#: 但 `list_backups` 用 `strptime` **严格解析**——新名字解析失败会被
+#: 静默丢弃，表现为「刚做的备份看不见」。因此必须同时接受旧格式：
+#: 用户升级前产生的备份仍然要能列出来、能恢复。
+#: 只保留旧格式。新格式（`-mmm-NNNN`）在上面的分支里单独处理 ——
+#: `strptime` 的 `%f` 会编译成同一个命名组，同一个格式串里写两次 `%f`
+#: 会抛 `re.error: redefinition of group name 'f'`。
+_BACKUP_STAMP_FORMATS = ("%Y%m%d-%H%M%S",)
+
+
 def _parse_backup_name(name: str) -> Optional[str]:
-    """从 ``backup-YYYYmmdd-HHMMSS.json`` 提取时间戳（用于排序）。"""
+    """从 ``backup-<stamp>.json`` 提取时间戳（用于排序）。
+
+    兼容两种格式：
+
+    * ``YYYYmmdd-HHMMSS-mmm-NNNN``（2026-12-01 起，毫秒+序号）
+    * ``YYYYmmdd-HHMMSS``（旧格式，历史备份仍在用）
+    """
     if not (name.startswith("backup-") and name.endswith(".json")):
         return None
     stamp = name[len("backup-"):-len(".json")]
-    try:
-        datetime.strptime(stamp, "%Y%m%d-%H%M%S")
-    except ValueError:
-        return None
-    return stamp
+    # 新格式末段是纯数字序号，把 `-mmm-NNNN` 归一成微秒段再解析
+    parts = stamp.split("-")
+    if len(parts) == 4:
+        date, clock, millis, _seq = parts
+        if millis.isdigit() and len(millis) <= 3:
+            stamp_for_parse = f"{date}-{clock}-{int(millis) * 1000:06d}"
+            try:
+                datetime.strptime(stamp_for_parse, "%Y%m%d-%H%M%S-%f")
+            except ValueError:
+                return None
+            return stamp
+    for fmt in _BACKUP_STAMP_FORMATS:
+        try:
+            datetime.strptime(stamp, fmt)
+        except ValueError:
+            continue
+        return stamp
+    return None
 
 
 def list_backups() -> List[Dict[str, Any]]:
