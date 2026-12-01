@@ -9,6 +9,8 @@
 
 ## [v0.52.0] - 2026-12
 
+当前发布版本（build 230）。
+
 本版本主体是**深度评审后的缺陷清理**：修掉 4 个严重、7 个中等、10 个轻微缺陷，
 并把「GUI 交互零覆盖」补到 100%。无破坏性变更。
 
@@ -79,7 +81,7 @@ Agent 搜索无防抖、设置页重复拉 5 个 CLI、`showConfigBackups` 对�
 
 ## [v0.51.0] - 2026-11
 
-当前发布版本（build 229）。
+历史发布版本（build 229）。
 
 ### 新增：DeepSeek Harness 0.2.2-rc.5 原生适配
 
@@ -6829,7 +6831,8 @@ build 96。
 - README 增加 badges、仓库结构树、文档索引与管理台 UI 截图；
 - README「开发」章节补充 CI/发布说明与 Apple 签名 secrets 配置表。
 
-[Unreleased]: https://github.com/oswaldhill/skill-mcp-studio/compare/v0.51.0...HEAD
+[Unreleased]: https://github.com/oswaldhill/skill-mcp-studio/compare/v0.52.0...HEAD
+[v0.52.0]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.52.0
 [v0.51.0]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.51.0
 [v0.50.5]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.50.5
 [v0.50.4]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.50.4
