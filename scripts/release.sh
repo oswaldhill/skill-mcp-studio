@@ -77,6 +77,21 @@ PY="${PYTHON:-python3}"
 step "前置校验"
 # ---------------------------------------------------------------------------
 
+# 0) macOS 钥匙串搜索列表健康度 —— 发布链路会走 codesign/打包，若用户域列表
+#    残留失效条目（被打断的 electron-builder 式打包常见遗留），签名步骤会以
+#    「找不到钥匙串」失败。这里只做**检查**不改系统：发布是长流程，静默改
+#    系统设置不合适，异常时提示用户自行 repair 后再发布。
+if [[ "$(uname -s)" == "Darwin" && -x "$ROOT/scripts/macos_keychain_guard.sh" ]]; then
+  if "$ROOT/scripts/macos_keychain_guard.sh" check >/dev/null 2>&1; then
+    note "✓ 钥匙串搜索列表健康"
+  else
+    warn "⚠ 钥匙串搜索列表异常（存在失效条目）："
+    "$ROOT/scripts/macos_keychain_guard.sh" check 2>&1 | sed 's/^/    /' >&2
+    warn "  发布前请先修复：scripts/macos_keychain_guard.sh repair"
+    die "钥匙串环境异常，中止发布"
+  fi
+fi
+
 # 1) 工作区必须干净 —— 否则 bump 会与未提交改动混在一起，事后无法分辨。
 if [ -n "$(git status --porcelain)" ]; then
   warn "  工作区不干净："
