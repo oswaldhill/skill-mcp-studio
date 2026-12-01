@@ -164,9 +164,53 @@ class SymlinkTargetTest(unittest.TestCase):
 
 class BackupPathTest(unittest.TestCase):
     def test_unique_within_same_second(self):
-        """同一秒内连续取两次必须不同名 —— cloud_backup 用它命名备份。"""
+        """同一秒内连续取两次必须不同名 —— cloud_backup 用它命名备份。
+
+        2026-12-01 发现原实现 flaky：它只靠 `%f`（微秒）。实测本机
+        `time_ns()` 分辨率粗糙（50 次调用只有 6 个不同值），`%f` 恰好在
+        多数情况能凑出唯一值 —— 那是**侥幸**。时钟回拨或分辨率更差的环境下
+        会重名，而 `atomic_write` 会**静默覆盖上一份备份**。
+
+        现实现 = 时间戳（可读排序）+ 进程内单调序号（唯一性保证）。
+        本用例连跑 50 次；配合 `test_unique_ignores_clock_resolution`
+        一起，把「不依赖时钟精度」这个性质钉住。
+        """
         names = {backup_path("/x/config.yaml") for _ in range(50)}
         self.assertEqual(len(names), 50, "备份名在同一秒内重复，会静默互相覆盖")
+
+    def test_unique_ignores_clock_resolution(self):
+        """即使时间戳完全相同，名字也必须唯一。
+
+        做法：把 `datetime.now` 打桩成固定值 —— 唯一性若仍成立，
+        说明它来自序号而不是时钟。
+        """
+        from datetime import datetime as _dt
+
+        import file_atomic
+
+        fixed = _dt(2026, 12, 1, 10, 0, 0, 0)
+
+        class _FrozenDatetime(_dt):
+            @classmethod
+            def now(cls, tz=None):
+                return fixed
+
+        original = file_atomic.datetime
+        file_atomic.datetime = _FrozenDatetime
+        try:
+            names = {backup_path("/x/config.yaml") for _ in range(20)}
+        finally:
+            file_atomic.datetime = original
+
+        self.assertEqual(
+            len(names), 20,
+            "时间戳被冻结时备份名重复 —— 唯一性仍依赖时钟精度（会 flaky）",
+        )
+
+    def test_backup_name_keeps_bak_prefix(self):
+        """格式变更后，`.bak-` 前缀必须保留 —— 下游过滤器与 gitignore 依赖它。"""
+        name = backup_path("/x/SKILL.md").rsplit("/", 1)[-1]
+        self.assertIn(".bak-", name, "备份名丢了 .bak- 标记，gitignore 与清扫规则会失效")
 
     def test_keeps_original_path_as_prefix(self):
         p = backup_path("/x/config.yaml")

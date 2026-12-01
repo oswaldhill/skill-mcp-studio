@@ -16,10 +16,28 @@ import tempfile
 from datetime import datetime
 
 
+#: 同进程内的备份序号。**不能只靠时间戳**（2026-12-01 发现 flaky）：
+#:
+#: 实测本机 `time_ns()` 分辨率粗糙 —— 连续 50 次调用只得到 6 个不同值。
+#: 原实现用 `%f`（微秒）恰好在多数情况能凑出唯一值，但那是**侥幸**：
+#: 时钟被调整（NTP 回拨）或分辨率更差的环境下会重名，进而
+#: `atomic_write` **静默覆盖上一份备份** —— 用户以为有备份，实际已被覆盖。
+#:
+#: 修法：时间戳负责「可读排序」，进程内单调序号负责「唯一性保证」。
+#: 两者都不依赖时钟精度。
+_backup_seq = 0
+
+
 def backup_path(path: str) -> str:
-    """Timestamped ``.bak-YYYYMMDD-HHMMSS-ffffff`` sibling path for ``path``."""
+    """备份路径 ``<path>.bak-YYYYMMDD-HHMMSS-ffffff-<seq>``。
+
+    末段 ``seq`` 是进程内单调递增序号，保证同一时刻多次调用**必然**不同名
+    （见模块内 ``_backup_seq`` 的说明）。
+    """
+    global _backup_seq
+    _backup_seq += 1
     timestamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    return f"{path}.bak-{timestamp}"
+    return f"{path}.bak-{timestamp}-{_backup_seq:04d}"
 
 
 def _resolve_write_target(path: str) -> str:
