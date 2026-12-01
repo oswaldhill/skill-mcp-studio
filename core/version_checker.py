@@ -50,9 +50,9 @@ def parse_frontmatter(skill_dir: str) -> Dict[str, Any]:
     # 提取简单 key: value 字段
     #
     # `requires_cli` / `cli` 是**本项目的扩展字段**（2026-12-01）：用来标记
-    # 「该技能依赖某个命令行工具」。GUI 据此把技能分成「CLI 类」与「普通类」。
+    # 「该技能依赖某个命令行工具」。GUI 据此把这类 skill 单独筛出来。
     # 官方 frontmatter 规范没有这个字段，所以它是可选的：
-    #   · 显式声明 `requires_cli: claude`（或 `requires_cli: true`）→ 判定为 CLI 类
+    #   · 显式声明 `requires_cli: claude`（或 `requires_cli: true`）→ 判定为依赖 CLI
     #   · 显式声明 `requires_cli: false` → 明确不是（即使描述里提到 CLI）
     #   · 未声明 → 交给 infer_cli_kind() 按描述推断
     # `description` 也在列：infer_cli_kind 的第 2 级判据要靠它推断。

@@ -98,7 +98,8 @@ def parse_frontmatter_text(head: str) -> Dict[str, str]:
     except ImportError:  # pragma: no cover - yaml is a declared dependency
         return {"name": "", "description": "", "homepage": "", "version": "",
                 "requires_cli": "", "cli": ""}
-    # requires_cli / cli 是本项目的扩展字段（2026-12-01），用于 CLI 类技能判定。
+    # requires_cli / cli 是本项目的扩展字段（2026-12-01），用于「依赖 CLI」判定
+    # （即：这个 skill 用之前得先装某个命令行工具）。
     # 官方规范没有它们，缺失时留空串，由 version_checker.infer_cli_kind 决定默认。
     out: Dict[str, str] = {"name": "", "description": "", "homepage": "",
                            "version": "", "requires_cli": "", "cli": ""}
@@ -185,7 +186,8 @@ def read_skill_meta(unified_dir: str, skill_names: List[str]) -> Dict[str, Dict[
             ).isoformat(timespec="seconds")
         except (OSError, ValueError, OverflowError):
             pass
-        # CLI 类判定（2026-12-01）：GUI 要据此把「CLI 类」与「普通类」分开显示。
+        # 「依赖 CLI」判定（2026-12-01）：GUI 要据此把「需要先装命令行工具」的 skill
+        # 单独筛出来。注意：CLI 型 skill 本身就是 skill 的标准形态，不是另一类东西。
         # 判定逻辑与依据说明都在 version_checker.infer_cli_kind，这里只做投影；
         # 导入失败时降级为「非 CLI」而不是让整个快照挂掉 —— 分类是展示增强，
         # 不该成为快照的硬依赖。

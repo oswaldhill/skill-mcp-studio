@@ -1,10 +1,10 @@
-"""CLI 类技能判定 + 技能卸载的回归测试（2026-12-01 新增功能）。
+"""「依赖 CLI」判定 + 技能卸载的回归测试（2026-12-01 新增功能）。
 
 ## 背景
 
 两项新能力：
 
-1. **CLI 类技能识别** —— GUI 里把「依赖命令行工具的技能」与「纯提示词技能」
+1. **依赖 CLI 识别** —— GUI 里把「用前需要先装命令行工具」的 skill 单独筛出
    分开显示（`--skill-seg=cli` 筛选 + 名称旁的 `CLI` 胶囊）。
 2. **真卸载** —— `--uninstall-skill` 走 `npx skills remove`，与既有的
    `--delete-skill`（软删除，移入 `_trash/` 可找回）刻意分开两个入口。
@@ -12,7 +12,7 @@
 ## 本文件守什么
 
 * 判定的**三级优先**：显式声明 > 描述推断 > 默认普通类
-* 「提到 CLI」≠「依赖 CLI」（`hermes` 讲 CLI 用法，不该被标成 CLI 类）
+* 「提到 CLI」≠「依赖 CLI」（`hermes` 讲 CLI 用法，不该被标成依赖 CLI）
 * 卸载的**三道保护**：拒绝空列表、拒绝不存在的名字、删后复查
 """
 
@@ -64,12 +64,12 @@ class CliKindEmptyStringTrapTest(unittest.TestCase):
 
     `parse_frontmatter_text` 对**缺失字段**返回 `""`（不是 None）。
     `infer_cli_kind` 原来用 `if raw is not None` 判断「是否声明」，
-    于是空串被当成显式声明，**171 个技能全部被判成 CLI 类**。
+    于是空串被当成显式声明，**171 个技能全部被判成依赖 CLI**。
     """
 
     def test_empty_string_is_not_a_declaration(self):
         r = infer_cli_kind({"requires_cli": ""})
-        self.assertFalse(r["is_cli"], "空串不是声明，不能判成 CLI 类")
+        self.assertFalse(r["is_cli"], "空串不是声明，不能判成依赖 CLI")
 
     def test_whitespace_only_is_not_a_declaration(self):
         r = infer_cli_kind({"requires_cli": "   "})
@@ -80,7 +80,7 @@ class CliKindEmptyStringTrapTest(unittest.TestCase):
         self.assertFalse(r["is_cli"])
 
     def test_full_snapshot_cli_ratio_is_sane(self):
-        """真实快照里 CLI 类占比应远小于总数 —— 钉住「不重演全量误判」。"""
+        """真实快照里「依赖 CLI」的占比应远小于总数 —— 钉住「不重演全量误判」。"""
         import json
         import subprocess
 
@@ -95,10 +95,10 @@ class CliKindEmptyStringTrapTest(unittest.TestCase):
         if len(meta) < 10:
             self.skipTest("技能库太小，比例判定无意义")
         cli_count = sum(1 for v in meta.values() if v.get("is_cli"))
-        self.assertGreater(cli_count, 0, "一个 CLI 类都没有 —— 判定可能整体失效")
+        self.assertGreater(cli_count, 0, "一个「依赖 CLI」都没有 —— 判定可能整体失效")
         self.assertLess(
             cli_count / len(meta), 0.5,
-            f"CLI 类占 {cli_count}/{len(meta)} —— 疑似把空串当声明（历史上误判过 171/171）",
+            f"依赖 CLI 的占 {cli_count}/{len(meta)} —— 疑似把空串当声明（历史上误判过 171/171）",
         )
 
 
