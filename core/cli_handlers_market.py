@@ -416,7 +416,10 @@ def _run_market(args) -> int:
             if not args.market_query:
                 print("  ❌ --market search 需要 --market-query <词>")
                 return 2
-            payload = search(args.market_query)
+            # 作者限定透传（2026-12-01）：`npx skills find --owner` 支持按
+            # 组织过滤，是当前最接近「分类浏览」的可用能力。
+            payload = search(args.market_query,
+                             owner=getattr(args, "market_owner", None))
         elif args.market == "check":
             payload = check_updates(force=bool(getattr(args, "force", False)))
         else:

@@ -99,7 +99,7 @@ skill-mcp-studio/
 ├── gui/                       管理台前端（源文件单文件；dist/ 为构建产物）
 ├── src-tauri/                 Tauri v2 桌面壳（cargo tauri build → .app）
 ├── scripts/                   构建 / 校验 / 网关辅助脚本
-├── tests/                     单元测试（unittest，共 <!--stats:test-files-->153<!--/stats--> 个文件）
+├── tests/                     单元测试（unittest，共 <!--stats:test-files-->154<!--/stats--> 个文件）
 ├── docs/                      产品 / 设计 / 决策 / 评审文档（分类归档）
 │   ├── product/               产品需求 · 定位 · 形态
 │   ├── design/                阶段一~五设计 · 跨平台矩阵
@@ -164,7 +164,7 @@ cleanup / commit / push / 修复。
 
 ## 常用命令速查
 
-> 下表是**按主题分组的常用项**，不是全量清单。完整参数（当前 <!--stats:cli-options-->196<!--/stats--> 个）见
+> 下表是**按主题分组的常用项**，不是全量清单。完整参数（当前 <!--stats:cli-options-->197<!--/stats--> 个）见
 > `python3 scan.py --help`；每个参数的权威说明以 argparse 的 help 文本与代码为准。
 
 **只读审计**

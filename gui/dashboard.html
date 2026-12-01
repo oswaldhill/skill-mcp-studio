@@ -2288,6 +2288,20 @@
   .more-row:hover { background: var(--bg-elev); }
   /* ---------- 使用统计 / 整理建议面板（FEAT-10/11 视觉体系） ---------- */
   .market-toolbar { display: flex; align-items: center; gap: var(--gap-3); flex-wrap: wrap; padding: var(--sp-0b) 0 var(--sp-3); }
+  /* 市场筛选/排序（2026-12-01）。单独一行：与搜索框混排时输入框会被挤窄，
+     而搜索是这块的主操作。 */
+  .market-filters { padding-top: 0; }
+  .market-filter-label { font-size: var(--fs-2xs); color: var(--muted); margin-right: var(--gap-1); }
+  .market-owner-input { max-width: 180px; }
+  .market-count { font-size: var(--fs-2xs); color: var(--muted); padding: var(--gap-1) var(--gap-2); }
+  /* 已安装的行整体降权 —— 让「还没装的」在视觉上浮出来 */
+  .market-row-installed { opacity: .62; }
+  .market-badge-installed {
+    margin-left: var(--gap-2); padding: 0 var(--sp-2);
+    font-family: var(--mono); font-size: var(--fs-2xs);
+    color: var(--muted); border: 1px solid var(--line);
+    border-radius: var(--r-pill); white-space: nowrap;
+  }
   /* ---------- 列表行（规范 2.2）----------
      市场 / 更新检查里"多条同类条目 + 每行一个操作"的统一形态。
      此前每行只是裸 span + 按钮、且没有任何样式定义，于是排成一长条无层级文本。 */
@@ -2683,8 +2697,21 @@
         </div>
         <div class="market-toolbar">
           <input type="text" id="market-query" placeholder="搜索技能市场，或粘贴 GitHub 地址（https://github.com/owner/repo）" aria-label="搜索技能市场或粘贴 GitHub 地址" />
+          <input type="text" id="market-owner" class="market-owner-input" placeholder="限定作者（可选）" aria-label="限定作者/组织" />
           <button class="btn-soft" data-action="market-search">搜索</button>
           <button class="btn-soft" data-action="market-check">检查更新</button>
+        </div>
+        <!-- 浏览增强（2026-12-01）：搜索结果有几十条时，用户真正关心的是
+             「哪些我还没装」「哪些最热门」。这两个筛选在纯列表上看不出来。 -->
+        <div class="market-toolbar market-filters">
+          <span class="market-filter-label">筛选</span>
+          <button class="seg-btn" data-action="market-filter" data-mfilter="all">全部</button>
+          <button class="seg-btn" data-action="market-filter" data-mfilter="new">未安装</button>
+          <button class="seg-btn" data-action="market-filter" data-mfilter="installed">已安装</button>
+          <span class="insight-spacer"></span>
+          <span class="market-filter-label">排序</span>
+          <button class="seg-btn" data-action="market-sort" data-msort="installs">按安装量</button>
+          <button class="seg-btn" data-action="market-sort" data-msort="name">按名称</button>
         </div>
         <!-- GitHub 仓库预览（2026-11-14）：一个仓库常含多个技能，直接装会把它们
              全部写进统一库。先 `add -l` 列出，再让用户勾选要装哪些。 -->
@@ -11615,8 +11642,14 @@ let LOADING = false;
     if (btn) { btn.disabled = true; btn.textContent = "搜索中…"; }
     renderMarketProgress([{ text: `正在搜索「${q}」`, kind: "info" }]);
     try {
-      const res = await runCli(["--market", "search", "--market-query", q,
-                                "--format", "json"], `搜索技能市场：「${q}」（联网查询）`);
+      // 作者限定（2026-12-01）：`npx skills find --owner` 支持按组织过滤，
+      // 这是当前可用的最接近「分类浏览」的能力（skills.sh 无公开 JSON API，
+      // 强行爬 HTML 不稳定）。留空则不限定。
+      const ownerEl = $("market-owner");
+      const owner = ((ownerEl && ownerEl.value) || "").trim();
+      const args = ["--market", "search", "--market-query", q, "--format", "json"];
+      if (owner) args.splice(4, 0, "--market-owner", owner);
+      const res = await runCli(args, `搜索技能市场：「${q}」（联网查询）`);
       if (!res || res.code !== 0) {
         appendMarketProgress((res && res.stderr) || "搜索失败", "err");
         return;
@@ -12152,28 +12185,124 @@ let LOADING = false;
       });
     }
 
+    /* 市场浏览状态（2026-12-01）：筛选 / 排序 / 原始结果。
+       放模块级而不是 DOM 里，因为「切换筛选」要重新渲染整份结果，
+       若从 DOM 反推就会丢失已装的安装量等元信息。 */
+    let MARKET_VIEW = { rows: [], filter: "all", sort: "installs", reason: "" };
+
+    function marketIsInstalled(pkg) {
+      // 市场包名形如 `owner/repo@skill`，统一库里存的是 skill 段。
+      // 只比 skill 段（而不是整串）—— 同一个 skill 可能来自不同 owner，
+      // 只要本地已有同名技能就算「已安装」，这是用户的直觉口径。
+      const name = String(pkg || "").split("@").pop();
+      const list = (SNAP && SNAP.skills && SNAP.skills.skills) || [];
+      return list.some((s) => String(s) === name);
+    }
+
+    function _marketInstalls(raw) {
+      // 复用 fmtInstalls 的解析，但取数值用于排序（它只返回文案）
+      const m = String(raw || "").match(/([\d.]+)\s*([KMB]?)/i);
+      if (!m) return 0;
+      const n = parseFloat(m[1]);
+      if (!isFinite(n)) return 0;
+      const mult = { K: 1e3, M: 1e6, B: 1e9 }[(m[2] || "").toUpperCase()] || 1;
+      return n * mult;
+    }
+
     function renderMarketResults(data) {
       renderMarketProgress([]);
-      const results = data.results || [];
+      MARKET_VIEW.rows = (data && data.results) || [];
+      MARKET_VIEW.reason = (data && data.reason) || "";
+      paintMarketResults();
+    }
+
+    function paintMarketResults() {
       const el = $("market-results");
       if (!el) return;
       el.innerHTML = "";
       el.className = "market-results list-rows";
-      if (!results.length) {
+
+      const all = MARKET_VIEW.rows;
+      if (!all.length) {
         el.appendChild(marketEmpty(
           "没有匹配的技能",
-          data.reason || "换个关键词再试，或点「检查更新」看已装技能的上游状态"));
+          MARKET_VIEW.reason || "换个关键词再试，或点「检查更新」看已装技能的上游状态"));
         return;
       }
-    results.forEach((r) => {
-      // 一行一个条目：主标题包名、元信息安装量、右侧安装。不再额外往进度区
-      // 重复输出一遍同样的内容，会让同一屏出现两份列表。
-      const row = marketRow(r.package, fmtInstalls(r.installs), "安装",
-                            "market-install", "pkg", r.package);
-      if (r.url) row.querySelector(".list-title").title = r.url;
-      el.appendChild(row);
-    });
-  }
+
+      // 标注已装状态（只算一次，供筛选与渲染共用）
+      const annotated = all.map((r) => ({ ...r, installed: marketIsInstalled(r.package) }));
+
+      const filtered = annotated.filter((r) => {
+        if (MARKET_VIEW.filter === "new") return !r.installed;
+        if (MARKET_VIEW.filter === "installed") return r.installed;
+        return true;
+      });
+
+      const sorted = filtered.slice().sort((a, b) => {
+        if (MARKET_VIEW.sort === "name") {
+          return String(a.package).localeCompare(String(b.package));
+        }
+        return _marketInstalls(b.installs) - _marketInstalls(a.installs);
+      });
+
+      // 计数条：告诉用户「筛掉了多少」——只显示筛选后的条数会让人以为
+      // 市场只有这么点东西。
+      const countLine = document.createElement("div");
+      countLine.className = "market-count";
+      countLine.textContent = MARKET_VIEW.filter === "all"
+        ? `共 ${all.length} 个结果`
+        : `${sorted.length} / ${all.length} 个结果（按「${
+            MARKET_VIEW.filter === "new" ? "未安装" : "已安装"}」筛选）`;
+      el.appendChild(countLine);
+
+      if (!sorted.length) {
+        el.appendChild(marketEmpty(
+          MARKET_VIEW.filter === "new" ? "这些结果都已安装" : "这些结果都还没安装",
+          "切换上方筛选看其它条目"));
+        return;
+      }
+
+      sorted.forEach((r) => {
+        // 一行一个条目：主标题包名、元信息安装量、右侧安装/已装。
+        // 已安装的条目不显示「安装」按钮（重复安装会覆盖本地改动），
+        // 改为一个不可点的状态标识。
+        const meta = r.installed
+          ? `${fmtInstalls(r.installs)} · 已安装`
+          : fmtInstalls(r.installs);
+        const row = marketRow(
+          r.package, meta,
+          r.installed ? "" : "安装",
+          "market-install", "pkg", r.package);
+        if (r.url) row.querySelector(".list-title").title = r.url;
+        if (r.installed) {
+          row.classList.add("market-row-installed");
+          const badge = document.createElement("span");
+          badge.className = "market-badge-installed";
+          badge.textContent = "已装";
+          row.appendChild(badge);
+        }
+        el.appendChild(row);
+      });
+
+      // 同步筛选/排序按钮的选中态
+      document.querySelectorAll("[data-mfilter]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.mfilter === MARKET_VIEW.filter);
+      });
+      document.querySelectorAll("[data-msort]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.msort === MARKET_VIEW.sort);
+      });
+    }
+
+    function setMarketFilter(kind) {
+      MARKET_VIEW.filter = kind;
+      paintMarketResults();
+    }
+
+    function setMarketSort(kind) {
+      MARKET_VIEW.sort = kind;
+      paintMarketResults();
+    }
 
   // ── GitHub Token 卡片逻辑（v0.31.0，设置页 Skill tab）────────────────
   // ── WebDAV 远程同步（v0.31.1）──────────────────────────────────
@@ -13287,6 +13416,8 @@ document.addEventListener("click", (e) => {
     else if (a === "market-close") toggleMarketPanel(false);
     else if (a === "market-search") runMarketSearch(act);
     else if (a === "market-check") runMarketCheck(act);
+    else if (a === "market-filter") setMarketFilter(act.dataset.mfilter || "all");
+    else if (a === "market-sort") setMarketSort(act.dataset.msort || "installs");
     else if (a === "skill-check-updates") runSkillCheckUpdates(act);
     else if (a === "skill-upgrade-all") runSkillUpgradeAll();
     else if (a === "market-install") confirmMarketInstall(act.dataset.pkg);

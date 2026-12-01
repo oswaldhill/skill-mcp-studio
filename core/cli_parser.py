@@ -523,6 +523,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="配合 --market search：搜索词",
     )
     parser.add_argument(
+        "--market-owner", type=str, default=None, metavar="OWNER",
+        help="配合 --market search：只查该 GitHub 组织/作者下的技能"
+             "（透传 npx skills find --owner，是当前最接近分类浏览的过滤）",
+    )
+    parser.add_argument(
         "--market-install", type=str, default=None, metavar="PKG_OR_URL",
         help="从技能市场安装（写操作，需 --yes）：包名 owner/repo@skill，"
              "或 GitHub 地址 https://github.com/owner/repo",

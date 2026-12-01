@@ -2276,11 +2276,26 @@ Esc / 点遮罩 / 按钮）。
 | `.mt-toolbar` | 技能市场（含 `.mt-search` / `.mt-sum` / `.mt-spacer`） |
 | `.agent-toolbar` | Agent / 客户端面板 |
 | `.market-toolbar` | 市场结果区 |
+| `.market-filters` | 市场筛选/排序行（`.market-filter-label` / `.market-owner-input`） |
 | `.insight-toolbar` | 洞察弹窗（钉顶工具条） |
 
 **硬规则**（2026-10-11 统一）：间距一律 `--gap-3`(8px)；搜索框占满剩余宽度（`flex: 1`）；
 按钮固定宽度不换行；输入框必须有 `placeholder` 与 `aria-label`。
 新增工具条必须复用上表某一类，不要另起一个只差间距的类。
+
+#### 2.6a 市场浏览的已装状态（`.market-count` / `.market-badge-installed` / `.market-row-installed`）
+
+市场结果列表要回答两个问题：**哪些我还没装**、**哪些最热门**。
+
+| 类 | 作用 |
+|---|---|
+| `.market-count` | 结果计数（`共 N 个结果` / `M / N 个结果（按「未安装」筛选）`） |
+| `.market-badge-installed` | 行尾「已装」胶囊（等宽 + 描边，**不用彩色 tag** —— tag 在本页承担状态语义） |
+| `.market-row-installed` | 已装行整体降权（`opacity: .62`），让「还没装的」浮出来 |
+
+**已安装的条目不再显示「安装」按钮**：重复安装会覆盖本地改动。
+判定口径是**只比包名的 skill 段**（`owner/repo@skill` → `skill`），
+整串比会让「同技能不同 owner」漏判。
 
 #### 2.6b 页面级刷新入口（`.page-head` / `.page-actions`）
 
