@@ -134,6 +134,56 @@ class MarketUninstallTest(unittest.TestCase):
         self.assertIn("refreshBlocks", self.uninstall)
 
 
+class MarketUninstallDangerStyleTest(unittest.TestCase):
+    """卸载按钮必须有危险色（2026-12-01）。
+
+    ## 为什么
+
+    卸载**不可逆**（撤客户端链接 + 删目录），而「安装」是安全的。
+    两者长得一样时，用户只能靠确认框里的文字分辨 —— 太晚了。
+
+    ## 踩过的坑
+
+    第一版写 `.list-act-danger { color: var(--err) }`，class 加上了但
+    **颜色纹丝不动**：全局规则是 `button.btn-soft`（优先级 0,1,1），
+    压过了单类选择器（0,1,0）。必须写成 `button.btn-soft.list-act-danger`。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_danger_class_is_applied_to_uninstall_button(self):
+        paint = extract_function(self.src, "paintMarketResults")
+        self.assertIn("list-act-danger", paint,
+                      "卸载按钮必须带危险 class")
+
+    def test_install_button_has_no_danger_class(self):
+        paint = extract_function(self.src, "paintMarketResults")
+        install_line = [ln for ln in paint.splitlines() if "market-install" in ln]
+        self.assertTrue(install_line)
+        for ln in install_line:
+            self.assertNotIn("list-act-danger", ln,
+                             "「安装」是安全操作，不该用危险色")
+
+    def test_selector_specificity_beats_global_btn_soft(self):
+        """必须用 `button.btn-soft.list-act-danger` —— 单类压不过全局规则。"""
+        self.assertIn("button.btn-soft.list-act-danger", self.src,
+                      "危险色选择器优先级不足，实测会导致颜色不生效")
+        # 反证：不应存在「裸的单类选择器」定义（那是踩过的写法）
+        self.assertNotRegex(
+            self.src, r"^\s*\.list-act-danger\s*\{",
+            "存在优先级不足的单类写法，颜色会不生效")
+
+    def test_uses_design_tokens_not_hardcoded_red(self):
+        """颜色必须走 --err 系列变量，不能硬编码色值。"""
+        block = self.src[self.src.index("button.btn-soft.list-act-danger"):]
+        block = block[:block.index("}") + 1]
+        self.assertIn("var(--err", block, "应使用 --err 变量")
+        self.assertNotRegex(block, r"#[0-9a-fA-F]{3,6}\b",
+                            "不要硬编码颜色")
+
+
 class MarketFilterStateTest(unittest.TestCase):
     """筛选/排序按钮与状态字段的一致性。"""
 
