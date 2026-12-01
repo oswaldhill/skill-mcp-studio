@@ -2138,7 +2138,7 @@
      为什么必须显式写：table-layout 是 fixed，但 `white-space: nowrap` 的标签
      在**内容比列宽**时仍会溢出到相邻列 —— fixed 只决定列宽，不裁剪内容。
      完整时间在 title 里，这里用省略号兜底，宁可比原文短也不能压到别列。 */
-  /* CLI 类技能的标记（2026-12-01）。刻意做成**小号等宽胶囊**而不是 tag：
+  /* 「依赖 CLI」标记（2026-12-01）。刻意做成**小号等宽胶囊**而不是 tag：
      tag 在本页已承担「状态」语义（ok/warn/err），再用一种彩色 tag 会与状态混淆。
      这里只用中性描边 + 等宽字，读起来像「类型标注」而不是「告警」。 */
   .skill-table .st-cli {
@@ -2773,10 +2773,10 @@
           <button type="button" class="seg-btn" data-seg="partial">部分启用</button>
           <button type="button" class="seg-btn" data-seg="off">未启用</button>
           <button type="button" class="seg-btn" data-seg="updatable">可升级</button>
-          <!-- CLI 类筛选（2026-12-01）：与「已启用/可升级」正交的**类型**维度。
+          <!-- 依赖 CLI 筛选（2026-12-01）：与「已启用/可升级」正交的**类型**维度。
                判定依据见 core/version_checker.infer_cli_kind（frontmatter 的
                requires_cli 声明优先，其次描述推断），basis 透到行内 title。 -->
-          <button type="button" class="seg-btn" data-seg="cli">CLI 类</button>
+          <button type="button" class="seg-btn" data-seg="cli">依赖 CLI</button>
         </span>
         <span class="skill-cat-chips" id="skill-cat-chips" role="group" aria-label="按分类筛选"></span>
         <span class="view-toggle" role="group" aria-label="视图切换">
@@ -3973,7 +3973,7 @@ const SMS = (() => {
         if (seg === "off") return enabled === 0;
         // v0.31.0：可升级筛选（检查更新后 outdated 的技能；未检查时该段为空）
         if (seg === "updatable") return !!(SKILL_UPDATES && (SKILL_UPDATES[s] || {}).state === "outdated");
-        // CLI 类：判据在快照的 skill_meta[s].is_cli，前端不做二次推断
+        // 依赖 CLI：判据在快照的 skill_meta[s].is_cli，前端不做二次推断
         // （否则两处规则会漂移 —— 与「检查更新」那次 hint 被丢弃同类问题）。
         if (seg === "cli") return !!(meta[s] && meta[s].is_cli);
         return true;
@@ -4071,14 +4071,17 @@ const SMS = (() => {
             </tr></thead>
             <tbody>` + pageItems.map((s) => {
           const r = renderRow(s);
-          // CLI 类标记（2026-12-01）：与「普通提示词类」区分。
+          // 「依赖 CLI」标记（2026-12-01）：标出**用之前得先有某个命令行工具**的 skill。
+          // 注意措辞：CLI 型 skill 本身就是 skill 的一种标准形态（官方规范把
+          // scripts/ 列为可选目录），不是 skills 之外的另一类东西 ——
+          // 所以这里说「依赖 CLI」而不是「CLI 类技能」。
           // 放**名称后面**而不是独立一列 —— 多一列会把 6 列表挤到需要横向滚动（v0.51.0
           // 踩过 DSH 表那个坑），而这个信息是「补充说明」性质，跟在名字后最自然。
           // title 带上判定依据（basis），避免一个说不清来源的标签。
           const _cliMeta = (meta[s] || {});
           const cliBadge = _cliMeta.is_cli
             ? `<span class="st-cli" title="${escapeHtml(
-                "CLI 类技能" + (_cliMeta.cli ? "（" + _cliMeta.cli + "）" : "")
+                "依赖外部命令行工具" + (_cliMeta.cli ? "（" + _cliMeta.cli + "）" : "")
                 + " · 判定依据：" + (_cliMeta.cli_basis || "未知"))}">CLI</span>`
             : "";
           const nameCell = (r.isContainer ? nestToggle(s) : nestSlot)
