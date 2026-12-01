@@ -48,7 +48,18 @@ def parse_frontmatter(skill_dir: str) -> Dict[str, Any]:
     result = {}
 
     # 提取简单 key: value 字段
-    for key in ["name", "version", "homepage", "source_url", "repository", "author", "license"]:
+    #
+    # `requires_cli` / `cli` 是**本项目的扩展字段**（2026-12-01）：用来标记
+    # 「该技能依赖某个命令行工具」。GUI 据此把技能分成「CLI 类」与「普通类」。
+    # 官方 frontmatter 规范没有这个字段，所以它是可选的：
+    #   · 显式声明 `requires_cli: claude`（或 `requires_cli: true`）→ 判定为 CLI 类
+    #   · 显式声明 `requires_cli: false` → 明确不是（即使描述里提到 CLI）
+    #   · 未声明 → 交给 infer_cli_kind() 按描述推断
+    # `description` 也在列：infer_cli_kind 的第 2 级判据要靠它推断。
+    # 此前只解析 name/version/homepage 等版本相关字段，导致「无 requires_cli
+    # 声明」的技能全都推断失败 —— 是补 CLI 判定时才暴露出来的缺口。
+    for key in ["name", "description", "version", "homepage", "source_url",
+                "repository", "author", "license", "requires_cli", "cli"]:
         km = re.search(rf'^{key}:\s*(.+)$', fm_text, re.MULTILINE)
         if km:
             val = km.group(1).strip().strip('"').strip("'")
@@ -512,3 +523,69 @@ def format_version_report_markdown(result: Dict[str, Any]) -> str:
         lines.append("")
 
     return "\n".join(lines)
+
+
+#: 描述里出现这些短语时，说明技能**真的调用命令行**（而不是「提到 CLI」）。
+_CLI_HINT_RE = __import__("re").compile(
+    # "Requires the claude CLI installed" / "Requires the memo CLI"
+    r"requires? the\s+[\w.-]+\s+cli"
+    # "CLI tool" / "CLI scripts" / "CLI suite" / "CLI commands"
+    r"|\bcli\s+(?:tool|tools|command|commands|binary|scripts?|suite|usage)\b"
+    # "via the memo CLI" / "via inference.sh CLI" / "via `lark-cli event`"
+    r"|\b(?:via|using|use|through)\s+(?:the\s+)?[\w.`-]+\s+cli\b"
+    # 反引号包裹的 *-cli 命令名："`agently-cli`" / "`lark-cli`" / "`fnos-cli`"
+    r"|`[\w.-]*-cli(?:[\s`]|[^`]*-cli\s)"   # `lark-cli` 或 `lark-cli event consume`
+    r"|`[\w.-]*-cli`"
+    # 裸写的 *-cli 工具名（不带反引号）："运行 lark-cli" / "使用 fnos-cli 授权"
+    # 限定前后是空白或中文标点，避免把 "cli-tool" 之类的普通词误判
+    r"|(?:^|[\s（(：:，,、])[\w.-]+-cli(?:$|[\s）)：:，,、。])"
+    # 中文写法：「专用 CLI 工具」/「命令行工具」/「CLI 安装引导」/「原生 CLI」
+    r"|专用\s*CLI|CLI\s*工具|命令行工具|CLI\s*安装|原生\s*CLI|CLI\s*封装",
+    __import__("re").IGNORECASE,
+)
+
+
+def infer_cli_kind(fm: Dict[str, Any]) -> Dict[str, Any]:
+    """判断一个技能是否「CLI 类」，并说明依据。
+
+    返回 ``{"is_cli": bool, "cli": str, "basis": str}``。
+
+    ## 三级判据（确定性优先）
+
+    1. **显式声明**：`requires_cli: claude` → CLI 类，`cli` 记下工具名；
+       `requires_cli: false` → **明确不是**，直接返回（不再做推断）。
+    2. **描述推断**：匹配 ``Requires the xxx CLI`` / ``cli tool`` 等短语。
+       只认这些明确指「依赖命令行」的措辞 —— 描述里出现 "CLI" 字样本身不算，
+       否则 `hermes`（讲 CLI 用法）这类会被误判。
+    3. **默认普通类**。
+
+    `basis` 会透到 GUI 的 title 里，让用户知道「为什么它被标成 CLI 类」，
+    避免一个说不清来源的标签。
+    """
+    raw = fm.get("requires_cli")
+    # 空串必须视为「未声明」——parse_frontmatter_text 对缺失字段返回 ""，
+    # 若把 "" 当成显式声明，会让**所有**技能都被判成 CLI 类
+    # （2026-12-01 实测：171/171 全部误判）。
+    if raw is not None and str(raw).strip() != "":
+        val = str(raw).strip().strip('"').strip("'")
+        low = val.lower()
+        if low in ("false", "no", "0", "off"):
+            return {"is_cli": False, "cli": "", "basis": "显式声明 requires_cli: false"}
+        # 声明成 true 或具体工具名都算 CLI 类
+        tool = "" if low in ("true", "yes", "1", "on") else val
+        return {
+            "is_cli": True,
+            "cli": tool or str(fm.get("cli") or ""),
+            "basis": f"显式声明 requires_cli: {val}",
+        }
+
+    hinted = str(fm.get("cli") or "").strip()
+    if hinted:
+        return {"is_cli": True, "cli": hinted, "basis": f"显式声明 cli: {hinted}"}
+
+    desc = str(fm.get("description") or "")
+    m = _CLI_HINT_RE.search(desc)
+    if m:
+        return {"is_cli": True, "cli": "", "basis": f"描述推断：{m.group(0)[:40]}"}
+
+    return {"is_cli": False, "cli": "", "basis": "默认（无 CLI 声明）"}

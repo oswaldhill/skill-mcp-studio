@@ -96,8 +96,12 @@ def parse_frontmatter_text(head: str) -> Dict[str, str]:
     try:
         import yaml
     except ImportError:  # pragma: no cover - yaml is a declared dependency
-        return {"name": "", "description": "", "homepage": "", "version": ""}
-    out: Dict[str, str] = {"name": "", "description": "", "homepage": "", "version": ""}
+        return {"name": "", "description": "", "homepage": "", "version": "",
+                "requires_cli": "", "cli": ""}
+    # requires_cli / cli 是本项目的扩展字段（2026-12-01），用于 CLI 类技能判定。
+    # 官方规范没有它们，缺失时留空串，由 version_checker.infer_cli_kind 决定默认。
+    out: Dict[str, str] = {"name": "", "description": "", "homepage": "",
+                           "version": "", "requires_cli": "", "cli": ""}
     prefix_re = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.S)
     m = prefix_re.match(head or "")
     if not m:
@@ -122,6 +126,12 @@ def parse_frontmatter_text(head: str) -> Dict[str, str]:
     if not desc and isinstance(md, dict):
         desc = md.get("short-description") or ""
     out["description"] = str(desc).strip()
+    # CLI 判定字段：布尔型 YAML 会被 safe_load 成 True/False，统一 str() 归一，
+    # 让 infer_cli_kind 只需处理字符串（"true"/"false"/具体工具名三种形态）。
+    for key in ("requires_cli", "cli"):
+        val = data.get(key)
+        if val is not None and not isinstance(val, (dict, list)):
+            out[key] = str(val).strip()
     home = data.get("homepage") or ""
     if not home and isinstance(md, dict):
         home = md.get("homepage") or ""
@@ -143,7 +153,8 @@ def _read_frontmatter(repo: str, rel_path: str) -> Dict[str, str]:
         with open(os.path.join(repo, rel_path, "SKILL.md"), encoding="utf-8") as fh:
             head = fh.read(8192)
     except OSError:
-        return {"name": "", "description": "", "homepage": "", "version": ""}
+        return {"name": "", "description": "", "homepage": "", "version": "",
+                "requires_cli": "", "cli": ""}
     return parse_frontmatter_text(head)
 
 
@@ -174,12 +185,24 @@ def read_skill_meta(unified_dir: str, skill_names: List[str]) -> Dict[str, Dict[
             ).isoformat(timespec="seconds")
         except (OSError, ValueError, OverflowError):
             pass
+        # CLI 类判定（2026-12-01）：GUI 要据此把「CLI 类」与「普通类」分开显示。
+        # 判定逻辑与依据说明都在 version_checker.infer_cli_kind，这里只做投影；
+        # 导入失败时降级为「非 CLI」而不是让整个快照挂掉 —— 分类是展示增强，
+        # 不该成为快照的硬依赖。
+        try:
+            from version_checker import infer_cli_kind as _infer
+            cli_kind = _infer(fm)
+        except (ImportError, AttributeError):
+            cli_kind = {"is_cli": False, "cli": "", "basis": "判定不可用"}
         meta[name] = {
             "name": fm.get("name") or name,
             "description": fm.get("description") or "",
             "homepage": fm.get("homepage") or "",
             "version": fm.get("version") or None,
             "updated_at": updated_at,
+            "is_cli": bool(cli_kind.get("is_cli")),
+            "cli": cli_kind.get("cli") or "",
+            "cli_basis": cli_kind.get("basis") or "",
         }
     return meta
 

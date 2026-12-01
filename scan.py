@@ -92,6 +92,7 @@ from cli_handlers_market import (
     _run_skill_backup,
     _run_skill_backup_maintenance,
     _run_skill_delete,
+    _run_uninstall_skill,
     _run_skill_export,
     _run_skill_insight,
     _run_skill_migrate,
@@ -2462,6 +2463,8 @@ def _dispatch_early(args, config, config_path):
         return _run_skill_rename(args, config, config_path)
     if getattr(args, "delete_skill", None):
         return _run_skill_delete(args, config, config_path)
+    if getattr(args, "uninstall_skill", None):
+        return _run_uninstall_skill(args)
     if getattr(args, "prune_skill_lock", False):
         return _run_prune_skill_lock(args)
     if getattr(args, "merge_skills", False):

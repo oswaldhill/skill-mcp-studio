@@ -328,6 +328,61 @@ def plan_upgrade(names: List[str]) -> Dict[str, Any]:
     }
 
 
+def plan_uninstall(names: List[str]) -> Dict[str, Any]:
+    """生成卸载计划，不执行。
+
+    ## 为什么单独一个 plan（而不是复用 plan_install）
+
+    卸载是**破坏性**的：`npx skills remove` 会从各客户端撤掉链接并删目录。
+    与安装相比多两件事必须做对：
+
+    1. **预检存在性** —— 名字拼错时不该静默成功。`npx skills remove` 对不认识
+       的名字在非交互模式下行为不确定（可能报错，也可能什么都不做），
+       所以先在统一库里查一遍，只对真实存在的技能下单。
+    2. **拒绝空列表** —— `npx skills remove` 不带参数会进**交互式选择**，
+       在 GUI 子进程里会挂住等输入。必须显式传名字。
+
+    `--all` 形式的批量卸载不在本函数范围：那等于「清空技能库」，
+    应当走显式的危险操作入口，不能由一个常规按钮触发。
+    """
+    clean = [n.strip() for n in (names or []) if n and n.strip()]
+    if not clean:
+        return {"ok": False, "action": "uninstall", "names": [], "argv": [],
+                "reason": "未指定要卸载的技能（避免 npx 进入交互式选择）"}
+
+    probe = verify_installed(clean)
+    if not probe["present"]:
+        return {
+            "ok": False, "action": "uninstall", "names": clean, "argv": [],
+            "reason": "统一库里没有这些技能：" + "、".join(probe["missing"]),
+            "missing": probe["missing"],
+        }
+
+    return {
+        "ok": True,
+        "action": "uninstall",
+        "names": probe["present"],
+        # `-g` 全局范围（与安装一致）；`-y` 跳过确认（GUI 已自己确认过）
+        "argv": ["remove", *probe["present"], "-g", "-y"],
+        "reason": "",
+        "skipped_missing": probe["missing"],
+    }
+
+
+def verify_removed(names: List[str]) -> Dict[str, Any]:
+    """校验技能是否真的从统一库消失。删后必查，避免「命令成功但还在」。"""
+    root = _skills_dir()
+    remain, gone = [], []
+    for n in names or []:
+        (remain if (root / n).exists() else gone).append(n)
+    return {
+        "ok": not remain,
+        "removed": gone,
+        "remaining": remain,
+        "root": str(root),
+    }
+
+
 def verify_installed(names: List[str]) -> Dict[str, Any]:
     """校验技能是否已落在统一库。装后必查，避免「命令成功但没装上」。"""
     root = _skills_dir()

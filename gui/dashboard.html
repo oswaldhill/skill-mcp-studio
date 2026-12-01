@@ -2068,7 +2068,11 @@
   .nest-toggle.open svg { transform: rotate(90deg); }
   .nest-count { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 var(--sp-1); font-family: var(--mono); font-size: var(--fs-2xs); color: var(--faint); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-pill); }
   .skill-table td.st-name { padding: 0; overflow: hidden; }
+  /* 名称格：文本可收缩（省略号），CLI 胶囊**不可收缩** ——
+     否则窄屏下胶囊会被挤掉，而它正是这次要展示的信息。 */
   .skill-table .st-name-cell { display: flex; align-items: center; gap: var(--gap-2); min-width: 0; padding: var(--sp-2) var(--sp-5); }
+  .skill-table .st-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .skill-table .st-cli { flex: 0 0 auto; }
   .skill-table tbody tr.nest-tr td { background: var(--bg-elev); padding: 0 0 var(--sp-5); }
   .nest-list { display: flex; flex-direction: column; gap: 0; padding: var(--sp-2) 0 0; }
   /* 子技能条目：grid 分格对齐主表头（名称 | 分类 | 用途 | 启用 | 操作），分类/启用/操作留空占位 */
@@ -2117,7 +2121,9 @@
     text-align: center; font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: .06em;
     color: var(--faint); font-weight: 600; padding: var(--sp-3a) var(--sp-5); border-bottom: 1px solid var(--line-strong); white-space: nowrap;
   }
-  .skill-table th.st-name { width: 16%; padding-left: var(--sp-9e); }
+  /* 名称列 16% → 19%（2026-12-01）：加了 CLI 胶囊后 16% 会把名字截成 `claude-…`，
+     用户看不出是哪个技能。多出的 3% 从「用途」列（auto，最有余量）让出。 */
+  .skill-table th.st-name { width: 19%; padding-left: var(--sp-9e); }
   .skill-table th.st-cat { width: 10%; }
   /* 同步列是日期（11/12），按「数字/日期右对齐」规则（v0.47.4 §2.3e-0） */
   .skill-table th.st-sync { width: 10%; }
@@ -2132,6 +2138,23 @@
      为什么必须显式写：table-layout 是 fixed，但 `white-space: nowrap` 的标签
      在**内容比列宽**时仍会溢出到相邻列 —— fixed 只决定列宽，不裁剪内容。
      完整时间在 title 里，这里用省略号兜底，宁可比原文短也不能压到别列。 */
+  /* CLI 类技能的标记（2026-12-01）。刻意做成**小号等宽胶囊**而不是 tag：
+     tag 在本页已承担「状态」语义（ok/warn/err），再用一种彩色 tag 会与状态混淆。
+     这里只用中性描边 + 等宽字，读起来像「类型标注」而不是「告警」。 */
+  .skill-table .st-cli {
+    display: inline-block;
+    margin-left: var(--gap-1);
+    padding: 0 var(--sp-2);
+    font-family: var(--mono);
+    font-size: var(--fs-2xs);
+    line-height: 1.6;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: var(--r-pill);
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+  .skill-table tr:hover .st-cli { color: var(--text); border-color: var(--muted); }
   .skill-table td.st-sync { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .skill-table td.st-sync .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   /* 统一升级模态（v0.31.0 三阶段：确认 → 进度 → 完成；2026-10-23
@@ -2750,6 +2773,10 @@
           <button type="button" class="seg-btn" data-seg="partial">部分启用</button>
           <button type="button" class="seg-btn" data-seg="off">未启用</button>
           <button type="button" class="seg-btn" data-seg="updatable">可升级</button>
+          <!-- CLI 类筛选（2026-12-01）：与「已启用/可升级」正交的**类型**维度。
+               判定依据见 core/version_checker.infer_cli_kind（frontmatter 的
+               requires_cli 声明优先，其次描述推断），basis 透到行内 title。 -->
+          <button type="button" class="seg-btn" data-seg="cli">CLI 类</button>
         </span>
         <span class="skill-cat-chips" id="skill-cat-chips" role="group" aria-label="按分类筛选"></span>
         <span class="view-toggle" role="group" aria-label="视图切换">
@@ -3426,6 +3453,11 @@ const SMS = (() => {
         <button class="pm-item" data-spm="rename" data-skill="${escapeHtml(skill)}">${ICONS.edit}<span>编辑名称 / 描述</span></button>
         <div class="pm-sep"></div>
         <button class="pm-item danger" data-spm="delete" data-skill="${escapeHtml(skill)}">${ICONS.cross}<span>删除（软删除）</span></button>
+        <!-- 「卸载」与「删除」并列但语义不同（2026-12-01）：
+             · 删除 = 软删除，目录移入 _trash/，可找回，npx 的安装记录不动
+             · 卸载 = 调 npx skills remove，撤掉各客户端链接并删目录
+             两者风险等级不同，必须让用户明确区分，不能合并成一个按钮。 -->
+        <button class="pm-item danger" data-spm="uninstall" data-skill="${escapeHtml(skill)}">${ICONS.cross}<span>卸载（撤链接）</span></button>
       </div>`;
       setupMenuA11y(root);
     }
@@ -3941,6 +3973,9 @@ const SMS = (() => {
         if (seg === "off") return enabled === 0;
         // v0.31.0：可升级筛选（检查更新后 outdated 的技能；未检查时该段为空）
         if (seg === "updatable") return !!(SKILL_UPDATES && (SKILL_UPDATES[s] || {}).state === "outdated");
+        // CLI 类：判据在快照的 skill_meta[s].is_cli，前端不做二次推断
+        // （否则两处规则会漂移 —— 与「检查更新」那次 hint 被丢弃同类问题）。
+        if (seg === "cli") return !!(meta[s] && meta[s].is_cli);
         return true;
       };
       const matchCat = (s) => cat === "all" || skillCategory(s) === cat;
@@ -4036,8 +4071,19 @@ const SMS = (() => {
             </tr></thead>
             <tbody>` + pageItems.map((s) => {
           const r = renderRow(s);
+          // CLI 类标记（2026-12-01）：与「普通提示词类」区分。
+          // 放**名称后面**而不是独立一列 —— 多一列会把 6 列表挤到需要横向滚动（v0.51.0
+          // 踩过 DSH 表那个坑），而这个信息是「补充说明」性质，跟在名字后最自然。
+          // title 带上判定依据（basis），避免一个说不清来源的标签。
+          const _cliMeta = (meta[s] || {});
+          const cliBadge = _cliMeta.is_cli
+            ? `<span class="st-cli" title="${escapeHtml(
+                "CLI 类技能" + (_cliMeta.cli ? "（" + _cliMeta.cli + "）" : "")
+                + " · 判定依据：" + (_cliMeta.cli_basis || "未知"))}">CLI</span>`
+            : "";
           const nameCell = (r.isContainer ? nestToggle(s) : nestSlot)
             + `<span class="st-name-text" title="${escapeHtml(s)}">${escapeHtml(skillDisplayName(s))}</span>`
+            + cliBadge
             + (r.isContainer ? nestCountBadge(r.children.length) : "");
           const nestRow = r.isContainer
             ? `<tr class="nest-tr" data-nest-of="${escapeHtml(s)}" hidden><td colspan="6"><div class="nest-list">${nestHtml(s)}</div></td></tr>`
@@ -4135,6 +4181,35 @@ const SMS = (() => {
     }
 
     /* ── 第 1 轮批量（3 个零依赖函数）── */
+    /* 真卸载（2026-12-01）：走 `npx skills remove`，撤掉各客户端链接并删目录。
+       与 confirmDeleteSkill（软删除，移入 _trash 可找回）刻意分开两个入口 ——
+       风险等级不同，用户必须明确选择。 */
+    async function uninstallSkill(skill) {
+      const ok = await confirmModal(
+        "卸载技能",
+        `将执行 npx skills remove ${skill}：撤掉各客户端对该技能的链接，并删除统一库里的目录。`
+          + `\n\n这一步不可用「删除（软删除）」的方式找回（那是移入 _trash/）。确定继续？`,
+        true, "卸载");
+      if (!ok) return;
+      if (!tauriInvoke) { modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行"); return; }
+      await runTaskModal(`卸载 ${skill}`, async () => {
+        const res = await runCli(["--uninstall-skill", skill, "--format", "json"]);
+        if (!res) return { ok: false, message: "工具未能执行", detail: "run_cli 无返回" };
+        if (res.code === 0) {
+          // 后端已在命令内做过 verify_removed，这里只取它的结论呈现
+          let payload = null;
+          try { payload = JSON.parse(stripAnsi(res.stdout || "")); } catch (e) { payload = null; }
+          const remain = (payload && payload.verify && payload.verify.remaining) || [];
+          if (remain.length) {
+            return { ok: false, message: "命令成功但目录仍在",
+                     detail: "仍存在：" + remain.join("、") };
+          }
+          return { ok: true, message: `${skill} 已卸载（各客户端链接已撤）` };
+        }
+        return { ok: false, message: "卸载失败", detail: cliErrDetail(res) };
+      }, () => refreshBlocks(["skills", "agents"]));
+    }
+
     async function confirmDeleteSkill(skill) {
       const ok = await confirmModal("删除技能", `将把 ${skill} 移到统一目录的 _trash/ 回收目录（删除前自动备份到 _backup/，可恢复）。确定继续？`, true, "删除");
       if (!ok) return;
@@ -4683,6 +4758,7 @@ const SMS = (() => {
       else if (pm === "export") exportSkill(skill);
       else if (pm === "rename") openRenameSkillModal(skill);
       else if (pm === "delete") confirmDeleteSkill(skill);
+      else if (pm === "uninstall") uninstallSkill(skill);
     }
 
     /* 级联第 4 轮（1 个）── */

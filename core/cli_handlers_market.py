@@ -77,6 +77,66 @@ def _run_skill_delete(args, config, config_path) -> int:
     return 0 if result["status"] in ("ok", "dry-run") else 2
 
 
+def _run_uninstall_skill(args) -> int:
+    """卸载技能：调用 `npx skills remove`，并在其后**校验真的删掉了**。
+
+    ## 与 `--delete-skill` 的区别（两者都保留，语义不同）
+
+    | 出口 | 作用 | 何时用 |
+    |---|---|---|
+    | `--delete-skill` | 软删除：把目录移入 `_trash/`，可找回 | 只想从本仓库移除，保留来源记录 |
+    | `--uninstall-skill` | **真卸载**：调 `npx skills remove`，撤掉各客户端链接 | 不想再要这个技能（含 npx 的安装记录） |
+
+    刻意保留两个入口而不是合并：软删除是可逆的，卸载会影响 `npx skills` 的
+    lock 与客户端链接，两者风险等级不同，用户应当明确选择。
+
+    ## 三道保护
+
+    1. `dry_run` 只打印计划，不动任何东西
+    2. 卸载前要求技能确实在统一库存在（`plan_uninstall` 里查）
+    3. 卸载后 `verify_removed` 复查，避免「命令成功但目录还在」
+
+    空名字列表一律拒绝：`npx skills remove` 不带参数会进**交互式选择**，
+    在 GUI 子进程里会挂住等输入。
+    """
+    import json as _json
+
+    from skill_market_ops import execute_plan, plan_uninstall, verify_removed
+
+    names = [args.uninstall_skill]
+    plan = plan_uninstall(names)
+    if not plan.get("ok"):
+        print(f"✗ {plan.get('reason')}", file=sys.stderr)
+        return 2
+
+    argv = plan["argv"]
+    if args.dry_run:
+        print(f"[dry-run] 将执行：npx skills {' '.join(argv)}")
+        print(f"[dry-run] 目标技能：{'、'.join(plan['names'])}")
+        if plan.get("skipped_missing"):
+            print(f"[dry-run] 跳过（统一库无此技能）：{'、'.join(plan['skipped_missing'])}")
+        return 0
+
+    result = execute_plan(plan)
+    check = verify_removed(plan["names"])
+    payload = {
+        "kind": "uninstall-skill",
+        "names": plan["names"],
+        "argv": argv,
+        "ok": bool(result.get("ok")) and bool(check.get("ok")),
+        "command": result,
+        "verify": check,
+    }
+    if args.format == "json":
+        print(_json.dumps(payload, ensure_ascii=False, indent=2))
+    else:
+        for n in check.get("removed") or []:
+            print(f"✓ 已卸载 {n}")
+        for n in check.get("remaining") or []:
+            print(f"✗ 仍存在 {n}（命令可能成功但目录未删）", file=sys.stderr)
+    return 0 if payload["ok"] else 2
+
+
 def _run_prune_skill_lock(args) -> int:
     """清理来源登记表里「统一库已无目录」的残留登记（写操作，支持 --dry-run）。
 
