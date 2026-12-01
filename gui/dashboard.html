@@ -5582,7 +5582,10 @@ const SMS = (() => {
       const res = await runCli(["--list-config-backups", "--client", name, "--format", "json"]);
       let payload = null;
       try { payload = JSON.parse(stripAnsi((res && res.stdout) || "")); } catch (e) { payload = null; }
-      const backups = (payload && payload.backups) || [];
+      // 必须 Array.isArray 校验：后端字段缺失/形状变化时若直接 `.map`
+      // 会抛 `backups.map is not a function` —— 探针实测抓到的真实缺陷
+      // （2026-12-01）。空数组兜底让弹框显示「无备份」，而不是整页报错。
+      const backups = Array.isArray(payload && payload.backups) ? payload.backups : [];
       const rows = backups.map((b) => `<div class="ad-entry">
           <span class="ad-e-key">${escapeHtml(b.mtime_text)}</span>
           <span class="ad-e-loc" title="${escapeHtml(b.path)}">${escapeHtml(b.suffix || b.path)}</span>

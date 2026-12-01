@@ -180,9 +180,13 @@ _HARNESS = """<script>
             function (el) { return el.getAttribute('data-action'); }
           );
         },
-        // 同步 no-op：真实等待由 --virtual-time-budget 承担。
-        // 保留这个方法名是为了让用例读起来仍表达「等界面稳定」的意图。
-        settle: function (_ms) { return true; }
+        // 真实异步等待：现在 harness 支持 async 探测（会 await 返回的
+        // Promise），所以这里可以返回真正的 Promise。
+        // 同步探测里调它没有意义（会被 await 但同步代码不等待），
+        // 因此异步用例必须把探测函数声明成 async。
+        settle: function (ms) {
+          return new Promise(function (r) { setTimeout(r, ms); });
+        }
       };
       // 同步求值：--dump-dom 的快照时刻不可靠地晚于 Promise 微任务，
       // 异步链会让 value 丢失（实测 payload 只剩 {ok:true}）。
@@ -190,7 +194,13 @@ _HARNESS = """<script>
       // 真实延迟由外层 virtual-time-budget 承担。
       var value = (USER_CODE)(api);
       if (value && typeof value.then === 'function') {
-        report({ ok: false, error: 'probe 必须同步返回；异步请改用多次 run_probe' });
+        // 允许异步探测：async 函数（如 showConfigBackups）点击后需要等
+        // 事件循环才渲染 DOM —— 同步读取必然拿不到。
+        // `--virtual-time-budget` 会推进定时器，Promise 链能在预算内完成。
+        value.then(
+          function (r) { report({ ok: true, value: r }); },
+          function (e) { report({ ok: false, error: String(e && e.message || e) }); }
+        );
       } else {
         report({ ok: true, value: value });
       }
@@ -205,7 +215,7 @@ _HARNESS = """<script>
 _MGMT_CACHE: dict = {}
 
 
-def _management_snapshot() -> dict:
+def management_snapshot() -> dict:
     """取一份真实的 `--management` 快照（供 mock IPC 使用，结果缓存）。"""
     if "data" in _MGMT_CACHE:
         return _MGMT_CACHE["data"]
@@ -238,11 +248,14 @@ _READ_COMMANDS = {
     "--list-mcp-inventory": ["--list-mcp-inventory", "--format", "json"],
     "--list-skill-states": ["--list-skill-states", "--format", "json"],
     "--native-identity": ["--native-identity", "--format", "json"],
+    "--icloud-backup-status": ["--icloud-backup-status", "--format", "json"],
+    "--auth-secret-status": ["--auth-secret-status", "all", "--format", "json"],
+    "--list-git-sources": ["--list-git-sources", "--format", "json"],
     "--market": ["--market", "check", "--format", "json"],
 }
 
 
-def _read_command_outputs() -> dict:
+def read_command_outputs() -> dict:
     """跑一遍只读命令，把输出缓存给 mock IPC 用（只跑一次）。"""
     if "data" in _READ_CACHE:
         return _READ_CACHE["data"]
@@ -266,7 +279,9 @@ def _read_command_outputs() -> dict:
 
 
 def run_probe(user_code: str, budget_ms: int = 12000, timeout: int = 180,
-              with_data: bool = False, warmup: str = "", warmup_settle_ms: int = 1500) -> dict:
+              with_data: bool = False, warmup: str = "", warmup_settle_ms: int = 1500,
+              snapshot_override: dict | None = None,
+              read_overrides: dict | None = None) -> dict:
     """在真实 Chrome 里执行 `user_code`（一个 `(api) => value` 的表达式）。
 
     返回 `{"ok": bool, "value"|"error": ...}`。
@@ -284,10 +299,18 @@ def run_probe(user_code: str, budget_ms: int = 12000, timeout: int = 180,
     assert "USER_CODE" not in injected, "探测脚本替换失败"
 
     prefix = ""
-    if with_data:
+    if with_data or snapshot_override is not None or read_overrides:
         # 注入 mock IPC：必须早于 app.js（defer）执行，所以放 <head> 最前
-        snapshot = json.dumps(_management_snapshot(), ensure_ascii=False)
-        reads = json.dumps(_read_command_outputs(), ensure_ascii=False)
+        # snapshot_override 允许注入「变体数据」来触发双重条件渲染的按钮
+        # （如「端点丢失」才出现的 fix-mcp）。见 test_gui_variant_actions.py。
+        payload = snapshot_override if snapshot_override is not None else management_snapshot()
+        snapshot = json.dumps(payload, ensure_ascii=False)
+        # read_overrides：按命令名替换只读命令的输出，用于触发需要
+        # 「特定列表内容」才渲染的按钮（如 restore-config-backup 需要 backups 非空）。
+        read_map = dict(read_command_outputs())
+        if read_overrides:
+            read_map.update(read_overrides)
+        reads = json.dumps(read_map, ensure_ascii=False)
         prefix = MOCK_IPC % (snapshot, reads)
 
     html = html.replace("<head>", "<head>" + prefix + injected, 1)
