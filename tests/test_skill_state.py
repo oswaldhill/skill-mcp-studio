@@ -43,11 +43,31 @@ class ReadSkillMetaTest(unittest.TestCase):
             self.assertEqual(meta["alpha"]["description"], "Does alpha things.")
             self.assertEqual(meta["alpha"]["homepage"], "")
             self.assertEqual(meta["beta"]["description"], "Short beta blurb.")
-            self.assertEqual(meta["gamma"], {"name": "gamma", "description": "", "homepage": "", "version": None, "updated_at": meta["gamma"]["updated_at"]})
+            # 2026-12-01：read_skill_meta 新增 is_cli / cli / cli_basis 三个字段
+            # （GUI 据此区分「CLI 类」与「普通类」）。断言改为「必需字段都在且值正确」，
+            # 而不是精确 dict 相等 —— 后者会让每次加字段都要改测试。
+            gamma = meta["gamma"]
+            self.assertEqual(gamma["name"], "gamma")
+            self.assertEqual(gamma["description"], "")
+            self.assertEqual(gamma["homepage"], "")
+            self.assertIsNone(gamma["version"])
+            self.assertIn("updated_at", gamma)
+            # CLI 判定的默认值：没有声明也没有推断依据 → 非 CLI
+            self.assertFalse(gamma["is_cli"])
+            self.assertEqual(gamma["cli"], "")
+            self.assertTrue(gamma["cli_basis"])
 
     def test_missing_dir_yields_empty_entries(self):
         meta = read_skill_meta("/no/such/repo", ["foo", "bar"])
-        self.assertEqual({k: {kk: vv for kk, vv in v.items() if kk != "updated_at"} for k, v in meta.items()}, {"foo": {"name": "foo", "description": "", "homepage": "", "version": None}, "bar": {"name": "bar", "description": "", "homepage": "", "version": None}})
+        # 只比对「内容字段」，忽略时间戳与 2026-12-01 新增的 CLI 判定字段 ——
+        # 后者对「目录不存在」这个场景恒为默认值，不是本用例的关注点。
+        core = {k: {kk: vv for kk, vv in v.items()
+                    if kk not in ("updated_at", "is_cli", "cli", "cli_basis")}
+                 for k, v in meta.items()}
+        self.assertEqual(core, {
+            "foo": {"name": "foo", "description": "", "homepage": "", "version": None},
+            "bar": {"name": "bar", "description": "", "homepage": "", "version": None},
+        })
         # mtime 兜底：文件存在时 updated_at 非空
 
     def test_reads_frontmatter_homepage(self):

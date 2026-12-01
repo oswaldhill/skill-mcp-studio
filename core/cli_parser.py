@@ -541,6 +541,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="预览 GitHub 仓库里有哪些技能（只读，npx skills add -l）",
     )
     parser.add_argument(
+        "--uninstall-skill", type=str, default=None, metavar="NAME",
+        help="真卸载技能：调 npx skills remove（撤链接 + 删目录）。"
+             "与 --delete-skill 的软删除（移入 _trash 可找回）不同；配 --dry-run 只看计划",
+    )
+    parser.add_argument(
         "--skill-provenance", action="store_true",
         help="只读：按来源仓库分组列出已安装技能（读 npx skills 的 lock）",
     )
