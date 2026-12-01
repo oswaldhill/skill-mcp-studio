@@ -300,7 +300,7 @@ def build_management_snapshot(
     也不参与本快照的 ``ok`` 结论与页面颜色。
 
     这样做的直接收益：一台配置合法但当前不可达的端点（例如内网
-    ``k8s.carobo.cn``）不会再让审计显示异常，刷新也不会再为它等待超时。
+    ``k8s.example.internal``）不会再让审计显示异常，刷新也不会再为它等待超时。
     """
     validate_attachment(config)
     only_set = parse_only(only)

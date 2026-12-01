@@ -93,7 +93,7 @@ class DuplicateEntryTest(unittest.TestCase):
 
     def test_detects_duplicate_with_single_attached(self):
         """Codex 实测形态：hermes(attached) + hermes-unified(unmanaged) 同 URL。"""
-        url = "https://hermes-mcp.pd-h.top/mcp"
+        url = "https://hermes-mcp.example.com/mcp"
         entries = [
             _entry("hermes-unified", url=url),
             _entry("hermes", url=url, classification="attached", endpoint_key="hermes-home"),

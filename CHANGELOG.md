@@ -510,7 +510,7 @@ OUT OF SCOPE 明确排除 dashboards 与数据表格，因此只借用其中适�
 
 **② `lark-unified` —— 本机元数据被当成「未提交修改」**
 - 改动的是 `_skillhub_meta.json` 里的 `iconLocalPath`：
-  `/Users/hozonauto/...` → `/Users/oswaldhill/...`。
+  `/Users/<旧用户名>/...` → `/Users/<当前用户名>/...`。
 - 该字段只记录**本机绝对路径**，换机器必然被改写，与技能内容无关。
 - 修复：新增 `MACHINE_LOCAL_FILES` 与 `filter_machine_local()`，计算 `dirty`
   前先剔除这类文件（含 git 重命名简写 `dir/{a => b}` 的展开）。
@@ -4149,7 +4149,7 @@ Cursor 的 `.cursor/rules/` 目录……要确认「这台机器上每个 Agent 
 
 用户截图问「为什么 MCP 中多了一个 WorkBuddy 的已挂载」。查下来不是多了一个
 客户端，也不是重复挂载：WorkBuddy 客户端的 `~/.workbuddy/mcp.json` 里有一个
-server 条目，键名就叫 `WorkBuddy`，指向 `https://hermes-mcp.pd-h.top/mcp`
+server 条目，键名就叫 `WorkBuddy`，指向 `https://hermes-mcp.example.com/mcp`
 （统一端点 hermes-home）。这是 2026-11-06 原生 MCP 接入时的**有意设计**
 （`docs/NATIVE-MCP-IDENTITY.md`：「连接键使用 WorkBuddy，从而保留其原生
 Agent 名称」），把原来的 `hermes` 条目改名为 `WorkBuddy`。
@@ -5807,7 +5807,7 @@ v0.28.0（build 122）。
     1. 审计侧把 K8s-uat 也拿去查 `hermes-unified`，读到 hermes 的 URL，与
        K8s-uat 的 `expected_url` 不等 → URL 校验必然失败 → 把**已正确接入**的
        端点判成「未配置」（实测 `mcp_configured=False` 而
-       `configured_url=https://hermes-mcp.pd-h.top/mcp`，正是「拿错条目」的铁证）。
+       `configured_url=https://hermes-mcp.example.com/mcp`，正是「拿错条目」的铁证）。
     2. 写入侧遍历端点库时每个端点都写进同一个 key、互相覆盖，最终只剩最后一个
        端点的 URL（实测配置里根本没有 K8s-uat 条目）。
     3. 清单侧 canonical 分支只标 `attached`、漏设 `endpoint_key`，而

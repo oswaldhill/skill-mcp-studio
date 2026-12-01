@@ -1,6 +1,17 @@
 # Runtime state (local scan snapshots, discovered tools)
 data/
 
+# 个人配置覆盖层 —— 含真实端点与凭据来源引用，**绝不能入库**
+#
+# 这两类文件由本工具在用户机器上生成/维护：
+#   · profiles.local.yaml   真实端点（含 URL、认证方式、凭据引用名）
+#   · local_overrides.yaml  本机路径覆盖（含绝对路径、用户名）
+# 它们目前只是「恰好在被忽略的目录里」才没进 git；显式声明是为了
+# 防止将来有人把它们挪到仓库根或 data/ 之外而被误提交。
+profiles.local.yaml
+*local_overrides.yaml
+*.local.yaml
+
 # Python
 __pycache__/
 *.pyc

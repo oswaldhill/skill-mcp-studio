@@ -141,7 +141,7 @@ scripts/ci_parity.sh                     # ==> 全部通过，skipped=2，与 CI
 | --- | --- | --- | --- |
 | rustc / cargo | 1.98.1 / 1.98.1 | 1.98.1（`dtolnay/rust-toolchain@1.98.1`） | ✅ |
 | tauri-cli | 2.11.5（`~/.cargo/bin/cargo-tauri`） | 未钉（`cargo tauri` 仅本地构建用） | — |
-| Python | 3.11.17（`/Users/oswaldhill/bin/python3`） | 3.11 | ✅ |
+| Python | 3.11.17（`$(which python3)`） | 3.11 | ✅ |
 | ruff | 0.16.9 | 0.16.9 | ✅ |
 | PyYAML | 6.0.3 | 随 pip 最新 | — |
 | node | **v26.11.0**（`/opt/homebrew/bin/node`） | **20** | ⚠️ 大版本不一致 |
