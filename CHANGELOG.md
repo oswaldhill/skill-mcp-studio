@@ -510,7 +510,7 @@ OUT OF SCOPE 明确排除 dashboards 与数据表格，因此只借用其中适�
 
 **② `lark-unified` —— 本机元数据被当成「未提交修改」**
 - 改动的是 `_skillhub_meta.json` 里的 `iconLocalPath`：
-  `/Users/local-user/...` → `/Users/example/...`。
+  `/Users/<旧用户名>/...` → `/Users/<当前用户名>/...`。
 - 该字段只记录**本机绝对路径**，换机器必然被改写，与技能内容无关。
 - 修复：新增 `MACHINE_LOCAL_FILES` 与 `filter_machine_local()`，计算 `dirty`
   前先剔除这类文件（含 git 重命名简写 `dir/{a => b}` 的展开）。
