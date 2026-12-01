@@ -97,7 +97,7 @@ read_default_keychain() {
     | sed '/^$/d' | head -1
 }
 
-# 把条目里的 ~ 展开成 $HOME，便于做存在性判断。
+# 把条目里的 ~ 展开成 ${HOME}，便于做存在性判断。
 expand_path() {
   local p="$1"
   case "$p" in
