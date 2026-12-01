@@ -86,6 +86,7 @@ def chrome_available() -> bool:
 MOCK_IPC = """<script>
 (function () {
   var MGMT = %s;
+  var READS = %s;
   window.__TAURI__ = {
     invoke: function (cmd, payload) {
       if (cmd === "run_cli") {
@@ -98,6 +99,14 @@ MOCK_IPC = """<script>
         if (flag === "--version") {
           return Promise.resolve(JSON.stringify({ code: 0, stdout: "0.51.0", stderr: "" }));
         }
+        // 只读命令返回预生成的真实输出 —— 否则「点一下才渲染」的按钮
+        // （ignore-change / show-config-backups / check-credential 等）
+        // 永远不出现，也就永远点不到。
+        var ro = READS[flag];
+        if (ro !== undefined) {
+          return Promise.resolve(JSON.stringify({ code: 0, stdout: ro, stderr: "" }));
+        }
+        // 其余（写操作）一律失败：测试里不该真的改东西
         return Promise.resolve(JSON.stringify({
           code: 1, stdout: "", stderr: "mock: 写操作在探针中不执行"
         }));
@@ -123,6 +132,25 @@ _HARNESS = """<script>
     document.body.appendChild(d);
   }
   setTimeout(function () {
+    try {
+      // 可选预热：在主探测前先触发一段操作（如点按钮触发异步渲染），
+      // 然后等 WARMUP_SETTLE 毫秒让 Promise 链跑完再做断言。
+      // 没有它就无法覆盖「点一下才渲染」的按钮 —— 主探测是同步的，
+      // 拿不到异步结果。
+      if (WARMUP) {
+        try { (WARMUP)(); } catch (e) { /* 预热失败不阻断主探测 */ }
+        // 异步等待：忙等会让 Chrome 虚拟时间卡死（Date.now 不前进）→ 超时。
+        // 这里用 setTimeout，配合足够大的 --virtual-time-budget。
+        setTimeout(runProbe, WARMUP_SETTLE);
+        return;
+      }
+      runProbe();
+    } catch (e) {
+      report({ ok: false, error: String(e && e.message || e) });
+    }
+  }, 1200);
+
+  function runProbe() {
     try {
       var api = {
         // 点击契合 data-action / data-page 的元素
@@ -169,7 +197,7 @@ _HARNESS = """<script>
     } catch (e) {
       report({ ok: false, error: String(e && e.message || e) });
     }
-  }, 1200);
+  }
 })();
 </script>"""
 
@@ -193,8 +221,52 @@ def _management_snapshot() -> dict:
     return data
 
 
+#: 探针里允许「成功返回」的只读命令 → 真实 CLI 输出（按需生成并缓存）。
+#:
+#: 为什么需要：多个按钮是「点一下才渲染」的（先跑一次只读命令，结果里才带
+#: 后续操作按钮）。若这些命令都返回失败，对应按钮永远不出现 ——
+#: 而它们恰好包含删除/恢复这类高危操作。
+_READ_CACHE: dict = {}
+
+_READ_COMMANDS = {
+    "--snapshot": ["--snapshot", "--format", "json"],
+    "--list-config-backups": ["--list-config-backups", "--format", "json"],
+    "--list-icloud-backups": ["--list-icloud-backups", "--format", "json"],
+    "--list-ignored": ["--list-ignored", "--format", "json"],
+    "--list-rules": ["--list-rules", "--format", "json"],
+    "--list-endpoints": ["--list-endpoints", "--format", "json"],
+    "--list-mcp-inventory": ["--list-mcp-inventory", "--format", "json"],
+    "--list-skill-states": ["--list-skill-states", "--format", "json"],
+    "--native-identity": ["--native-identity", "--format", "json"],
+    "--market": ["--market", "check", "--format", "json"],
+}
+
+
+def _read_command_outputs() -> dict:
+    """跑一遍只读命令，把输出缓存给 mock IPC 用（只跑一次）。"""
+    if "data" in _READ_CACHE:
+        return _READ_CACHE["data"]
+
+    import subprocess
+    import sys as _sys
+
+    out: dict = {}
+    for flag, args in _READ_COMMANDS.items():
+        try:
+            proc = subprocess.run(
+                [_sys.executable, str(ROOT / "scan.py"), *args],
+                capture_output=True, text=True, timeout=180,
+            )
+            if proc.returncode in (0, 1) and proc.stdout.strip():
+                out[flag] = proc.stdout
+        except (subprocess.TimeoutExpired, OSError):
+            continue
+    _READ_CACHE["data"] = out
+    return out
+
+
 def run_probe(user_code: str, budget_ms: int = 12000, timeout: int = 180,
-              with_data: bool = False) -> dict:
+              with_data: bool = False, warmup: str = "", warmup_settle_ms: int = 1500) -> dict:
     """在真实 Chrome 里执行 `user_code`（一个 `(api) => value` 的表达式）。
 
     返回 `{"ok": bool, "value"|"error": ...}`。
@@ -206,14 +278,17 @@ def run_probe(user_code: str, budget_ms: int = 12000, timeout: int = 180,
     assert DIST.exists(), f"缺少构建产物：{DIST}（先跑 scripts/build_gui.py）"
 
     html = DIST.read_text(encoding="utf-8")
-    injected = _HARNESS.replace("USER_CODE", user_code)
+    injected = _HARNESS.replace("USER_CODE", user_code).replace(
+        "WARMUP", warmup if warmup else "null").replace(
+        "WARMUP_SETTLE", str(warmup_settle_ms))
     assert "USER_CODE" not in injected, "探测脚本替换失败"
 
     prefix = ""
     if with_data:
         # 注入 mock IPC：必须早于 app.js（defer）执行，所以放 <head> 最前
         snapshot = json.dumps(_management_snapshot(), ensure_ascii=False)
-        prefix = MOCK_IPC % snapshot
+        reads = json.dumps(_read_command_outputs(), ensure_ascii=False)
+        prefix = MOCK_IPC % (snapshot, reads)
 
     html = html.replace("<head>", "<head>" + prefix + injected, 1)
 

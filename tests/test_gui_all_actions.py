@@ -238,6 +238,54 @@ class SecondaryActionsTest(unittest.TestCase):
             f"只点到 {len(v.get('seen') or [])} 个菜单项：{v.get('seen')}",
         )
 
+    def test_skill_detail_dialog_actions_no_exception(self):
+        """技能详情弹框内的操作按钮（备份/回滚/导出/重命名/删除）。
+
+        这是最危险的一批：全部会改写或删除技能目录。它们只在**详情弹框**里
+        渲染，主路径点不到 —— 正是 `refreshBlocks` 那类缺陷最容易存活的地方。
+
+        做法：kebab → 详情 → 逐个点弹框内按钮，断言零异常。
+        在无 IPC 环境里都走门禁早退，不会真的改东西。
+        """
+        js = """(api) => {
+          const errors = [];
+          window.addEventListener('error', (e) => errors.push(String(e.message)));
+          window.addEventListener('unhandledrejection',
+            (e) => errors.push('rejection: ' + String(e.reason)));
+
+          api.click('[data-page="skills"]');
+          const kebab = document.querySelector('.kebab.skill-kebab');
+          if (!kebab) return { errors, skipped: 'no kebab' };
+          kebab.click();
+          const detail = document.querySelector('#pop-root [data-spm="detail"]');
+          if (!detail) return { errors, skipped: 'no detail item' };
+          detail.click();
+
+          const wanted = ['skill-backup', 'skill-export', 'skill-rename',
+                          'skill-rollback', 'skill-delete'];
+          const clicked = [];
+          for (const n of wanted) {
+            const btn = document.querySelector('[data-action="' + n + '"]');
+            if (!btn) continue;
+            try { btn.click(); clicked.push(n); }
+            catch (e) { errors.push(n + ': ' + e.message); }
+            // 每次点完关掉可能弹出的确认框/表单
+            const c = document.querySelector('.cfm-cancel, .btn-cancel, [data-action="close-modal"]');
+            if (c) c.click();
+          }
+          return { errors, clicked };
+        }"""
+        result = run_probe(js, budget_ms=22000, with_data=True)
+        self.assertTrue(result.get("ok"), result.get("error"))
+        v = result["value"]
+        if v.get("skipped"):
+            self.skipTest(f"环境不满足：{v['skipped']}")
+        self.assertEqual(v["errors"], [], f"详情弹框操作异常：{v['errors'][:5]}")
+        self.assertGreaterEqual(
+            len(v.get("clicked") or []), 3,
+            f"只点到 {len(v.get('clicked') or [])} 个详情操作：{v.get('clicked')}",
+        )
+
     def test_dangerous_actions_open_confirm_not_execute(self):
         """删除类动作必须**先弹确认框**，不能点了就执行。
 
@@ -308,3 +356,52 @@ class PageSwitchWithActionsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@NEED_CHROME
+class CoverageBoundaryTest(unittest.TestCase):
+    """记录并守护「哪些按钮在当前环境点不到」，避免覆盖悄悄退化。
+
+    ## 为什么需要这条
+
+    80 个 `data-action` 里有 22 个需要**特定数据状态**才渲染，例如：
+
+    | 按钮 | 渲染前提 |
+    |---|---|
+    | `fix-mcp` | 该客户端「已挂载的端点被移除」（`lost.length > 0`） |
+    | `show-config-backups` / `restore-config-backup` | 存在配置备份文件 |
+    | `git-source-remove` / `git-source-set-primary` | 存在**多个** git 源 |
+    | `ignore-change` | 有变更对比结果 |
+    | `native-verify` | 原生身份有可验证的 run |
+
+    这些在本机当前状态下不存在，因此按钮不渲染。**这不是缺陷** ——
+    它们对应的功能在需要时才出现。
+
+    ## 但覆盖率不能静默下降
+
+    若某次重构让本来能点到的按钮消失（例如误删了某个入口），
+    没有这条测试就察觉不到。因此把「当前可覆盖数量」钉成下限。
+    """
+
+    #: 当前实测可覆盖的按钮数（58/80）。允许微降，超过 5 个说明有回归。
+    BASELINE_COVERED = 53
+
+    def test_covered_action_count_does_not_regress(self):
+        js = """(api) => {
+          const covered = new Set();
+          for (const p of ['overview','agents','skills','mcp','dsh','settings']) {
+            api.click('[data-page="'+p+'"]');
+            document.querySelectorAll('[data-action]').forEach((el) => {
+              covered.add(el.dataset.action);
+            });
+          }
+          return { covered: covered.size };
+        }"""
+        result = run_probe(js, budget_ms=24000, with_data=True)
+        self.assertTrue(result.get("ok"), result.get("error"))
+        got = result["value"]["covered"]
+        self.assertGreaterEqual(
+            got, self.BASELINE_COVERED,
+            f"可覆盖按钮从基线 {self.BASELINE_COVERED} 降到 {got} —— "
+            "是否有入口被误删？（若确为功能调整，同步更新 BASELINE_COVERED）",
+        )
