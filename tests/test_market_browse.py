@@ -88,6 +88,52 @@ class MarketOwnerParamTest(unittest.TestCase):
                          "handler 应把 owner 透传给 search()")
 
 
+class MarketUninstallTest(unittest.TestCase):
+    """市场面板里的卸载（2026-12-01）。
+
+    ## 为什么要有这个入口
+
+    之前已装条目**什么都不显示** —— 用户在市场里看到已装技能却无法处置，
+    得跑回技能页找 kebab 菜单。路径断裂。
+
+    ## 关键约束
+
+    市场包名是 `owner/repo@skill`，而卸载要用 **skill 段**（统一库目录名）。
+    直接把整串传给 `npx skills remove` 会找不到目标，或更糟：删错东西。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        src = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+        cls.paint = extract_function(src, "paintMarketResults")
+        cls.uninstall = extract_function(src, "confirmMarketUninstall")
+
+    def test_installed_rows_show_uninstall_not_install(self):
+        self.assertIn('"卸载", "market-uninstall"', self.paint,
+                      "已装条目应显示「卸载」按钮")
+        self.assertIn('"安装", "market-install"', self.paint,
+                      "未装条目应显示「安装」按钮")
+
+    def test_uninstall_uses_skill_segment(self):
+        """必须从 `owner/repo@skill` 取出 skill 段再传给 CLI。"""
+        self.assertIn('split("@").pop()', self.uninstall,
+                      "卸载目标应取 @ 后的 skill 段，不能传整串")
+
+    def test_uninstall_requires_confirmation(self):
+        self.assertIn("confirmModal", self.uninstall,
+                      "卸载不可逆，必须先确认")
+
+    def test_uninstall_verifies_removal(self):
+        """命令成功不等于删掉了 —— 必须读 verify.remaining 复查。"""
+        self.assertIn("verify", self.uninstall)
+        self.assertIn("remaining", self.uninstall)
+
+    def test_uninstall_refreshes_installed_state(self):
+        """卸载后已装清单变了，市场结果与技能页都要刷新。"""
+        self.assertIn("paintMarketResults()", self.uninstall)
+        self.assertIn("refreshBlocks", self.uninstall)
+
+
 class MarketFilterStateTest(unittest.TestCase):
     """筛选/排序按钮与状态字段的一致性。"""
 
@@ -105,11 +151,18 @@ class MarketFilterStateTest(unittest.TestCase):
         self.assertEqual(sorts, {"installs", "name"})
 
     def test_installed_rows_are_not_installable(self):
-        """已安装的条目不该再显示「安装」按钮 —— 重复安装会覆盖本地改动。"""
+        """已装条目不该再显示「安装」按钮 —— 重复安装会覆盖本地改动。
+
+        2026-12-01 变更：从「什么都不显示」改为「显示卸载」——
+        用户在市场里看到已装技能时应当能直接处置，不必跑回技能页。
+        守的东西不变：**已装条目没有安装按钮**。
+        """
         src = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
         fn = extract_function(src, "paintMarketResults")
-        self.assertIn("r.installed ? \"\" : \"安装\"", fn,
-                      "已装条目应禁用安装按钮")
+        # 已装分支只给卸载，未装分支才给安装
+        self.assertIn('marketRow(r.package, meta, "卸载", "market-uninstall"', fn)
+        self.assertNotIn('r.installed ? "安装"', fn,
+                         "已装条目不得走安装分支")
 
 
 if __name__ == "__main__":
