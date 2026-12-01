@@ -2292,6 +2292,15 @@ Esc / 点遮罩 / 按钮）。
 | `.market-count` | 结果计数（`共 N 个结果` / `M / N 个结果（按「未安装」筛选）`） |
 | `.market-badge-installed` | 行尾「已装」胶囊（等宽 + 描边，**不用彩色 tag** —— tag 在本页承担状态语义） |
 | `.market-row-installed` | 已装行整体降权（`opacity: .62`），让「还没装的」浮出来 |
+| `.list-act-danger` | 列表行内的**不可逆操作**按钮（当前用于「卸载」） |
+
+**`.list-act-danger` 的两个约束**（2026-12-01 实测）：
+
+1. **选择器必须写 `button.btn-soft.list-act-danger`**。全局规则是
+   `button.btn-soft`（优先级 0,1,1），单类选择器（0,1,0）压不过它 ——
+   第一版写成 `.list-act-danger`，class 加上了但颜色纹丝不动。
+2. **只用于不可逆操作**。「安装」是安全的，不加危险色；两者必须能一眼分辨，
+   而不是靠确认框里的文字提示。
 
 **已安装的条目不再显示「安装」按钮**：重复安装会覆盖本地改动。
 判定口径是**只比包名的 skill 段**（`owner/repo@skill` → `skill`），

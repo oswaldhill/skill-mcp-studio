@@ -2296,6 +2296,23 @@
   .market-count { font-size: var(--fs-2xs); color: var(--muted); padding: var(--gap-1) var(--gap-2); }
   /* 已安装的行整体降权 —— 让「还没装的」在视觉上浮出来 */
   .market-row-installed { opacity: .62; }
+  /* 卸载按钮的危险色（2026-12-01）：卸载不可逆，不能与「安装」长得一样。
+     沿用 `.ac-fix.danger` 的同一套变量（描边 + 淡底 + err 前景），
+     保持全站危险操作的视觉语言一致，而不是另起一套红。 */
+  /* 必须写 `button.btn-soft.list-act-danger` —— 全局规则是 `button.btn-soft`
+     （优先级 0,1,1），单类 `.list-act-danger`（0,1,0）压不过它，
+     实测加了 class 但颜色纹丝不动。 */
+  button.btn-soft.list-act-danger {
+    border-color: var(--err-border);
+    background: var(--err-bg);
+    color: var(--err);
+  }
+  button.btn-soft.list-act-danger:hover {
+    background: var(--err);
+    border-color: var(--err);
+    color: var(--on-accent);
+  }
+  button.btn-soft.list-act-danger:active { transform: scale(.97); }
   .market-badge-installed {
     margin-left: var(--gap-2); padding: 0 var(--sp-2);
     font-family: var(--mono); font-size: var(--fs-2xs);
@@ -11676,7 +11693,9 @@ let LOADING = false;
   }
 
   /** 规范 2.2 的列表行：主标题（包名，mono）+ 元信息（安装量）+ 右侧操作。 */
-  function marketRow(title, meta, btnText, action, dataKey, dataVal) {
+  /* `btnClass` 是可选的第 7 参（2026-12-01）：用来给「卸载」这类不可逆操作
+     加危险色。放在末尾而不是第 3 参，是为了不动既有的 3 个调用点。 */
+  function marketRow(title, meta, btnText, action, dataKey, dataVal, btnClass) {
     const row = document.createElement("div");
     row.className = "list-row";
     const main = document.createElement("div");
@@ -11692,7 +11711,7 @@ let LOADING = false;
     row.appendChild(main);
     if (btnText) {
       const btn = document.createElement("button");
-      btn.className = "btn-soft list-act";
+      btn.className = "btn-soft list-act" + (btnClass ? " " + btnClass : "");
       btn.dataset.action = action;
       btn.dataset[dataKey] = dataVal;
       btn.textContent = btnText;
@@ -12272,7 +12291,8 @@ let LOADING = false;
           ? `${fmtInstalls(r.installs)} · 已安装`
           : fmtInstalls(r.installs);
         const row = r.installed
-          ? marketRow(r.package, meta, "卸载", "market-uninstall", "pkg", r.package)
+          ? marketRow(r.package, meta, "卸载", "market-uninstall", "pkg", r.package,
+                      "list-act-danger")
           : marketRow(r.package, meta, "安装", "market-install", "pkg", r.package);
         if (r.url) row.querySelector(".list-title").title = r.url;
         if (r.installed) {
