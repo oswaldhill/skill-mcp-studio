@@ -34,6 +34,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 
 /// 开发态静态服务（`SMS_GUI_DEV=1`）。见 `dev_server.rs` 顶部说明。
 mod dev_server;
+mod process_log;
 
 /// 置位后表示应用正在退出（Cmd+Q / ExitRequested），此时放行窗口关闭；
 /// 否则单窗口的 CloseRequested（Cmd+W / 红色关闭钮）只隐藏窗口，不退出。
@@ -820,6 +821,10 @@ fn open_url(url: String) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // 进程生命周期日志：必须在最早期调用，否则「启动即崩」会无痕迹。
+    // 详见 process_log.rs 模块注释（为什么需要它、落盘位置、写失败静默）。
+    process_log::init("run_begin");
+
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -1159,8 +1164,9 @@ pub fn run() {
         .expect("error while running tauri application");
 
     app.run(|app_handle, event| match event {
-        RunEvent::ExitRequested { .. } => {
+        RunEvent::ExitRequested { code, .. } => {
             EXITING.store(true, Ordering::SeqCst);
+            process_log::mark_exit_requested(code);
         }
         // 点 Dock 图标时重新显示被隐藏的窗口（macOS 常驻工具惯例）。
         // `RunEvent::Reopen` 仅存在于 macOS target；Windows/Linux 上无此变体，
@@ -1174,6 +1180,10 @@ pub fn run() {
         }
         _ => {}
     });
+
+    // 走到这里说明事件循环已结束（正常结束或被要求退出）。
+    // 若此前没记到 ExitRequested，标记为「非预期退出」—— 那正是要排查的形态。
+    process_log::mark_unexpected("after_run_loop");
 }
 
 /// 被拒绝的 CLI 标志前缀（`run_cli` 的安全边界）。
