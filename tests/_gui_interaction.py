@@ -103,7 +103,15 @@ MOCK_IPC = """<script>
         // 只读命令返回预生成的真实输出 —— 否则「点一下才渲染」的按钮
         // （ignore-change / show-config-backups / check-credential 等）
         // 永远不出现，也就永远点不到。
-        var ro = READS[flag];
+        // 两级索引：`--market` 这类带子命令的 flag 需要按「flag 子命令」查，
+        // 否则 search / check / sources 会撞同一个键（实测 check 的输出
+        // 被当成 search 的结果返回，界面显示「没有匹配的技能」）。
+        var key = flag;
+        if (args.length > 1 && String(args[1]).charAt(0) !== "-") {
+          var two = flag + " " + args[1];
+          if (READS[two] !== undefined) key = two;
+        }
+        var ro = READS[key];
         if (ro !== undefined) {
           return Promise.resolve(JSON.stringify({ code: 0, stdout: ro, stderr: "" }));
         }
@@ -252,6 +260,12 @@ _READ_COMMANDS = {
     "--icloud-backup-status": ["--icloud-backup-status", "--format", "json"],
     "--auth-secret-status": ["--auth-secret-status", "all", "--format", "json"],
     "--list-git-sources": ["--list-git-sources", "--format", "json"],
+    # 市场搜索是只读的（纯联网查询），可安全预取。
+    # 注意：`--market search` 需要额外参数，_READ_COMMANDS 只按第一个 flag 索引，
+    # 因此这里用「带默认查询词」的形式，供 GUI 面板渲染出可点的结果。
+    "--market search": ["--market", "search", "--market-query", "figma",
+                        "--format", "json"],
+    "--market sources": ["--market", "sources", "--format", "json"],
     "--market": ["--market", "check", "--format", "json"],
 }
 
