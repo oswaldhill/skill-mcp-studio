@@ -428,7 +428,7 @@ github develop 仍停 `36b3afc`（落后 4 commit，门禁拦截 github 推送�
    弹系统设置，用户打开开关后**同 shell 的子进程立即生效**（无需重启）。
 6. **真机验证不得打真实私人端点**（2026-10-21 用户明确反馈）：验证
    `--endpoint-status` / 探活类功能时曾直接跑 CLI，真实请求打到了用户端点库里的
-   内网端点（k8s.carobo.cn）——私人服务不该被开发验证触碰。正确做法：用 tmp
+   内网端点（k8s.example.internal）——私人服务不该被开发验证触碰。正确做法：用 tmp
    config + 假端点 fixture（同 config_porter 测试的隔离纪律）。另：`--set-active-profile`
    走 `_overlay_target`（第一个**已存在**的 profile_source），会 safe_dump 整体重写
    用户手工维护的 `~/.skills-manager/profiles.local.yaml`（重排键序/丢注释，无备份）——

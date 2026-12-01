@@ -618,6 +618,7 @@
     <a href="#s2-3c2b" class="sub">2.3c-2b 路径覆盖</a>
     <a href="#s2-3d" class="sub">2.3d 图例的放置与对齐</a>
     <a href="#s2-3e" class="sub">2.3e 技能表列</a>
+    <a href="#s2-3h" class="sub">2.3h DSH 插件表</a>
     <a href="#s2-3f" class="sub">2.3f 技能启用状态</a>
     <a href="#s2-3g" class="sub">2.3g DSH 插件页</a>
     <a href="#s2-4" class="sub">2.4 元信息与数字</a>
@@ -2640,6 +2641,78 @@ sharedRow.state === "current"      → ok
         它不是结果通知，而是一条必须一直可见的待办状态，所以放在页面里。</p>
       </section>
 
+    <!-- ═══ 2.3g-1 ═══ -->
+    <section id="s2-3g1">
+      <h3 id="s2-3g1">2.3g-1 面板间距修饰（<code>.panel-gap</code>，v0.51.0）<a class="anchor" href="#s2-3g1" aria-label="锚点">#</a></h3>
+      <p><code>.panel</code> 之间的纵向节奏。<strong>只在需要额外上间距时叠加</strong>，不改 <code>.panel</code> 本身。</p>
+      <div class="spec-block">
+        <div class="spec-head"><b>用法</b><span>复合选择器，只对面板生效</span></div>
+        <div class="spec-body"><pre><code>.panel.panel-gap { margin-top: var(--sp-6); }</code></pre></div>
+      </div>
+      <h4>为什么单独成类</h4>
+      <p>概览页两块面板（「最近变更」「全量检查」）原先各写一处内联
+        <code>margin-top:var(--sp-6)</code>。内联样式有两个问题：</p>
+      <ol>
+        <li><strong>不可审计</strong> —— 规范测试扫的是类名，属性里的值不在检查范围；</li>
+        <li><strong>与 CSP 方向相悖</strong> —— 属性形态的内联样式最终要靠
+          <code>style-src 'unsafe-inline'</code> 豁免，写成类才能逐步摆脱它。</li>
+      </ol>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>项</th><th>值</th><th>理由</th></tr></thead>
+          <tbody>
+            <tr><td>上间距</td><td><code>var(--sp-6)</code>（12px）</td><td>与既有两块面板的视觉一致，不引入新档位</td></tr>
+            <tr><td>作用方式</td><td><code>.panel.panel-gap</code> 复合选择器</td><td>只对面板生效，避免与其它组件的 margin 相互覆盖</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ═══ 2.3h ═══ -->
+    <section id="s2-3h">
+      <h3 id="s2-3h">2.3h DSH 插件表（<code>.dsh-table</code>，v0.51.0 新增）<a class="anchor" href="#s2-3h" aria-label="锚点">#</a></h3>
+
+      <p>DSH 插件页的清单表。复用 <code>.mcp-table</code> 的行高与分隔线，但<strong>列宽单独定义</strong>：
+        <code>table-layout: fixed</code> + 五列百分比（26 / 28 / 13 / 13 / 20）。</p>
+
+      <h4>为什么必须单独定义列宽</h4>
+      <p>实测（2026-11-29 视觉检查，真实 App + 真实数据）1280 宽屏下仍出现横向滚动条，
+        最后一列 PROFILE 的胶囊右缘被截。根因有两条：</p>
+      <ol>
+        <li>「类型」列里的<strong>本地源码路径</strong>原先用内联 <code>max-width:18rem</code>。
+          但表格是 <code>table-layout: fixed</code>，内联 <code>max-width</code> 约束的是
+          <code>&lt;span&gt;</code> 自身，<strong>约束不了 <code>&lt;td&gt;</code> 的最小内容宽度</strong>
+          —— 长路径把该列撑开，与末列一起溢出容器。</li>
+        <li>PROFILE 列可能渲染<strong>多个</strong> profile 标签（实测 <code>dsh-base</code> 同时属于
+          <code>desktop</code> / <code>headless</code> / <code>web-worker</code>）。
+          固定窄宽会把第二、三个标签挤出可视区。</li>
+      </ol>
+
+      <h4>定案</h4>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>项</th><th>做法</th><th>为什么</th></tr></thead>
+          <tbody>
+            <tr><td>源码路径</td><td>专用类 <code>.dsh-src</code>：<code>inline-block</code> + <code>max-width: calc(100% - 5rem)</code> + 省略号</td><td>完整路径保留在 <code>title</code>；给同格的类型标签留位</td></tr>
+            <tr><td>PROFILE 列</td><td><code>white-space: normal</code>，多标签换行，间距 <code>var(--sp-0a) var(--sp-0b)</code></td><td>一个插件可被多个 profile 引用，不能截断</td></tr>
+            <tr><td>插件列</td><td>单行省略</td><td>长包名如 <code>@deepseek-ai/dsh-experimental-auto-review</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>不得协商的数字</h4>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>项</th><th>值</th><th>理由</th></tr></thead>
+          <tbody>
+            <tr><td>五列宽度</td><td>26 / 28 / 13 / 13 / 20 %</td><td>合计 100%，避免定宽导致溢出（同 §2.3d 的教训）</td></tr>
+            <tr><td>路径省略留白</td><td><code>calc(100% - 5rem)</code></td><td>给同格的类型标签（「本地源码」）留位</td></tr>
+            <tr><td>PROFILE 标签间距</td><td><code>var(--sp-0a) var(--sp-0b)</code></td><td>换行后两行不粘连；用 token 不用字面 px</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <!-- ═══ 2.9 ═══ -->
     <section id="s2-9">
       <h3 id="s2-9">2.9 组件硬数字（门禁校验，改代码必须同步改这里）<a class="anchor" href="#s2-9" aria-label="锚点">#</a></h3>
@@ -2887,6 +2960,128 @@ sharedRow.state === "current"      → ok
     </section>
 
     <!-- ═══ 4 ═══ -->
+    <section id="s3c">
+      <h2><span class="num">3c</span>JS 命名与作用域约定（硬要求）<a class="anchor" href="#s3c" aria-label="锚点">#</a></h2>
+      <p><code>gui/dashboard.html</code> 是一个单文件应用，脚本全部写在文件末尾的
+        <code>&lt;script&gt;</code> 里。为免 100+ 函数与 60+ 状态变量泄漏到
+        <code>window</code>，<strong>整个脚本包在一个 IIFE 内</strong>：</p>
+      <div class="spec-block">
+        <div class="spec-head"><b>结构</b><span>外层只允许这一个壳</span></div>
+        <div class="spec-body"><pre><code>&lt;script&gt;
+"use strict";
+(function () {
+  ...全部代码...
+})();
+&lt;/script&gt;</code></pre></div>
+      </div>
+
+      <h3>三条硬规则</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>规则</th><th>判据</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>脚本必须整体包裹在单个 IIFE 内</td><td><code>tools/check_top_level_symbols.py</code> 输出 <code>整包包裹 YES</code></td></tr>
+            <tr><td>2</td><td>不得新增顶层 <code>window.x = ...</code> 赋值</td><td><code>grep 'window\.\w*\s*='</code> 为 0</td></tr>
+            <tr><td>3</td><td>不得出现同层同名 <code>function</code> 声明</td><td>同一工具输出 <code>同名覆盖 0</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>三者由 <code>tests/test_js_namespace_budget.py</code> 守住。<strong>不要为了「少一层缩进」而破坏它们。</strong></p>
+
+      <h3>内部组织：SMS 命名空间</h3>
+      <p>包裹之内仍用 <code>SMS.&lt;域&gt;</code> 分层，让「哪块代码属于哪个功能」一目了然。
+        <strong>当前 17 个域、220 个函数</strong>，按依赖层级从下往上排列：</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>层级</th><th>域</th><th>函数数</th><th>内容</th></tr></thead>
+          <tbody>
+            <tr><td>L0 纯工具</td><td><code>dom</code> / <code>text</code> / <code>store</code></td><td>0 / 5 / 2</td><td><code>$</code>、<code>escapeHtml</code>、<code>stripAnsi</code>、读写 localStorage</td></tr>
+            <tr><td rowspan="7">L1 基础原语</td><td><code>ui</code></td><td>41</td><td>弹框/通知/进度/徽标/表单取值</td></tr>
+            <tr><td><code>skillsState</code></td><td>0</td><td>技能页筛选/分页状态（只有变量，经访问器暴露）</td></tr>
+            <tr><td><code>skills</code></td><td>34</td><td>技能分类/表格渲染/写操作</td></tr>
+            <tr><td><code>appearance</code></td><td>8</td><td>主题/缩放/首页视图</td></tr>
+            <tr><td><code>overlay</code></td><td>7</td><td>遮罩与对话框无障碍</td></tr>
+            <tr><td><code>notice</code></td><td>7</td><td>通知正文渲染</td></tr>
+            <tr><td><code>paging</code></td><td>3</td><td>分页条与页大小</td></tr>
+            <tr><td rowspan="7">L2 业务域</td><td><code>mcp</code></td><td>37</td><td>客户端/端点/认证/渲染</td></tr>
+            <tr><td><code>merge</code></td><td>3</td><td>合并预览与待修复判定</td></tr>
+            <tr><td><code>changes</code></td><td>9</td><td>快照对比与变更渲染</td></tr>
+            <tr><td><code>cli</code></td><td>9</td><td><code>runCli</code>/忙碌态/任务弹框/块刷新</td></tr>
+            <tr><td><code>render</code></td><td>8</td><td>整页渲染与设置页</td></tr>
+            <tr><td><code>agents</code></td><td>20</td><td>IDE/Agent 面板与写操作</td></tr>
+            <tr><td><code>settings</code></td><td>27</td><td>配置/备份/共享约束</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>函数计数含域内嵌套定义，口径与 <code>tools/check_top_level_symbols.py</code> 一致。</p>
+      <p><strong>域的划分依据是「被谁调用」，不是「叫什么名字」</strong>：被全仓广泛调用的
+        （<code>$</code> 430+ 次、<code>modalNotice</code> 103 次）放在下层；只在单一页面内
+        使用的放进对应的域。</p>
+
+      <h3>环是怎么解的：注册式而非直接互调</h3>
+      <p>域切分后期会遇到「两个函数互相调用」的死结，例如
+        <code>renderSettings</code> 与 <code>setPatrolSetting</code>、
+        <code>showSkillDetail</code> 与 <code>setSkillState</code>。若直接互调，两者必须同域，
+        且迁移时形成「谁也不能先走」的僵局。</p>
+      <p>解法是<strong>注册式反转依赖方向</strong>：<code>SMS.cli</code> 内只维护一张注册表
+        （<code>registerBlockRenderer</code> / <code>runUiSink</code>），不认识任何具体函数；
+        各处渲染函数就绪后自己声明「我能重绘哪些块」。写操作侧同理，完成后调
+        <code>runUiSink("settings")</code> 而不是 <code>renderSettings()</code>。
+        依赖从<strong>环形</strong>变成<strong>单向</strong>，两个函数得以分别迁入各自域。</p>
+      <p><strong>查不到时必须明确告警，不能静默跳过</strong> —— 静默会让某块永不刷新且无人察觉。
+        配套护栏 <code>test_every_requested_block_is_registered</code> 静态比对「被请求的块名」
+        与「已注册的块名」，不一致即红。</p>
+
+      <h3>状态私有化</h3>
+      <p>可变状态应放在域闭包内、通过访问器暴露，<strong>不要裸挂在顶层</strong>。</p>
+      <p>理由：裸变量任何代码都能改，出问题时无从追查写入点；闭包内至少能保证
+        「只有本域的函数会写它」。</p>
+
+      <h3>为什么用「顶层垫片」而不是直接写 SMS.域.函数()</h3>
+      <p>域切分后，调用点仍在用短名（<code>modalNotice(...)</code> 而非
+        <code>SMS.ui.modalNotice(...)</code>），靠的是 IIFE 之外的顶层垫片：
+        <code>const modalNotice = SMS.ui.modalNotice;</code>（绑定一次）。</p>
+      <p><strong>这不是权宜之计，而是性能更优的形态。</strong>实测（Node 20，2000 万次调用）：</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>形态</th><th>相对开销</th></tr></thead>
+          <tbody>
+            <tr><td>直接调用局部函数</td><td>基准</td></tr>
+            <tr><td>经垫片（<code>const</code> 绑定）</td><td><strong>-14.6%</strong>（V8 把绑定内联了）</td></tr>
+            <tr><td>直接属性查找（<code>SMS.ui.fn()</code>）</td><td><strong>+19.2%</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li>热路径上的函数<strong>保持垫片形态</strong>，不要为了「看起来更命名空间化」而改成属性访问</li>
+        <li>垫片集中在「垫片区」，一处就能看全暴露了什么</li>
+        <li>新增域时<strong>同时加垫片</strong>，否则顶层调用点会 <code>ReferenceError</code></li>
+      </ul>
+
+      <h3>命名</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>类别</th><th>约定</th><th>例</th></tr></thead>
+          <tbody>
+            <tr><td>常量表</td><td>全大写 + 下划线</td><td><code>SKILL_CATEGORIES</code>、<code>TYPE_COLORS</code></td></tr>
+            <tr><td>私有状态</td><td>小驼峰，<strong>不加下划线前缀</strong></td><td><code>busyTimer</code>（旧写法 <code>_busyTimer</code> 已废弃）</td></tr>
+            <tr><td>渲染函数</td><td><code>render*</code></td><td><code>renderSkillList</code></td></tr>
+            <tr><td>事件/动作</td><td><code>run*</code> / <code>open*</code> / <code>toggle*</code></td><td><code>runSkillUpgrade</code>、<code>openRulesModal</code></td></tr>
+            <tr><td>取数</td><td><code>load*</code></td><td><code>loadManagement</code></td></tr>
+            <tr><td>判断</td><td><code>is*</code> / <code>need*</code> / <code>has*</code></td><td><code>needFixSkillsFor</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>不要</strong>再引入 <code>_</code> 前缀表示私有 —— 私有性由闭包保证，命名只表达意图。</p>
+
+      <h3>为什么不做「每域一个文件」</h3>
+      <p>单文件是既有测试的前提：约 39 个测试文件引用 <code>gui/dashboard.html</code>，
+        其中 7 个靠正则从源码里抽函数体断言。拆文件会让这些测试失去依据
+        （<code>scripts/build_gui.py</code> 的文档字符串记录了此前实测：一次性 114 条断言失败）。</p>
+      <p>发布产物已经由构建期拆成 <code>dist/dashboard.html</code> + <code>dist/app.js</code>
+        ——<strong>读代码看源文件、跑起来用产物</strong>，两者各自满足各自的需要。</p>
+    </section>
+
     <section id="s4">
       <h2><span class="num">4</span>落地页配方（不适用于本项目）<a class="anchor" href="#s4" aria-label="锚点">#</a></h2>
       <p>以下 taste-skill 条目<strong>本项目不采用</strong>，仅记录以便区分：</p>

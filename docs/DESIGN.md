@@ -537,6 +537,61 @@ MCP 页与合并预览弹窗仍用完整图例（那两处没有对应的筛选 
 | **行内边距** | `var(--sp-3) var(--sp-5)`（8px 12px） | 此前 Agent 7px / 技能 6px / MCP 9px 三种，用户看到「有的行宽有的行窄」 |
 | **行高** | `height: var(--sp-9c)`（48px） | 有胶囊的行被撑到 38px、无胶囊的只有 34px —— 同一张表里两种行高 |
 
+### 2.3g-1 面板间距修饰（`.panel-gap`，v0.51.0）
+
+`.panel` 之间的纵向节奏。**只在需要额外上间距时叠加**，不改 `.panel` 本身：
+
+```css
+.panel.panel-gap { margin-top: var(--sp-6); }
+```
+
+#### 为什么单独成类
+
+概览页两块面板（「最近变更」「全量检查」）原先各写一处内联
+`style="margin-top:var(--sp-6)"`。内联样式有两个问题：
+
+1. **不可审计** —— 规范测试扫的是类名，属性里的值不在检查范围；
+2. **与 CSP 方向相悖** —— 属性形态的内联样式最终要靠 `style-src 'unsafe-inline'`
+   豁免（见 §S2 相关记录），写成类才能逐步摆脱它。
+
+#### 不得协商的数字
+
+| 项 | 值 | 理由 |
+|---|---|---|
+| 上间距 | `var(--sp-6)`（12px） | 与既有两块面板的视觉一致，不引入新档位 |
+| 作用方式 | `.panel.panel-gap` 复合选择器 | 只对面板生效，避免与其它组件的 `margin` 相互覆盖 |
+
+### 2.3h DSH 插件表（`.dsh-table`，v0.51.0 新增）
+
+DSH 插件页的清单表。复用 `.mcp-table` 的行高与分隔线，但**列宽单独定义**：
+`table-layout: fixed` + 五列百分比（26 / 28 / 13 / 13 / 20）。
+
+#### 为什么必须单独定义列宽
+
+实测（2026-11-29 视觉检查，真实 App + 真实数据）1280 宽屏下仍出现横向滚动条，
+最后一列 PROFILE 的胶囊右缘被截。根因有两条：
+
+1. 「类型」列里的**本地源码路径**原先用内联 `max-width:18rem`。但表格是
+   `table-layout: fixed`，内联 `max-width` 约束的是 `<span>` 自身，**约束不了
+   `<td>` 的最小内容宽度** —— 长路径把该列撑开，与末列一起溢出容器。
+2. PROFILE 列可能渲染**多个** profile 标签（实测 `dsh-base` 同时属于
+   `desktop` / `headless` / `web-worker`）。固定窄宽会把第二、三个标签挤出可视区。
+
+#### 定案
+
+- 路径改用专用类 `.dsh-src`：`inline-block` + `max-width: calc(100% - 5rem)`
+  + `text-overflow: ellipsis`；完整路径保留在 `title` 里。
+- PROFILE 列 `white-space: normal` 允许换行，标签之间 1px 间距，**不截断**。
+- 「插件」列单行省略（长包名如 `@deepseek-ai/dsh-experimental-auto-review`）。
+
+#### 不得协商的数字
+
+| 项 | 值 | 理由 |
+|---|---|---|
+| 五列宽度 | 26 / 28 / 13 / 13 / 20 % | 合计 100%，避免定宽导致溢出（同 §2.3d 的教训） |
+| 路径省略留白 | `calc(100% - 5rem)` | 给同格的类型标签（「本地源码」）留位 |
+| PROFILE 标签间距 | 1px 2px 1px 0 | 换行后两行不粘连 |
+
 ### 2.3e 技能表列（`.skill-table`，v0.31.0 增两列）
 
 > **窄屏取舍（v0.47.0 评审 P2-11）**：「用途」列在 1180px 以下会截成省略号。
@@ -2761,6 +2816,167 @@ null 软删除，**不绑定活动端点**）。两处同源：概览页显示�
 > 管理台页面不使用 `.status-dot`（它 0 处出现）；行内状态请用 §2.5 的 `.dot` 三态。
 
 ---
+
+## 3c. JS 命名与作用域约定（硬要求）
+
+`gui/dashboard.html` 是一个单文件应用，脚本全部写在文件末尾的 `<script>` 里。
+为免 100+ 函数与 60+ 状态变量泄漏到 `window`，**整个脚本包在一个 IIFE 内**：
+
+```js
+<script>
+"use strict";
+(function () {
+  ...全部代码...
+})();
+</script>
+```
+
+### 三条硬规则
+
+| # | 规则 | 判据 |
+|---|---|---|
+| 1 | 脚本必须整体包裹在单个 IIFE 内 | `tools/check_top_level_symbols.py` 输出 `整包包裹 YES` |
+| 2 | 不得新增顶层 `window.x = ...` 赋值 | `grep -c 'window\.\w*\s*='` 为 0 |
+| 3 | 不得出现同名 `function` 声明（同层） | 同一工具输出 `同名覆盖 0` |
+
+三者由 `tests/test_js_namespace_budget.py` 守住。**不要为了「少一层缩进」而破坏它们。**
+
+### 内部组织：SMS 命名空间
+
+包裹之内仍用 `SMS.<域>` 分层，让「哪块代码属于哪个功能」一目了然。
+**当前 17 个域、220 个函数**，按依赖层级从下往上排列：
+
+```js
+const SMS = (() => {
+  // ── L0 纯工具 ──
+  const dom   = (() => { /* $, escapeHtml */ })();
+  const text  = (() => { /* stripAnsi, _shortPath, backupTimeAgo */ })();
+  const store = (() => { /* loadStore, saveStore */ })();
+  // ── L1 基础原语（含私有状态）──
+  const ui          = (() => { /* 弹框/通知/进度/徽标/表单取值，41 个 */ })();
+  const skillsState = (() => { /* 技能页筛选/分页状态，0 个函数 */ })();
+  const skills      = (() => { /* 技能分类/渲染/写操作，34 个 */ })();
+  const appearance  = (() => { /* 主题/缩放/首页视图，8 个 */ })();
+  const overlay     = (() => { /* 遮罩/对话框无障碍，7 个 */ })();
+  const notice      = (() => { /* 通知正文渲染，7 个 */ })();
+  const paging      = (() => { /* 分页条与页大小，3 个 */ })();
+  // ── L2 业务域 ──
+  const mcp      = (() => { /* 客户端/端点/认证/渲染，37 个 */ })();
+  const merge    = (() => { /* 合并预览与待修复判定，3 个 */ })();
+  const changes  = (() => { /* 快照对比与变更渲染，9 个 */ })();
+  const cli      = (() => { /* runCli/忙碌态/任务弹框/块刷新，9 个 */ })();
+  const render   = (() => { /* 整页渲染与设置页，8 个 */ })();
+  const agents   = (() => { /* IDE/Agent 面板与写操作，20 个 */ })();
+  const settings = (() => { /* 配置/备份/共享约束，27 个 */ })();
+
+  return { dom, text, store, ui, skillsState, skills, appearance, overlay,
+           notice, paging, mcp, merge, changes, cli, render, agents, settings };
+})();
+```
+
+> 函数计数含域内嵌套定义，口径与 `tools/check_top_level_symbols.py` 一致。
+
+**域的划分依据是「被谁调用」，不是「叫什么名字」**：
+
+- 被全仓广泛调用的（`$` 430+ 次、`modalNotice` 103 次）放在下层
+- 只在单一页面内使用的放进对应的域
+
+### 环是怎么解的：注册式而非直接互调
+
+域切分后期会遇到「两个函数互相调用」的死结，例如：
+
+```
+renderSettings → setPatrolSetting → renderSettings   // 设置页
+showSkillDetail → setSkillState → showSkillDetail    // 技能页
+```
+
+若直接互调，两者必须同域，且迁移时形成「谁也不能先走」的僵局。
+解法是**注册式反转依赖方向**：
+
+```js
+// SMS.cli 内：只认注册表，不认识任何具体函数
+const blockRenderers = {};
+function registerBlockRenderer(name, fn) { blockRenderers[name] = fn; }
+
+// 各处（渲染函数就绪后）自己声明
+SMS.cli.registerBlockRenderer("skills", () => { renderOverview(); renderSkills(); });
+```
+
+写操作侧同理，完成后调 `runUiSink("settings")` 而不是 `renderSettings()`。
+依赖从**环形**变成**单向**，两个函数得以分别迁入各自域。
+
+**查不到时必须明确告警，不能静默跳过** —— 静默会让某块永不刷新且无人察觉：
+
+```js
+const fn = blockRenderers[b];
+if (fn) fn(); else console.warn("[refreshBlocks] 未注册的块:", b);
+```
+
+配套护栏 `test_every_requested_block_is_registered`：静态比对「被请求的块名」
+与「已注册的块名」，不一致即红。
+
+### 状态私有化
+
+可变状态应放在域闭包内，通过访问器或 getter/setter 暴露，**不要裸挂在顶层**：
+
+```js
+const ui = (() => {
+  let busyTimer = null;                     // 私有
+  return {
+    get busyTimer() { return busyTimer; },
+    set busyTimer(v) { busyTimer = v; },
+  };
+})();
+```
+
+理由：裸变量任何代码都能改，出问题时无从追查写入点；闭包内至少能保证
+「只有本域的函数会写它」。
+
+### 为什么用「顶层垫片」而不是直接写 SMS.域.函数()
+
+域切分后，调用点仍在用短名（`modalNotice(...)` 而不是 `SMS.ui.modalNotice(...)`），
+靠的是 IIFE 之外的顶层垫片：
+
+```js
+const modalNotice = SMS.ui.modalNotice;   // 绑定一次
+```
+
+**这不是权宜之计，而是性能更优的形态。** 实测（Node 20，2000 万次调用）：
+
+| 形态 | 相对开销 |
+|---|---|
+| 直接调用局部函数 | 基准 |
+| 经垫片（`const` 绑定） | **-14.6%**（V8 把绑定内联了） |
+| 直接属性查找（`SMS.ui.fn()`） | **+19.2%** |
+
+所以：
+
+- 热路径上的函数**保持垫片形态**，不要为了「看起来更命名空间化」而改成属性访问
+- 垫片集中在 `gui/dashboard.html` 的「垫片区」，一处就能看全暴露了什么
+- 新增域时**同时加垫片**，否则顶层调用点会 `ReferenceError`
+  （`test_overlay_helpers_are_reachable_from_top_level` 守这一条）
+
+### 命名
+
+| 类别 | 约定 | 例 |
+|---|---|---|
+| 常量表 | 全大写 + 下划线 | `SKILL_CATEGORIES`、`TYPE_COLORS` |
+| 私有状态 | 小驼峰，不加下划线前缀 | `busyTimer`（旧写法 `_busyTimer` 已废弃） |
+| 渲染函数 | `render*` | `renderSkillList` |
+| 事件/动作 | `run*` / `open*` / `toggle*` | `runSkillUpgrade`、`openRulesModal` |
+| 取数 | `load*` | `loadManagement` |
+| 判断 | `is*` / `need*` / `has*` | `needFixSkillsFor` |
+
+**不要**再引入 `_` 前缀表示私有 —— 私有性由闭包保证，命名只表达意图。
+
+### 为什么不做「每域一个文件」
+
+单文件是既有测试的前提：约 39 个测试文件引用 `gui/dashboard.html`，
+其中 7 个靠正则从源码里抽函数体断言。拆文件会让这些测试失去依据
+（`scripts/build_gui.py` 的文档字符串记录了此前实测：一次性 114 条断言失败）。
+
+发布产物已经由构建期拆成 `dist/dashboard.html` + `dist/app.js`，
+**读代码看源文件、跑起来用产物**，两者各自满足各自的需要。
 
 ## 4. 落地页配方（不适用于本项目）
 

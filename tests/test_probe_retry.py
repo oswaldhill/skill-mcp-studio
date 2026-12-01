@@ -2,7 +2,7 @@
 
 背景：总览「MCP 探活正常」卡把「端点探活」等同于「审计结论」，且后端对
 单次 socket 超时不做任何重试——远程网关偶发抖动一次，卡片就从 N/N 翻成 0/N，
-用户看到「MCP 不正常」而实际端点可用（k8s.carobo.cn 正常约 0.4s 但会偶发超时）。
+用户看到「MCP 不正常」而实际端点可用（k8s.example.internal 正常约 0.4s 但会偶发超时）。
 
 本护栏锁定两件事：
 * ``probe_mcp`` 对 initialize 与 tools/list 两阶段的瞬时网络错误重试 ``retries`` 次；

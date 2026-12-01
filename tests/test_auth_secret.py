@@ -46,11 +46,14 @@ class NormalizeAuthModeTest(unittest.TestCase):
 
 class MaskTokenTest(unittest.TestCase):
     def test_mask_never_returns_full_secret(self):
-        secret = "sk-live-0123456789abcdef"
+        # 用明确的**假值**：形如 sk-live-… 的串在密钥扫描里会被误报成真 token，
+        # 也会让人误以为仓库里存了凭据。这里保留「前 8 位 + 后 4 位」的可辨识
+        # 结构（mask_token 的行为依赖这个形状），但值本身是 TEST 而非 live。
+        secret = "sk-test-0123456789abcdef"
         masked = auth_secret.mask_token(secret)
         self.assertNotEqual(masked, secret)
         self.assertNotIn("0123456789", masked)
-        self.assertTrue(masked.startswith("sk-l"))
+        self.assertTrue(masked.startswith("sk-t"))
         self.assertTrue(masked.endswith("cdef"))
 
     def test_short_tokens_are_fully_masked(self):

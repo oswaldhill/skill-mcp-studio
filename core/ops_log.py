@@ -25,15 +25,24 @@ def _log_path() -> str:
 
 
 def ops_log(event: str, **fields: Any) -> Optional[str]:
-    """追加一条操作日志，返回落盘路径（失败时返回 None，不抛异常）。"""
+    """追加一条操作日志，返回落盘路径（失败时返回 None，不抛异常）。
+
+    ``event`` 以 ``evt`` 字段落盘。**这一条曾漏写过**（2026-11-29 补测发现）：
+    函数收下 ``event`` 却从未写进 JSON，于是 2MB 的真实日志里每行只有
+    ``{"wanted": ..., "total": ...}``，无法区分 ``fix_mcp_end`` 与
+    ``fix_skills_match`` —— 日志失去排查价值。现固定写入 ``evt``，
+    并放在字段最前，便于肉眼扫读与按事件过滤。
+    """
     path = _log_path()
     try:
         directory = os.path.dirname(path)
         os.makedirs(directory, exist_ok=True)
         fields = {key: value for key, value in fields.items() if value is not None}
-        fields["t"] = fields.pop("t", None) or time.strftime("%Y-%m-%d %H:%M:%S")
+        record: Dict[str, Any] = {"evt": event}
+        record.update(fields)
+        record["t"] = record.pop("t", None) or time.strftime("%Y-%m-%d %H:%M:%S")
         with open(path, "a", encoding="utf-8") as handle:
-            handle.write(json.dumps(fields, ensure_ascii=False, default=str) + "\n")
+            handle.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
         return path
     except Exception:
         return None

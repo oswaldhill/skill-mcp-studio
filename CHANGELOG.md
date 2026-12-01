@@ -7,9 +7,81 @@
 
 ## [Unreleased]
 
+## [v0.52.0] - 2026-12
+
+当前发布版本（build 230）。
+
+本版本主体是**深度评审后的缺陷清理**：修掉 4 个严重、7 个中等、10 个轻微缺陷，
+并把「GUI 交互零覆盖」补到 100%。无破坏性变更。
+
+### 修复：严重（4 项）
+
+| 缺陷 | 症状 | 修法 |
+|---|---|---|
+| `checker.check_path` realpath 口径不一 | 正确符号链接被判 `wrong_link`，下游 `fixer` 直接 `unlink` 且**不备份** | 改用 `os.path.samefile`，OSError 时回落双 realpath |
+| `atomic_write` 不跟随符号链接 | 写配置时链接被替换成普通文件，真实目标保持旧内容 | 新增 `_resolve_write_target()`，区分有效/悬空/成环 |
+| `scanner.save_discovered_tools` 非原子写 | 写一半崩溃 → 全部自动发现的客户端配置**静默消失** | 走 `atomic_write` + 覆盖前备份 |
+| `skill_link_migrator` 回滚盲删 | 外部重建目录时 `rmtree` 删掉真实技能数据 | swap 前记录 inode，回滚时比对后才删 |
+
+### 修复：中等（7 项）
+
+- **子进程崩溃空等超时**：`probe_stdio` 收到 EOF 后继续等到 deadline，
+  「启动即崩」被报成「握手超时」且白等满超时周期。**实测 6.01s → 0.00s**。
+- **凭据先写后 chmod**：`webdav_sync` 按 umask 创建再改权限，窗口期内明文可读。
+  改为 `atomic_write`（mkstemp 天生 0600）。
+- **洞察窗口切换竞态**：`await` 前后用不同的 `USAGE_DAYS`，7 天结果会写进 30 天缓存。
+  冻结 `windowDays`。
+- **LOADING 单锁静默丢弃**：点另一个按钮毫无反应。改为明确横幅提示。
+- **快照对比非原子写**：损坏时 `except: return None` 与「首次运行」不可区分，
+  变更通知静默停摆。改为原子写 + 损坏时打警告。
+- **`compute_skill_hash` 静默跳过读失败文件**：哈希基于不完整集合，
+  「内容未变」被误判成「已更新」。读失败也混入哈希。
+- **备份名同秒覆盖**：`backup_path` / `_now_stamp` 只到秒/微秒，同秒两次备份
+  静默互相覆盖。改为时间戳 + 进程内序号（不依赖时钟精度）。
+
+### 修复：轻微（10 项）
+
+TOCTOU（`makedirs(exist_ok=True)`）、`fdopen` 失败的 fd 泄漏、`_tokens` 死代码、
+预览与执行剪枝集合不一致、`git fetch` 判据与注释矛盾、kebab 菜单不收起、
+Agent 搜索无防抖、设置页重复拉 5 个 CLI、`showConfigBackups` 对非数组直接 `.map`。
+
+### 修复：任务/刷新环与命名空间（G1 收尾）
+
+- `BLOCK_RENDERERS` 从写死常量表改为**注册式**（`registerBlockRenderer`），
+  依赖方向从「刷新层认识所有渲染函数」反转为「渲染函数向刷新层注册」
+- `renderSettings ↔ setPatrolSetting`、`showSkillDetail ↔ setSkillState`
+  两对环用 `runUiSink` 解开
+- **平铺函数归零**：87 个全部迁入 `SMS.<域>`，顶层函数/变量/同名覆盖均为 0
+
+### 新增：测试能力
+
+- **GUI 交互探针**（`tests/_gui_interaction.py`）：在真实 Chrome 里点击、读状态。
+  支持 `snapshot_override` / `read_overrides` 注入变体数据，**不触碰真实配置**
+- **交互覆盖 80/80**：全部 `data-action` 按钮可达且点击零异常
+- **垫片完整性检查**：域外裸调用必须有顶层垫片（`refreshBlocks` 缺失曾导致
+  用户点写操作即崩，而六层验证全绿）
+- **README 规模数字**改为脚本生成 + 门禁，消除手写数字必然过期的问题
+
+### 新增：进程生命周期日志
+
+`src-tauri/src/process_log.rs` 记录 `start` / `exit_requested` / `panic` /
+`signal` / `unexpected_exit` 到 `~/Library/Logs/SkillMCPStudio/process.log`。
+
+起因是一次「`open -a` 启动后 App 消失」的偶发观测 —— 崩溃报告只在硬崩时生成，
+`eprintln!` 走 `open -a` 时拿不到，正常退出与被杀外观完全一样，三者构成盲区。
+30 分钟观察（87 次采样）未复现，但日志就位后若再发生可立即分辨。
+
+### 安全：仓库隐私清理
+
+- 真实域名 30 处脱敏（`k8s.carobo.cn`、`hermes-mcp.pd-h.top` → `example.*`）
+- 文档绝对路径 3 处改为 `~/` 形式
+- 测试里的「像真 token」假值改为 `sk-test-` 前缀
+- `.gitignore` 显式忽略 `profiles.local.yaml` / `*local_overrides.yaml`
+
+
 ## [v0.51.0] - 2026-11
 
-当前发布版本（build 229）。
+历史发布版本（build 229）。
 
 ### 新增：DeepSeek Harness 0.2.2-rc.5 原生适配
 
@@ -510,7 +582,7 @@ OUT OF SCOPE 明确排除 dashboards 与数据表格，因此只借用其中适�
 
 **② `lark-unified` —— 本机元数据被当成「未提交修改」**
 - 改动的是 `_skillhub_meta.json` 里的 `iconLocalPath`：
-  `/Users/hozonauto/...` → `/Users/oswaldhill/...`。
+  `/Users/<旧用户名>/...` → `/Users/<当前用户名>/...`。
 - 该字段只记录**本机绝对路径**，换机器必然被改写，与技能内容无关。
 - 修复：新增 `MACHINE_LOCAL_FILES` 与 `filter_machine_local()`，计算 `dirty`
   前先剔除这类文件（含 git 重命名简写 `dir/{a => b}` 的展开）。
@@ -4149,7 +4221,7 @@ Cursor 的 `.cursor/rules/` 目录……要确认「这台机器上每个 Agent 
 
 用户截图问「为什么 MCP 中多了一个 WorkBuddy 的已挂载」。查下来不是多了一个
 客户端，也不是重复挂载：WorkBuddy 客户端的 `~/.workbuddy/mcp.json` 里有一个
-server 条目，键名就叫 `WorkBuddy`，指向 `https://hermes-mcp.pd-h.top/mcp`
+server 条目，键名就叫 `WorkBuddy`，指向 `https://hermes-mcp.example.com/mcp`
 （统一端点 hermes-home）。这是 2026-11-06 原生 MCP 接入时的**有意设计**
 （`docs/NATIVE-MCP-IDENTITY.md`：「连接键使用 WorkBuddy，从而保留其原生
 Agent 名称」），把原来的 `hermes` 条目改名为 `WorkBuddy`。
@@ -5807,7 +5879,7 @@ v0.28.0（build 122）。
     1. 审计侧把 K8s-uat 也拿去查 `hermes-unified`，读到 hermes 的 URL，与
        K8s-uat 的 `expected_url` 不等 → URL 校验必然失败 → 把**已正确接入**的
        端点判成「未配置」（实测 `mcp_configured=False` 而
-       `configured_url=https://hermes-mcp.pd-h.top/mcp`，正是「拿错条目」的铁证）。
+       `configured_url=https://hermes-mcp.example.com/mcp`，正是「拿错条目」的铁证）。
     2. 写入侧遍历端点库时每个端点都写进同一个 key、互相覆盖，最终只剩最后一个
        端点的 URL（实测配置里根本没有 K8s-uat 条目）。
     3. 清单侧 canonical 分支只标 `attached`、漏设 `endpoint_key`，而
@@ -6759,7 +6831,8 @@ build 96。
 - README 增加 badges、仓库结构树、文档索引与管理台 UI 截图；
 - README「开发」章节补充 CI/发布说明与 Apple 签名 secrets 配置表。
 
-[Unreleased]: https://github.com/oswaldhill/skill-mcp-studio/compare/v0.51.0...HEAD
+[Unreleased]: https://github.com/oswaldhill/skill-mcp-studio/compare/v0.52.0...HEAD
+[v0.52.0]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.52.0
 [v0.51.0]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.51.0
 [v0.50.5]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.50.5
 [v0.50.4]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.50.4

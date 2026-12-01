@@ -70,7 +70,7 @@ class HighRiskEntryTest(unittest.TestCase):
             "key": "WorkBuddy",
             "command": "",
             "args": [],
-            "url": "https://hermes-mcp.pd-h.top/mcp",
+            "url": "https://hermes-mcp.example.com/mcp",
         }
         high, reason = is_high_risk_entry(entry, workbuddy, is_attached=True)
         self.assertFalse(high, "已挂载到端点库的同名条目不应判为客户端自带")

@@ -93,6 +93,14 @@ def migrate_client_links(
         return _result(name, skills_dir, "error", f"staging build failed: {exc}")
 
     backup_name = _backup_path(skills_dir)
+    # 记录 staging 的 (st_dev, st_ino)：回滚时用它确认 skills_dir 仍是**我们放上去的
+    # 那个目录**，而不是被外部重建的真实目录（评审 S4）。
+    try:
+        staging_stat = os.stat(staging)
+        staging_identity = (staging_stat.st_dev, staging_stat.st_ino)
+    except OSError:
+        shutil.rmtree(staging, ignore_errors=True)
+        return _result(name, skills_dir, "error", "staging disappeared before swap")
     try:
         os.replace(skills_dir, backup_name)  # atomic unlink of the root symlink
         os.replace(staging, skills_dir)      # atomic placement of the per-skill dir
@@ -118,8 +126,33 @@ def migrate_client_links(
         )
 
     # validate failed -> rollback: drop the per-skill dir, restore the root link
+    #
+    # ## 为什么必须校验 inode（2026-11-30 评审 S4）
+    #
+    # 原写法直接 `shutil.rmtree(skills_dir)`，依据是「它应该是上一步刚放上去的
+    # staging 目录」。但这个假设从未被验证：若 validate 失败的原因是
+    # `skills_dir` 被外部（另一个实例、用户的 Finder 操作）重建为**真实技能
+    # 目录**，这里会递归删除真实用户数据。
+    #
+    # 改为先比对 (st_dev, st_ino)：一致才删；不一致说明已不是我们的目录，
+    # 只做备份回填、不删除任何内容，并如实报告冲突。
     try:
-        shutil.rmtree(skills_dir)
+        current = os.stat(skills_dir)
+        same_as_staging = (current.st_dev, current.st_ino) == staging_identity
+    except OSError:
+        # skills_dir 已不存在（被外部删除）：直接回填备份，无需 rmtree
+        same_as_staging = False
+
+    try:
+        if same_as_staging:
+            shutil.rmtree(skills_dir)
+        elif os.path.lexists(skills_dir):
+            # 不是我们放上去的目录 —— 拒绝删除，保留现场供人工判断
+            return _result(
+                name, skills_dir, "error",
+                "validate failed; skills_dir was replaced by another process, "
+                f"refusing to delete it (backup at {backup_name})",
+            )
         os.replace(backup_name, skills_dir)
     except OSError as rollback_exc:
         return _result(

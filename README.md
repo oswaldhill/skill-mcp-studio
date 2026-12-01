@@ -1,8 +1,8 @@
 # Skill MCP Studio
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.51.0-blue" alt="version">
-  <img src="https://img.shields.io/badge/build-229-lightgrey" alt="build">
+  <img src="https://img.shields.io/badge/version-v0.52.0-blue" alt="version">
+  <img src="https://img.shields.io/badge/build-230-lightgrey" alt="build">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-%3E%3D3.11-3776AB" alt="python">
   <img src="https://img.shields.io/github/actions/workflow/status/oswaldhill/skill-mcp-studio/build-macos.yml?branch=develop&label=CI%20(macOS)" alt="CI">
@@ -10,7 +10,7 @@
 </p>
 
 **Skill MCP Studio** 是一套本地多客户端 **Skill / MCP 合规审计与修复工具**，由一个
-Python 审计 CLI、一个纯前端七页管理台（Tauri 桌面壳）和 75 个领域模块组成。
+Python 审计 CLI、一个纯前端 <!--stats:gui-pages-sidebar-->6<!--/stats--> 页管理台（Tauri 桌面壳，另 <!--stats:gui-pages-total-->7<!--/stats--> 个页面容器）和 <!--stats:core-modules-->77<!--/stats--> 个领域模块组成。
 
 它回答**三类合规问题**，并把这三类结论之外的东西也做成可查的能力：
 
@@ -76,7 +76,7 @@ scan.py                  CLI 入口（多阶段主流程 + 各子命令早返回
 │   ├── endpoint_library/store  端点库 CRUD 与持久化
 │   ├── skill_state/toggle/auditor/migrator   启停三态 + 迁移
 │   └── ...                     scanner/reporter/change_tracker/git_sync 等
-├── gui/dashboard.html   七页管理台**源文件**（单文件：内联 CSS + 内联 JS）
+├── gui/dashboard.html   管理台**源文件**（单文件：内联 CSS + 内联 JS）
 └── src-tauri/           Tauri v2 桌面壳（frontendDist=../gui/dist，cargo tauri build → .app）
 ```
 
@@ -96,10 +96,10 @@ scan.py                  CLI 入口（多阶段主流程 + 各子命令早返回
 skill-mcp-studio/
 ├── scan.py                    CLI 入口（多阶段主流程 + 各子命令早返回）
 ├── core/                      Python 领域逻辑（75 模块）
-├── gui/                       七页管理台前端（源文件单文件；dist/ 为构建产物）
+├── gui/                       管理台前端（源文件单文件；dist/ 为构建产物）
 ├── src-tauri/                 Tauri v2 桌面壳（cargo tauri build → .app）
 ├── scripts/                   构建 / 校验 / 网关辅助脚本
-├── tests/                     单元测试（unittest，共 136 个文件）
+├── tests/                     单元测试（unittest，共 <!--stats:test-files-->152<!--/stats--> 个文件）
 ├── docs/                      产品 / 设计 / 决策 / 评审文档（分类归档）
 │   ├── product/               产品需求 · 定位 · 形态
 │   ├── design/                阶段一~五设计 · 跨平台矩阵
@@ -164,7 +164,7 @@ cleanup / commit / push / 修复。
 
 ## 常用命令速查
 
-> 下表是**按主题分组的常用项**，不是全量清单。完整参数（当前 138 个）见
+> 下表是**按主题分组的常用项**，不是全量清单。完整参数（当前 <!--stats:cli-options-->195<!--/stats--> 个）见
 > `python3 scan.py --help`；每个参数的权威说明以 argparse 的 help 文本与代码为准。
 
 **只读审计**
@@ -485,7 +485,7 @@ profiles:
 
 ![Skill MCP Studio 管理台](docs/images/dashboard.png)
 
-`gui/dashboard.html` 是七页管理台（**概览 · IDE/Agent · Skills · MCP · 变更详情 ·
+`gui/dashboard.html` 是管理台（**概览 · IDE/Agent · Skills · MCP · 变更详情 ·
 DSH 插件 · 设置**）：侧边栏为**六页导航**，变更详情从概览页「最近变更 → 查看详情」
 进入（`page-changes` 页面本体保留，承载忽略清单与完整变更清单）。数据来自管理快照
 （`--management --format json`）：
@@ -493,6 +493,9 @@ DSH 插件 · 设置**）：侧边栏为**六页导航**，变更详情从概览
 1. **概览**：六项配置侧 KPI（受管客户端 / 已安装 / 仅发现配置 / 未安装 / 统一技能 /
    主流已纳入）+ 快捷操作；端点连通性在下方**独立「端点状态」区**，不与配置合规混算；
 2. **IDE / Agent**：各客户端安装状态、Skills 路径合规、挂载端点（含 MCP「N/M」图例）；
+   **N/M 的分母 M 取「端点库全集」，不是该客户端的申报列表** —— 客户端未显式声明
+   `mcp_attach` 时按「挂全部端点」处理（管理台标「自动」）。这样漏申报不会把分母缩成
+   0 而显示「无端点」，也不会因为只申报 1 个就显示满分 `1/1`；
 3. **Skills**：统一目录、技能清单、每客户端启用状态、一键合并（含预览与图例）、
    版本与五态更新检查、使用画像；
 4. **MCP**：每客户端挂载与条目分类（已挂载 / 旧通道 / 未纳管）+ 覆盖矩阵；
@@ -568,7 +571,7 @@ cargo tauri build --target universal-apple-darwin
 | --- | --- |
 | push / PR 到 `master` | 构建 universal `.app` + `.dmg`，上传为 workflow artifact |
 | 手动 `workflow_dispatch` | 同上 |
-| push `v*` tag（如 `v0.51.0`） | 构建并**自动创建 GitHub Release**，上传 `.dmg` 与 `.app.zip` |
+| push `v*` tag（如 `v0.52.0`） | 构建并**自动创建 GitHub Release**，上传 `.dmg` 与 `.app.zip` |
 
 产物为**通用二进制（universal）**，原生运行于 Intel 与 Apple Silicon，无需 Rosetta。
 

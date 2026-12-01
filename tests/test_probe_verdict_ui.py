@@ -187,10 +187,25 @@ class RenderEndpointStatusExecTest(unittest.TestCase):
         import tempfile
         src = _src()
         esc = re.search(r'const escapeHtml = \(v\) =>.*?&#39;"\);', src, re.S).group(0)
-        # 提取函数体（到下一个顶格 function 或注释块）
+        # 提取函数体（到函数自己的收尾 } 为止）。
+        # G1 后该函数缩进 4 格收在 SMS.render 域内，收尾是 "\n    }\n"；
+        # 原来只找顶格的 "\n}\n" 会一直找到域的 })(); 为止，把域闭合符也带进去
+        # → SyntaxError。改为按缩进自适应。
+        # 用**括号配对**求函数收尾，不要用「第一个换行+}」——
+        # 那会匹配到内层 if/promise 的收尾（缩进 6 格），把函数截断。
         i = src.index("function renderEndpointStatus(")
-        j = src.index("\n}\n", i) + 3
-        fn = src[i:j]
+        brace = src.index("{", i)
+        depth, k = 0, brace
+        while k < len(src):
+            if src[k] == "{":
+                depth += 1
+            elif src[k] == "}":
+                depth -= 1
+                if depth == 0:
+                    k += 1
+                    break
+            k += 1
+        fn = src[i:k]
         js = "\n".join([
             "let ENDPOINT_STATUS = " + json.dumps(endpoint_status) + ";",
             "let SNAPSHOT_DIFF_CACHE = " + json.dumps(snapshot_diff) + ";",

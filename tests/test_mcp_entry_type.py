@@ -75,7 +75,7 @@ class OpenCodeEntryTypeTest(unittest.TestCase):
 
     def test_remote_entry_carries_type(self):
         d = _render(OPENCODE_TOOL, self.EMPTY, "hermes-unified",
-                    "https://hermes-mcp.pd-h.top/mcp")
+                    "https://hermes-mcp.example.com/mcp")
         entry = d["mcp"]["hermes-unified"]
         self.assertEqual(entry.get("type"), "remote")
         for key in REMOTE_REQUIRED:
@@ -84,7 +84,7 @@ class OpenCodeEntryTypeTest(unittest.TestCase):
 
     def test_remote_entry_with_token_keeps_type_and_key_order(self):
         d = _render(OPENCODE_TOOL, self.EMPTY, "K8s-uat",
-                    "https://k8s.carobo.cn/mcp", "tok")
+                    "https://k8s.example.internal/mcp", "tok")
         entry = d["mcp"]["K8s-uat"]
         # type 必须排在 url 之前（与官方示例一致，也便于人读）
         self.assertEqual(list(entry.keys()), ["type", "url", "headers"])
@@ -95,9 +95,9 @@ class OpenCodeEntryTypeTest(unittest.TestCase):
         """连续写两个端点后，每个条目的 required 字段都在。"""
         text = self.EMPTY
         text = render._render(OPENCODE_TOOL, text, "hermes-unified",
-                              "https://hermes-mcp.pd-h.top/mcp")
+                              "https://hermes-mcp.example.com/mcp")
         text = render._render(OPENCODE_TOOL, text, "K8s-uat",
-                              "https://k8s.carobo.cn/mcp", "tok")
+                              "https://k8s.example.internal/mcp", "tok")
         d = json.loads(text)
         self.assertEqual(set(d["mcp"]), {"hermes-unified", "K8s-uat"})
         for name, entry in d["mcp"].items():
@@ -108,7 +108,7 @@ class OpenCodeEntryTypeTest(unittest.TestCase):
     def test_start_from_empty_string(self):
         """OpenCode 配置不存在时从空串起步，也要产出带 type 的合法 JSON。"""
         d = json.loads(render._render(OPENCODE_TOOL, "{}", "hermes-unified",
-                                      "https://hermes-mcp.pd-h.top/mcp"))
+                                      "https://hermes-mcp.example.com/mcp"))
         self.assertEqual(d["mcp"]["hermes-unified"]["type"], "remote")
 
 
@@ -119,14 +119,14 @@ class NonJudgedUnionClientTest(unittest.TestCase):
 
     def test_entry_has_no_type(self):
         d = _render(MCPSERVERS_TOOL, self.EMPTY, "hermes",
-                    "https://hermes-mcp.pd-h.top/mcp")
+                    "https://hermes-mcp.example.com/mcp")
         entry = d["mcpServers"]["hermes"]
         self.assertNotIn("type", entry)
-        self.assertEqual(entry, {"url": "https://hermes-mcp.pd-h.top/mcp"})
+        self.assertEqual(entry, {"url": "https://hermes-mcp.example.com/mcp"})
 
     def test_entry_with_token_has_no_type(self):
         d = _render(MCPSERVERS_TOOL, self.EMPTY, "K8s-uat",
-                    "https://k8s.carobo.cn/mcp", "tok")
+                    "https://k8s.example.internal/mcp", "tok")
         entry = d["mcpServers"]["K8s-uat"]
         self.assertNotIn("type", entry)
         self.assertEqual(list(entry.keys()), ["url", "headers"])
@@ -179,7 +179,7 @@ class CandidateMergeTest(unittest.TestCase):
     （即还原成旧语义），本类前两个用例立即失败。
     """
 
-    HTTP = {"url": "https://hermes-mcp.pd-h.top/mcp"}
+    HTTP = {"url": "https://hermes-mcp.example.com/mcp"}
     STDIO = {"command": "/venv/bin/python", "args": ["bridge.py"]}
 
     def test_stdio_does_not_clobber_http(self):
@@ -192,8 +192,8 @@ class CandidateMergeTest(unittest.TestCase):
 
     def test_later_candidate_wins_when_both_have_url(self):
         """两者都有 url：保持「候选是更权威覆盖层」的既有意图。"""
-        a = {"url": "https://k8s.carobo.cn/mcp"}
-        b = {"url": "https://hermes-mcp.pd-h.top/mcp"}
+        a = {"url": "https://k8s.example.internal/mcp"}
+        b = {"url": "https://hermes-mcp.example.com/mcp"}
         self.assertEqual(prefer_url_entry(a, b), b)
 
     def test_both_without_url_falls_through_to_incoming(self):
@@ -224,12 +224,12 @@ class CandidateMergeEndToEndTest(unittest.TestCase):
                       config:
                         serverName: hermes
                         transport: streamable-http
-                        url: https://hermes-mcp.pd-h.top/mcp
+                        url: https://hermes-mcp.example.com/mcp
                     - id: mcp-K8s-uat
                       config:
                         serverName: K8s-uat
                         transport: streamable-http
-                        url: https://k8s.carobo.cn/mcp
+                        url: https://k8s.example.internal/mcp
                     """
                 ),
                 encoding="utf-8",
@@ -255,11 +255,11 @@ class CandidateMergeEndToEndTest(unittest.TestCase):
             merged = load_tool_servers(tool)
             with self.subTest("hermes 保留 url"):
                 self.assertEqual(
-                    merged["hermes"].get("url"), "https://hermes-mcp.pd-h.top/mcp"
+                    merged["hermes"].get("url"), "https://hermes-mcp.example.com/mcp"
                 )
             with self.subTest("K8s-uat 不受影响"):
                 self.assertEqual(
-                    merged["K8s-uat"].get("url"), "https://k8s.carobo.cn/mcp"
+                    merged["K8s-uat"].get("url"), "https://k8s.example.internal/mcp"
                 )
 
     def test_candidate_still_fills_in_missing_endpoint(self):
@@ -276,13 +276,13 @@ class CandidateMergeEndToEndTest(unittest.TestCase):
                     - id: mcp-K8s-uat
                       config:
                         serverName: K8s-uat
-                        url: https://k8s.carobo.cn/mcp
+                        url: https://k8s.example.internal/mcp
                     """
                 ),
                 encoding="utf-8",
             )
             (tmp / "mcp.json").write_text(
-                '{"mcpServers": {"hermes": {"url": "https://hermes-mcp.pd-h.top/mcp"}}}',
+                '{"mcpServers": {"hermes": {"url": "https://hermes-mcp.example.com/mcp"}}}',
                 encoding="utf-8",
             )
             tool = {
@@ -299,8 +299,8 @@ class CandidateMergeEndToEndTest(unittest.TestCase):
                 ],
             }
             merged = load_tool_servers(tool)
-            self.assertEqual(merged["hermes"].get("url"), "https://hermes-mcp.pd-h.top/mcp")
-            self.assertEqual(merged["K8s-uat"].get("url"), "https://k8s.carobo.cn/mcp")
+            self.assertEqual(merged["hermes"].get("url"), "https://hermes-mcp.example.com/mcp")
+            self.assertEqual(merged["K8s-uat"].get("url"), "https://k8s.example.internal/mcp")
 
     def test_real_registry_declares_mcp_json_candidate(self):
         """真实 config.yaml：DSH 必须声明 ~/.dsh/mcp.json 候选（本机同名的来源）。"""

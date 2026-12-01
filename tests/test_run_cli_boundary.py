@@ -9,8 +9,14 @@
 "前端实际调用的 flag" 作为唯一事实来源，反向校验两侧都已登记。
 """
 import re
+import sys
 import unittest
 from pathlib import Path
+# A1：引擎源码由多个模块构成，统一经 tests/_engine_source.py 读取。
+# 显式插入本目录，保证 `python -m unittest tests.xxx` 单独运行时也能导入
+# （discover 模式下 tests/ 已在 sys.path，单独运行时不一定）。
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
+from _engine_source import engine_src
 
 ROOT = Path(__file__).resolve().parents[1]
 LIB_RS = ROOT / "src-tauri" / "src" / "lib.rs"
@@ -64,7 +70,7 @@ class RunCliBoundaryTest(unittest.TestCase):
         allowed = _allowed_block()
         for flag in ("--skill-usage", "--merge-advice", "--skill-insight"):
             self.assertIn(f'"{flag}"', allowed, f"{flag} 应在白名单内")
-        scan = (ROOT / "scan.py").read_text(encoding="utf-8")
+        scan = engine_src()
         body = scan[scan.index("def _run_skill_insight"):
                     scan.index("def summarize_insight_text")]
         for fn in ("scan_usage", "scan_advice"):

@@ -17,6 +17,20 @@ HTML = ROOT / "gui" / "dashboard.html"
 RS = ROOT / "src-tauri" / "src" / "lib.rs"
 SCAN = ROOT / "scan.py"
 
+# A1（v0.51.0 之后）：build_parser 与 Skill/市场域处理器已从 scan.py 抽出到
+# core/cli_parser.py 与 core/cli_handlers_market.py。断言的是「引擎表面」
+# 而不是「代码在哪一行」，故把三者拼起来读，避免搬家导致假红。
+_ENGINE_PARTS = (
+    ROOT / "scan.py",
+    ROOT / "core" / "cli_parser.py",
+    ROOT / "core" / "cli_handlers_market.py",
+)
+
+
+def _engine_src() -> str:
+    return "\n".join(p.read_text(encoding="utf-8")
+                     for p in _ENGINE_PARTS if p.exists())
+
 
 def _src() -> str:
     # S10 前置：取源统一到 tests/_gui_source.page_source()，
@@ -250,12 +264,12 @@ class UsageCliContractTest(unittest.TestCase):
     """GUI 调用的参数必须真的存在于 argparse，且被 main 早返回路由。"""
 
     def test_argparse_declares_flags(self):
-        src = SCAN.read_text(encoding="utf-8")
+        src = _engine_src()
         self.assertIn('"--skill-insight"', src)
         self.assertIn('"--usage-since"', src)
 
     def test_dispatched_before_generic_snapshot(self):
-        src = SCAN.read_text(encoding="utf-8")
+        src = _engine_src()
         route = src.index('args, "skill_usage"')
         # 必须锚定「调用处」；直接搜函数名会先命中函数定义，比较结果没有意义。
         snapshot = src.index("return _run_single_profile_snapshot(")
@@ -272,7 +286,7 @@ class UsageCliContractTest(unittest.TestCase):
 
     def test_export_is_read_only(self):
         """只读出口：函数体内不得出现写盘调用。"""
-        src = SCAN.read_text(encoding="utf-8")
+        src = _engine_src()
         m = re.search(r"def _run_skill_usage\(args\) -> int:.*?\n\ndef ", src, re.S)
         self.assertIsNotNone(m, "未找到 _run_skill_usage")
         body = m.group(0)

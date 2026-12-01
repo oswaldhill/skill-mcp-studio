@@ -43,7 +43,6 @@ urllib 拿不到根证书）。仅用 GET / PUT / PROPFIND 三个动词，不做
 
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
 from datetime import datetime
@@ -155,11 +154,17 @@ def set_credential(value: str) -> Dict[str, Any]:
     if not user:
         return {"ok": False, "reason": "用户名不能为空"}
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(raw + "\n", encoding="utf-8")
-    try:
-        os.chmod(path, 0o600)
-    except OSError:
-        pass
+    # 凭据文件必须**以 0600 创建**，不能「先按 umask 写、再 chmod」——
+    #
+    # 原写法 `write_text` 会按 umask（通常 0644）创建，随后才 chmod；
+    # 那个窗口期内同机其他用户可读到明文 `user:pass`。而 chmod 失败还被
+    # `except OSError: pass` 静默吞掉 → 凭据永久 0644，且无人知道。
+    #
+    # 做法：mkstemp（天生 0600）→ 写入 → os.replace 原子落位。
+    # 复用 file_atomic 的同一条路径，避免第二套实现。
+    from file_atomic import atomic_write
+
+    atomic_write(str(path), raw + "\n", 0o600)
     return {"ok": True, "user": user, "masked": _mask_credential(raw)}
 
 

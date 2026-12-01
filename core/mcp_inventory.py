@@ -214,8 +214,8 @@ def duplicate_endpoint_entries(
     """找出同一 URL 被多个条目重复声明的冗余条目，返回**可安全删除的那些**。
 
     背景（2026-11-22 用户实测 Codex）：配置里同时存在
-        [mcp_servers.hermes]          url=https://hermes-mcp.pd-h.top/mcp
-        [mcp_servers.hermes-unified]  url=https://hermes-mcp.pd-h.top/mcp
+        [mcp_servers.hermes]          url=https://hermes-mcp.example.com/mcp
+        [mcp_servers.hermes-unified]  url=https://hermes-mcp.example.com/mcp
     两者指向同一端点。``hermes`` 是端点库的正典名，被正常归类为 attached；
     ``hermes-unified`` 因为名字对不上任何端点而落进 unmanaged，长期显示
     「未纳管」，用户点修复也不会消失（修复只补缺失端点，不去重）。

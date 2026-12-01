@@ -15,6 +15,20 @@ ROOT = Path(__file__).resolve().parents[1]
 HTML = ROOT / "gui" / "dashboard.html"
 RS = ROOT / "src-tauri" / "src" / "lib.rs"
 SCAN = ROOT / "scan.py"
+
+# A1（v0.51.0 之后）：build_parser 与 Skill/市场域处理器已从 scan.py 抽出到
+# core/cli_parser.py 与 core/cli_handlers_market.py。断言的是「引擎表面」
+# 而不是「代码在哪一行」，故把三者拼起来读，避免搬家导致假红。
+_ENGINE_PARTS = (
+    ROOT / "scan.py",
+    ROOT / "core" / "cli_parser.py",
+    ROOT / "core" / "cli_handlers_market.py",
+)
+
+
+def _engine_src() -> str:
+    return "\n".join(p.read_text(encoding="utf-8")
+                     for p in _ENGINE_PARTS if p.exists())
 ADVISOR = ROOT / "core" / "skill_merge_advisor.py"
 
 
@@ -70,8 +84,21 @@ class AdviceUiTest(unittest.TestCase):
         self.assertIn('"--usage-since"', body)
 
     def test_reuses_usage_window_helper(self):
-        """DRY：窗口计算只该有一处实现。"""
-        self.assertIn("usageSince(USAGE_DAYS)", _fn("runSkillInsight"))
+        """DRY：窗口计算只该有一处实现。
+
+        2026-12-01：参数从裸 `USAGE_DAYS` 改为**冻结变量** `windowDays`
+        （评审 M2：await 期间用户切换窗口会导致结果与缓存错配）。
+        仍必须经 `usageSince(...)` 这一个入口，不能就地重算。
+        """
+        body = _fn("runSkillInsight")
+        self.assertRegex(
+            body, r"usageSince\(windowDays\)",
+            "窗口计算必须复用 usageSince()，不能就地重算",
+        )
+        self.assertIn(
+            "const windowDays = USAGE_DAYS;", body,
+            "缺少窗口冻结 —— 会把「旧窗口的结果」写进「新窗口的缓存」（M2 回归）",
+        )
 
     def test_long_task_gives_progress_hint(self):
         """内含全量会话扫描（约 35 秒），必须提示，不能让界面看似卡死。"""
@@ -143,7 +170,9 @@ class AdviceUiTest(unittest.TestCase):
         # ADVICE_DATA 由 applyInsight 统一落位（合并后没有独立的取数函数）
         self.assertIn("ADVICE_DATA", _fn("applyInsight"),
                       "ADVICE_DATA 声明了但没有任何落位路径")
-        self.assertIn("usageSince(USAGE_DAYS)", body, "取数必须用唯一的窗口口径")
+        # 2026-12-01：参数改为冻结变量 windowDays（评审 M2），
+        # 口径仍然唯一 —— 判据跟着实现走，但守的东西不变。
+        self.assertRegex(body, r"usageSince\(windowDays\)", "取数必须用唯一的窗口口径")
         self.assertNotIn("ADVICE_DAYS", body, "窗口口径应唯一，不应残留第二个变量")
 
 
@@ -173,10 +202,10 @@ class LegacyButtonRenameTest(unittest.TestCase):
 
 class AdviceCliContractTest(unittest.TestCase):
     def test_argparse_declares_flag(self):
-        self.assertIn('"--skill-insight"', SCAN.read_text(encoding="utf-8"))
+        self.assertIn('"--skill-insight"', _engine_src())
 
     def test_dispatched_before_generic_snapshot(self):
-        src = SCAN.read_text(encoding="utf-8")
+        src = _engine_src()
         route = src.index('args, "merge_advice"')
         snapshot = src.index("return _run_single_profile_snapshot(")
         self.assertLess(route, snapshot,
@@ -190,7 +219,7 @@ class AdviceCliContractTest(unittest.TestCase):
                       "--merge-advice 不在白名单，GUI 调用会被安全边界拒绝")
 
     def test_cli_export_is_read_only(self):
-        src = SCAN.read_text(encoding="utf-8")
+        src = _engine_src()
         m = re.search(r"def _run_merge_advice\(args\) -> int:.*?\n\ndef ", src, re.S)
         self.assertIsNotNone(m, "未找到 _run_merge_advice")
         body = m.group(0)
