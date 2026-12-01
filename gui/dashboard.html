@@ -9390,6 +9390,11 @@ const renderOverviewChanges = SMS.changes.renderOverviewChanges;
 const renderChangesResult = SMS.changes.renderChangesResult;
 const runCli = SMS.cli.runCli;
 const showBusy = SMS.cli.showBusy;
+// refreshBlocks 在迁移进 SMS.cli 时漏了这条垫片（2026-12-01 用户实测
+// 「操作失败：Can't find variable: refreshBlocks」）。域内有 36 处裸调用，
+// 没有垫片就全是 ReferenceError —— 而且只在**触发写操作时**才炸，
+// 页面静态加载看不出来，所以 L2/L3/L4 全绿也没发现。
+const refreshBlocks = SMS.cli.refreshBlocks;
 const pollScanProgress = SMS.cli.pollScanProgress;
 const renderEndpointStatus = SMS.render.renderEndpointStatus;
 const renderChanges = SMS.changes.renderChanges;
@@ -9414,7 +9419,8 @@ const loadIcloudBackupStatus = SMS.settings.loadIcloudBackupStatus;
 const loadSharedRules = SMS.settings.loadSharedRules;
 const renderEndpointLibrary = SMS.settings.renderEndpointLibrary;
 const sharedRulesCard = SMS.settings.sharedRulesCard;
-const switchSettingsTab = SMS.settings.switchSettingsTab;const openPalette = SMS.ui.openPalette;
+const switchSettingsTab = SMS.settings.switchSettingsTab;
+const openPalette = SMS.ui.openPalette;
 const renderPaletteList = SMS.ui.renderPaletteList;
 const paletteFiltered = SMS.ui.paletteFiltered;
 const openToolPathEditor = SMS.ui.openToolPathEditor;

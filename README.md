@@ -99,7 +99,7 @@ skill-mcp-studio/
 ├── gui/                       管理台前端（源文件单文件；dist/ 为构建产物）
 ├── src-tauri/                 Tauri v2 桌面壳（cargo tauri build → .app）
 ├── scripts/                   构建 / 校验 / 网关辅助脚本
-├── tests/                     单元测试（unittest，共 <!--stats:test-files-->148<!--/stats--> 个文件）
+├── tests/                     单元测试（unittest，共 <!--stats:test-files-->149<!--/stats--> 个文件）
 ├── docs/                      产品 / 设计 / 决策 / 评审文档（分类归档）
 │   ├── product/               产品需求 · 定位 · 形态
 │   ├── design/                阶段一~五设计 · 跨平台矩阵
