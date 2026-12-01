@@ -186,6 +186,10 @@ def get_github_latest_version(repo: str) -> Optional[str]:
     return None
 
 
+#: 上一次 compute_skill_hash 中读失败的文件数（诊断用）。
+_LAST_HASH_UNREADABLE = 0
+
+
 def compute_skill_hash(skill_dir: str) -> str:
     """
     计算 skill 目录内容的 SHA256 hash（与 skills-lock.json 的 computedHash 对比）。
@@ -206,12 +210,22 @@ def compute_skill_hash(skill_dir: str) -> str:
             for f in sorted(files):
                 files_to_hash.append(os.path.join(root, f))
 
+    # 读失败的文件不能静默跳过 —— 那会让哈希基于**不完整文件集**计算。
+    #
+    # 后果：同一技能两次调用可能得到不同哈希（读失败是偶发的），
+    # 「内容未变」被误判成「已更新」，进而触发无谓的升级/覆盖。
+    #
+    # 修法：读失败时把文件名混入哈希（保证「有文件读不到」这件事本身
+    # 改变哈希值），并记录数量供调用方判断可信度。
+    unreadable = 0
     for fpath in sorted(files_to_hash):
         try:
             with open(fpath, "rb") as f:
                 hasher.update(f.read())
-        except Exception:
-            pass
+        except OSError:
+            unreadable += 1
+            hasher.update(b"\x00unreadable\x00" + os.path.basename(fpath).encode())
+    _LAST_HASH_UNREADABLE = unreadable   # 供测试与诊断读取
 
     return hasher.hexdigest()
 

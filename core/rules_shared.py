@@ -224,16 +224,6 @@ def _norm(text: str) -> str:
     return "".join(ch.lower() for ch in (text or "") if ch not in _NOISE)
 
 
-def _tokens(text: str) -> List[str]:
-    """中文按 2-gram、英文按词切分，用于估算相似度。"""
-    norm = "".join(ch for ch in (text or "") if ch not in _NOISE)
-    out: List[str] = []
-    cjk = [ch for ch in norm if "\u4e00" <= ch <= "\u9fff"]
-    out.extend("".join(cjk[i:i + 2]) for i in range(max(0, len(cjk) - 1)))
-    import re as _re
-    out.extend(w.lower() for w in _re.findall(r"[A-Za-z0-9_\-]{2,}", norm))
-    return out
-
 
 def _lcs(a: str, b: str) -> int:
     """最长公共子序列长度（字符级）。"""

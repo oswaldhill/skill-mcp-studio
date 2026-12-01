@@ -225,7 +225,10 @@ def git_pull_if_needed(path: str, auto: bool = False) -> Dict[str, Any]:
             ln for ln in (fetch_result.stderr or "").splitlines()
             if " -> " in ln or "[new branch]" in ln or "[new tag]" in ln or "[new ref]" in ln
         ]
-        if update_lines or fetch_result.stdout.strip():
+        # 只认形如 ref 更新的行。原判断还 OR 了 `stdout.strip()` ——
+        # 与上方注释「只认形如 ref 更新的行」自相矛盾：任何 stdout 输出
+        # （进度提示、凭据交互 echo）都会误判成「有更新」并触发一次真 pull。
+        if update_lines:
             result["has_updates"] = True
 
             if auto:
