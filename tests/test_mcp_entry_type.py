@@ -84,7 +84,7 @@ class OpenCodeEntryTypeTest(unittest.TestCase):
 
     def test_remote_entry_with_token_keeps_type_and_key_order(self):
         d = _render(OPENCODE_TOOL, self.EMPTY, "K8s-uat",
-                    "https://k8s.example.com/mcp", "tok")
+                    "https://k8s.example.internal/mcp", "tok")
         entry = d["mcp"]["K8s-uat"]
         # type 必须排在 url 之前（与官方示例一致，也便于人读）
         self.assertEqual(list(entry.keys()), ["type", "url", "headers"])
@@ -97,7 +97,7 @@ class OpenCodeEntryTypeTest(unittest.TestCase):
         text = render._render(OPENCODE_TOOL, text, "hermes-unified",
                               "https://hermes-mcp.example.com/mcp")
         text = render._render(OPENCODE_TOOL, text, "K8s-uat",
-                              "https://k8s.example.com/mcp", "tok")
+                              "https://k8s.example.internal/mcp", "tok")
         d = json.loads(text)
         self.assertEqual(set(d["mcp"]), {"hermes-unified", "K8s-uat"})
         for name, entry in d["mcp"].items():
@@ -126,7 +126,7 @@ class NonJudgedUnionClientTest(unittest.TestCase):
 
     def test_entry_with_token_has_no_type(self):
         d = _render(MCPSERVERS_TOOL, self.EMPTY, "K8s-uat",
-                    "https://k8s.example.com/mcp", "tok")
+                    "https://k8s.example.internal/mcp", "tok")
         entry = d["mcpServers"]["K8s-uat"]
         self.assertNotIn("type", entry)
         self.assertEqual(list(entry.keys()), ["url", "headers"])
@@ -192,7 +192,7 @@ class CandidateMergeTest(unittest.TestCase):
 
     def test_later_candidate_wins_when_both_have_url(self):
         """两者都有 url：保持「候选是更权威覆盖层」的既有意图。"""
-        a = {"url": "https://k8s.example.com/mcp"}
+        a = {"url": "https://k8s.example.internal/mcp"}
         b = {"url": "https://hermes-mcp.example.com/mcp"}
         self.assertEqual(prefer_url_entry(a, b), b)
 
@@ -229,7 +229,7 @@ class CandidateMergeEndToEndTest(unittest.TestCase):
                       config:
                         serverName: K8s-uat
                         transport: streamable-http
-                        url: https://k8s.example.com/mcp
+                        url: https://k8s.example.internal/mcp
                     """
                 ),
                 encoding="utf-8",
@@ -259,7 +259,7 @@ class CandidateMergeEndToEndTest(unittest.TestCase):
                 )
             with self.subTest("K8s-uat 不受影响"):
                 self.assertEqual(
-                    merged["K8s-uat"].get("url"), "https://k8s.example.com/mcp"
+                    merged["K8s-uat"].get("url"), "https://k8s.example.internal/mcp"
                 )
 
     def test_candidate_still_fills_in_missing_endpoint(self):
@@ -276,7 +276,7 @@ class CandidateMergeEndToEndTest(unittest.TestCase):
                     - id: mcp-K8s-uat
                       config:
                         serverName: K8s-uat
-                        url: https://k8s.example.com/mcp
+                        url: https://k8s.example.internal/mcp
                     """
                 ),
                 encoding="utf-8",
@@ -300,7 +300,7 @@ class CandidateMergeEndToEndTest(unittest.TestCase):
             }
             merged = load_tool_servers(tool)
             self.assertEqual(merged["hermes"].get("url"), "https://hermes-mcp.example.com/mcp")
-            self.assertEqual(merged["K8s-uat"].get("url"), "https://k8s.example.com/mcp")
+            self.assertEqual(merged["K8s-uat"].get("url"), "https://k8s.example.internal/mcp")
 
     def test_real_registry_declares_mcp_json_candidate(self):
         """真实 config.yaml：DSH 必须声明 ~/.dsh/mcp.json 候选（本机同名的来源）。"""

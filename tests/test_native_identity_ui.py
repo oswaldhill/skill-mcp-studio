@@ -19,8 +19,21 @@ class NativeIdentityUiTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'), 'node required')
     def test_real_renderer_escapes_names_and_does_not_promote_config_to_auth(self):
         src = (ROOT / 'gui/dashboard.html').read_text()
+        # 用括号配对求函数收尾。G1 后该函数缩进 4 格收在 SMS.mcp 域内，
+        # 而 `\n}\n` 这种按缩进找边界的写法会滑到域的 return/闭合符上，
+        # 把 `return { ... }` 也切进来 → node 报 Illegal return statement。
         start = src.index('function nativeIdentityMarkup(')
-        end = src.index('\n}\n', start) + 3
+        brace = src.index('{', start)
+        depth, end = 0, brace
+        while end < len(src):
+            if src[end] == '{':
+                depth += 1
+            elif src[end] == '}':
+                depth -= 1
+                if depth == 0:
+                    end += 1
+                    break
+            end += 1
         fn = src[start:end]
         esc = re.search(r'const escapeHtml = \(v\) =>.*?&#39;"\);', src, re.S).group(0)
         state = {'hosts': [{'adapter_id': 'workbuddy', 'name': '<script>bad</script>',

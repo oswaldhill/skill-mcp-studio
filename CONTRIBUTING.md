@@ -120,6 +120,26 @@ cargo tauri build              # 产出 target/release/bundle/macos/skill-mcp-st
 
 详细步骤见 [`src-tauri/BUILD.md`](src-tauri/BUILD.md)。
 
+### 磁盘占用：`src-tauri/target/` 会长到 ~10 GB
+
+实测（2026-11-29）：`target/` **9.8 GB**，而源码本体仅约 13 MB。
+
+| 子目录 | 体积 | 说明 |
+|---|---|---|
+| `target/debug` | 7.0 GB | `cargo build`（非 `--release`）的调试产物 |
+| `target/release` | 2.2 GB | `cargo tauri build` 的发布产物 |
+| `target/aarch64-apple-darwin` | 682 MB | 交叉编译目标缓存 |
+
+它已在 `.gitignore` 里（不会进版本库），只占本机磁盘。需要回收时：
+
+```bash
+cargo clean --manifest-path src-tauri/Cargo.toml   # 全清，下次构建会重新编译（约 30 秒起）
+rm -rf src-tauri/target/debug                      # 只清调试产物，保留已构建的 App
+```
+
+> 只跑 `cargo tauri build`（不带 `--debug`）时，`target/debug` 的 7 GB 是历史遗留 ——
+> 它来自早前某次 `cargo build` / `cargo test`。清掉不影响 App 构建产物。
+
 > ⚠️ **构建前必须跑 `scripts/bump_version.py`** —— 包括只是本地验证用的构建。
 >
 > `version.json` 是版本单一真源，bump 会同步 11 处（`tauri.conf.json` /
@@ -144,8 +164,9 @@ cargo tauri build              # 产出 target/release/bundle/macos/skill-mcp-st
 生产构建会把 `gui/` 整体嵌入二进制（`tauri.conf.json` 的 `frontendDist`），
 所以默认情况下改一行 `dashboard.html` 都要重新 build + 重装。
 
-开发时可以设 `SMS_GUI_DEV=1`：桌面壳启动后会把主窗口导航到**源树里的**
-`gui/dashboard.html`，于是改完只需在窗口里刷新（macOS 上 `Cmd+R`）。
+开发时可以设 `SMS_GUI_DEV=1`：桌面壳启动后在 `127.0.0.1` 的随机端口起一个**只读**
+静态服务，并把主窗口导航到 `http://127.0.0.1:<port>/dashboard.html`（源树里的那份），
+于是改完只需在窗口里刷新（macOS 上 `Cmd+R`）。
 
 ```bash
 cd src-tauri
@@ -153,8 +174,17 @@ SMS_GUI_DEV=1 cargo tauri dev
 ```
 
 - 不设该变量时完全走原有嵌入资源路径，**生产行为不变**。
-- 三处异常（未找到窗口 / 路径无法转为 `file://` URL / 导航失败）都会在 stderr
-  打印 `[SMS_GUI_DEV]` 前缀的告警，便于排查。
+- **为什么不用 `file://`**：`file://` 页面的 `Origin` 是 `null`，Tauri 2 的 IPC 校验
+  要求 Origin 是合法 URL，所有 `invoke` 都会被拒（界面报「Origin header is not a
+  valid URL」），表现为「能看见页面、看不见数据」。改用回环 HTTP 后 Origin 合法，
+  IPC 恢复正常。实现见 `src-tauri/src/dev_server.rs`。
+- **为什么还要改 ACL**：回环地址属 **remote** 上下文，自定义命令默认不可见。
+  命令须在 `src-tauri/build.rs` 里用 `AppManifest::commands` 登记，并在
+  `src-tauri/capabilities/default.json` 中以 `allow-<command>` 引用（连字符形式），
+  同时用 `remote.urls` 放行回环地址。三者缺一，命令会被拒。
+- 异常（未找到窗口 / 静态服务启动失败 / 地址解析失败 / 导航失败）都会在 stderr
+  打印 `[SMS_GUI_DEV]` 前缀的告警并回退嵌入资源，便于排查。
+- 服务仅绑定回环、只服务 `gui/` 目录下的文件、拒绝路径穿越、只响应 GET/HEAD。
 - 这是「直读磁盘」，不是文件监听：改完仍需手动刷新一次，但无需重新编译。
 
 

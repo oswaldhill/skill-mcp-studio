@@ -122,11 +122,15 @@ class StdioProbeTest(unittest.TestCase):
     def test_stderr_tail_reported_when_handshake_fails(self):
         # P0-5 的另一半诉求：失败必须**可归因**。子进程明明说了话，
         # 就不该只回一句裸的「stdio handshake timed out」。
+        #
+        # 2026-12-01 更新：子进程退出（EOF）不再空等满超时，而是立即失败并
+        # 说明「已退出」——「启动即崩」与「握手慢」是两种故障，用户需区分
+        # （评审 M4）。断言相应改为「必须说明子进程已退出」。
         result = probe_stdio(
             sys.executable, args=["-c", STDERR_ONLY_SERVER], timeout=1.5
         )
         self.assertFalse(result["initialize_ok"])
-        self.assertIn("stdio handshake timed out", result["error"])
+        self.assertIn("已退出", result["error"])
         self.assertIn("BOOM: simulated startup failure", result["error"])
 
 

@@ -14,6 +14,11 @@ from pathlib import Path
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core"))
 
 import rules_shared as rs  # noqa: E402
+# A1：引擎源码由多个模块构成，统一经 tests/_engine_source.py 读取。
+# 显式插入本目录，保证 `python -m unittest tests.xxx` 单独运行时也能导入
+# （discover 模式下 tests/ 已在 sys.path，单独运行时不一定）。
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
+from _engine_source import engine_src
 
 
 class MarkBlockTest(unittest.TestCase):
@@ -238,11 +243,14 @@ class AgentMenuRulesEntryTest(unittest.TestCase):
         self.assertEqual(ghosts, [], f"无条件写入不存在的节点：{ghosts}")
 
     def test_audit_host_write_is_guarded(self):
-        """auditSharedRules 写状态区必须判空。"""
-        start = self.gui.index("async function auditSharedRules()")
-        rest = self.gui[start:]
-        nxt = rest.find("\nasync function ", 10)
-        body = rest[: nxt if nxt > 0 else 4000]
+        """写状态区必须判空。
+
+        职责已拆分：`auditSharedRules` 只负责调 CLI 并把结果交给
+        `renderSharedAudit`，**判空与写入落在后者**。本用例跟着职责走 ——
+        守的东西不变（host 可能为 null，写入不能无条件）。
+        """
+        from tests._js_fn import extract_function as function_body
+        body = function_body(self.gui, "renderSharedAudit")
         self.assertIn("if (host) {", body, "host 可能为 null，写入必须判空")
         self.assertNotRegex(body, r"\n  host\.innerHTML = ", "不得无条件写 host.innerHTML")
 
@@ -319,11 +327,10 @@ class AgentMenuRulesEntryTest(unittest.TestCase):
     def test_dispatch_and_writer_exist(self):
         self.assertIn('pm === "fix-rules"', self.gui, "菜单动作未分发")
         self.assertIn("async function fixRulesFor(name", self.gui, "缺写入实现")
-        start = self.gui.index("async function fixRulesFor(name")
-        # 截到函数结尾：只往前找下一个顶层 `async function` 之前的部分
-        rest = self.gui[start:]
-        nxt = rest.find("\nasync function ", 10)
-        body = rest[: nxt if nxt > 0 else 4000]
+        # 按括号配平求边界（原写法找下一个顶格 `async function`，
+        # 迁入 SMS 域后同级函数缩进 4 格，找不到就一路切到文件尾）
+        from tests._js_fn import extract_function
+        body = extract_function(self.gui, "fixRulesFor")
         self.assertIn('"--shared-rules-apply"', body, "必须调用共享约束写入命令")
         # v0.46.7：写完的刷新收敛到 refreshRulesData（并行拉三份数据后一次重渲染）。
         # 此前是串行 await loadRules → loadSharedRules → auditSharedRules，关掉弹框还要
@@ -578,7 +585,7 @@ class SemanticMatchTest(unittest.TestCase):
 class WiringTest(unittest.TestCase):
     def test_cli_and_gui_and_rust(self):
         root = Path(__file__).resolve().parents[1]
-        scan = (root / "scan.py").read_text(encoding="utf-8")
+        scan = engine_src()
         for flag in ("--shared-rules-audit", "--shared-rules-get",
                      "--shared-rules-set", "--shared-rules-apply"):
             self.assertIn(flag, scan, f"CLI 缺 {flag}")
@@ -654,14 +661,40 @@ class WiringTest(unittest.TestCase):
         # 位置：设置页 agents tab，且不再出现在概览
         self.assertIn('data-panel="agents">${sharedRulesCard()}', gui,
                       "卡片必须挂在设置页 IDE / Agent tab")
-        # v0.40.8：「设置里应该只保存，不需要同步」——卡片里不得出现同步动作
-        card = gui[gui.index("function sharedRulesCard()"):]
-        card = card[: card.index("\n}")]
+        # v0.40.8：「设置里应该只保存，不需要同步」——卡片里不得出现同步动作。
+        # 用括号配对求函数收尾：G1 后该函数缩进 4 格收在 SMS.settings 域内，
+        # 按 "\n}" 找边界会一直找到文件里下一个顶格收尾。
+        start = gui.index("function sharedRulesCard()")
+        brace = gui.index("{", start)
+        depth, end = 0, brace
+        while end < len(gui):
+            if gui[end] == "{":
+                depth += 1
+            elif gui[end] == "}":
+                depth -= 1
+                if depth == 0:
+                    end += 1
+                    break
+            end += 1
+        card = gui[start:end]
         self.assertIn('data-action="shared-rules-save"', card, "卡片必须有「保存」")
         self.assertNotIn('shared-rules-apply', card, "卡片里不应有同步按钮")
         self.assertNotIn('shared-rules-audit', card, "卡片里不应有检查按钮")
-        ov = gui[gui.index("function renderOverview()"):]
-        ov = ov[: ov.index("\nfunction ")]
+        # 概览渲染函数同样用括号配对取（G1 后它缩进 4 格在 SMS.render 域内，
+        # 按 "\nfunction " 找边界会一路切到文件尾，把整份脚本当成「概览」）。
+        ov_start = gui.index("function renderOverview()")
+        ov_brace = gui.index("{", ov_start)
+        d2, ov_end = 0, ov_brace
+        while ov_end < len(gui):
+            if gui[ov_end] == "{":
+                d2 += 1
+            elif gui[ov_end] == "}":
+                d2 -= 1
+                if d2 == 0:
+                    ov_end += 1
+                    break
+            ov_end += 1
+        ov = gui[ov_start:ov_end]
         self.assertNotIn("sharedRulesCard()", ov, "概览页不应再渲染该卡片")
 
     def test_rules_cell_uses_three_color_states(self):
@@ -671,15 +704,14 @@ class WiringTest(unittest.TestCase):
         """
         root = Path(__file__).resolve().parents[1]
         gui = (root / "gui/dashboard.html").read_text(encoding="utf-8")
-        lst = gui[gui.index("function renderHomeListView("):]
-        lst = lst[: lst.index("\nfunction ")]
+        from tests._js_fn import extract_function as function_body
+        lst = function_body(gui, "renderHomeListView")
         self.assertIn("hasSharedContent", lst, "约束列必须知道共享内容是否存在")
         self.assertRegex(lst, r'ruleCls = "warn"', "有文件但缺共享内容时应为 warn")
         self.assertRegex(lst, r'ruleCls = "ok"', "已含共享内容时应为 ok")
         self.assertRegex(lst, r'ruleCls = "";', "没有约束文件时应为中性")
         # 卡片侧同样按共享状态给徽标
-        card = gui[gui.index("function _agentRulesSummary("):]
-        card = card[: card.index("\nfunction ")]
+        card = function_body(gui, "_agentRulesSummary")
         self.assertIn("SHARED_AUDIT", card, "卡片摘要必须读共享状态")
         self.assertIn("已包含当前共享约束", card, "卡片摘要必须把共享状态并进提示")
         self.assertIn("covered", card, "语义一致（covered）也必须算已含（v0.43.0）")

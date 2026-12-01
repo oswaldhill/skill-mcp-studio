@@ -32,6 +32,10 @@ use tauri::{Manager, RunEvent, WindowEvent};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
+/// 开发态静态服务（`SMS_GUI_DEV=1`）。见 `dev_server.rs` 顶部说明。
+mod dev_server;
+mod process_log;
+
 /// 置位后表示应用正在退出（Cmd+Q / ExitRequested），此时放行窗口关闭；
 /// 否则单窗口的 CloseRequested（Cmd+W / 红色关闭钮）只隐藏窗口，不退出。
 static EXITING: AtomicBool = AtomicBool::new(false);
@@ -817,6 +821,10 @@ fn open_url(url: String) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // 进程生命周期日志：必须在最早期调用，否则「启动即崩」会无痕迹。
+    // 详见 process_log.rs 模块注释（为什么需要它、落盘位置、写失败静默）。
+    process_log::init("run_begin");
+
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -833,29 +841,62 @@ pub fn run() {
         //
         // 生产构建把 gui/ 整个嵌入二进制（tauri.conf.json 的 frontendDist），
         // 因此改一行 HTML 都要 cargo build + 重装。设置环境变量 SMS_GUI_DEV 后，
-        // 启动时把主窗口导航到源树里的 dashboard.html：改完只需刷新（Cmd+R）。
+        // 启动时把主窗口导航到源树里的 gui/dashboard.html：改完只需刷新（Cmd+R）。
         // 不设该变量则完全走原有嵌入资源路径，生产行为不变。
+        //
+        // v0.51.0 修复（issue #26）：原先直接导航到 `file://`，该方案的 Origin 是
+        // `null`，Tauri 2 的 IPC 校验要求 Origin 为合法 URL，于是开发态下所有
+        // `invoke` 全被拒绝（界面报「Origin header is not a valid URL」），
+        // 变成「能看见页面、看不见数据」。现改为起一个只回环、随机端口的只读
+        // 静态服务，导航到 `http://127.0.0.1:<port>/dashboard.html`，Origin 合法，
+        // IPC 恢复正常。细节与安全边界见 dev_server.rs。
+        //
+        // v0.51.0（P1，CSP 收紧）：开发态改读 **gui/dist**（构建产物）而不是
+        // gui/（源文件）。原因：源文件是单文件内联 `<script>`，而 dist 已由
+        // scripts/build_gui.py 拆成 dashboard.html + app.js 外链。CSP 去掉
+        // `script-src 'unsafe-inline'` 后，只有 dist 能在严格 CSP 下运行——
+        // 让开发态与生产态加载同一形态的产物，才不会出现「开发能跑、生产白屏」
+        // 或反过来。dist 缺失时不静默回落源文件（那会在去掉 unsafe-inline 后
+        // 白屏且难定位），而是打印可执行的修复命令并回退到嵌入资源。
         .setup(|app| {
             if std::env::var_os("SMS_GUI_DEV").is_some() {
                 match app.get_webview_window("main") {
                     Some(window) => {
                         // CARGO_MANIFEST_DIR 是编译期常量，指向 src-tauri/；
-                        // 其同级即仓库根的 gui/，正是开发时要读的那份文件。
-                        let dev_html = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                            .join("../gui/dashboard.html");
-                        match tauri::Url::from_file_path(&dev_html) {
-                            Ok(url) => {
+                        // 其同级即仓库根的 gui/，dist 在其下。
+                        let gui_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                            .join("../gui/dist");
+                        if !gui_dir.join("dashboard.html").exists() {
+                            eprintln!(
+                                "[SMS_GUI_DEV] 找不到 {}，请先运行：\
+                                 python3 scripts/build_gui.py",
+                                gui_dir.join("dashboard.html").display()
+                            );
+                            return Ok(());
+                        }
+                        match dev_server::start(gui_dir) {
+                            Ok(server) => {
+                                let url = server.url();
                                 eprintln!(
-                                    "[SMS_GUI_DEV] 开发态直读磁盘：{}",
-                                    dev_html.display()
+                                    "[SMS_GUI_DEV] 开发态静态服务已启动：{}（根目录 {}）",
+                                    url,
+                                    server.root.display()
                                 );
-                                if let Err(e) = window.navigate(url) {
-                                    eprintln!("[SMS_GUI_DEV] 导航失败，回退嵌入资源：{e}");
+                                match tauri::Url::parse(&url) {
+                                    Ok(parsed) => {
+                                        if let Err(e) = window.navigate(parsed) {
+                                            eprintln!(
+                                                "[SMS_GUI_DEV] 导航失败，回退嵌入资源：{e}"
+                                            );
+                                        }
+                                    }
+                                    Err(e) => eprintln!(
+                                        "[SMS_GUI_DEV] 地址无法解析，回退嵌入资源：{e}"
+                                    ),
                                 }
                             }
-                            Err(_) => eprintln!(
-                                "[SMS_GUI_DEV] 路径无法转为 file:// URL：{}",
-                                dev_html.display()
+                            Err(e) => eprintln!(
+                                "[SMS_GUI_DEV] 静态服务启动失败，回退嵌入资源：{e}"
                             ),
                         }
                     }
@@ -1123,8 +1164,9 @@ pub fn run() {
         .expect("error while running tauri application");
 
     app.run(|app_handle, event| match event {
-        RunEvent::ExitRequested { .. } => {
+        RunEvent::ExitRequested { code, .. } => {
             EXITING.store(true, Ordering::SeqCst);
+            process_log::mark_exit_requested(code);
         }
         // 点 Dock 图标时重新显示被隐藏的窗口（macOS 常驻工具惯例）。
         // `RunEvent::Reopen` 仅存在于 macOS target；Windows/Linux 上无此变体，
@@ -1138,6 +1180,10 @@ pub fn run() {
         }
         _ => {}
     });
+
+    // 走到这里说明事件循环已结束（正常结束或被要求退出）。
+    // 若此前没记到 ExitRequested，标记为「非预期退出」—— 那正是要排查的形态。
+    process_log::mark_unexpected("after_run_loop");
 }
 
 /// 被拒绝的 CLI 标志前缀（`run_cli` 的安全边界）。

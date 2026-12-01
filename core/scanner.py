@@ -129,15 +129,41 @@ def load_discovered_tools() -> List[Dict[str, Any]]:
 def save_discovered_tools(discovered: List[Dict[str, Any]]) -> None:
     """
     保存新发现的工具到持久化文件
+
+    ## 必须原子写（2026-11-30 评审 S3）
+
+    这个文件保存**全部自动发现的客户端**。原来用 `open(..., "w")` 截断写：
+    写一半崩溃（磁盘满、进程被杀）→ 文件为空或半截 → `load_discovered_tools`
+    的 `except` 返回 `[]` 且不报错 → 用户自定义的客户端配置**静默消失**。
+
+    同一文件在 `config_store.add/remove/update_discovered_client` 里走的是
+    `_atomic_write`，两条写路径策略不一致本身就是缺陷。
+
+    备份路径用 `backup_path()` 生成后一并写入，便于用户找回。
     """
+    # 延迟导入：scanner 位于较底层，顶层导入 file_atomic 会扩大依赖面
+    from file_atomic import atomic_write, backup_path
+
     discovered_file = os.path.normpath(DISCOVERED_FILE)
     data_dir = os.path.dirname(discovered_file)
 
-    if not os.path.exists(data_dir):
-        os.makedirs(data_dir)
+    os.makedirs(data_dir, exist_ok=True)   # exist_ok 消除 TOCTOU
 
-    with open(discovered_file, "w", encoding="utf-8") as f:
-        yaml.dump(discovered, f, allow_unicode=True, default_flow_style=False)
+    payload = yaml.safe_dump(
+        discovered, allow_unicode=True, default_flow_style=False
+    )
+
+    # 覆盖前留一份备份（与 config_store 的写入形状一致）
+    if os.path.exists(discovered_file):
+        try:
+            with open(discovered_file, "r", encoding="utf-8") as handle:
+                previous = handle.read()
+            atomic_write(backup_path(discovered_file), previous, 0o600)
+        except OSError:
+            # 备份失败不阻断主写入：原子写本身已保证不产生半截文件
+            pass
+
+    atomic_write(discovered_file, payload, 0o600)
 
 
 def scan_for_new_tools(

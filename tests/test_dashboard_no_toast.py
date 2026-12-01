@@ -150,7 +150,12 @@ class ProgressModalTest(unittest.TestCase):
         src = _src()
         i = src.find("function progressFinish")
         self.assertGreater(i, 0)
-        body = src[i:src.find("\nfunction ", i + 10)]
+        # G1 后这些函数缩进 4 格位于 SMS.notice 域内，
+        # 同级边界既可能是 "\nfunction "（顶层）也可能是 "\n    function "（域内）。
+        # 取两者中更近的那个；都没有则到文件尾。
+        cands = [x for x in (src.find("\nfunction ", i + 10),
+                             src.find("\n    function ", i + 10)) if x > 0]
+        body = src[i:min(cands)] if cands else src[i:]
         self.assertEqual(
             body.count("closeModal"), 1,
             "progressFinish 出现多处 closeModal —— 流程里先关再开会闪两下",
@@ -192,10 +197,11 @@ class RealProgressStepsTest(unittest.TestCase):
 
     def test_task_modal_has_no_fake_stage_timer(self):
         # 只看**代码**（剥掉注释）：注释里会提到 setInterval 解释历史，那不算违规。
-        src = _src()
-        i = src.find("async function runTaskModal")
-        self.assertGreater(i, 0)
-        body = _strip_js_comments(src[i:src.find("\nfunction ", i + 10)])
+        # 用 tests._js_fn.extract_function 求边界（按括号配平，不依赖缩进）。
+        # 原来 `src.find("\nfunction ", i+10)` 在函数迁入 SMS 域后失效：
+        # 同级函数缩进 4 格，找不到就一路切到文件尾，把无关代码也纳入断言。
+        from tests._js_fn import extract_function
+        body = _strip_js_comments(extract_function(_src(), "runTaskModal"))
         self.assertNotIn(
             "setInterval", body,
             "runTaskModal 仍在用定时器「假装」推进进度 —— 它与真实执行无关",
@@ -335,27 +341,26 @@ class CheckResultIconSemanticsTest(unittest.TestCase):
         return src[i:src.find("\n  async function ", i + 20)]
 
     def test_outdated_alone_is_ok_not_warn(self):
+        """「有更新」是正常状态，不是警告。
+
+        2026-11-30 起标题改为三元表达式（`nothingChecked ? "没有可检查的技能"
+        : \`检查完成\${cached}\``），因此不再从 modalNotice 的第二个参数入手，
+        改为直接校验 `needsAttention` 的定义 —— 那才是 kind 的真正来源。
+        """
         body = self._check_block()
-        # 判定表达式里不得把 outdated 当作警告条件
         import re
-        # 目标是「检查完成」那一条，不是 catch 里的 err 分支
-        m = re.search(r"modalNotice\(\s*\n?\s*([^,]*?),\s*\n?\s*`检查完成", body, re.S)
-        self.assertIsNotNone(m, "找不到「检查完成」的 modalNotice 调用")
+
+        m = re.search(r"const\s+needsAttention\s*=\s*([^;]+);", body, re.S)
+        self.assertIsNotNone(m, "找不到 needsAttention 的定义")
+
         cond = m.group(1)
-        self.assertNotIn("s.outdated", cond,
-                         "「有更新」被当成警告条件 —— 它是正常状态，不是错误")
-        # kind 可能走中间变量（形如 `needsAttention ? "warn" : "ok"`），
-        # 此时要追到它的定义去校验 —— 否则只改一处定义就能绕过整条断言。
-        var = re.match(r"\s*([A-Za-z_$][\w$]*)\s*\?", cond)
-        scope = body
-        if var:
-            m2 = re.search(rf"const\s+{var.group(1)}\s*=\s*([^;]+);", body)
-            self.assertIsNotNone(m2, f"找不到 {var.group(1)} 的定义")
-            scope = m2.group(1)
-            self.assertNotIn("s.outdated", scope,
-                             "「有更新」进了警告条件（经中间变量）")
-        self.assertIn("s.missing", scope, "登记失效应进警告条件")
-        self.assertIn("s.unknown", scope, "未知应进警告条件")
+        self.assertNotIn(
+            "s.outdated", cond,
+            "「有更新」被当成警告条件 —— 它是正常且可操作的状态，不是错误",
+        )
+        self.assertIn("s.missing", cond, "登记失效应进警告条件")
+        self.assertIn("s.unknown", cond, "未知应进警告条件")
+
 
     def test_missing_label_is_self_explanatory(self):
         body = self._check_block()

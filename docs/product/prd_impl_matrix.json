@@ -991,7 +991,7 @@
         },
         {
           "kind": "symbol",
-          "file": "scan.py",
+          "file": "core/cli_parser.py",
           "value": "完整只读模式"
         }
       ],

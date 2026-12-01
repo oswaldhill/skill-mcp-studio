@@ -269,7 +269,12 @@ class TestPruneSkillLockGuiContract(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.dashboard = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
-        cls.scan = (ROOT / "scan.py").read_text(encoding="utf-8")
+        # A1：--prune-skill-lock 的参数定义已移到 core/cli_parser.py，
+        # 处理器移到 core/cli_handlers_market.py。断言的是「引擎表面」，
+        # 故三段拼接读取（同 tests/_engine_source.py 的口径）。
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from _engine_source import engine_src
+        cls.scan = engine_src()
         cls.lib_rs = (ROOT / "src-tauri" / "src" / "lib.rs").read_text(encoding="utf-8")
         cls.design = (ROOT / "docs" / "DESIGN.md").read_text(encoding="utf-8")
 

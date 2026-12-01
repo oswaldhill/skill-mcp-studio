@@ -176,14 +176,16 @@ class MarketDialogTest(unittest.TestCase):
         self.assertNotIn("!MARKET_DATA.sources", body,
                          "又退回「只在首次加载」，环境变化后无法刷新")
         refresh = _body("refreshMarketSources")
-        self.assertIn("loadMarketSources()", refresh, "刷新未真正发起探测")
+        self.assertIn("loadProbeMarketSources()", refresh, "刷新未真正发起探测")
         # 面板可被反复开关，探测进行中不得重复打 CLI
         self.assertIn("MARKET_DATA.loading", refresh, "刷新缺并发守卫")
-        self.assertIn("MARKET_DATA.loading", _body("loadMarketSources"),
+        self.assertIn("MARKET_DATA.loading", _body("loadProbeMarketSources"),
                       "探测本身缺并发守卫")
 
     def test_only_available_sources_rendered(self):
-        body = _body("renderMarketSources")
+        # 2026-11-30：该函数与设置页同名函数冲突已拆分，
+        # 全量检查区的探针渲染现名 renderProbeMarketSources
+        body = _body("renderProbeMarketSources")
         self.assertIn(".filter((s) => s.available)", body, "必须过滤出可用源")
         self.assertIn("未检测到可用的技能市场", body, "全不可用时要有兜底提示")
         # 判断依据来自后端字段，前端不做可用性推断
@@ -192,7 +194,7 @@ class MarketDialogTest(unittest.TestCase):
 
     def test_no_unavailable_label_rendered(self):
         # 「未检测到」不再出现在源列表渲染里（用户要求去掉不可用项）
-        body = _body("renderMarketSources")
+        body = _body("renderProbeMarketSources")
         self.assertNotIn("未检测到\"", body)
         self.assertIn("：可用", body)
 

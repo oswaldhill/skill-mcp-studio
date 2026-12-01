@@ -134,15 +134,76 @@ class MigrateClientLinksTest(unittest.TestCase):
             leftovers = [p for p in os.listdir(str(client.parent)) if p != "skills"]
             self.assertEqual(leftovers, [])
 
-    def test_rollback_failure_is_reported(self):
+    def test_rollback_refuses_to_delete_foreign_directory(self):
+        """回滚时若 skills_dir 已被外部重建，必须拒绝删除（评审 S4）。
+
+        ## 危险场景
+
+        原写法直接 `shutil.rmtree(skills_dir)`，依据是「它应该是上一步刚
+        放上去的 staging 目录」。这个假设从未被验证。若 validate 失败的原因
+        恰好是 skills_dir 被别的实例/用户重建为**真实技能目录**，
+        `rmtree` 会递归删掉真实用户数据。
+
+        本用例在 validate 失败后、回滚前，把 skills_dir 换成一个含真实文件的
+        目录，断言：
+          1. 返回 error 且消息指明「被替换」
+          2. **那个目录与里面的文件仍在**（没被删）
+        """
         with tempfile.TemporaryDirectory() as tmp:
             repo, client = build_env(tmp)
-            # swap (2x os.replace) succeeds; the rollback restore (3rd) fails
+            marker = Path(str(client)) / "precious-skill" / "SKILL.md"
+
+            def _replace_with_real_dir(*_a, **_k):
+                """模拟外部进程重建 skills_dir。"""
+                import shutil as _sh
+                _sh.rmtree(str(client), ignore_errors=True)
+                marker.parent.mkdir(parents=True)
+                marker.write_text("用户真实数据", encoding="utf-8")
+                return False   # validate 失败 -> 触发回滚
+
+            with mock.patch(
+                "skill_link_migrator._validate_migration",
+                side_effect=_replace_with_real_dir,
+            ):
+                result = migrate_client_links(tool(client), str(repo))
+
+            self.assertEqual(result["status"], "error")
+            self.assertIn("replaced", result["message"])
+            self.assertTrue(
+                marker.exists(),
+                "外部重建的真实目录被 rmtree 删掉了 —— 用户数据丢失（S4 回归）",
+            )
+            self.assertEqual(marker.read_text(encoding="utf-8"), "用户真实数据")
+
+    def test_rollback_failure_is_reported(self):
+        """回滚时的备份回填失败要如实报告。
+
+        ## mock 方式必须让真实移动发生
+
+        原写法把 `os.replace` 整个 mock 成 `[None, None, OSError]` —— 前两次
+        返回 None 但**目录根本没移动**。S4 修复后新增了 inode 校验，
+        在「没真移动」的前提下 staging 与 skills_dir 的 inode 必然不同，
+        于是被判成「被外部替换」而提前返回，测不到回填失败分支。
+
+        改为：真实执行 os.replace，只在**从备份回填**那一步（目标是 skills_dir
+        且源是 .bak-*）注入失败。
+        """
+        real_replace = os.replace
+
+        def _replace(src, dst, *a, **k):
+            # 只拦截「从 .bak- 备份回填到 skills_dir」这一步。
+            # 判据：源路径里含 ".bak-"（_backup_path 生成的标记），
+            # 且目标是 skills_dir（不含 .bak-）。
+            src_s, dst_s = str(src), str(dst)
+            if ".bak-" in os.path.basename(src_s) and ".bak-" not in os.path.basename(dst_s):
+                raise OSError("denied")
+            return real_replace(src, dst, *a, **k)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, client = build_env(tmp)
             with mock.patch(
                 "skill_link_migrator._validate_migration", return_value=False
-            ), mock.patch(
-                "os.replace", side_effect=[None, None, OSError("denied")]
-            ):
+            ), mock.patch("os.replace", side_effect=_replace):
                 result = migrate_client_links(tool(client), str(repo))
             self.assertEqual(result["status"], "error")
             self.assertIn("rollback failed", result["message"])

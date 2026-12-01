@@ -215,6 +215,45 @@ def sync_docs(version: str, build: int) -> None:
                 changelog.write_text(txt, encoding="utf-8")
         if f"## [v{version}]" not in txt:
             print(f"  [提醒] CHANGELOG 缺少「## [v{version}]」正文段落，请人工补写")
+
+    # CHANGELOG 的「当前发布版本（build N）」标注。
+    #
+    # 此前这里没有同步，v0.51.0 发布时人工补的：tests/test_version_consistency.py
+    # 的 test_changelog_header_matches 用 re.search 取**首个**匹配，要求它等于
+    # version.json 的 build。于是漏改就会测试红，而漏改是默认行为——必然踩到。
+    #
+    # 规则：
+    #   · 新版本段落里要有「当前发布版本（build 新号）」（没有则在标题下插入）；
+    #   · 其余段落的「当前发布版本」一律降级为「历史发布版本」，保留各自的 build。
+    if changelog.exists():
+        txt = changelog.read_text(encoding="utf-8")
+        heading = re.search(rf"^## \[v{re.escape(version)}\][^\n]*\n", txt, re.M)
+        if heading:
+            start = heading.end()
+            nxt = re.search(r"^## \[", txt[start:], re.M)
+            end = start + (nxt.start() if nxt else len(txt) - start)
+            section = txt[start:end]
+            marker = f"当前发布版本（build {build}）。"
+            if "当前发布版本（build " in section:
+                # 段落内已有标注：把数字改成新 build
+                section = re.sub(
+                    r"当前发布版本（build \d+）",
+                    f"当前发布版本（build {build}）",
+                    section,
+                    count=1,
+                )
+            else:
+                # 段落内没有：在标题行之后插入一行，标注与正文之间留一个空行
+                body = section.lstrip("\n")
+                section = "\n" + marker + "\n\n" + body
+            txt = txt[:start] + section + txt[end:]
+            # 其余段落的「当前发布版本」降级为「历史发布版本」
+            before, _, after = txt.partition(section)
+            after = after.replace("当前发布版本（build ", "历史发布版本（build ")
+            txt = before + section + after
+            changelog.write_text(txt, encoding="utf-8")
+        else:
+            print(f"  [提醒] CHANGELOG 无「## [v{version}]」段落，跳过 build 标注同步")
 def sync_pyproject(version: str) -> None:
     """pip 打包元数据 ``[project].version`` 同步（B-1/D-1 修复）。"""
     if not PYPROJECT.exists():

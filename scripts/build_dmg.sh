@@ -27,6 +27,17 @@ APP="$BUNDLE/macos/skill-mcp-studio.app"
 FANCY="$BUNDLE/dmg/bundle_dmg.sh"
 CONF="$ROOT/src-tauri/tauri.conf.json"
 
+# 钥匙串守卫：用户域搜索列表若残留指向不存在路径的条目（典型为被打断的
+# electron-builder 式打包留下的临时钥匙串），codesign 解析可写钥匙串会失败，
+# 表现为 tauri build 卡在签名、或系统弹「找不到钥匙串」。打包前先确保干净。
+if [[ -x "$ROOT/scripts/macos_keychain_guard.sh" ]]; then
+  "$ROOT/scripts/macos_keychain_guard.sh" ensure || {
+    echo "错误：钥匙串搜索列表异常且自动修复失败" >&2
+    echo "      手动排查: scripts/macos_keychain_guard.sh repair" >&2
+    exit 2
+  }
+fi
+
 if [[ ! -d "$APP" ]]; then
   echo "错误：缺少 $APP" >&2
   echo "请先在 src-tauri/ 执行 cargo tauri build（工具链安装见 BUILD.md §1）" >&2
