@@ -12265,22 +12265,20 @@ let LOADING = false;
 
       sorted.forEach((r) => {
         // 一行一个条目：主标题包名、元信息安装量、右侧安装/已装。
-        // 已安装的条目不显示「安装」按钮（重复安装会覆盖本地改动），
-        // 改为一个不可点的状态标识。
+        // 已装条目：不显示「安装」（重复安装会覆盖本地改动），改为「卸载」。
+        // 之前是「什么都不显示」—— 用户在市场里看到已装技能却无法处置，
+        // 得跑回技能页找 kebab 菜单，路径断裂。
         const meta = r.installed
           ? `${fmtInstalls(r.installs)} · 已安装`
           : fmtInstalls(r.installs);
-        const row = marketRow(
-          r.package, meta,
-          r.installed ? "" : "安装",
-          "market-install", "pkg", r.package);
+        const row = r.installed
+          ? marketRow(r.package, meta, "卸载", "market-uninstall", "pkg", r.package)
+          : marketRow(r.package, meta, "安装", "market-install", "pkg", r.package);
         if (r.url) row.querySelector(".list-title").title = r.url;
         if (r.installed) {
           row.classList.add("market-row-installed");
-          const badge = document.createElement("span");
-          badge.className = "market-badge-installed";
-          badge.textContent = "已装";
-          row.appendChild(badge);
+          // 卸载按钮已表明「已装」，不再额外加胶囊（两个标记并列反而拥挤）。
+          // 保留类名供 CSS 降权与后续可能的样式扩展。
         }
         el.appendChild(row);
       });
@@ -13147,6 +13145,50 @@ let LOADING = false;
   }
 
   // 安装与升级必须二次确认：市场技能来自第三方仓库，存在供应链风险。
+  /* 从市场面板卸载（2026-12-01）：包名形如 `owner/repo@skill`，
+     卸载要用 **skill 段**（统一库里的目录名），不能把整串传给 npx ——
+     那样 npx 找不到目标，或更糟：删错东西。 */
+  async function confirmMarketUninstall(pkg) {
+    if (!pkg) return;
+    const name = String(pkg).split("@").pop();
+    if (!name) { modalNotice("err", "操作失败", "无法从包名解析出技能名"); return; }
+    const ok = await confirmModal(
+      "卸载技能",
+      `将从统一库移除「${name}」：撤掉各客户端对它的链接，并删除目录。\n\n`
+        + "这一步不可逆（「删除（软删除）」那条路径才是移入 _trash 可找回的）。确定继续？",
+      true, "卸载");
+    if (!ok) {
+      appendMarketProgress(`已取消卸载 ${name}`, "info");
+      return;
+    }
+    if (!tauriInvoke) {
+      modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行");
+      return;
+    }
+    appendMarketProgress(`正在卸载 ${name}…`, "info");
+    try {
+      const res = await runCli(["--uninstall-skill", name, "--format", "json"]);
+      if (!res) { appendMarketProgress("工具未能执行", "err"); return; }
+      if (res.code !== 0) {
+        appendMarketProgress(`卸载失败：${cliErrDetail(res)}`, "err");
+        return;
+      }
+      let payload = null;
+      try { payload = JSON.parse(stripAnsi(res.stdout || "")); } catch (e) { payload = null; }
+      const remain = (payload && payload.verify && payload.verify.remaining) || [];
+      if (remain.length) {
+        appendMarketProgress(`命令成功但目录仍在：${remain.join("、")}`, "err");
+        return;
+      }
+      appendMarketProgress(`已卸载 ${name}`, "ok");   // 不用 ✓ 符号：规范禁止 emoji 作图标
+      // 已装清单变了：重绘市场结果（已装标记要跟着变），并刷新技能页
+      paintMarketResults();
+      refreshBlocks(["skills", "agents"]);
+    } catch (e) {
+      appendMarketProgress(`卸载返回无法解析：${e}`, "err");
+    }
+  }
+
   async function confirmMarketInstall(pkg) {
     if (!pkg) return;
     const msg = "确定要安装「" + pkg + "」吗？\n\n来源为第三方仓库，安装前请确认可信。";
@@ -13421,6 +13463,7 @@ document.addEventListener("click", (e) => {
     else if (a === "skill-check-updates") runSkillCheckUpdates(act);
     else if (a === "skill-upgrade-all") runSkillUpgradeAll();
     else if (a === "market-install") confirmMarketInstall(act.dataset.pkg);
+    else if (a === "market-uninstall") confirmMarketUninstall(act.dataset.pkg);
     else if (a === "market-repo-pick") confirmRepoInstall(act.dataset.src, false);
     else if (a === "market-repo-all") confirmRepoInstall(act.dataset.src, true);
     else if (a === "market-repo-select-all") toggleRepoChecks(true);
