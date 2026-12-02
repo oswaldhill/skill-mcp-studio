@@ -836,7 +836,9 @@ class FullVariantCoverageTest(unittest.TestCase):
             v["errors"], [],
             f"点击异常：{v['errors'][:10]}",
         )
+        # 阈值随功能演进调整：60 → 58（「从 GitHub 安装」并入「技能市场」，
+        # 删掉 6 个 github-install-* 按钮；同时新增「更多」菜单的入口）。
         self.assertGreaterEqual(
-            len(v["clicked"]), 60,
+            len(v["clicked"]), 58,
             f"只点到 {len(v['clicked'])} 个按钮，覆盖面不足",
         )
