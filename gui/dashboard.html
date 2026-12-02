@@ -6854,7 +6854,9 @@ const SMS = (() => {
         // 扫描的缺陷（097ad39）后实测约 1-2 秒；此前写「约 30 秒」是准确的，但已过时，
         // 会让人误以为要等半分钟。
         const mgmt = await runCli(args, "更新审计：扫描全部技能与客户端（约 2 秒）");
-        if (mgmt && mgmt.code === 0) { render(JSON.parse(mgmt.stdout)); clearBanner(); return; }
+        // 跨域调用：`applySnapshot` 定义在 `SMS.render` 域，而本函数在 `SMS.cli` 域。
+        // 裸调用会 ReferenceError（用户实测「重新扫描」直接报错）。
+        if (mgmt && mgmt.code === 0) { SMS.render.applySnapshot(JSON.parse(mgmt.stdout)); clearBanner(); return; }
         // mgmt === null：runCli 已经抛出并显示了具体原因（未检测到 CLI / 安全边界拦截 /
         // 命令执行失败）。此处**不能再覆盖**成「扫描失败」—— 那会把唯一有用的诊断信息抹掉，
         // 让用户只看到一条无从下手的红横幅。
@@ -7521,19 +7523,28 @@ const SMS = (() => {
     }
 
     /* 级联第 3 轮（1 个）── */
-    function render(data) {
+    /* 应用一份管理快照并整页重绘。
+       ## 为什么叫 applySnapshot 而不是 render（2026-12-02 修）
+       原名 `render` 与本文件里的 `SMS.render` **域对象**同名。同名后
+       IIFE 内的裸 `render(...)` 调用会解析到域对象（Object），
+       于是「重新扫描」直接抛：
+
+           TypeError: render is not a function. 'render' is an instance of Object
+
+       改名后语义也更准：它做的是「应用快照」，重绘由 renderAll 负责。 */
+    function applySnapshot(data) {
       SNAP = data;
       renderAll();
     }
 
     /* 级联第 4 轮（1 个）── */
     async function loadManagement() {
-      if (!tauriInvoke) { render(SAMPLE_MGMT); return true; }
+      if (!tauriInvoke) { applySnapshot(SAMPLE_MGMT); return true; }
       showSkeleton();
       try {
         const mgmt = await runCli(["--management", "--format", "json"]);
         if (mgmt && mgmt.code === 0) {
-          render(JSON.parse(mgmt.stdout));
+          applySnapshot(JSON.parse(mgmt.stdout));
           clearBanner();
           // DSH 插件数据不在主快照里：顺手拉一次徽标计数，避免该项停在写死的 0。
           // 不 await —— 它是次要信息，不该拖慢主快照的呈现；失败只影响徽标本身。
@@ -7567,7 +7578,9 @@ const SMS = (() => {
       switchPage,
       renderSettings,
       renderAll,
-      render,
+      // 原 `render,` 已移除：那个函数改名为 applySnapshot（消除与域对象同名）。
+      // 留在这里会让 return 求值时抛 ReferenceError。
+      applySnapshot,
       loadManagement,
     };
   })();
@@ -9696,7 +9709,6 @@ const fixAllSkillsMcp = SMS.skills.fixAllSkillsMcp;
 const loadManagement = SMS.render.loadManagement;
 const runAgentMenu = SMS.agents.runAgentMenu;
 const fixRulesFor = SMS.settings.fixRulesFor;
-const render = SMS.render.render;
 const runSkillMenu = SMS.skills.runSkillMenu;
 const openRenameSkillModal = SMS.skills.openRenameSkillModal;
 const refreshRulesData = SMS.settings.refreshRulesData;
