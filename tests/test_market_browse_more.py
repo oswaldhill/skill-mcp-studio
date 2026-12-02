@@ -163,6 +163,82 @@ class DefaultListingTest(unittest.TestCase):
         self.assertIn("正在获取推荐清单", fn)
 
 
+class DescriptionEnrichmentTest(unittest.TestCase):
+    """市场清单必须有技能描述（2026-12-02 用户：「这个技能是干嘛的？」）。
+
+    ## 数据缺口
+
+    `npx skills find` 的输出**只有**包名 / 安装量 / URL，没有描述。
+    而「这技能干嘛的」恰恰是决定装不装的第一依据。
+
+    描述存在于 skills.sh 详情页的 `<meta name="description">` 里
+    （与仓库 SKILL.md 的 frontmatter 同源）。实测 3 条并发约 2.3 秒。
+
+    ## 踩过的坑
+
+    第一版 `_url_to_slug` 用了 `urlsplit` 但**忘了 import**，异常被
+    `except (OSError, ValueError)` 之外的 `NameError` 穿透后被上层吞掉，
+    于是 17 条**全部静默返回空描述**。表面看是「这些技能没有描述」，
+    实际是代码坏了 —— 与 2026-11-30「检查更新 0/0」同类的失败伪装成空。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.market = (ROOT / "core" / "skill_market.py").read_text(encoding="utf-8")
+
+    def test_enrich_function_exists(self):
+        self.assertIn("def enrich_descriptions(", self.market)
+
+    def test_featured_calls_enrich(self):
+        start = self.market.index("def featured(")
+        body = self.market[start:start + 2500]
+        self.assertIn("enrich_descriptions", body,
+                      "featured() 必须补描述，否则清单只有包名")
+
+    def test_urlsplit_is_imported(self):
+        """`urlsplit` 必须真的导入 —— 缺它会让描述静默全空。"""
+        self.assertIn("from urllib.parse import urlsplit", self.market)
+
+    def test_uses_cache_to_avoid_refetch(self):
+        self.assertIn("_DESC_CACHE_RELPATH", self.market)
+        self.assertIn("_DESC_CACHE_TTL", self.market)
+
+    def test_failure_yields_empty_not_placeholder(self):
+        """抓不到就留空，不能编「暂无描述」这类占位文案冒充内容。"""
+        start = self.market.index("def _fetch_one_description(")
+        body = self.market[start:start + 1600]
+        self.assertIn('return ""', body, "失败应返回空串")
+        # 只查**非注释行**：注释里可以讨论「不用占位文案」这件事本身。
+        code_lines = [
+            ln for ln in body.splitlines()
+            if not ln.lstrip().startswith(("*", "#", "//"))
+        ]
+        code = "\n".join(code_lines)
+        for fake in ("暂无描述", "No description available", "无描述"):
+            self.assertNotIn(fake, code, f"不得用占位文案：{fake}")
+
+    def test_returns_new_rows(self):
+        """应返回新列表，不原地改传入对象。"""
+        start = self.market.index("def enrich_descriptions(")
+        body = self.market[start:start + 2000]
+        self.assertIn("[dict(r) for r in rows", body,
+                      "应复制每行，避免污染调用方数据")
+
+    def test_frontend_renders_description(self):
+        src = _src()
+        fn = extract_function(src, "paintMarketResults")
+        self.assertIn("r.description", fn, "前端应读取 description")
+        self.assertIn('metaEl.title = desc', fn,
+                      "截断后应把完整描述放进 title")
+
+    def test_description_is_single_line(self):
+        """长描述必须单行省略 —— 否则一屏只看得到四五条。"""
+        src = _src()
+        self.assertRegex(
+            src, r"\.market-results \.list-meta \{[^}]*white-space: nowrap",
+            "描述应单行截断")
+
+
 class InlineSourcesTest(unittest.TestCase):
     def test_dialog_has_sources_container(self):
         dlg = _market_dialog()
