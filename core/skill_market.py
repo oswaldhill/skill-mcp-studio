@@ -389,6 +389,82 @@ def search(query: str, owner: Optional[str] = None) -> Dict[str, Any]:
     }
 
 
+#: 精选清单的取样词（2026-12-02）。
+#
+# ## 为什么要多个词
+#
+# `npx skills find` 每次只返回固定条数（实测 5 到 6 条），单词查询撑不起
+# 一份有意义的「默认清单」。多词合并 + 去重才能凑出足够的选择面。
+#
+# ## 为什么选这些词
+#
+# 覆盖 MCP / Agent 生态里最常被搜的几类。刻意**不用**「热门」这类主观词
+# （npx 不支持按安装量裸查），而是用能稳定命中真实技能的方向词。
+FEATURED_QUERIES = ("mcp", "skill", "agent")
+
+
+def _installs_value(raw) -> float:
+    """把 ``"12.7M installs"`` 这类文案转成可比数值。
+
+    解析失败返回 ``0.0`` 而不是抛错：排序是展示增强，不该让整个清单请求失败。
+    """
+    m = _INSTALLS_RE.match(str(raw or "").strip())
+    if not m:
+        return 0.0
+    try:
+        n = float(m.group(1))
+    except ValueError:
+        return 0.0
+    mult = {"": 1.0, "K": 1e3, "M": 1e6, "B": 1e9}.get((m.group(2) or "").upper(), 1.0)
+    return n * mult
+
+
+_INSTALLS_RE = re.compile(r"^([\d.]+)\s*([KMB]?)\s*install", re.IGNORECASE)
+
+
+def featured(limit: int = 40) -> Dict[str, Any]:
+    """默认清单：多词搜索 → 按包名去重 → 按安装量降序。
+
+    ## 为什么在**后端**合并而不是前端并发三次
+
+    1. `npx skills find` 每次启动一个新进程（实测约 1-2 秒），前端并发三次
+       会同时拉起三个 npm 进程，互相争抢且更难观察失败。
+    2. 去重与排序规则应当只有一份实现（前端已有 `_marketInstalls`，
+       但那只是**已拿到数据后的排序**；这里的跨词合并必须有个归属地）。
+    3. 某个词查失败时不该让整份清单失败 —— 内部逐词容错，只统计成功数。
+
+    返回结构与 `search()` 对齐（`results` + `reason`），前端可复用同一套渲染。
+    """
+    merged: Dict[str, Dict[str, Any]] = {}
+    failures: List[str] = []
+    for q in FEATURED_QUERIES:
+        try:
+            payload = search(q)
+        except Exception as exc:                      # noqa: BLE001 - 单词失败不影响整体
+            failures.append(f"{q}: {exc}")
+            continue
+        if payload.get("reason"):
+            failures.append(f"{q}: {payload['reason']}")
+        for row in payload.get("results") or []:
+            pkg = row.get("package")
+            if not pkg:
+                continue
+            # 同一包可能被多个词命中；保留安装量最高的那条记录
+            prev = merged.get(pkg)
+            if prev is None or _installs_value(row.get("installs")) > _installs_value(prev.get("installs")):
+                merged[pkg] = row
+
+    rows = sorted(merged.values(), key=lambda r: _installs_value(r.get("installs")),
+                  reverse=True)[:limit]
+    return {
+        "results": rows,
+        "reason": "" if rows else ("；".join(failures[:3]) or "没有可用的精选结果"),
+        "queries": list(FEATURED_QUERIES),
+        "unique": len(merged),
+        "failures": failures,
+    }
+
+
 # GitHub API：按 path 取最新提交时间，与 lock 的 updatedAt 比较。
 # 未鉴权会限流（实测 `API rate limit exceeded`），支持 GITHUB_TOKEN 提升配额。
 _GITHUB_RE = re.compile(r"github\.com[:/]+([^/]+)/([^/.]+?)(?:\.git)?/?$")

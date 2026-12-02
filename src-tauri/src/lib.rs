@@ -657,6 +657,7 @@ async fn run_cli(args: Vec<String>) -> Result<String, String> {
         // --market-skills / --market-agents 是它的取值来源，独立 flag 不是
         // --market 的取值，不登记会从界面一点就被安全边界拦下。
         // --market-preview 只列技能不写盘。
+        "--market-featured",
         "--market-preview",
         "--market-skills",
         "--market-agents",

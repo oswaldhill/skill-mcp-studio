@@ -81,6 +81,10 @@ const missingIds = new Set();
 global.document = {
   addEventListener(t, fn) { (listeners[t] = listeners[t] || []).push(fn); },
   createElement: () => mkEl("new"), createDocumentFragment: () => mkEl("frag"),
+  // `createTextNode` 是真实 DOM 的基础 API，脚本里 `appendChild(document.createTextNode(...))`
+  // 很常见。桩里缺它会让**只在特定数据下才走到的分支**（如 marketEmpty 的空态文案）
+  // 在 harness 里崩掉，而真实浏览器里完全正常 —— 2026-12-02 实测踩到过一次。
+  createTextNode: (text) => ({ nodeType: 3, textContent: String(text), childNodes: [] }),
   getElementById: (id) => {
     if (realIds.has(id)) return mkEl(id);
     missingIds.add(id);                       // 记录脚本要找而不存在的 id
