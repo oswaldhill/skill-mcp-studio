@@ -1253,3 +1253,86 @@ def _run_mcp_market_install(args) -> int:
     else:
         print(f"  ✗ 写入失败：{out['stderr'] or out['stdout']}", file=sys.stderr)
     return 0 if ok else 2
+
+
+def _run_locale(args, config, config_path) -> int:
+    """多语言出口：列语言 / 取字典 / 设语言。
+
+    与市场那些出口不同，这里的「写」只碰 config.yaml 的 settings.language ——
+    界面语言是纯展示配置，不涉及任何客户端文件。
+    """
+    from i18n import (LocaleError, bundle, list_languages, read_setting,
+                        set_language)
+
+    want_json = getattr(args, "format", None) == "json"
+
+    if getattr(args, "list_languages", False):
+        payload = list_languages()
+        payload["current"] = read_setting(config)
+        if want_json:
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+        else:
+            print(f"  当前：{payload['current']}（基准 {payload['base']}）")
+            for x in payload["languages"]:
+                mark = "*" if x["code"] == payload["current"] else " "
+                print(f"   {mark} {x['code']:<8} {x['name']:<12} {x['keys']} 键  [{x['origin']}]")
+            print(f"  自定义语言包目录：{payload['custom_dir']}")
+        return 0
+
+    if getattr(args, "locale_bundle", None):
+        code = args.locale_bundle
+        try:
+            payload = bundle(code)
+        except LocaleError as exc:
+            print(f"  ✗ {exc}", file=sys.stderr)
+            return 2
+        if want_json:
+            print(json.dumps(payload, ensure_ascii=False))
+        else:
+            print(f"  {payload['code']}：{len(payload['messages'])} 键"
+                  f"（缺失 {len(payload['missing'])}）")
+        return 0
+
+    if getattr(args, "set_language", None):
+        code = args.set_language
+        try:
+            result = set_language(config, code)
+        except LocaleError as exc:
+            print(f"  ✗ {exc}", file=sys.stderr)
+            return 2
+        if getattr(args, "dry_run", False):
+            if want_json:
+                print(json.dumps({**result, "dry_run": True}, ensure_ascii=False))
+            else:
+                print(f"  [dry-run] 将把界面语言设为 {result['language']}")
+            return 0
+        # 走既有通用出口 `--set-setting`（settings 段写入，带备份 + 原子写）。
+        # 不自己写配置：那条通道已经处理了备份、overlay、原子写与失败回滚，
+        # 这里再实现一遍必然漏掉其中某一步（语言只是纯展示配置，没必要冒险）。
+        import subprocess
+
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        argv = [sys.executable, "scan.py", "--set-setting",
+                f"language={result['language']}"]
+        if getattr(args, "config", None):
+            argv += ["--config", str(args.config)]
+        try:
+            proc = subprocess.run(argv, cwd=here, capture_output=True,
+                                  text=True, timeout=120)
+        except (OSError, subprocess.SubprocessError) as exc:
+            print(f"  ✗ 调用写入命令失败：{exc}", file=sys.stderr)
+            return 2
+        ok = proc.returncode == 0
+        if want_json:
+            print(json.dumps({**result, "ok": ok,
+                              "stderr": (proc.stderr or "")[-300:]},
+                             ensure_ascii=False))
+        elif ok:
+            print(f"  ✓ 界面语言已设为 {result['language']}（重启界面生效）")
+        else:
+            print(f"  ✗ 写入失败：{(proc.stderr or proc.stdout or '')[-300:]}",
+                  file=sys.stderr)
+        return 0 if ok else 2
+
+    print("  ✗ 需要 --list-languages / --locale-bundle / --set-language 之一", file=sys.stderr)
+    return 2

@@ -610,6 +610,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="列出 DSH（DeepSeek Harness）各 profile 的插件与启用状态（只读；patch 层 config 值不输出）",
     )
     parser.add_argument(
+        "--list-languages", action="store_true",
+        help="列出可用界面语言（内置 + data/locales/ 下的自定义语言包）",
+    )
+    parser.add_argument(
+        "--locale-bundle", type=str, default=None, metavar="CODE",
+        help="输出某语言的完整字典（已与基准语言合并，缺键已回退）",
+    )
+    parser.add_argument(
+        "--set-language", type=str, default=None, metavar="CODE",
+        help="设置界面语言（写 config.yaml 的 settings.language，带备份）",
+    )
+    parser.add_argument(
         "--mcp-market", choices=["featured", "search"], default=None,
         help="MCP 服务市场（只读）：featured=首屏清单 search=搜 registry"
              "（需 --market-query）",
