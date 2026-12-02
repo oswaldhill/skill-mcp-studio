@@ -3918,6 +3918,14 @@ const SMS = (() => {
       return (a.skills_dir_found && total > 0) ? linked !== total : true;
     }
 
+    function syncUpgradeAllButton() {
+      const btn = $("skill-upgrade-all-btn");
+      if (!btn) return;
+      const updates = SKILL_UPDATES || {};
+      const hasOutdated = Object.keys(updates).some((k) => (updates[k] || {}).state === "outdated");
+      btn.classList.toggle("hidden", !hasOutdated);
+    }
+
     function restoreSkillUpdates() {
       try {
         const raw = loadStore(SKILL_UPDATES_STORE, "");
@@ -4266,6 +4274,8 @@ const SMS = (() => {
     }
 
     /* 技能页整体重绘（第⑤步）：闭包只剩自己，下游已被前几步迁走。 */
+
+
     function renderSkills() {
       const skills = (SNAP && SNAP.skills) || {};
       $("count-skills").textContent = skills.skill_count || 0;
@@ -4281,13 +4291,7 @@ const SMS = (() => {
        ## 不用 hidden 属性而用 class
        与页内其它条件元素一致，走 `.hidden`（display:none），
        避免 `hidden` 属性被某些 flex 容器的 `display` 覆盖。 */
-    function syncUpgradeAllButton() {
-      const btn = $("skill-upgrade-all-btn");
-      if (!btn) return;
-      const updates = SKILL_UPDATES || {};
-      const hasOutdated = Object.keys(updates).some((k) => (updates[k] || {}).state === "outdated");
-      btn.classList.toggle("hidden", !hasOutdated);
-    }
+
 
     /* ── 第 1 轮批量（3 个零依赖函数）── */
     /* 真卸载（2026-12-01）：走 `npx skills remove`，撤掉各客户端链接并删目录。
@@ -4973,7 +4977,7 @@ const SMS = (() => {
       _agentSkillsSummary,
       deriveSkillCategories,
       needFixSkillsFor,
-      restoreSkillUpdates,
+      restoreSkillUpdates, syncUpgradeAllButton,
       skillCat,
       skillPage,
       skillSeg,
@@ -12675,6 +12679,8 @@ let LOADING = false;
 
   // v0.31.0：Skills 页「检查更新」：跑 --market check（版本比对，只读），
   // 结果存 SKILL_UPDATES 供技能行「更新」列渲染；toast 汇总三态计数。
+
+
   async function runSkillCheckUpdates(btn) {
     if (btn) { btn.disabled = true; btn.textContent = "检查中…"; }
     try {
@@ -12698,8 +12704,10 @@ let LOADING = false;
       }
       SKILL_UPDATES = map;
       SKILL_UPDATES_CHECKED_AT = data.checked_at || new Date().toISOString();
-      // 有更新时才把「一键升级」放出来（页头精简，见 syncUpgradeAllButton）
-      syncUpgradeAllButton();
+      // 有更新时才把「一键升级」放出来（页头精简）。
+      // 走 SMS 而不是裸调用：这个函数定义在 IIFE 内，而本处位于 IIFE 外，
+      // 裸调用会 ReferenceError（用户实测报「检查返回无法解析」）。
+      SMS.skills.syncUpgradeAllButton();
       try {
         saveStore(SKILL_UPDATES_STORE, JSON.stringify({ checkedAt: SKILL_UPDATES_CHECKED_AT, map }));
       } catch (e) { /* 配额满/隐私模式：静默降级为「仅本次会话有效」 */ }
