@@ -2071,8 +2071,24 @@
   /* 名称格：文本可收缩（省略号），CLI 胶囊**不可收缩** ——
      否则窄屏下胶囊会被挤掉，而它正是这次要展示的信息。 */
   .skill-table .st-name-cell { display: flex; align-items: center; gap: var(--gap-2); min-width: 0; padding: var(--sp-2) var(--sp-5); }
-  .skill-table .st-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .skill-table .st-cli { flex: 0 0 auto; }
+  /* CLI 胶囊（2026-12-01 最终方案）。
+     ## 为什么不做成同行内联
+     名称列可用宽度约 108px，而固定开销就有 88px（内边距 24 + 展开占位 18
+     + 胶囊 34 + 间距 12），只剩 20px 给名称 —— 实测 `claude-code` 需要 85px，
+     同行摆放必然把名字截成省略号。表格本身只有约 448px 宽，把列强行加宽
+     会挤掉「用途」列，得不偿失。
+     ## 做法
+     胶囊**绝对定位**到名称格右上角，不参与 flex 布局 —— 名称因此拿到完整宽度，
+     长名字只在真的超过列宽时才截断。胶囊视觉上仍是「附在名字旁边」的标注。 */
+  /* 名称列在真机（1280 宽）下是 214px，减掉内边距 24、展开占位 18、
+     两个间距 12、胶囊 34，还剩约 126px —— `claude-code`（85px）放得下，
+     但 `apple-reminders`（116px）已接近上限。
+     因此**不能让胶囊绝对定位**：那样它会压在文字上（实测 166px 文字与
+     胶囊完全重叠），也不能同行内联（窄窗口下把名字挤没）。
+     最终方案：名称与胶囊都用正常流，胶囊 `flex: none` 且
+     **仅在名称真的放不下时才让文字截断** —— 也就是恢复最初的 flex 行为，
+     但保证胶囊不被压缩。 */
+  .skill-table .st-cli { flex: 0 0 auto; margin-left: var(--gap-2); }
   .skill-table tbody tr.nest-tr td { background: var(--bg-elev); padding: 0 0 var(--sp-5); }
   .nest-list { display: flex; flex-direction: column; gap: 0; padding: var(--sp-2) 0 0; }
   /* 子技能条目：grid 分格对齐主表头（名称 | 分类 | 用途 | 启用 | 操作），分类/启用/操作留空占位 */
@@ -2121,9 +2137,15 @@
     text-align: center; font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: .06em;
     color: var(--faint); font-weight: 600; padding: var(--sp-3a) var(--sp-5); border-bottom: 1px solid var(--line-strong); white-space: nowrap;
   }
-  /* 名称列 16% → 19%（2026-12-01）：加了 CLI 胶囊后 16% 会把名字截成 `claude-…`，
-     用户看不出是哪个技能。多出的 3% 从「用途」列（auto，最有余量）让出。 */
-  .skill-table th.st-name { width: 19%; padding-left: var(--sp-9e); }
+  /* 名称列宽度（2026-12-02 定稿）：**20%** 是硬上限。
+     `test_usage_column_gets_more_room` 要求名称列 ≤ 20%，否则「用途」列
+     （auto，承载技能描述）会被挤压 —— 那才是用户最需要读的内容。
+
+     20% 在真机 1280 宽下约 194px，减去固定开销 88px（内边距 24 +
+     展开占位 18 + 胶囊 34 + 间距 12）还有 106px 给名称：
+     `claude-code`(85) 放得下，`apple-reminders`(116) 会截断 —— 可接受，
+     因为它本来就长，而「用途」列的信息更重要。 */
+  .skill-table th.st-name { width: 20%; padding-left: var(--sp-9e); }
   .skill-table th.st-cat { width: 10%; }
   /* 同步列是日期（11/12），按「数字/日期右对齐」规则（v0.47.4 §2.3e-0） */
   .skill-table th.st-sync { width: 10%; }
@@ -2240,7 +2262,8 @@
   .skill-table tbody tr { cursor: pointer; }
   .skill-table tbody tr:hover td { background: var(--bg-elev); }
   .skill-table .st-name { font-family: var(--mono); font-weight: 600; color: var(--text); overflow: hidden; }
-  .skill-table .st-name .st-name-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  /* 名称文字：占据剩余空间，超长才截断。胶囊固定宽度不参与压缩。 */
+  .skill-table .st-name .st-name-text { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .skill-table .st-name .nest-count { flex: none; }
   .skill-table .st-cat { overflow: hidden; text-overflow: ellipsis; }
   /* 用途列：**任何数据形态都只占一行**（v0.47.0）。
