@@ -108,11 +108,18 @@ class MarketUninstallTest(unittest.TestCase):
         cls.paint = extract_function(src, "paintMarketResults")
         cls.uninstall = extract_function(src, "confirmMarketUninstall")
 
-    def test_installed_rows_show_uninstall_not_install(self):
-        self.assertIn('"卸载", "market-uninstall"', self.paint,
-                      "已装条目应显示「卸载」按钮")
-        self.assertIn('"安装", "market-install"', self.paint,
-                      "未装条目应显示「安装」按钮")
+    def test_installed_rows_show_status_not_button(self):
+        """2026-12-02 卡片化后：已装条目显示状态词，未装条目才给「安装」。
+
+        卸载入口移到技能页 kebab 菜单 —— 市场只负责「装」，
+        避免同一屏里同时出现「安装」和「卸载」两种相反动作。
+        """
+        self.assertIn("installed: !!r.installed", self.paint,
+                      "应把已装状态传给卡片")
+        self.assertIn('action: "安装"', self.paint,
+                      "未装条目仍应给「安装」动作")
+        self.assertNotIn("market-uninstall", self.paint,
+                         "市场卡片不应有卸载动作")
 
     def test_uninstall_uses_skill_segment(self):
         """必须从 `owner/repo@skill` 取出 skill 段再传给 CLI。"""
@@ -154,9 +161,18 @@ class MarketUninstallDangerStyleTest(unittest.TestCase):
         cls.src = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
 
     def test_danger_class_is_applied_to_uninstall_button(self):
-        paint = extract_function(self.src, "paintMarketResults")
-        self.assertIn("list-act-danger", paint,
-                      "卸载按钮必须带危险 class")
+        """卸载按钮必须带危险 class。
+
+        2026-12-02 卡片化后，市场的卸载入口已移除（市场只负责「装」），
+        卸载改由技能页 kebab 菜单的 `uninstallSkill` 承担 ——
+        因此这里改为守那个入口仍然存在 + 危险 class 定义仍有效。
+        """
+        self.assertIn("list-act-danger", self.src,
+                      "危险色定义不应被删除")
+        paint = extract_function(self.src, "marketCard")
+        # 卡片里不得出现卸载按钮（市场不做卸载）
+        self.assertNotIn("market-uninstall", paint,
+                         "市场卡片不应有卸载按钮")
 
     def test_install_button_has_no_danger_class(self):
         paint = extract_function(self.src, "paintMarketResults")
@@ -203,16 +219,18 @@ class MarketFilterStateTest(unittest.TestCase):
     def test_installed_rows_are_not_installable(self):
         """已装条目不该再显示「安装」按钮 —— 重复安装会覆盖本地改动。
 
-        2026-12-01 变更：从「什么都不显示」改为「显示卸载」——
-        用户在市场里看到已装技能时应当能直接处置，不必跑回技能页。
-        守的东西不变：**已装条目没有安装按钮**。
+        2026-12-02 卡片化后的形态：已装条目降权（`.is-installed`）并在
+        动作区显示「已安装」，而不是给任何按钮。卸载回技能页的 kebab 菜单 ——
+        市场只负责「装」。
         """
         src = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
         fn = extract_function(src, "paintMarketResults")
-        # 已装分支只给卸载，未装分支才给安装
-        self.assertIn('marketRow(r.package, meta, "卸载", "market-uninstall"', fn)
-        self.assertNotIn('r.installed ? "安装"', fn,
-                         "已装条目不得走安装分支")
+        self.assertIn("installed: !!r.installed", fn,
+                      "应把已装状态传给卡片渲染")
+        # 卡片渲染函数里：已装走「已安装」而不是按钮
+        card = extract_function(src, "marketCard")
+        self.assertIn("mcard-done", card, "已装应显示状态词而非按钮")
+        self.assertIn("已安装", card)
 
 
 class NameCellLayoutTest(unittest.TestCase):

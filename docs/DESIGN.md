@@ -2314,6 +2314,24 @@ Esc / 点遮罩 / 按钮）。
 `reveal_path` 命令，它只接受已存在的绝对路径，且 macOS 上用 `open -R`
 （在访达里选中）而非 `open`（会执行 `.app` / 可执行文件）。
 
+#### 2.6b3 市场卡片网格（`.market-cards` / `.mcard` / `.mcard-avatar`）
+
+三个市场（技能 / MCP / DSH 插件）统一用卡片网格，替代原来的单列列表。
+
+| 类 | 作用 |
+|---|---|
+| `.market-cards` | 网格容器：`auto-fill` + `minmax(280px, 1fr)` |
+| `.mcard` | 单张卡片（纵向 flex，`margin-top:auto` 把统计行推到底） |
+| `.mcard-avatar` | 头像块；无图标时用**名称哈希**决定色相的首字母色块 |
+
+**三条硬规则**（都是踩过才定下来的）：
+
+1. **头像颜色必须由名称哈希决定**，不能用随机色 —— 随机色会让人以为「换了包」。
+2. **描述固定两行**（`-webkit-line-clamp: 2` + `min-height`）：只写 `max-height`
+   会让描述长的卡片更高，同一行参差不齐。
+3. **统计项必须能截断**：DSH catalog 里有些插件的 `version` 是 commit hash
+   （实测 40 字符），不截断会把整行撑到 278px、把「安装」按钮挤出卡片。
+
 #### 2.6c 页头精简与溢出菜单（`.page-more`）
 
 页面操作超过 5 个时，低频项收进「更多」弹层（`.page-more` 按钮 + `.pop-menu`）：

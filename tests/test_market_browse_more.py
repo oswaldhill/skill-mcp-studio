@@ -225,11 +225,18 @@ class DescriptionEnrichmentTest(unittest.TestCase):
                       "应复制每行，避免污染调用方数据")
 
     def test_frontend_renders_description(self):
+        """描述必须渲染出来。
+
+        2026-12-02 卡片化后，描述由 `marketCard` 的 `.mcard-desc` 承载
+        （两行截断 + title 看全文），不再是列表的 `.list-meta`。
+        """
         src = _src()
-        fn = extract_function(src, "paintMarketResults")
-        self.assertIn("r.description", fn, "前端应读取 description")
-        self.assertIn('metaEl.title = desc', fn,
-                      "截断后应把完整描述放进 title")
+        paint = extract_function(src, "paintMarketResults")
+        self.assertIn("r.description", paint, "前端应读取 description")
+        self.assertIn('desc: desc ||', paint, "应把描述传给卡片")
+        card = extract_function(src, "marketCard")
+        self.assertIn("mcard-desc", card, "卡片应有描述区")
+        self.assertIn("title=", card, "描述应带 title 看全文")
 
     def test_description_is_single_line(self):
         """长描述必须单行省略 —— 否则一屏只看得到四五条。"""
