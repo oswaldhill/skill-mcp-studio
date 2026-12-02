@@ -294,6 +294,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="配合 --add-endpoint：端点的 URL（streamable-http 必填；stdio 可留空）",
     )
     parser.add_argument(
+        "--endpoint-arg", action="append", default=None, metavar="ARG",
+        help="配合 --add-endpoint（stdio）：command 的参数，可重复多次按顺序追加。"
+             "从 MCP registry 安装本地包时用来带 npx/uvx 的包名",
+    )
+    parser.add_argument(
         "--endpoint-transport", type=str, default=None, choices=["streamable-http", "stdio"],
         help="配合 --add-endpoint：传输类型（默认 streamable-http）",
     )
@@ -603,6 +608,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--dsh-plugins", action="store_true",
         help="列出 DSH（DeepSeek Harness）各 profile 的插件与启用状态（只读；patch 层 config 值不输出）",
+    )
+    parser.add_argument(
+        "--mcp-market", choices=["featured", "search"], default=None,
+        help="MCP 服务市场（只读）：featured=首屏清单 search=搜 registry"
+             "（需 --market-query）",
+    )
+    parser.add_argument(
+        "--mcp-market-install", type=str, default=None, metavar="REGISTRY_NAME",
+        help="把 registry 里的一个 MCP 服务写成端点库条目（配 --dry-run 只看计划）",
     )
     parser.add_argument(
         "--dsh-market", choices=["featured", "categories", "search"],

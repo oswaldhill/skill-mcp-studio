@@ -271,6 +271,8 @@ _READ_COMMANDS = {
     "--market-featured": ["--market-featured", "--format", "json"],
     # DSH 插件市场（数据源是 npm 上的 dsh-plugin-shop-catalog）
     "--dsh-plugins": ["--dsh-plugins", "--format", "json"],
+    # MCP 服务市场（官方 registry）
+    "--mcp-market": ["--mcp-market", "featured", "--format", "json"],
     "--dsh-market": ["--dsh-market", "featured", "--format", "json"],
     "--market": ["--market", "check", "--format", "json"],
 }
