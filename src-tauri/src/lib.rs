@@ -524,20 +524,6 @@ async fn run_cli(args: Vec<String>) -> Result<String, String> {
     // stage-5 write commands the management console actually wires up.
     const ALLOWED: &[&str] = &[
         "--management",
-        "--native-identity",
-        "--native-plan",
-        "--native-apply",
-        "--native-rollback",
-        "--native-start",
-        "--native-capture",
-        "--native-verify",
-        "--native-runs",
-        "--native-show",
-        "--native-endpoint",
-        "--native-if-match",
-        "--native-repository-key",
-        "--native-slot",
-        "--native-session",
         "--version",
         // 端点连通性独立出口（v0.24.0）：审计只判配置，端口通断由这条命令单独检查。
         // 不登记进来的话，前端「检查端点连通性」按钮会直接撞上安全边界。
@@ -671,6 +657,7 @@ async fn run_cli(args: Vec<String>) -> Result<String, String> {
         // --market-skills / --market-agents 是它的取值来源，独立 flag 不是
         // --market 的取值，不登记会从界面一点就被安全边界拦下。
         // --market-preview 只列技能不写盘。
+        "--market-featured",
         "--market-preview",
         "--market-skills",
         "--market-agents",
@@ -703,6 +690,10 @@ async fn run_cli(args: Vec<String>) -> Result<String, String> {
         // package.json / cordis.patch.yml。不写任何 DSH 文件、不跑 pnpm，
         // patch 层的 config 值（含明文 apiKey）一律不回显。
         "--dsh-plugins",
+        "--dsh-market",
+        "--dsh-plugin-install",
+        "--dsh-plugin-uninstall",
+        "--dsh-profile",
         // iCloud 完整备份（2026-11-16，macOS 专属）：写 iCloud Drive 下的备份
         // 目录，不改变引擎的 config 指向；恢复会写 config.yaml 与 data/ 下的
         // 配置（写前各自 .bak- 备份）。--keep 是 --prune-icloud-backups 的

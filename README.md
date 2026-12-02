@@ -10,7 +10,7 @@
 </p>
 
 **Skill MCP Studio** 是一套本地多客户端 **Skill / MCP 合规审计与修复工具**，由一个
-Python 审计 CLI、一个纯前端 <!--stats:gui-pages-sidebar-->6<!--/stats--> 页管理台（Tauri 桌面壳，另 <!--stats:gui-pages-total-->7<!--/stats--> 个页面容器）和 <!--stats:core-modules-->77<!--/stats--> 个领域模块组成。
+Python 审计 CLI、一个纯前端 <!--stats:gui-pages-sidebar-->6<!--/stats--> 页管理台（Tauri 桌面壳，另 <!--stats:gui-pages-total-->7<!--/stats--> 个页面容器）和 <!--stats:core-modules-->75<!--/stats--> 个领域模块组成。
 
 它回答**三类合规问题**，并把这三类结论之外的东西也做成可查的能力：
 
@@ -164,7 +164,7 @@ cleanup / commit / push / 修复。
 
 ## 常用命令速查
 
-> 下表是**按主题分组的常用项**，不是全量清单。完整参数（当前 <!--stats:cli-options-->197<!--/stats--> 个）见
+> 下表是**按主题分组的常用项**，不是全量清单。完整参数（当前 <!--stats:cli-options-->188<!--/stats--> 个）见
 > `python3 scan.py --help`；每个参数的权威说明以 argparse 的 help 文本与代码为准。
 
 **只读审计**

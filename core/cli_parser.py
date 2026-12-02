@@ -57,27 +57,6 @@ def build_parser() -> argparse.ArgumentParser:
         """.strip()
     )
 
-    native = parser.add_mutually_exclusive_group()
-    native.add_argument('--native-identity', action='store_true',
-                        help='只读原生MCP身份能力与验收状态'
-                             '（本轮支持范围仅 WorkBuddy 与 DeepSeek Harness；'
-                             'OpenCode/Cursor/Claude Code/TRAE/VS Code 等不在范围内）')
-    native.add_argument('--native-plan', metavar='HOST',
-                        help='只读计划：仅 workbuddy / deepseek-harness 两个宿主，'
-                             '其他宿主一律拒绝（DeepSeek 受支持版本见 --native-identity 输出）')
-    native.add_argument('--native-apply', metavar='HOST', help='按已审阅plan hash应用原生配置与Skill')
-    native.add_argument('--native-rollback', metavar='RECEIPT', help='回滚本模块回执对应变更（拒绝覆盖并发修改）')
-    native.add_argument('--native-start', metavar='HOST', help='创建双真实对话验收挑战，不自动启动或重启宿主')
-    native.add_argument('--native-capture', metavar='RUN', help='从指定宿主原始工具历史读取验收证据')
-    native.add_argument('--native-verify', metavar='RUN', help='回读A/B原生证据并比较真实对话身份')
-    native.add_argument('--native-runs', action='store_true', help='列出本模块验收记录')
-    native.add_argument('--native-show', metavar='RUN', help='读取验收指令及已采集槽位，继续原验收')
-    parser.add_argument('--native-endpoint', metavar='KEY', help='端点库中的key，不接受配置文件重定向')
-    parser.add_argument('--native-if-match', metavar='HASH', help='计划中的原配置指纹')
-    parser.add_argument('--native-repository-key', metavar='KEY', help='验收时用于远端解析的规范仓库身份')
-    parser.add_argument('--native-slot', choices=['A', 'B'], help='双真实对话验收槽位')
-    parser.add_argument('--native-session', metavar='ID', help='来自当前宿主的真实对话ID（非路径）')
-
     parser.add_argument(
         "--report", action="store_true",
         help="生成 Markdown 报告文件（scan-report.md）"
@@ -523,6 +502,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="配合 --market search：搜索词",
     )
     parser.add_argument(
+        "--market-featured", action="store_true",
+        help="市场默认清单：多方向词合并去重后按安装量排序（只读联网查询）",
+    )
+    parser.add_argument(
         "--market-owner", type=str, default=None, metavar="OWNER",
         help="配合 --market search：只查该 GitHub 组织/作者下的技能"
              "（透传 npx skills find --owner，是当前最接近分类浏览的过滤）",
@@ -620,6 +603,24 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--dsh-plugins", action="store_true",
         help="列出 DSH（DeepSeek Harness）各 profile 的插件与启用状态（只读；patch 层 config 值不输出）",
+    )
+    parser.add_argument(
+        "--dsh-market", choices=["featured", "categories", "search"],
+        default=None,
+        help="DSH 插件市场（只读）：featured=按 star 排行 categories=分类统计 "
+             "search=按关键词过滤（需 --market-query）",
+    )
+    parser.add_argument(
+        "--dsh-plugin-install", type=str, default=None, metavar="NAME",
+        help="把 npm 包装进指定 DSH profile 并追加到启用清单（需 --dsh-profile；配 --dry-run 只看计划）",
+    )
+    parser.add_argument(
+        "--dsh-plugin-uninstall", type=str, default=None, metavar="NAME",
+        help="从指定 DSH profile 卸载插件（需 --dsh-profile；内置 bundle 一律拒绝）",
+    )
+    parser.add_argument(
+        "--dsh-profile", type=str, default=None, metavar="NAME",
+        help="配合 --dsh-plugin-install / --dsh-plugin-uninstall：目标 profile 名（如 desktop）",
     )
     parser.add_argument(
         "--dsh-home", type=str, default=None, metavar="PATH",

@@ -743,6 +743,18 @@ class FullVariantCoverageTest(unittest.TestCase):
             if (ait) { ait.click(); await api.settle(450); grab(); closeAny(); }
           }
 
+          // 打开 DSH 插件市场弹窗（dsh-market-cat / dsh-plugin-* 收在这里）
+          api.click('[data-page="dsh"]');
+          await api.settle(1200);
+          const dshm = document.querySelector('[data-action="open-dsh-market"]');
+          if (dshm) { dshm.click(); await api.settle(3500); grab(); }
+
+          // 打开技能页「更多」弹层（open-insight / merge 等收在这里）
+          api.click('[data-page="skills"]');
+          await api.settle(400);
+          const smore = document.querySelector('[data-action="skills-more"]');
+          if (smore) { smore.click(); await api.settle(350); grab(); }
+
           // Agent 列表视图（list-rules）
           api.click('[data-page="agents"]');
           await api.settle(350);
@@ -830,7 +842,9 @@ class FullVariantCoverageTest(unittest.TestCase):
             v["errors"], [],
             f"点击异常：{v['errors'][:10]}",
         )
+        # 阈值随功能演进调整：60 → 58（「从 GitHub 安装」并入「技能市场」，
+        # 删掉 6 个 github-install-* 按钮；同时新增「更多」菜单的入口）。
         self.assertGreaterEqual(
-            len(v["clicked"]), 60,
+            len(v["clicked"]), 58,
             f"只点到 {len(v['clicked'])} 个按钮，覆盖面不足",
         )
