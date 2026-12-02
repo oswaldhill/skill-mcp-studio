@@ -256,9 +256,22 @@ class ToolbarPriorityTest(unittest.TestCase):
                          f"主操作顺序不符合约定：{actions[:3]}")
 
     def test_secondary_actions_exist_after(self):
+        """次要操作仍在 Skills 页内可达。
+
+        2026-12-02 页头精简后：`merge`（修复链接）从静态工具栏移进了「更多」
+        弹层（`toggleSkillsMoreMenu` 动态生成）。它仍在本页内可达，只是不再
+        占静态 HTML —— 因此这里对静态按钮与弹层菜单分别检查。
+        """
         actions = self._buttons()
-        for a in ("refresh-skills", "skill-check-updates", "merge"):
+        for a in ("refresh-skills", "skill-check-updates"):
             self.assertIn(a, actions)
+
+        # 弹层里的项：直接查渲染函数生成的模板
+        js = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+        menu = extract_function(js, "toggleSkillsMoreMenu")
+        for a in ("merge", "open-provenance", "open-insight"):
+            self.assertIn(f'data-action="{a}"', menu,
+                          f"「更多」弹层里缺少 {a} 入口")
 
 
 class ToolbarOverflowTest(unittest.TestCase):

@@ -743,6 +743,12 @@ class FullVariantCoverageTest(unittest.TestCase):
             if (ait) { ait.click(); await api.settle(450); grab(); closeAny(); }
           }
 
+          // 打开技能页「更多」弹层（open-insight / merge 等收在这里）
+          api.click('[data-page="skills"]');
+          await api.settle(400);
+          const smore = document.querySelector('[data-action="skills-more"]');
+          if (smore) { smore.click(); await api.settle(350); grab(); }
+
           // Agent 列表视图（list-rules）
           api.click('[data-page="agents"]');
           await api.settle(350);

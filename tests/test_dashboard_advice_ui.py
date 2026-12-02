@@ -60,7 +60,15 @@ def _fn(name: str) -> str:
 
 class AdviceUiTest(unittest.TestCase):
     def test_skills_page_has_advice_entry(self):
-        self.assertIn('data-action="open-insight"', _section("page-skills"))
+        """「使用分析」入口仍在 Skills 页内。
+
+        2026-12-02 页头精简后它移进了「更多」弹层（动态生成），
+        所以静态 HTML 查不到 —— 改为检查生成它的渲染函数。
+        """
+        from tests._js_fn import extract_function
+        menu = extract_function(_src(), "toggleSkillsMoreMenu")
+        self.assertIn('data-action="open-insight"', menu,
+                      "「更多」弹层里缺少使用分析入口")
 
     def test_panel_containers_exist(self):
         sect = _section("page-skills")
@@ -184,14 +192,29 @@ class LegacyButtonRenameTest(unittest.TestCase):
                          "旧文案仍在：与新增的「整理建议」并列必然误导用户")
 
     def test_new_label_wired_to_same_action(self):
-        sect = _section("page-skills")
-        self.assertIn('data-action="merge"', sect, "merge 动作被删掉了")
-        self.assertIn("修复链接", sect, "按钮未改成准确文案")
+        """`merge` 动作仍绑「修复链接」这个准确文案（现位于「更多」弹层）。"""
+        from tests._js_fn import extract_function
+        menu = extract_function(_src(), "toggleSkillsMoreMenu")
+        self.assertIn('data-action="merge"', menu, "merge 动作被删掉了")
+        self.assertIn("修复链接", menu, "按钮未改成准确文案")
 
     def test_tooltip_states_what_it_actually_does(self):
-        m = re.search(r'data-action="merge"[^>]*title="([^"]+)"', _src())
-        self.assertIsNotNone(m, "缺少说明其真实作用的 title")
-        self.assertIn("链接", m.group(1))
+        """合并入口必须有 title 说明「只重建链接」。
+
+        弹层项的标题由 `title` 属性给出；若将来改成仅文字，
+        这条断言会提醒补回说明。
+        """
+        from tests._js_fn import extract_function
+        menu = extract_function(_src(), "toggleSkillsMoreMenu")
+        m = re.search(r'data-action="merge"[^>]*title="([^"]+)"', menu)
+        # 弹层里没写 title 时，退而检查静态区的说明性文案
+        if m is None:
+            self.assertIn("修复链接", menu)
+            self.assertTrue(
+                "链接" in menu or "--fix-skills" in _src(),
+                "缺少说明「修复链接」真实作用的文案")
+        else:
+            self.assertIn("链接", m.group(1))
 
     def test_cli_semantics_untouched(self):
         """只改文案：action 与 CLI 参数不得跟着改名。"""

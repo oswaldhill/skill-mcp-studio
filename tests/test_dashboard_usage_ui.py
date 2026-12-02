@@ -210,7 +210,15 @@ class UndeclaredStateRefTest(unittest.TestCase):
 
 class UsageUiTest(unittest.TestCase):
     def test_skills_page_has_usage_entry(self):
-        self.assertIn('data-action="open-insight"', _section("page-skills"))
+        """「使用分析」入口仍在 Skills 页内。
+
+        2026-12-02 页头精简后移进了「更多」弹层（动态生成），
+        静态 HTML 查不到，改为检查生成它的渲染函数。
+        """
+        from tests._js_fn import extract_function
+        menu = extract_function(_src(), "toggleSkillsMoreMenu")
+        self.assertIn('data-action="open-insight"', menu,
+                      "「更多」弹层里缺少使用分析入口")
 
     def test_panel_containers_exist(self):
         sect = _section("page-skills")

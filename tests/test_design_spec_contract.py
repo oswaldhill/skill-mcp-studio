@@ -1951,14 +1951,20 @@ class PageLevelConsistencyTest(unittest.TestCase):
                       "统计卡必须固定 3 列（auto-fill 在 1200px 下会排成 5+1）")
 
     def test_skills_page_head_has_single_primary(self):
-        """Skills 页头 6 个动作必须有且只有一个 primary。"""
+        """Skills 页头必须有且只有一个 primary。
+
+        2026-12-02 页头精简后「使用分析」移进「更多」弹层，原来以
+        `open-insight` 作锚点的定位方式失效了（会抓到弹层模板里的内容）。
+        改为直接截取 `page-skills` 的页头区块。
+        """
         src = _src()
-        start = src.index('data-action="open-insight"')
-        head = src[max(0, start - 300): start + 900]
+        sect_start = src.index('<section id="page-skills"')
+        head_end = src.index('id="skills-summary"', sect_start)
+        head = src[sect_start:head_end]
+        self.assertEqual(head.count('class="primary"'), 1,
+                         "页头应恰好有一个 primary")
         self.assertIn('class="primary" data-action="skill-check-updates"', head,
                       "「检查更新」应为唯一主操作")
-        self.assertIn('class="ghost" data-action="open-insight"', head,
-                      "查看类动作应降为 ghost")
 
     def test_empty_state_copy_has_no_weikong(self):
         """空态不得用「X 为空」句式（统一为「无 X」）。"""

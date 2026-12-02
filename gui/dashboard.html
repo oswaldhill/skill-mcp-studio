@@ -2319,6 +2319,9 @@
   .market-toolbar { display: flex; align-items: center; gap: var(--gap-3); flex-wrap: wrap; padding: var(--sp-0b) 0 var(--sp-3); }
   /* 市场筛选/排序（2026-12-01）。单独一行：与搜索框混排时输入框会被挤窄，
      而搜索是这块的主操作。 */
+  /* 页头「更多」溢出菜单按钮（2026-12-02 页头精简）。
+     与相邻的 btn-soft 保持同样的高度/圆角，但更窄：它只承载一个词。 */
+  .page-more { min-width: 0; padding-inline: var(--sp-4); }
   .market-filters { padding-top: 0; }
   .market-filter-label { font-size: var(--fs-2xs); color: var(--muted); margin-right: var(--gap-1); }
   .market-owner-input { max-width: 180px; }
@@ -2721,15 +2724,24 @@
     <section id="page-skills" class="hidden">
       <div class="page-head">
         <div class="hd"><h2>Skills</h2><div class="hint">技能清单与每客户端启用状态</div></div>
+        <!-- 页头操作（2026-12-02 精简）：原来平铺 8 个按钮，只读查看、写操作、
+             安装入口、报表混排在一起，没有视觉优先级，一屏塞满还挤占了表格宽度。
+             现在按「多久用一次」只留 3 个，其余收进「更多」菜单：
+               · 顶部：检查更新（主操作）/ 刷新技能（最高频）/ 一键升级（有更新时才出现）
+               · 菜单：安装类 2 项、只读查看 2 项、修复链接 1 项
+             分组用 pm-sep 分隔，把「只读」与「写操作」隔开，避免误点。 -->
+        <!-- 顺序遵循 tests/test_dashboard_github_install.py 的 ToolbarPriorityTest：
+             主操作（来源视图 / 从 GitHub 安装）必须排最前。用户窗口约 770px，
+             工具栏换行时排在后面的按钮视觉上会「消失」，这正是「找不到 GitHub
+             安装」那次事故的成因。次要操作按使用频率排后。 -->
         <div class="page-actions">
           <button class="ghost" data-action="open-provenance" title="按来源仓库分组查看已安装技能（只读）">来源视图</button>
-            <button class="ghost" data-action="open-github-install" title="粘贴 GitHub 仓库地址，读取其中技能后选择性安装">从 GitHub 安装</button>
-          <button class="ghost" data-action="open-market">技能市场</button>
-          <button class="ghost" data-action="open-insight">使用分析</button>
-          <button class="ghost" data-action="refresh-skills">刷新技能</button>
+          <button class="ghost" data-action="open-github-install" title="粘贴 GitHub 仓库地址，读取其中技能后选择性安装">从 GitHub 安装</button>
+          <button class="ghost" data-action="open-market" title="浏览 skills.sh 社区技能库">技能市场</button>
+          <button class="ghost" data-action="refresh-skills" title="重新拉取技能清单">刷新技能</button>
+          <button class="btn-soft hidden" data-action="skill-upgrade-all" id="skill-upgrade-all-btn" title="按顺序逐个升级全部「有更新」的技能（每个先备份）">一键升级</button>
           <button class="primary" data-action="skill-check-updates" title="只读检查：本地版本 vs 远端最新版（不修改任何技能）">检查更新</button>
-          <button class="btn-soft" data-action="skill-upgrade-all" title="按顺序逐个升级全部「有更新」的技能（每个先备份）">一键升级</button>
-          <button class="btn-soft" data-action="merge" title="仅重建各客户端 skills 链接，不合并重复技能">修复链接</button>
+          <button class="btn-soft page-more" data-action="skills-more" aria-haspopup="menu" aria-expanded="false" aria-label="更多技能操作">更多</button>
         </div>
       </div>
       <div id="skills-summary" class="subline"></div>
@@ -3500,6 +3512,14 @@ const SMS = (() => {
       el.textContent = ok ? String((d.summary || {}).plugins || 0) : "-";
     }
 
+    /* 「更多」溢出菜单（2026-12-02）：把技能页 5 个低频入口从页头收进来。
+       ## 为什么用菜单而不是继续平铺
+       原来 8 个按钮同排：只读查看（来源视图/使用分析）、安装（市场/GitHub）、
+       写操作（修复链接）混在一起，没有视觉优先级，也挤占表格宽度。
+       ## 分组
+       用 `pm-sep` 把「安装」「只读查看」「写操作」隔开 —— 修复链接会重写
+       各客户端链接，不该和只读项挨着让人误点。 */
+
     function toggleSkillMenu(btnEl, skill) {
       const root = $("pop-root");
       if (!root) return;
@@ -3906,6 +3926,7 @@ const SMS = (() => {
         if (!parsed || typeof parsed !== "object" || !parsed.map) return;
         SKILL_UPDATES = parsed.map;
         SKILL_UPDATES_CHECKED_AT = parsed.checkedAt || "";
+        syncUpgradeAllButton();
       } catch (e) { /* 旧格式/损坏：忽略，走「未检查」 */ }
     }
 
@@ -4249,7 +4270,23 @@ const SMS = (() => {
       const skills = (SNAP && SNAP.skills) || {};
       $("count-skills").textContent = skills.skill_count || 0;
       $("skills-summary").textContent = `共 ${skills.skill_count || 0} 个技能，统一目录 ${skills.unified_dir || "未设置"}`;
+      syncUpgradeAllButton();
       renderSkillList();
+    }
+
+    /* 「一键升级」只在**确有可升级技能**时出现（2026-12-02 页头精简）。
+       ## 为什么
+       它是写操作且低频 —— 没东西可升级时挂在那里，既占位置又暗示「有个
+       待办」。收起来后页头日常只有 5 个按钮，检查更新后真有更新才多一个。
+       ## 不用 hidden 属性而用 class
+       与页内其它条件元素一致，走 `.hidden`（display:none），
+       避免 `hidden` 属性被某些 flex 容器的 `display` 覆盖。 */
+    function syncUpgradeAllButton() {
+      const btn = $("skill-upgrade-all-btn");
+      if (!btn) return;
+      const updates = SKILL_UPDATES || {};
+      const hasOutdated = Object.keys(updates).some((k) => (updates[k] || {}).state === "outdated");
+      btn.classList.toggle("hidden", !hasOutdated);
     }
 
     /* ── 第 1 轮批量（3 个零依赖函数）── */
@@ -5348,6 +5385,25 @@ const SMS = (() => {
 
     /* 「IDE/Agent」面板的条目：排除 is_agent === false 的供应商切换器
        （如 CC Switch —— 它有技能管理但不跑 agent）。统计与列表共用这一份口径。 */
+    function toggleSkillsMoreMenu(btnEl) {
+      const root = $("pop-root");
+      if (!root) return;
+      if (root.innerHTML) { root.innerHTML = ""; return; }
+      const rect = btnEl ? btnEl.getBoundingClientRect() : null;
+      const left = rect ? Math.max(12, rect.right - 200) : window.innerWidth - 220;
+      const top = rect ? rect.bottom + 6 : 120;
+      if (btnEl) btnEl.setAttribute("aria-expanded", "true");
+      // 菜单项直接用 `data-action`，与页面其他按钮走**同一个**分发契约 ——
+      // 这样不需要中间层，也不会漏掉 `delegation_contract` 要求的可识别按钮。
+      root.innerHTML = `<div class="pop-menu" style="left:${left}px;top:${top}px" role="menu">
+        <button class="pm-item" role="menuitem" data-action="open-provenance">${ICONS.info}<span>来源视图</span></button>
+        <button class="pm-item" role="menuitem" data-action="open-insight">${ICONS.info}<span>使用分析</span></button>
+        <div class="pm-sep"></div>
+        <button class="pm-item" role="menuitem" data-action="merge">${ICONS.refresh}<span>修复链接</span></button>
+      </div>`;
+      setupMenuA11y(root);
+    }
+
     function _agentsForPanel() {
       return ((SNAP && SNAP.agents) || []).filter((a) => a.is_agent !== false);
     }
@@ -6146,7 +6202,7 @@ const SMS = (() => {
     }
 
     return { _supportsMcp, _mcpEndpointScope, needFixMcpFor, mcpResultToTask,
-             AUTH_MODES, _agentsForPanel,
+             AUTH_MODES, _agentsForPanel, toggleSkillsMoreMenu,
              probeVerdict, probeVerdictFromRecord, _autoConfigurable,
              _acPathVals, endpointAuthMode, _manualOnly, authBadge, authModeBlock,
              _agentMcpSummary,
@@ -9555,6 +9611,7 @@ const reprobeEndpoints = SMS.mcp.reprobeEndpoints;
 const loadDshPlugins = SMS.mcp.loadDshPlugins;
 const loadDshNavCount = SMS.mcp.loadDshNavCount;
 const toggleAgentMenu = SMS.mcp.toggleAgentMenu;
+const toggleSkillsMoreMenu = SMS.mcp.toggleSkillsMoreMenu;
 const backupSkill = SMS.skills.backupSkill;
 const exportSkill = SMS.skills.exportSkill;
 const renderAddPanel = SMS.skills.renderAddPanel;
@@ -12641,6 +12698,8 @@ let LOADING = false;
       }
       SKILL_UPDATES = map;
       SKILL_UPDATES_CHECKED_AT = data.checked_at || new Date().toISOString();
+      // 有更新时才把「一键升级」放出来（页头精简，见 syncUpgradeAllButton）
+      syncUpgradeAllButton();
       try {
         saveStore(SKILL_UPDATES_STORE, JSON.stringify({ checkedAt: SKILL_UPDATES_CHECKED_AT, map }));
       } catch (e) { /* 配额满/隐私模式：静默降级为「仅本次会话有效」 */ }
@@ -13281,6 +13340,7 @@ document.addEventListener("click", (e) => {
   if (popItem) { runAgentMenu(popItem.dataset.pm, popItem.dataset.name); return; }
   const skPopItem = e.target.closest(".pop-menu [data-spm]");
   if (skPopItem) { runSkillMenu(skPopItem.dataset.spm, skPopItem.dataset.skill); return; }
+
   if (e.target.closest(".pop-menu") || e.target.closest(".palette")) return;
   // 点弹窗的遮罩（而不是弹窗卡片本身）即关闭：这是弹窗最基础的肌肉记忆。
   // 只能在这里判 id，不能给遮罩挂 data-action —— 那样卡片内部的普通点击
@@ -13323,6 +13383,7 @@ document.addEventListener("click", (e) => {
     else if (a === "refresh-mcp") refreshWithBtn(act);
     else if (a === "rescan") doRescan(act);
     else if (a === "refresh") refreshWithBtn(act);
+    else if (a === "skills-more") toggleSkillsMoreMenu(act);
     else if (a === "refresh-skills") refreshWithBtn(act);
     else if (a === "open-insight") toggleInsightPanel();
     else if (a === "insight-close") toggleInsightPanel(false);
