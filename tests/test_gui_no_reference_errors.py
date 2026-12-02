@@ -62,6 +62,10 @@ class NoReferenceErrorTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="dsh-ref-check-") as prof:
             proc = subprocess.run(
                 [chrome, "--headless", "--disable-gpu", "--no-sandbox",
+                 # 必须带 mock keychain：否则 Chrome 会去访问 macOS 钥匙串，
+                 # 在没有对应条目的机器上弹出「找不到用于储存 Chrome 的钥匙串」
+                 # 系统对话框，卡住无头进程（2026-12-02 实测用户被弹窗打断）。
+                 "--use-mock-keychain",
                  "--enable-logging=stderr", "--v=0",
                  f"--user-data-dir={prof}",
                  f"--virtual-time-budget={budget_ms}",
