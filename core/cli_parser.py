@@ -57,27 +57,6 @@ def build_parser() -> argparse.ArgumentParser:
         """.strip()
     )
 
-    native = parser.add_mutually_exclusive_group()
-    native.add_argument('--native-identity', action='store_true',
-                        help='只读原生MCP身份能力与验收状态'
-                             '（本轮支持范围仅 WorkBuddy 与 DeepSeek Harness；'
-                             'OpenCode/Cursor/Claude Code/TRAE/VS Code 等不在范围内）')
-    native.add_argument('--native-plan', metavar='HOST',
-                        help='只读计划：仅 workbuddy / deepseek-harness 两个宿主，'
-                             '其他宿主一律拒绝（DeepSeek 受支持版本见 --native-identity 输出）')
-    native.add_argument('--native-apply', metavar='HOST', help='按已审阅plan hash应用原生配置与Skill')
-    native.add_argument('--native-rollback', metavar='RECEIPT', help='回滚本模块回执对应变更（拒绝覆盖并发修改）')
-    native.add_argument('--native-start', metavar='HOST', help='创建双真实对话验收挑战，不自动启动或重启宿主')
-    native.add_argument('--native-capture', metavar='RUN', help='从指定宿主原始工具历史读取验收证据')
-    native.add_argument('--native-verify', metavar='RUN', help='回读A/B原生证据并比较真实对话身份')
-    native.add_argument('--native-runs', action='store_true', help='列出本模块验收记录')
-    native.add_argument('--native-show', metavar='RUN', help='读取验收指令及已采集槽位，继续原验收')
-    parser.add_argument('--native-endpoint', metavar='KEY', help='端点库中的key，不接受配置文件重定向')
-    parser.add_argument('--native-if-match', metavar='HASH', help='计划中的原配置指纹')
-    parser.add_argument('--native-repository-key', metavar='KEY', help='验收时用于远端解析的规范仓库身份')
-    parser.add_argument('--native-slot', choices=['A', 'B'], help='双真实对话验收槽位')
-    parser.add_argument('--native-session', metavar='ID', help='来自当前宿主的真实对话ID（非路径）')
-
     parser.add_argument(
         "--report", action="store_true",
         help="生成 Markdown 报告文件（scan-report.md）"

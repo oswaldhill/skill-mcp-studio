@@ -109,7 +109,6 @@ mcp_tools:
   format: json
   mcp_key_path: [mcpServers]
   # 原生身份适配器管理凭据注入；5.9.3 不支持根 env 插值。
-  native_identity_adapter: workbuddy
   fix_supported: true
 - name: Codex
   aliases: [codex]
@@ -192,7 +191,6 @@ mcp_tools:
   mcp_key_path: [hermes]
   # 桌面原生配置为主；web 与旧 JSON 仅作为只读发现候选。
   # 原生身份写入由 native adapter 管理，不走通用 --fix-mcp。
-  native_identity_adapter: deepseek-harness
   config_candidates:
     - path: ~/.dsh/profiles/web/cordis.patch.yml
       format: cordis_yaml
