@@ -743,6 +743,12 @@ class FullVariantCoverageTest(unittest.TestCase):
             if (ait) { ait.click(); await api.settle(450); grab(); closeAny(); }
           }
 
+          // 打开 DSH 插件市场弹窗（dsh-market-cat / dsh-plugin-* 收在这里）
+          api.click('[data-page="dsh"]');
+          await api.settle(1200);
+          const dshm = document.querySelector('[data-action="open-dsh-market"]');
+          if (dshm) { dshm.click(); await api.settle(3500); grab(); }
+
           // 打开技能页「更多」弹层（open-insight / merge 等收在这里）
           api.click('[data-page="skills"]');
           await api.settle(400);

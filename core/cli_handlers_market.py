@@ -1014,3 +1014,99 @@ def summarize_insight_text(payload: Dict[str, Any]) -> str:
     lines.append("")
     lines.append(advice_text(advice).rstrip())
     return "\n".join(lines)
+
+
+def _run_dsh_market(args) -> int:
+    """DSH 插件市场：只读排行 / 分类 / 搜索。
+
+    与技能市场分开一个出口，因为两者的数据源完全不同：
+    技能市场查 `npx skills find`（skills.sh），DSH 市场拉 npm 上的
+    `dsh-plugin-shop-catalog`（33633 个插件，带 SHA-256 校验分片）。
+    """
+    from dsh_market import DshMarketError, categories, rank
+
+    want_json = getattr(args, "format", None) == "json"
+    try:
+        mode = getattr(args, "dsh_market", None)
+        if mode == "categories":
+            payload = categories()
+        elif mode == "search":
+            query = getattr(args, "market_query", None) or ""
+            if not query.strip():
+                print("  --dsh-market search 需要 --market-query <词>", file=sys.stderr)
+                return 2
+            payload = rank(limit=60, query=query)
+        else:
+            # featured：默认排行榜
+            payload = rank(limit=60)
+    except DshMarketError as exc:
+        # 目录不可用是**可预期**状态（断网、registry 抖动、校验失败）。
+        # 给结构化错误而不是栈，GUI 才能展示成人话。
+        if want_json:
+            print(json.dumps({"error": str(exc), "results": []}, ensure_ascii=False))
+        else:
+            print(f"  ✗ DSH 插件市场不可用：{exc}", file=sys.stderr)
+        return 2
+
+    if want_json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+
+    if mode == "categories":
+        for row in payload.get("categories") or []:
+            print(f"  {row['label']:<10} {row['count']:>6}  {row['key']}")
+        return 0
+
+    results = payload.get("results") or []
+    print(f"  catalog v{payload.get('catalog_version')} · "
+          f"共 {payload.get('catalog_count')} 个插件 · 命中 {payload.get('total')}")
+    for r in results:
+        star = f"★{r['stars']}" if r.get("stars") else "   "
+        print(f"  {star:<8} {r['name']:<40} [{r['category_label']}]")
+        if r.get("description"):
+            print(f"           {r['description'][:90]}")
+    return 0
+
+
+def _run_dsh_plugin_op(args, install: bool) -> int:
+    """安装 / 卸载 DSH 插件。写操作，必须先有 --dsh-profile。"""
+    from dsh_market import apply_plan, plan_install, plan_uninstall
+
+    name = getattr(args, "dsh_plugin_install" if install else "dsh_plugin_uninstall", None)
+    profile = getattr(args, "dsh_profile", None)
+    want_json = getattr(args, "format", None) == "json"
+    if not profile:
+        msg = "需要 --dsh-profile <名字>（如 desktop）；可用 --dsh-plugins 查看现有 profile"
+        print(f"  ✗ {msg}", file=sys.stderr)
+        return 2
+
+    plan = plan_install(profile, name) if install else plan_uninstall(profile, name)
+    if not plan.get("ok"):
+        if want_json:
+            print(json.dumps(plan, ensure_ascii=False, indent=2))
+        else:
+            print(f"  ✗ {plan.get('reason')}", file=sys.stderr)
+        return 2
+
+    if getattr(args, "dry_run", False):
+        if want_json:
+            print(json.dumps({**plan, "dry_run": True}, ensure_ascii=False, indent=2))
+        else:
+            print(f"  [dry-run] {'安装' if install else '卸载'} {plan['name']} → profile {profile}")
+            for step in plan.get("steps") or []:
+                print(f"    - {step}")
+            for note in plan.get("notes") or []:
+                print(f"    ! {note}")
+        return 0
+
+    result = apply_plan(plan)
+    if want_json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        if result.get("ok"):
+            print(f"  ✓ {result.get('message')}")
+        else:
+            print(f"  ✗ {result.get('reason') or result.get('message')}", file=sys.stderr)
+            if result.get("pnpm", {}).get("stderr"):
+                print(f"    pnpm: {result['pnpm']['stderr'][:300]}", file=sys.stderr)
+    return 0 if result.get("ok") else 2
