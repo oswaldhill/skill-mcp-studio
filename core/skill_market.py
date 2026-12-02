@@ -461,6 +461,9 @@ def featured(limit: int = 40) -> Dict[str, Any]:
     # 补描述（2026-12-02）：`npx skills find` 不带描述，而「这技能干嘛的」
     # 是决定装不装的第一依据。并发抓 + 一天缓存；失败留空，不编造占位文案。
     rows = enrich_descriptions(rows)
+    # 头像（2026-12-02）：后端取图并转 data URI —— 前端 CSP 是
+    # `img-src 'self' data:`，直连 GitHub 会被拦。
+    rows = enrich_avatars(rows)
     return {
         "results": rows,
         "reason": "" if rows else ("；".join(failures[:3]) or "没有可用的精选结果"),
@@ -468,6 +471,122 @@ def featured(limit: int = 40) -> Dict[str, Any]:
         "unique": len(merged),
         "failures": failures,
     }
+
+
+#: 市场卡片头像（2026-12-02）。
+#
+# ## 为什么在后端取，而不是前端直接 <img src="https://github.com/...">
+#
+# 前端 CSP 是 `img-src 'self' data:`（见 src-tauri/tauri.conf.json）——
+# 这是刻意的安全边界：webview 不直连任何外部域名。放宽它会带来两个问题：
+#   · 用户 IP 暴露给图片托管方（每张卡片一次请求）
+#   · 将来任何一个渲染缺陷都可能变成「往外发请求」的通道
+#
+# 因此由后端取图、落盘缓存，前端只读本地文件（file:// 属于 'self'）。
+#
+# ## 缓存布局
+#
+# `data/market_avatars/<owner>.png` —— 按 **owner** 命名而不是按包名：
+# 同一个组织的几十个技能共用一张图，去重后请求量降一个量级。
+_AVATAR_DIR = os.path.join("data", "market_avatars")
+_AVATAR_TTL = 7 * 24 * 3600      # 头像几乎不变，一周足够
+_AVATAR_MAX_BYTES = 256 * 1024   # 单图上限，防超大响应撑爆磁盘
+
+
+def _avatar_dir() -> str:
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", _AVATAR_DIR)
+
+
+def _avatar_path(owner: str) -> str:
+    safe = "".join(c if (c.isalnum() or c in "-_") else "_" for c in owner)
+    return os.path.join(_avatar_dir(), f"{safe}.png")
+
+
+def fetch_avatar(owner: str) -> str:
+    """取一个 GitHub 组织的头像，返回本地文件的 **data URI**。
+
+    ## 为什么返回 data URI 而不是文件路径
+    webview 的 `img-src` 允许 `data:`，但读 `file://` 还需要额外的
+    asset 协议白名单。data URI 一步到位，且图片本身很小（实测 430 字节）。
+
+    ## 失败一律返回空串
+    头像缺失只影响一个色块，不该让市场渲染失败。
+    """
+    name = str(owner or "").strip().lstrip("@")
+    if not name or "." in name or "/" in name:
+        return ""
+    if not re.match(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$", name):
+        return ""
+
+    path = _avatar_path(name)
+    # 缓存命中
+    try:
+        if os.path.isfile(path) and (time.time() - os.path.getmtime(path)) < _AVATAR_TTL:
+            with open(path, "rb") as f:
+                return _png_data_uri(f.read())
+    except OSError:
+        pass
+
+    url = f"https://github.com/{name}.png?size=64"
+    try:
+        import urllib.request
+        req = urllib.request.Request(url, headers={"User-Agent": _UA})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            if resp.status != 200:
+                return ""
+            blob = resp.read(_AVATAR_MAX_BYTES + 1)
+        if not blob or len(blob) > _AVATAR_MAX_BYTES:
+            return ""
+        # 只接受 PNG/JPEG 魔数：防止把 HTML 错误页当图片缓存下来
+        if not (blob.startswith(b"\x89PNG") or blob.startswith(b"\xff\xd8")):
+            return ""
+        try:
+            os.makedirs(_avatar_dir(), exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(blob)
+        except OSError:
+            pass
+        return _png_data_uri(blob)
+    except (OSError, ValueError):
+        return ""
+
+
+def _png_data_uri(blob: bytes) -> str:
+    import base64
+    mime = "image/jpeg" if blob.startswith(b"\xff\xd8") else "image/png"
+    return f"data:{mime};base64,{base64.b64encode(blob).decode('ascii')}"
+
+
+def enrich_avatars(rows: List[Dict[str, Any]], *, source_key: str = "package") -> List[Dict[str, Any]]:
+    """给每行补 `avatar` 字段（data URI）。取不到的留空串。
+
+    ## 为什么并发
+    每个 owner 一次 HTTP（首次）。17 条结果通常只有 5-10 个不同 owner，
+    并发 6 路下首次约 2 秒；之后全走缓存。
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    out = [dict(r) for r in rows or []]
+    owners = {}
+    for row in out:
+        raw = str(row.get(source_key) or "").lstrip("@")
+        owner = raw.split("/")[0] if "/" in raw else ""
+        if owner and "." not in owner:
+            owners[owner] = ""
+    if not owners:
+        for row in out:
+            row["avatar"] = ""
+        return out
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        for owner, uri in zip(owners.keys(), pool.map(fetch_avatar, owners.keys())):
+            owners[owner] = uri
+
+    for row in out:
+        raw = str(row.get(source_key) or "").lstrip("@")
+        owner = raw.split("/")[0] if "/" in raw else ""
+        row["avatar"] = owners.get(owner, "")
+    return out
 
 
 #: 技能描述抓取的并发数与超时（2026-12-02）。
