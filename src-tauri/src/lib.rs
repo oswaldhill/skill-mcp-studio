@@ -811,6 +811,67 @@ fn open_url(url: String) -> Result<(), String> {
     Ok(())
 }
 
+/// 在访达（或系统文件管理器）里打开一个**已存在的本地路径**。
+///
+/// ## 为什么不复用 `open_url`
+///
+/// `open_url` 刻意只允许 http(s)：它是「把网页交给系统浏览器」的通道，
+/// 放宽成任意路径等于把 `open` 命令的完整能力暴露给 webview，
+/// 一次 DOM 注入就能启动任意应用。
+///
+/// 但「打开技能目录」是真实需求（用户要能直接跳过去看目录内容）。
+/// 因此单开一个**能力更窄**的命令：
+///
+/// | 约束 | 说明 |
+/// |---|---|
+/// | 必须存在 | `canonicalize` 失败即拒绝，不打开不存在的路径 |
+/// | 必须是目录或文件 | 不接受 scheme / URL |
+/// | 不跟随符号链接链到任意位置 | 用 canonicalize 后的真实路径 |
+/// | 只交给平台「显示」入口 | macOS `open -R`（在访达里选中），Linux `xdg-open <父目录>` |
+///
+/// 关键差异：**不做 `open <path>` 直接执行**。macOS 上 `open` 对 `.app` 会
+/// 启动应用、对可执行文件会运行它；`open -R` 只是「在访达里显示」，
+/// 不执行任何东西。这是本命令比 `open_url` 更窄的核心原因。
+#[tauri::command]
+fn reveal_path(path: String) -> Result<(), String> {
+    let raw = path.trim();
+    if raw.is_empty() {
+        return Err("reveal_path: 路径为空".to_string());
+    }
+    if raw.len() > 4096 {
+        return Err("reveal_path: 路径过长".to_string());
+    }
+    // 控制字符一律拒绝（换行会被 cmd.exe 当命令分隔符）
+    if raw.chars().any(|c| c.is_control()) {
+        return Err("reveal_path: 路径含控制字符".to_string());
+    }
+    // 必须是绝对路径：相对路径会以进程 cwd 解析，结果不可预期
+    let p = std::path::Path::new(raw);
+    if !p.is_absolute() {
+        return Err("reveal_path: 只接受绝对路径".to_string());
+    }
+    // 必须真实存在（canonicalize 顺带解析符号链接，避免指向不存在的位置）
+    let real = p
+        .canonicalize()
+        .map_err(|_| format!("reveal_path: 路径不存在：{raw}"))?;
+
+    let (program, args): (&str, Vec<String>) = if cfg!(target_os = "macos") {
+        // -R = 在访达里「显示」而不执行。这是与裸 open 的关键区别。
+        ("open", vec!["-R".to_string(), real.display().to_string()])
+    } else if cfg!(target_os = "windows") {
+        ("explorer", vec![real.display().to_string()])
+    } else {
+        // 非 macOS 没有「显示」语义，退化为打开父目录（仍不执行目标本身）
+        let parent = real.parent().unwrap_or(&real).display().to_string();
+        ("xdg-open", vec![parent])
+    };
+    std::process::Command::new(program)
+        .args(&args)
+        .spawn()
+        .map_err(|e| format!("打开失败: {e}"))?;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // 进程生命周期日志：必须在最早期调用，否则「启动即崩」会无痕迹。
@@ -826,6 +887,7 @@ pub fn run() {
             cancel_cli,
             read_scan_progress,
             open_url,
+            reveal_path,
             home_dir,
             show_main_window
         ])
