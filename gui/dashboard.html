@@ -2323,6 +2323,17 @@
      与相邻的 btn-soft 保持同样的高度/圆角，但更窄：它只承载一个词。 */
   .page-more { min-width: 0; padding-inline: var(--sp-4); }
   .market-filters { padding-top: 0; }
+  /* 快捷浏览行（2026-12-02）：与筛选/排序同族，但语义是「一次点开一个方向」，
+     因此用 seg-btn 并允许换行（6 个词在窄窗口下会挤）。 */
+  .market-quick { flex-wrap: wrap; padding-top: 0; }
+  .market-quick .seg-btn { font-size: var(--fs-2xs); }
+  /* 弹窗内的市场源区块：与设置页共用渲染，但这里空间更窄，
+     给一个左侧强调线把它与结果列表分开。 */
+  #market-sources-inline {
+    border-left: 2px solid var(--line);
+    padding-left: var(--sp-4);
+    margin: var(--gap-3) 0;
+  }
   .market-filter-label { font-size: var(--fs-2xs); color: var(--muted); margin-right: var(--gap-1); }
   .market-owner-input { max-width: 180px; }
   .market-count { font-size: var(--fs-2xs); color: var(--muted); padding: var(--gap-1) var(--gap-2); }
@@ -2770,7 +2781,30 @@
           <input type="text" id="market-owner" class="market-owner-input" placeholder="限定作者（可选）" aria-label="限定作者/组织" />
           <button class="btn-soft" data-action="market-search">搜索</button>
           <button class="btn-soft" data-action="market-check">检查更新</button>
+          <button class="btn-soft" data-action="market-sources-toggle" aria-expanded="false" title="配置接入哪些市场源">市场源</button>
         </div>
+        <!-- 快捷浏览（2026-12-02）。
+             ## 为什么不做「全局排行」
+             skills.sh 的首页确实是排行页（含每周安装量），但**没有公开 JSON API**；
+             爬 HTML 只能靠选择器，站点改版后静默返回空，用户会以为「没有技能」，
+             这是最难排查的一类故障。
+             ## 折中
+             给一组常用关键词，点一下等于「搜索 + 按安装量排序」。
+             效果接近浏览热门，但不依赖任何爬取。
+             词表刻意少而宽：每个都能命中一个真实生态。 -->
+        <div class="market-toolbar market-quick">
+          <span class="market-filter-label">常见方向</span>
+          <button class="seg-btn" data-action="market-quick" data-q="mcp">MCP</button>
+          <button class="seg-btn" data-action="market-quick" data-q="claude">Claude</button>
+          <button class="seg-btn" data-action="market-quick" data-q="browser">浏览器</button>
+          <button class="seg-btn" data-action="market-quick" data-q="design">设计</button>
+          <button class="seg-btn" data-action="market-quick" data-q="test">测试</button>
+          <button class="seg-btn" data-action="market-quick" data-q="git">Git</button>
+        </div>
+        <!-- 市场源配置（2026-12-02 从设置页接入本弹窗）。
+             理由：在「装什么」的地方才最需要「从哪装」。设置页那份保留，
+             两处渲染同一个容器 id 会有冲突，故此处用独立容器 + 复用同一组函数。 -->
+        <div id="market-sources-inline" class="market-lines hidden"></div>
         <!-- 浏览增强（2026-12-01）：搜索结果有几十条时，用户真正关心的是
              「哪些我还没装」「哪些最热门」。这两个筛选在纯列表上看不出来。 -->
         <div class="market-toolbar market-filters">
@@ -11588,6 +11622,28 @@ let LOADING = false;
     el.appendChild(marketLine(text, kind));
   }
 
+  /* 快捷浏览（2026-12-02）：点一个方向词 = 搜索 + 按安装量排序。
+     不爬取任何站点，因此不会因上游改版而静默失效。 */
+  function runMarketQuick(q) {
+    const input = $("market-query");
+    if (!input) return;
+    input.value = q;
+    // 明确切到「按安装量」——快捷浏览的语义就是看热门
+    setMarketSort("installs");
+    runMarketSearch(null);
+  }
+
+  /* 市场源就地配置（2026-12-02）：在「装什么」的地方直接管「从哪装」。
+     设置页那份不变，两者渲染同一个数据源（`_marketSourcesData`）。 */
+  async function toggleMarketSourcesInline(btn) {
+    const box = $("market-sources-inline");
+    if (!box) return;
+    const opening = box.classList.contains("hidden");
+    box.classList.toggle("hidden", !opening);
+    if (btn) btn.setAttribute("aria-expanded", opening ? "true" : "false");
+    if (opening) await loadMarketSources("market-sources-inline");
+  }
+
   async function runMarketSearch(btn) {
     const input = $("market-query");
     const q = ((input && input.value) || "").trim();
@@ -12372,8 +12428,12 @@ let LOADING = false;
     $("rules-close").onclick = closeModal;
   }
 
-  async function loadMarketSources() {
-    const body = $("market-sources-body");
+  /* `targetId` 让同一个数据源渲染到两个位置（2026-12-02）：
+       · 设置页：`market-sources-body`（默认）
+       · 安装技能弹窗：`market-sources-inline`
+     两处共用一个 `_marketSourcesData` 缓存，避免各拉一次 CLI。 */
+  async function loadMarketSources(targetId) {
+    const body = $(targetId || "market-sources-body");
     if (!body) return;
     const res = await runCli(["--list-market-sources", "--format", "json"]);
     if (!res || res.code !== 0) {
@@ -12382,11 +12442,11 @@ let LOADING = false;
     }
     try { _marketSourcesData = JSON.parse(res.stdout || "{}"); }
     catch (e) { body.innerHTML = '<div class="empty">解析失败</div>'; return; }
-    renderMarketSources();
+    renderMarketSources(targetId);
   }
 
-  function renderMarketSources() {
-    const body = $("market-sources-body");
+  function renderMarketSources(targetId) {
+    const body = $(targetId || "market-sources-body");
     if (!body || !_marketSourcesData) return;
     const sources = _marketSourcesData.sources || [];
     // 源行：k = 源名，v = 类型标签 + 状态 + 操作按钮，仓库地址另起一行。
@@ -12428,11 +12488,11 @@ let LOADING = false;
       </div>
     </div>`;
     body.innerHTML = listBlock + fallbackNote + invalidNote + addForm;
-    bindMarketSourcesActions();
+    bindMarketSourcesActions(targetId);
   }
 
-  function bindMarketSourcesActions() {
-    const body = $("market-sources-body");
+  function bindMarketSourcesActions(targetId) {
+    const body = $(targetId || "market-sources-body");
     if (!body) return;
     body.querySelectorAll("[data-ms-remove]").forEach((b) => {
       b.onclick = async () => {
@@ -13243,6 +13303,8 @@ document.addEventListener("click", (e) => {
     else if (a === "provenance-refresh") loadProvenance();
     else if (a === "market-close") toggleMarketPanel(false);
     else if (a === "market-search") runMarketSearch(act);
+    else if (a === "market-quick") runMarketQuick(act.dataset.q || "");
+    else if (a === "market-sources-toggle") toggleMarketSourcesInline(act);
     else if (a === "market-check") runMarketCheck(act);
     else if (a === "market-filter") setMarketFilter(act.dataset.mfilter || "all");
     else if (a === "market-sort") setMarketSort(act.dataset.msort || "installs");

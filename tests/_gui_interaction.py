@@ -266,6 +266,7 @@ _READ_COMMANDS = {
     "--market search": ["--market", "search", "--market-query", "figma",
                         "--format", "json"],
     "--market sources": ["--market", "sources", "--format", "json"],
+    "--list-market-sources": ["--list-market-sources", "--format", "json"],
     "--market": ["--market", "check", "--format", "json"],
 }
 
