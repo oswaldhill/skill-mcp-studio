@@ -215,5 +215,60 @@ class MarketFilterStateTest(unittest.TestCase):
                          "已装条目不得走安装分支")
 
 
+class NameCellLayoutTest(unittest.TestCase):
+    """技能名与 CLI 胶囊不能互相挤压或重叠（2026-12-02 用户报「没对齐」）。
+
+    ## 真实问题
+
+    用户截图看着「名称列信息没对齐」，实测是两个缺陷叠加：
+
+    1. **胶囊把名称挤成 0 宽** —— `.st-name .st-name-text` 原本是
+       `flex: 1` + `min-width: 0`，加了胶囊后文字被压到 0，
+       所有技能名都变成省略号。
+    2. **绝对定位版本又压住文字** —— 改成 `position: absolute` 后胶囊不占
+       flex 空间，但直接盖在名称上（真机 1280 下文字 166px 与胶囊完全重叠）。
+
+    最终方案：两者都走正常流，名称 `flex: 1 1 auto` 占剩余空间，
+    胶囊 `flex: 0 0 auto` 固定不压缩。
+
+    ## 探针视口必须对齐真机
+
+    原来 headless 默认 800×600，表格被压到 448px，6 列挤在一起 ——
+    量出来的「截断」在真机 1280 宽下根本不存在，会误导判断。
+    `_gui_interaction` 已固定 `--window-size=1280,860`。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_cli_badge_is_not_absolutely_positioned(self):
+        """胶囊用了 absolute 会盖住名称 —— 实测 166px 文字完全重叠。"""
+        idx = self.src.find(".skill-table .st-cli")
+        self.assertNotEqual(idx, -1, "缺少 .st-cli 样式")
+        block = self.src[idx:idx + 300]
+        self.assertNotIn("position: absolute", block,
+                         "胶囊不能绝对定位，会压在名称上")
+
+    def test_cli_badge_does_not_shrink(self):
+        """胶囊必须 flex: 0 0 auto，否则被压缩得看不清。"""
+        idx = self.src.find(".skill-table .st-cli")
+        block = self.src[idx:idx + 300]
+        self.assertIn("flex: 0 0 auto", block)
+
+    def test_name_text_has_room_to_grow(self):
+        """名称文字必须能占剩余空间（flex: 1 系列），不能被固定宽度锁死。"""
+        self.assertRegex(
+            self.src,
+            r"\.st-name \.st-name-text \{[^}]*flex: 1",
+            "名称文字应 flex: 1 占剩余空间")
+
+    def test_probe_uses_real_window_size(self):
+        """探针视口必须对齐真机 1280 —— 否则量出的布局问题不可信。"""
+        helper = (ROOT / "tests" / "_gui_interaction.py").read_text(encoding="utf-8")
+        self.assertIn("--window-size=1280,860", helper,
+                      "探针应固定真机视口，默认 800×600 会制造假的截断")
+
+
 if __name__ == "__main__":
     unittest.main()

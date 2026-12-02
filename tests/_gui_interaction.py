@@ -356,6 +356,11 @@ def run_probe(user_code: str, budget_ms: int = 12000, timeout: int = 180,
                 [
                     chrome,
                     "--headless",
+                    # 真机窗口 1280×860（见 app_ax_probe 的 list 输出），
+                    # 默认 headless 只有 800×600 —— 表格会被压到 448px，
+                    # 6 列挤在一起，量出来的布局问题在真机上根本不存在。
+                    # 显式对齐真机尺寸，否则「窄视口」的假象会误导判断。
+                    "--window-size=1280,860",
                     "--use-mock-keychain",
                     f"--user-data-dir={profile}",
                     "--disable-gpu",
