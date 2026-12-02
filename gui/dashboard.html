@@ -2005,6 +2005,19 @@
   .path-pop .pp-title { font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
   .path-pop .pp-sub { font-family: var(--mono); font-size: var(--fs-2xs); color: var(--muted); }
   .path-pop .pp-body { max-height: 300px; overflow-y: auto; padding: var(--sp-2); }
+  /* 路径行（2026-12-02）：主按钮「在访达中显示」+ 右侧小图标「复制」。
+     两列布局，主按钮吃掉剩余宽度（长路径要能看全）。 */
+  .path-pop .pp-row { display: flex; align-items: center; gap: var(--gap-1); }
+  .path-pop .pp-row .pp-item { flex: 1 1 auto; min-width: 0; }
+  .path-pop .pp-copy {
+    flex: 0 0 auto;
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; padding: 0;
+    border: 1px solid transparent; border-radius: var(--r-hair);
+    background: transparent; color: var(--faint); cursor: pointer;
+  }
+  .path-pop .pp-copy:hover { color: var(--text); background: var(--panel-2); border-color: var(--line); }
+  .path-pop .pp-copy svg { width: 13px; height: 13px; }
   .path-pop .pp-item { display: flex; width: 100%; align-items: flex-start; gap: var(--gap-3); padding: var(--sp-3a) var(--sp-3b); border: none; background: transparent; box-shadow: none; border-radius: var(--r-control); cursor: pointer; text-align: left; color: var(--text); font-family: var(--mono); font-size: var(--fs-2xs); line-height: 1.5; word-break: break-all; }
   .path-pop .pp-item:hover { background: var(--panel-2); }
   .path-pop .pp-item svg { width: 13px; height: 13px; flex: none; margin-top: var(--sp-0b); color: var(--muted); }
@@ -3397,8 +3410,8 @@ const SMS = (() => {
       } else if (kind === "skills") {
         items = a.skills_paths || a.expanded_paths || [];
         hint = a.installed
-          ? "技能目录（复制后可粘贴到访达）"
-          : "该客户端未安装，以下为注册表声明位置";
+          ? "点击在访达中显示；右侧图标复制路径"
+          : "该客户端未安装，以下为注册表声明位置（不可打开）";
       } else if (kind === "rules") {
         // 约束文件：逐条列出路径 + 是否存在，点一条直接打开只读预览。
         const row = ((typeof RULES_DATA !== "undefined" && RULES_DATA && RULES_DATA.rows) || [])
@@ -3420,8 +3433,21 @@ const SMS = (() => {
       } else {
         items = { app: a.app_paths, cli: a.cli_paths, config: a.config_paths }[kind] || [];
       }
+      /* 路径项（2026-12-02 用户要求「目录按钮需要支持直接打开跳转」）。
+         ## 行为变更
+         原来点一下只是**复制**到剪贴板，提示写着「复制后可粘贴到访达」——
+         用户明确说不该这样，要能直接跳过去。
+         ## 现在
+         主按钮 = 在访达里显示（`reveal_path`）；右侧小按钮 = 复制路径。
+         两个动作分开，因为「打开」是常用路径，「复制」是备用。
+         ## 为什么要区分「目录」与「文件」
+         目录用 `reveal_path` 会**选中该目录本身**；文件则是在其所在目录里选中它。
+         两者都用 `open -R`，语义都对。 */
       const listHtml = (items && items.length)
-        ? items.map((p) => `<button type="button" class="pp-item" data-copy="${escapeHtml(p)}">${ICONS.info}<span>${escapeHtml(p)}</span></button>`).join("")
+        ? items.map((p) => `<div class="pp-row">`
+            + `<button type="button" class="pp-item" data-reveal="${escapeHtml(p)}" title="在访达中显示">${ICONS.reveal}<span>${escapeHtml(p)}</span></button>`
+            + `<button type="button" class="pp-copy" data-copy="${escapeHtml(p)}" title="复制路径" aria-label="复制路径 ${escapeHtml(p)}">${ICONS.copy}</button>`
+            + `</div>`).join("")
         : '<div class="pp-empty">未检测到</div>';
       const rect = btnEl.getBoundingClientRect();
       const left = Math.min(Math.max(12, rect.left), window.innerWidth - 332);
@@ -3432,6 +3458,43 @@ const SMS = (() => {
         <div class="pp-hint">${escapeHtml(hint)}</div>
       </div>`;
     }
+
+    /* 在系统文件管理器里显示一个本地路径（2026-12-02）。
+       ## 为什么不是 window.open
+       本地路径不是 URL，`window.open('file:///...')` 会被浏览器安全策略拦掉，
+       Tauri 的 `open_url` 也刻意只允许 http(s)。
+       走专门的 `reveal_path` 命令：它只接受**已存在的绝对路径**，
+       且 macOS 上用的是 `open -R`（在访达里选中）而**不是** `open`（会执行）。
+       ## 失败处理
+       路径不存在时给出明确提示而不是静默 —— 技能目录被删过是常见情况。 */
+    async function revealPath(path) {
+      let target = String(path || "").trim();
+      if (!target) return;
+      // `~` 展开：Rust 侧只接受绝对路径（相对路径会以进程 cwd 解析，不可预期）。
+      // 快照里的路径是 `~/.dsh/skills` 这类写法，必须先展开成绝对路径。
+      // 用既有的 `_homeDir()`（内部缓存了 home_dir 调用），不重复发 IPC。
+      if (target === "~" || target.startsWith("~/")) {
+        const home = await _homeDir();
+        if (!home) {
+          modalNotice("err", "无法定位主目录", "请在桌面 App 内重试，或直接复制路径后手动打开");
+          return;
+        }
+        target = target === "~" ? home : home + target.slice(1);
+      }
+      if (!tauriInvoke) {
+        modalNotice("warn", "请注意", "浏览器预览模式无法打开本地目录，请在桌面 App 内操作");
+        return;
+      }
+      try {
+        await tauriInvoke("reveal_path", { path: target });
+      } catch (err) {
+        const msg = String((err && err.message) || err || "");
+        // Rust 侧把「不存在」写成固定前缀，这里转成人话
+        const reason = /不存在/.test(msg) ? "路径不存在（可能已被删除或移动）" : msg || "未知错误";
+        modalNotice("err", "打开失败", `${reason}\n\n${target}`);
+      }
+    }
+
 
     function copyTextToClipboard(text) {
       const done = (ok) => showBanner(ok ? "ok" : "err", ok ? `已复制：${text}` : "复制失败，请检查剪贴板权限");
@@ -3844,6 +3907,7 @@ const SMS = (() => {
       showToast,
       confirmTypedKeyModal,
       openExternal,
+      revealPath,
       setDshNavCount,
       toggleSkillMenu,
       bindSharedRulesBox,
@@ -9565,6 +9629,7 @@ SMS.cli.registerBlockRenderer("settings",  () => { loadPatrolSettings().then(ren
 /* ── 批次 1 垫片：既有调用点无需改动（批次 8 收敛）── */
 const $ = SMS.dom.$;
 const escapeHtml = SMS.dom.escapeHtml;
+const revealPath = SMS.ui.revealPath;
 const stripAnsi = SMS.text.stripAnsi;
 const loadStore = SMS.store.loadStore;
 const saveStore = SMS.store.saveStore;
@@ -10050,6 +10115,10 @@ const CLASS_COLOR = { attached: "ok", legacy: "err", unmanaged: "" };
 // 避免读屏器把内联 SVG 当作独立可读节点播报。
 const ICONS = {
   search: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>',
+  // 复制（2026-12-02）：路径项的次要动作
+  copy: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+  // 在访达中显示：路径项的主动作
+  reveal: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>',
   check: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg>',
   cross: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   warn: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>',
@@ -13482,6 +13551,10 @@ document.addEventListener("click", (e) => {
     });
     return;
   }
+  // 「在访达中显示」优先：同一行里它和复制按钮是并列的两个元素，
+  // 先判 reveal 再判 copy，避免复制按钮抢到 reveal 的点击。
+  const ppReveal = e.target.closest(".path-pop [data-reveal]");
+  if (ppReveal) { revealPath(ppReveal.dataset.reveal); return; }
   const ppCopy = e.target.closest(".path-pop [data-copy], .skill-card [data-copy]");
   if (ppCopy) { copyTextToClipboard(ppCopy.dataset.copy); return; }
   if (e.target.closest(".path-pop")) return;
