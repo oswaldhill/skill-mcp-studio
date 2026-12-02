@@ -273,6 +273,9 @@ _READ_COMMANDS = {
     "--dsh-plugins": ["--dsh-plugins", "--format", "json"],
     # MCP 服务市场（官方 registry）
     "--mcp-market": ["--mcp-market", "featured", "--format", "json"],
+    # 多语言（语言包由后端合并好后一次取回）
+    "--locale-bundle": ["--locale-bundle", "en", "--format", "json"],
+    "--list-languages": ["--list-languages", "--format", "json"],
     "--dsh-market": ["--dsh-market", "featured", "--format", "json"],
     "--market": ["--market", "check", "--format", "json"],
 }

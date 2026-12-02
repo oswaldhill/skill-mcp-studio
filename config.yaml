@@ -292,3 +292,4 @@ unified_skills_dir: ~/.skills-manager/skills
 settings:
   patrol_enabled: false
   patrol_interval_minutes: 15
+  language: zh

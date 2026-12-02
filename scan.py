@@ -82,6 +82,7 @@ from cli_parser import build_parser
 from cli_handlers_market import (
     _run_list_skill_states,
     _run_dsh_market,
+    _run_locale,
     _run_mcp_market,
     _run_mcp_market_install,
     _run_dsh_plugin_op,
@@ -1918,13 +1919,27 @@ def _run_set_setting(args, config_path) -> int:
         if len(_parts) != 2:
             raise ValueError(f"格式错误，需 KEY=VALUE，得到: {args.set_setting}")
         _key, _val = _parts[0].strip(), _parts[1].strip()
-        _allowed = {"patrol_enabled", "patrol_interval_minutes"}
+        # 允许写入的键是**白名单**：settings 段里还有别的字段（如 endpoints），
+        # 放开任意键等于给 webview 一个改任意配置的口子。
+        _allowed = {"patrol_enabled", "patrol_interval_minutes", "language"}
         if _key not in _allowed:
             raise ValueError(f"不支持的设置键: {_key}（允许: {', '.join(sorted(_allowed))}）")
         if _key == "patrol_enabled":
             _val_norm = _val.lower() in ("true", "1", "yes", "on")
         elif _key == "patrol_interval_minutes":
             _val_norm = max(5, int(_val))
+        elif _key == "language":
+            # 语言代码必须真实存在于语言包目录，否则界面会加载到空字典、
+            # 整页显示裸键名（`nav.overview`）—— 比不写更糟。
+            from i18n import LocaleError, list_languages, validate_code
+            try:
+                _val_norm = validate_code(_val)
+            except LocaleError as exc:
+                raise ValueError(str(exc)) from exc
+            _codes = {x["code"] for x in list_languages()["languages"]}
+            if _val_norm not in _codes:
+                raise ValueError(
+                    f"未知语言: {_val_norm}（可用: {', '.join(sorted(_codes))}）")
         else:
             _val_norm = _val
         # 读取磁盘原文并做**文本级**改写。为什么不用 yaml.safe_dump：那会把整份配置
@@ -2445,6 +2460,12 @@ def _dispatch_early(args, config, config_path):
     # DSH 插件市场（2026-12-02）：数据源是 npm 上的 dsh-plugin-shop-catalog，
     # 与技能市场（npx skills find）完全不同，故独立出口。
     # MCP 服务市场（2026-12-02）：数据源是官方 registry（分页 API）。
+    # 多语言（2026-12-02）：纯展示配置，与客户端文件无关。
+    if (getattr(args, "list_languages", False)
+            or getattr(args, "locale_bundle", None)
+            or getattr(args, "set_language", None)):
+        return _run_locale(args, config, config_path)
+
     if getattr(args, "mcp_market", None):
         return _run_mcp_market(args)
     if getattr(args, "mcp_market_install", None):

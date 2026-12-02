@@ -195,6 +195,19 @@ def _agent_entry(tool: Dict[str, Any], config: Dict[str, Any], scan_result: Dict
     }
 
 
+def _ui_language(config: Dict[str, Any]) -> str:
+    """读界面语言，非法值一律回落基准语言。
+
+    单独包一层是为了让「语言包坏了」不影响整份快照 —— 界面语言缺失只是
+    显示中文，而快照失败会让整个界面空白。
+    """
+    try:
+        from i18n import read_setting
+        return read_setting(config)
+    except (ImportError, ValueError):
+        return "zh"
+
+
 def effective_tools(config: Dict[str, Any]) -> List[Dict[str, Any]]:
     """registry ∪ tools registry ∪ discovered(持久化) 去重合并（见 tool_registry.effective_tools）。"""
     return _effective_tools(config)
@@ -609,6 +622,9 @@ def build_management_snapshot(
 
     settings_snapshot = {
         "active_profile": config.get("active_profile", ""),
+        # 界面语言（2026-12-02）：前端启动时读它决定加载哪个语言包。
+        # 缺省即基准语言；非法值由 i18n.read_setting 兜底，不会让快照失败。
+        "language": _ui_language(config),
         "unified_skills_dir": config.get("unified_skills_dir", "~/.skills"),
         "auto_discover": {
             "enabled": bool((config.get("auto_discover") or {}).get("enabled", False)),

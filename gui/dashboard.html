@@ -2771,33 +2771,33 @@
     <nav class="nav">
       <button class="nav-item active" data-page="overview" id="nav-overview">
         <svg class="nv-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-        概览
+        <span data-i18n="nav.overview">概览</span>
       </button>
-      <button class="nav-group-label" type="button" data-group="manage" aria-expanded="true"><span>管理</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button class="nav-group-label" type="button" data-group="manage" aria-expanded="true"><span data-i18n="nav.group.manage">管理</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
       <button class="nav-item" data-page="agents" id="nav-agents">
         <svg class="nv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>
-        IDE / Agent<span class="count" id="count-agents">0</span>
+        <span data-i18n="nav.agents">IDE / Agent</span><span class="count" id="count-agents">0</span>
       </button>
       <button class="nav-item" data-page="skills" id="nav-skills">
         <svg class="nv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7v10l8 4 8-4V7l-8-4Z"/><path d="M4 7l8 4 8-4M12 11v10"/></svg>
-        Skills<span class="count" id="count-skills">0</span>
+        <span data-i18n="nav.skills">Skills</span><span class="count" id="count-skills">0</span>
       </button>
       <button class="nav-item" data-page="mcp" id="nav-mcp">
         <svg class="nv-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M19.1 4.9l-2.8 2.8M7.7 16.3l-2.8 2.8"/></svg>
-        MCP<span class="count" id="count-mcp">0</span>
+        <span data-i18n="nav.mcp">MCP</span><span class="count" id="count-mcp">0</span>
       </button>
       <button class="nav-item" data-page="dsh" id="nav-dsh">
         <svg class="nv-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4M15 3h4a2 2 0 0 1 2 2v4M9 21H5a2 2 0 0 1-2-2v-4M15 21h4a2 2 0 0 0 2-2v-4"/><circle cx="12" cy="12" r="2.5"/></svg>
-        DSH 插件<span class="count" id="count-dsh" title="DSH 插件总数（进页后读取）">0</span>
+        <span data-i18n="nav.dsh">DSH 插件</span><span class="count" id="count-dsh" title="DSH 插件总数（进页后读取）">0</span>
       </button>
-      <button class="nav-group-label push" type="button" data-group="system" aria-expanded="true"><span>系统</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button class="nav-group-label push" type="button" data-group="system" aria-expanded="true"><span data-i18n="nav.group.system">系统</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
       <button class="nav-item" data-page="settings" id="nav-settings">
         <svg class="nv-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M19.8 4.2l-2.1 2.1M6.3 17.7l-2.1 2.1"/></svg>
-        设置
+        <span data-i18n="nav.settings">设置</span>
       </button>
     </nav>
     <div class="foot">
-      <div class="foot-row"><span class="live-dot"></span> 实时读取，写入带备份回滚</div>
+      <div class="foot-row"><span class="live-dot"></span> <span data-i18n="foot.live">实时读取，写入带备份回滚</span></div>
       <div class="foot-row mono" id="foot-version">…</div>
       <div class="foot-row mono"><span class="foot-kbd">⌘K</span><span>命令面板</span></div>
     </div>
@@ -7414,6 +7414,23 @@ const SMS = (() => {
 
       // 「Skill」：市场源（v0.31.0 #4）——可配置源列表（默认 skills.sh 可删改）。
       // 读写一律经 CLI（--list/set/remove-market-source）；异步加载渲染。
+      /* 界面语言（2026-12-02）。
+         ## 为什么放设置页
+         它是纯展示偏好，不影响任何客户端配置 —— 与「统一技能目录」这类
+         会改文件的设置区分开，避免让人以为改语言会动配置。
+         ## 下拉内容由 loadLanguageOptions() 异步填充
+         语言列表来自后端（含 `data/locales/` 下的自定义包），不在前端写死。 */
+      const languageCard = `<div class="settings-card" id="language-card">
+        <h4 data-i18n="settings.language.title">界面语言</h4>
+        <div class="rows" style="font-size:var(--fs-sm)">
+          <div class="row">
+            <span class="k" data-i18n="settings.language.label">语言</span>
+            <span class="v"><select id="ui-language" aria-label="界面语言"></select></span>
+          </div>
+        </div>
+        <div class="note" id="language-note" style="margin-top:var(--sp-3)"></div>
+      </div>`;
+
       const marketSourcesCard = `<div class="settings-card" id="market-sources-card">
         <h4>市场源</h4>
         <div id="market-sources-body"><div class="empty">加载中…</div></div>
@@ -7560,7 +7577,7 @@ const SMS = (() => {
 
       el.innerHTML =
         `<div class="settings-tab-panel" data-panel="appearance">${appearanceCard}${patrolCard}${configPortCard}${_aboutCard}</div>` +
-        `<div class="settings-tab-panel hidden" data-panel="general">${gitSourcesCard}${usageCard}${marketSourcesCard}${backupCard}${githubTokenCard}${webdavCard}</div>` +
+        `<div class="settings-tab-panel hidden" data-panel="general">${gitSourcesCard}${usageCard}${languageCard}${marketSourcesCard}${backupCard}${githubTokenCard}${webdavCard}</div>` +
         `<div class="settings-tab-panel hidden" data-panel="agents">${sharedRulesCard()}${agentsCard}</div>` +
         `<div class="settings-tab-panel hidden" data-panel="mcp">${mcpCard}</div>`;
 
@@ -7577,6 +7594,7 @@ const SMS = (() => {
       }
       applyTheme(currentThemeMode(), false);
       loadIcloudBackupStatus();  // iCloud 备份状态（异步，不阻塞设置页渲染）
+      loadLanguageOptions();     // 界面语言下拉（语言列表来自后端，含自定义包）
       el.querySelectorAll("[data-scale-btn]").forEach((b) => {
         b.addEventListener("click", () => applyScale(parseFloat(b.dataset.scaleBtn), true));
       });
@@ -12656,7 +12674,82 @@ let LOADING = false;
       });
     }
 
-    /* ── 市场卡片（2026-12-02）─────────────────────────────
+    /* ── 多语言（i18n，2026-12-02）──────────────────────────
+     ## 数据来源
+     语言包由后端合并好后一次取回（`--locale-bundle <code>`）：缺的键已
+     回退基准语言，前端只查一张表。**不在前端做多级回退** —— 那样任何一个
+     键拼错都会静默显示裸键名（`nav.overvew`），很难发现。
+
+     ## 应用方式
+     两种：
+       · `data-i18n="key"` —— 静态标记，`applyI18n()` 一次性替换 textContent
+       · `t("key", {n: 3})` —— JS 里动态拼接
+     静态标记优先：新文案用 `data-i18n` 写，改语言时不必重新渲染整页。
+
+     ## 未翻译时的行为
+     `t()` 查不到键就**原样返回键名**，不猜、不吞 —— 裸键名在界面上一眼可见，
+     比"显示中文但其实是另一个键"更容易发现。 */
+  let I18N = { code: "zh", messages: {}, missing: [], loaded: false };
+
+  function t(key, params) {
+    const dict = I18N.messages || {};
+    let text = dict[key];
+    if (typeof text !== "string") text = String(key || "");
+    if (params) {
+      for (const k of Object.keys(params)) {
+        text = text.split("{" + k + "}").join(String(params[k]));
+      }
+    }
+    return text;
+  }
+
+  function applyI18n(rootEl) {
+    const scope = rootEl || document;
+    scope.querySelectorAll("[data-i18n]").forEach((el) => {
+      const key = el.dataset.i18n;
+      const text = t(key);
+      // 只替换纯文本节点：元素里若还有子结构（图标 + 文字）会破坏布局。
+      // 这类地方改用 `data-i18n-title` 或 JS 里直接 t()。
+      if (el.childElementCount === 0) el.textContent = text;
+    });
+    scope.querySelectorAll("[data-i18n-title]").forEach((el) => {
+      el.title = t(el.dataset.i18nTitle);
+    });
+    scope.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+      el.placeholder = t(el.dataset.i18nPlaceholder);
+    });
+    scope.querySelectorAll("[data-i18n-aria]").forEach((el) => {
+      el.setAttribute("aria-label", t(el.dataset.i18nAria));
+    });
+  }
+
+  async function loadI18n() {
+    try {
+      const res = await runCli(["--locale-bundle", I18N.code || "zh", "--format", "json"]);
+      if (res && res.code === 0) {
+        const data = JSON.parse(stripAnsi(res.stdout || "{}"));
+        I18N.messages = data.messages || {};
+        I18N.missing = data.missing || [];
+        // 以后端返回的 code 为准：请求的语言可能被后端规范化（如 en-GB→en），
+        // 也可能请求了不存在的包而回落到基准语言。以返回值为准才不会
+        // 出现「界面是中文但 html[lang] 写着 en」。
+        if (data.code) I18N.code = data.code;
+        I18N.loaded = true;
+      }
+    } catch (e) {
+      I18N.messages = {};
+      I18N.loaded = false;
+    }
+    applyI18n();
+    // 语言影响 `document.documentElement.lang`（影响读屏发音与断词）
+    try { document.documentElement.lang = I18N.code === "zh" ? "zh-CN" : I18N.code; } catch (e) {}
+  }
+
+  function setI18nCode(code) {
+    I18N.code = String(code || "zh");
+  }
+
+  /* ── 市场卡片（2026-12-02）─────────────────────────────
        三个市场共用一套渲染，避免各写一份导致样式与行为漂移。
 
        ## 首字母色块
@@ -13171,6 +13264,47 @@ let LOADING = false;
        · 设置页：`market-sources-body`（默认）
        · 安装技能弹窗：`market-sources-inline`
      两处共用一个 `_marketSourcesData` 缓存，避免各拉一次 CLI。 */
+  /* 界面语言下拉（2026-12-02）。
+     语言列表来自后端（含自定义包），选中即调 --set-language 写入并重载字典。
+     重载后立即 applyI18n()，不要求用户重启 —— 只有后端消息（CLI 输出）
+     需要重启才换语言，那些文字来自 Python 侧。 */
+  async function loadLanguageOptions() {
+    const sel = $("ui-language");
+    if (!sel) return;
+    try {
+      const res = await runCli(["--list-languages", "--format", "json"]);
+      if (!res || res.code !== 0) { sel.innerHTML = '<option>(unavailable)</option>'; return; }
+      const data = JSON.parse(stripAnsi(res.stdout || "{}"));
+      const cur = data.current || "zh";
+      sel.innerHTML = (data.languages || []).map((x) =>
+        `<option value="${escapeHtml(x.code)}" ${x.code === cur ? "selected" : ""}>`
+        + `${escapeHtml(x.name)} (${escapeHtml(x.code)})</option>`).join("");
+      const note = $("language-note");
+      if (note) {
+        const custom = (data.languages || []).filter((x) => x.origin === "custom");
+        note.textContent = custom.length
+          ? `自定义语言包 ${custom.length} 个（目录：${data.custom_dir}）`
+          : `可选语言来自 locale/；如需自定义，把 <code>&lt;code&gt;.json</code> 放到 ${data.custom_dir}`;
+      }
+    } catch (e) {
+      sel.innerHTML = '<option>(unavailable)</option>';
+    }
+  }
+
+  async function changeLanguage(code) {
+    const res = await runCli(["--set-language", code, "--format", "json"]);
+    if (!res || res.code !== 0) {
+      modalNotice("err", "切换失败", cliErrDetail(res) || "无法写入语言设置");
+      return;
+    }
+    setI18nCode(code);
+    await loadI18n();
+    // 语言变了，已经渲染出来的动态内容（导航计数之外的表格/卡片）需要重绘 ——
+    // 它们里面的文案是渲染时用 t() 拼的，不会自动跟着变。
+    if (typeof refreshBlocks === "function") refreshBlocks(["agents", "skills", "mcp"]);
+    showBanner("ok", `界面语言已切换为 ${code}`);
+  }
+
   async function loadMarketSources(targetId) {
     const body = $(targetId || "market-sources-body");
     if (!body) return;
@@ -13262,6 +13396,11 @@ let LOADING = false;
         }, () => loadMarketSources());
       };
     });
+    const langSel = $("ui-language");
+    if (langSel && !langSel.dataset.bound) {
+      langSel.dataset.bound = "1";
+      langSel.addEventListener("change", () => changeLanguage(langSel.value));
+    }
     const addBtn = body.querySelector("[data-ms-add]");
     if (addBtn) {
       addBtn.onclick = async () => {
@@ -14261,6 +14400,19 @@ window.addEventListener("unhandledrejection", (ev) => {
 });
 
 // startup
+// 语言必须在任何渲染之前就位：导航与页标题带 data-i18n，
+// 晚一步加载会先闪一下中文再切成目标语言。
+// 语言代码来自快照的 settings.language —— 所以先 await 一次快照。
+(async () => {
+  try {
+    const res = await runCli(["--management", "--format", "json"]);
+    if (res && res.code === 0) {
+      const snap = JSON.parse(stripAnsi(res.stdout || "{}"));
+      setI18nCode(((snap.settings || {}).language) || "zh");
+    }
+  } catch (e) { /* 取不到就用基准语言 */ }
+  await loadI18n();
+})();
 initNavGroups();
 initSkillToolbar();
 scheduleUsageAutoRefresh();
