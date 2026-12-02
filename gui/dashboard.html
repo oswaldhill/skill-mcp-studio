@@ -2262,8 +2262,15 @@
   .skill-table tbody tr { cursor: pointer; }
   .skill-table tbody tr:hover td { background: var(--bg-elev); }
   .skill-table .st-name { font-family: var(--mono); font-weight: 600; color: var(--text); overflow: hidden; }
-  /* 名称文字：占据剩余空间，超长才截断。胶囊固定宽度不参与压缩。 */
-  .skill-table .st-name .st-name-text { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  /* 名称文字与胶囊必须**紧挨**（2026-12-02 用户第二次反馈「没对齐」）。
+     ## 之前的错
+     `flex: 1 1 auto` 让文字框撑满剩余宽度（实测内容 85px、框 148px），
+     于是胶囊被推到列右侧，中间空 63px —— 视觉上「claude-code」和它的
+     「CLI」标签被拆散了，看着就不对齐。
+     ## 正确做法
+     `flex: 0 1 auto`：文字框**按内容宽度**，空间不足时才收缩（配 min-width:0
+     与省略号）。这样胶囊永远紧贴名字，同时长名字仍会被优雅截断。 */
+  .skill-table .st-name .st-name-text { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .skill-table .st-name .nest-count { flex: none; }
   .skill-table .st-cat { overflow: hidden; text-overflow: ellipsis; }
   /* 用途列：**任何数据形态都只占一行**（v0.47.0）。

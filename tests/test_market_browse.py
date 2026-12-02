@@ -256,12 +256,22 @@ class NameCellLayoutTest(unittest.TestCase):
         block = self.src[idx:idx + 300]
         self.assertIn("flex: 0 0 auto", block)
 
-    def test_name_text_has_room_to_grow(self):
-        """名称文字必须能占剩余空间（flex: 1 系列），不能被固定宽度锁死。"""
-        self.assertRegex(
-            self.src,
-            r"\.st-name \.st-name-text \{[^}]*flex: 1",
-            "名称文字应 flex: 1 占剩余空间")
+    def test_name_text_does_not_grow(self):
+        """名称文字**不能** flex-grow —— 否则会把胶囊推远（2026-12-02 二次反馈）。
+
+        实测 `flex: 1 1 auto` 让文字框撑到 148px（内容只有 85px），
+        胶囊被推到列右侧，中间空 63px。视觉上「claude-code」和它的「CLI」
+        标签被拆散，看着就不对齐。
+
+        正确是 `flex: 0 1 auto`：按内容宽度，空间不足才收缩。
+        """
+        idx = self.src.find(".st-name .st-name-text")
+        self.assertNotEqual(idx, -1, "缺少名称文字样式")
+        block = self.src[idx:idx + 260]
+        self.assertIn("flex: 0 1 auto", block,
+                      "名称文字应按内容宽度（flex: 0 1 auto），不能 flex-grow")
+        self.assertNotRegex(block, r"flex:\s*1\s",
+                            "不能用 flex: 1，会把胶囊推离名称")
 
     def test_probe_uses_real_window_size(self):
         """探针视口必须对齐真机 1280 —— 否则量出的布局问题不可信。"""
