@@ -154,10 +154,14 @@ class MarketDialogTest(unittest.TestCase):
         self.assertIn('<dialog id="market-panel" class="insight-backdrop hidden"', s)
         # 2026-12-02：与「从 GitHub 安装」合并后改名为「安装技能」
         self.assertIn('aria-label="安装技能"', s)
-        # 关闭标签也要是 dialog
+        # 关闭标签也要是 dialog。
+        # 2026-12-02：原来按 `i + 2000` 定长截取，弹窗加了快捷词与市场源容器后
+        # `</dialog>` 被挤出窗口导致假失败。改为**取到真正的闭合标签**。
         i = s.index('<dialog id="market-panel"')
-        seg = s[i:i + 2000]
-        self.assertIn("</dialog>", seg)
+        j = s.index("</dialog>", i)
+        seg = s[i:j]
+        self.assertTrue(seg.strip(), "市场弹窗内容为空")
+        self.assertGreater(len(seg), 500, "市场弹窗内容过短，可能截取有误")
 
     def test_market_toggle_uses_top_layer(self):
         body = _body("toggleMarketPanel")
