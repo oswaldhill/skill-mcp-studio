@@ -82,6 +82,87 @@ class QuickBrowseTest(unittest.TestCase):
                              f"前端不应直接请求外部站点（{pat}）")
 
 
+class DefaultListingTest(unittest.TestCase):
+    """打开弹窗就该有清单（2026-12-02 用户：「默认就应该有一个清单」）。
+
+    ## 原状
+
+    打开「安装技能」弹窗是**空的** —— 必须自己先想一个关键词才能看到任何东西。
+    对「我该装点什么」这个最常见的问题，等于没有答案。
+
+    ## 数据从哪来
+
+    后端 `--market-featured`：多方向词分别查 `npx skills find`、按包名去重、
+    按安装量降序。实测 3 个词合并出 17 条（4.6M 到 600K 安装量）。
+
+    ## 为什么不用「npx 空查询」
+
+    `npx skills find ""` 只打印帮助文本，不列榜单。而 skills.sh 首页虽有排行，
+    但没有公开 JSON API —— 爬 HTML 会在改版后静默返回空。
+    多词合并只依赖同一个稳定接口。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = _src()
+
+    def test_backend_featured_endpoint_exists(self):
+        parser = (ROOT / "core" / "cli_parser.py").read_text(encoding="utf-8")
+        self.assertIn('"--market-featured"', parser)
+
+        market = (ROOT / "core" / "skill_market.py").read_text(encoding="utf-8")
+        self.assertIn("def featured(", market, "缺少 featured() 实现")
+        self.assertIn("FEATURED_QUERIES", market, "缺少取样词表")
+
+    def test_featured_merges_and_dedupes(self):
+        """多词结果必须按包名去重，否则同一技能会出现多次。"""
+        market = (ROOT / "core" / "skill_market.py").read_text(encoding="utf-8")
+        fn_start = market.index("def featured(")
+        body = market[fn_start:fn_start + 2000]
+        self.assertIn("merged", body, "应有合并容器")
+        self.assertIn("pkg", body, "应按包名去重")
+
+    def test_featured_sorts_by_installs(self):
+        """必须按安装量降序 —— 清单的意义就是「哪些最受欢迎」。"""
+        market = (ROOT / "core" / "skill_market.py").read_text(encoding="utf-8")
+        fn_start = market.index("def featured(")
+        body = market[fn_start:fn_start + 2000]
+        self.assertIn("_installs_value", body)
+        self.assertIn("reverse=True", body, "应降序排列")
+
+    def test_installs_value_parses_suffixes(self):
+        """`12.7M installs` 要能转成 12700000，否则排序失效。"""
+        sys.path.insert(0, str(ROOT / "core"))
+        from skill_market import _installs_value
+
+        self.assertEqual(_installs_value("1.5M installs"), 1_500_000)
+        self.assertEqual(_installs_value("517K installs"), 517_000)
+        self.assertEqual(_installs_value("500 installs"), 500)
+        # 解析失败返回 0，不抛错（排序是展示增强）
+        self.assertEqual(_installs_value("garbage"), 0.0)
+        self.assertEqual(_installs_value(None), 0.0)
+
+    def test_panel_loads_listing_on_open(self):
+        """打开弹窗必须触发清单加载，而不是留空。"""
+        fn = extract_function(self.src, "toggleMarketPanel")
+        self.assertIn("loadMarketFeatured", fn,
+                      "打开弹窗时应加载默认清单")
+
+    def test_listing_not_refetched_on_every_open(self):
+        """已有结果时不该重复联网 —— 关掉再开通常只想看刚才的结果。"""
+        fn = extract_function(self.src, "toggleMarketPanel")
+        self.assertIn("MARKET_VIEW.rows.length", fn,
+                      "应判断是否已有结果，避免重复请求")
+
+    def test_listing_has_explicit_loading_text(self):
+        """加载中要给明确文案，不是空转的骨架。
+
+        该请求约 3 到 5 秒，空骨架会让人以为卡住。
+        """
+        fn = extract_function(self.src, "loadMarketFeatured")
+        self.assertIn("正在获取推荐清单", fn)
+
+
 class InlineSourcesTest(unittest.TestCase):
     def test_dialog_has_sources_container(self):
         dlg = _market_dialog()

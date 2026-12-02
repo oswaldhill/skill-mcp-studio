@@ -267,6 +267,8 @@ _READ_COMMANDS = {
                         "--format", "json"],
     "--market sources": ["--market", "sources", "--format", "json"],
     "--list-market-sources": ["--list-market-sources", "--format", "json"],
+    # 市场默认清单（多词合并去重，实测约 3-5 秒）
+    "--market-featured": ["--market-featured", "--format", "json"],
     "--market": ["--market", "check", "--format", "json"],
 }
 

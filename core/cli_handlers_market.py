@@ -404,7 +404,7 @@ def _run_market(args) -> int:
     全量禁止写操作：安装/升级由 core/skill_market_ops.py 另行处理。
     **不调用 `npx skills check`** —— 该命令名为检查、实为升级。
     """
-    from skill_market import check_updates, list_installed, read_sources, search
+    from skill_market import check_updates, featured, list_installed, read_sources, search
 
     want_json = getattr(args, "format", None) == "json"
     try:
@@ -412,6 +412,8 @@ def _run_market(args) -> int:
             payload = read_sources()
         elif args.market == "list":
             payload = list_installed()
+        elif getattr(args, "market_featured", False):
+            payload = featured()
         elif args.market == "search":
             if not args.market_query:
                 print("  ❌ --market search 需要 --market-query <词>")

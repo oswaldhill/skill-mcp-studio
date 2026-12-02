@@ -2430,7 +2430,9 @@ def _dispatch_early(args, config, config_path):
     # 技能市场（FEAT-9）同属这一组：它带 --format json，且 GUI 直接
     # JSON.parse 整个 stdout，若排在通用快照路由之后会被截走。
     # 只读；安装/升级不在 CLI 出口内。
-    if getattr(args, "market", None):
+    # `--market-featured` 是独立出口（不带 `--market <子命令>`）：
+    # 默认清单需要多词合并去重，语义上不是某个子命令的变体。
+    if getattr(args, "market", None) or getattr(args, "market_featured", False):
         return _run_market(args)
     if getattr(args, "skill_provenance", False):
         return _run_skill_provenance(args)
