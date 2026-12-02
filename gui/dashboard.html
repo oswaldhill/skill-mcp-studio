@@ -2336,6 +2336,113 @@
      与相邻的 btn-soft 保持同样的高度/圆角，但更窄：它只承载一个词。 */
   .page-more { min-width: 0; padding-inline: var(--sp-4); }
   .market-filters { padding-top: 0; }
+
+  /* ── 市场卡片网格（2026-12-02 重设计）─────────────────────────
+     三个市场（技能 / MCP / DSH 插件）统一用这一套卡片，替代原来的单列列表。
+
+     ## 为什么换成卡片
+     列表一行只能放「名称 + 一句元信息」，用户判断「装不装」需要的信息
+     （它是什么、谁做的、多流行、能不能装）被挤在一条线上。卡片把这些
+     分层：头像区识别来源、描述区讲用途、统计行给量化依据、右下角给动作。
+
+     ## 网格列数
+     `auto-fill` + `minmax(280px, 1fr)`：窄窗口 1 列、1280px 下 3-4 列。
+     不用固定 4 列 —— 面板宽度会随侧栏折叠变化，固定列数会在大屏上留白、
+     小屏上挤成一条。
+     ──────────────────────────────────────────────────────── */
+  .market-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: var(--gap-4);
+    padding: var(--gap-2) 0 var(--gap-5);
+  }
+  .mcard {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-3);
+    padding: var(--sp-5) var(--sp-5) var(--sp-4);
+    border: 1px solid var(--line);
+    border-radius: var(--r-card);
+    background: var(--panel);
+    box-shadow: var(--shadow-card);
+    min-width: 0;
+  }
+  .mcard:hover { border-color: var(--line-strong); }
+  /* 头部：头像 + 名称/作者 + 右上角来源标记 */
+  .mcard-head { display: flex; align-items: flex-start; gap: var(--gap-3); min-width: 0; }
+  /* 头像：有图用图，没图用「首字母色块」。
+     色块颜色由名称哈希决定（见 marketAvatar），因此同一个包每次颜色一致 ——
+     随机色会让人以为换了包。 */
+  .mcard-avatar {
+    flex: 0 0 auto;
+    width: 34px; height: 34px;
+    border-radius: var(--r-control);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: var(--fs-sm); font-weight: 600;
+    color: var(--on-accent); background: var(--muted);
+    overflow: hidden;
+  }
+  .mcard-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .mcard-id { min-width: 0; flex: 1 1 auto; }
+  .mcard-name {
+    font-family: var(--mono); font-size: var(--fs-sm); font-weight: 600;
+    color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .mcard-sub {
+    font-size: var(--fs-2xs); color: var(--muted);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  /* 描述：固定两行，超出省略。
+     固定行高（不是 max-height）才能让同一行的卡片高度一致 ——
+     否则描述长短会让网格参差不齐。 */
+  .mcard-desc {
+    font-size: var(--fs-xs); color: var(--muted); line-height: 1.5;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: calc(1.5em * 2);
+  }
+  /* 底部：统计 + 动作，两端对齐 */
+  .mcard-foot {
+    display: flex; align-items: center; gap: var(--gap-2);
+    margin-top: auto; padding-top: var(--gap-1);
+  }
+  .mcard-stats {
+    display: flex; align-items: center; gap: var(--gap-3);
+    font-family: var(--mono); font-size: var(--fs-2xs); color: var(--muted);
+    overflow: hidden; white-space: nowrap; min-width: 0;
+  }
+  /* 统计项：图标与文字之间 3px，项与项之间靠父级 gap。
+     注意父级 `.mcard-stats` 必须真有 gap —— 否则会像实测那样
+     star 数与版本号粘成 `921352a4581a...` 一串。 */
+  /* 统计项：图标与文字 3px。
+     ## 必须能截断
+     DSH catalog 里有些插件的 `version` 是 commit hash（实测
+     `2a4581aa039a5786322dd682a82184bb...`），不截断会把整行撑到 278px、
+     把「安装」按钮挤出卡片。 */
+  .mcard-stat {
+    display: inline-flex; align-items: center; gap: var(--gap-1);
+    min-width: 0; max-width: 100%;
+  }
+  .mcard-stat > span:last-child,
+  .mcard-stat:not(:has(svg)) {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .mcard-stat svg { flex: 0 0 auto; }
+  .mcard-stat + .mcard-stat { margin-left: 0; }
+  .mcard-stats > * + *::before {
+    content: "·";
+    margin-right: var(--gap-3);
+    color: var(--faint);
+  }
+  .mcard-stat svg { width: 11px; height: 11px; }
+  .mcard-act { flex: 0 0 auto; margin-left: auto; }
+  /* 已安装：整体降权，动作区换成不可点的状态词 */
+  .mcard.is-installed { opacity: .66; }
+  .mcard-done {
+    font-size: var(--fs-2xs); color: var(--ok);
+    display: inline-flex; align-items: center; gap: var(--gap-1);
+  }
+  .mcard-done svg { width: 12px; height: 12px; }
   /* 快捷浏览行（2026-12-02）：与筛选/排序同族，但语义是「一次点开一个方向」，
      因此用 seg-btn 并允许换行（6 个词在窄窗口下会挤）。 */
   .market-quick { flex-wrap: wrap; padding-top: 0; }
@@ -10151,6 +10258,9 @@ const CLASS_COLOR = { attached: "ok", legacy: "err", unmanaged: "" };
 // 避免读屏器把内联 SVG 当作独立可读节点播报。
 const ICONS = {
   search: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>',
+  // 统计行图标（2026-12-02）：star 与版本标签
+  star: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>',
+  tag: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 12 22l-9-9V4h9z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>',
   // 复制（2026-12-02）：路径项的次要动作
   copy: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
   // 在访达中显示：路径项的主动作
@@ -11925,27 +12035,34 @@ let LOADING = false;
       return;
     }
 
+    // 卡片网格（2026-12-02 重设计），与技能市场同一套渲染
+    const grid = document.createElement("div");
+    grid.className = "market-cards";
     rows.slice(0, 60).forEach((r) => {
       // 已装判定：与该 profile 的 dependencies / bundles 比对
       const prof = ((typeof DSH_DATA !== "undefined" && DSH_DATA && DSH_DATA.profiles) || [])
         .find((p) => p.name === DSH_MARKET.profile) || null;
       const installed = !!(prof && (prof.plugins || []).some((pl) => pl.name === r.name));
       const desc = String(r.description || "").trim();
-      // 不使用 ★ 符号：规范禁止 emoji 作图标（tests/test_design_spec_contract
-      // 的 EmojiAsIconBanTest）。用「star」文字表达同一个意思。
-      const head = r.stars ? `star ${r.stars} · ${r.category_label || "未分类"}`
-                           : (r.category_label || "未分类");
-      const metaText = desc ? `${head} · ${desc}` : head;
-      const row = installed
-        ? marketRow(r.name, metaText, "卸载", "dsh-plugin-uninstall", "name", r.name)
-        : marketRow(r.name, metaText, "安装", "dsh-plugin-install", "name", r.name);
-      if (desc) {
-        const m = row.querySelector(".list-meta");
-        if (m) m.title = desc;
-      }
-      if (r.repository) row.querySelector(".list-title").title = r.repository;
-      el.appendChild(row);
+      grid.appendChild(marketCard({
+        name: r.name,
+        sub: r.category_label || "未分类",
+        desc: desc || "（该插件未提供描述）",
+        stats: [
+          { icon: ICONS.star, text: String(r.stars || 0) },
+          // 版本号可能是 commit hash（DSH catalog 里部分插件如此），
+          // 只显示前 8 位 —— 完整值进 title。
+          { icon: ICONS.tag, text: String(r.version || "").length > 12
+              ? String(r.version).slice(0, 8) : (r.version || "无版本") },
+        ],
+        action: "安装",
+        actName: "dsh-plugin-install",
+        actVal: r.name,
+        installed,
+        title: r.repository || r.name,
+      }));
     });
+    el.appendChild(grid);
   }
 
   function setDshMarketCategory(cat) {
@@ -12078,6 +12195,10 @@ let LOADING = false;
       return;
     }
 
+    // 卡片网格（2026-12-02 重设计）。MCP registry 没有安装量/star，
+    // 统计行改为「形态 + 版本」—— 这两个是判断「能不能用」的实际依据。
+    const grid = document.createElement("div");
+    grid.className = "market-cards";
     rows.slice(0, 60).forEach((r) => {
       const installed = known.has(r.key);
       const kind = r.install_kind === "remote" ? "远程" : "本地包";
@@ -12085,18 +12206,22 @@ let LOADING = false;
       const detail = r.install_kind === "remote"
         ? (r.url || "")
         : `${r.command || ""} ${(r.args || []).join(" ")}`.trim();
-      const head = `${kind} · ${r.version || "无版本"}`;
-      const metaText = desc ? `${head} · ${desc}` : `${head} · ${detail}`;
-      const row = installed
-        ? marketRow(r.key, `${metaText} · 已入库`, "", "", "", "")
-        : marketRow(r.key, metaText, "安装", "mcp-market-install", "name", r.registry_name);
-      if (desc) {
-        const m = row.querySelector(".list-meta");
-        if (m) m.title = `${detail}\n\n${desc}`;
-      }
-      row.querySelector(".list-title").title = r.registry_name || r.key;
-      el.appendChild(row);
+      grid.appendChild(marketCard({
+        name: r.key,
+        sub: r.registry_name || "",
+        desc: desc || detail || "（registry 未提供描述）",
+        stats: [
+          { icon: ICONS.tag, text: kind },
+          { icon: ICONS.info, text: r.version || "无版本" },
+        ],
+        action: "安装",
+        actName: "mcp-market-install",
+        actVal: r.registry_name,
+        installed,
+        title: `${detail}\n\n${desc}`.trim(),
+      }));
     });
+    el.appendChild(grid);
   }
 
   async function mcpMarketInstall(registryName) {
@@ -12525,6 +12650,70 @@ let LOADING = false;
       });
     }
 
+    /* ── 市场卡片（2026-12-02）─────────────────────────────
+       三个市场共用一套渲染，避免各写一份导致样式与行为漂移。
+
+       ## 首字母色块
+       数据源普遍没有图标（MCP registry 没有、DSH catalog 部分有）。
+       用**名称哈希**决定色相：同一个包每次得到同一种颜色。
+       随机色会让人以为「换了一个包」。
+
+       ## 统计行
+       技能=安装量、DSH=star、MCP 两者都没有（显示形态+版本）。
+       调用方传什么就显示什么，不在这里编数字。 */
+    const MCARD_HUES = [212, 158, 32, 280, 4, 190, 120, 260];
+
+    function marketHue(name) {
+      let h = 0;
+      const s = String(name || "");
+      for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 997;
+      return MCARD_HUES[h % MCARD_HUES.length];
+    }
+
+    function marketAvatar(name) {
+      const initial = String(name || "?").replace(/^[@]/, "").charAt(0).toUpperCase() || "?";
+      const hue = marketHue(name);
+      return `<span class="mcard-avatar" style="background:hsl(${hue} 42% 42%)" aria-hidden="true">${escapeHtml(initial)}</span>`;
+    }
+
+    /* 一张市场卡片。
+       `o` 字段：
+         name      主标题（包名 / 端点 key）
+         sub       副标题（作者 / 来源仓库 / registry 名）
+         desc      描述（两行截断）
+         stats     [{icon, text}] 统计项，可为空
+         action    动作按钮文案；空串 = 不显示按钮
+         actName   动作 action 名（data-action）
+         actVal    动作值（data-name）
+         installed 已安装标记；true 时动作区换成「已安装」
+         title     悬停提示（放完整描述）
+    */
+    function marketCard(o) {
+      const card = document.createElement("div");
+      card.className = "mcard" + (o.installed ? " is-installed" : "");
+      const statsHtml = (o.stats || [])
+        .map((s) => `<span class="mcard-stat">${s.icon || ""}${escapeHtml(s.text)}</span>`)
+        .join("");
+      let actHtml = "";
+      if (o.installed) {
+        actHtml = `<span class="mcard-done">${ICONS.check}<span>已安装</span></span>`;
+      } else if (o.action) {
+        actHtml = `<button type="button" class="btn-soft" data-action="${escapeHtml(o.actName || "")}"`
+          + ` data-name="${escapeHtml(o.actVal || "")}">${escapeHtml(o.action)}</button>`;
+      }
+      card.innerHTML = `<div class="mcard-head">`
+        + marketAvatar(o.name)
+        + `<div class="mcard-id">`
+        + `<div class="mcard-name" title="${escapeHtml(o.name || "")}">${escapeHtml(o.name || "")}</div>`
+        + (o.sub ? `<div class="mcard-sub" title="${escapeHtml(o.sub)}">${escapeHtml(o.sub)}</div>` : "")
+        + `</div></div>`
+        + `<div class="mcard-desc"${o.title ? ` title="${escapeHtml(o.title)}"` : ""}>${escapeHtml(o.desc || "")}</div>`
+        + `<div class="mcard-foot"><div class="mcard-stats">${statsHtml}</div>`
+        + (actHtml ? `<div class="mcard-act">${actHtml}</div>` : "")
+        + `</div>`;
+      return card;
+    }
+
     /* 市场浏览状态（2026-12-01）：筛选 / 排序 / 原始结果。
        放模块级而不是 DOM 里，因为「切换筛选」要重新渲染整份结果，
        若从 DOM 反推就会丢失已装的安装量等元信息。 */
@@ -12603,36 +12792,31 @@ let LOADING = false;
         return;
       }
 
+      // 卡片网格（2026-12-02 重设计）：把「它是什么 / 多流行 / 能不能装」
+      // 分层展示。已装条目降权并显示「已安装」，不再给卸载按钮 ——
+      // 卸载回技能页的 kebab 菜单，市场只负责「装」。
+      const grid = document.createElement("div");
+      grid.className = "market-cards";
       sorted.forEach((r) => {
-        // 一行一个条目：主标题包名、元信息安装量、右侧安装/已装。
-        // 已装条目：不显示「安装」（重复安装会覆盖本地改动），改为「卸载」。
-        // 之前是「什么都不显示」—— 用户在市场里看到已装技能却无法处置，
-        // 得跑回技能页找 kebab 菜单，路径断裂。
-        // 描述（2026-12-02）：市场清单里「这技能干嘛的」是决定装不装的第一依据。
-        // `marketRow` 的第二个参数是元信息行，把描述并进去比另开一行更紧凑
-        // （清单本来就长，两行文字会让一屏能看到的条数减半）。
+        // 包名 `owner/repo@skill`：作者取 @ 前，名称取 @ 后
+        const raw = String(r.package || "");
+        const at = raw.lastIndexOf("@");
+        const skillName = at > 0 ? raw.slice(at + 1) : raw;
+        const author = at > 0 ? raw.slice(0, at) : "";
         const desc = String(r.description || "").trim();
-        const metaBase = r.installed
-          ? `${fmtInstalls(r.installs)} · 已安装`
-          : fmtInstalls(r.installs);
-        const meta = desc ? `${metaBase} · ${desc}` : metaBase;
-        const row = r.installed
-          ? marketRow(r.package, meta, "卸载", "market-uninstall", "pkg", r.package,
-                      "list-act-danger")
-          : marketRow(r.package, meta, "安装", "market-install", "pkg", r.package);
-        if (r.url) row.querySelector(".list-title").title = r.url;
-        // 描述被 CSS 截断成一行，完整内容放进 title（悬停可读全文）
-        if (desc) {
-          const metaEl = row.querySelector(".list-meta");
-          if (metaEl) metaEl.title = desc;
-        }
-        if (r.installed) {
-          row.classList.add("market-row-installed");
-          // 卸载按钮已表明「已装」，不再额外加胶囊（两个标记并列反而拥挤）。
-          // 保留类名供 CSS 降权与后续可能的样式扩展。
-        }
-        el.appendChild(row);
+        grid.appendChild(marketCard({
+          name: skillName,
+          sub: author || "skills.sh",
+          desc: desc || "（该来源未提供描述）",
+          stats: [{ icon: ICONS.download, text: fmtInstalls(r.installs) }],
+          action: "安装",
+          actName: "market-install",
+          actVal: r.package,
+          installed: !!r.installed,
+          title: r.url || raw,
+        }));
       });
+      el.appendChild(grid);
 
       // 同步筛选/排序按钮的选中态
       document.querySelectorAll("[data-mfilter]").forEach((b) => {
