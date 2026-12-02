@@ -266,6 +266,12 @@ _READ_COMMANDS = {
     "--market search": ["--market", "search", "--market-query", "figma",
                         "--format", "json"],
     "--market sources": ["--market", "sources", "--format", "json"],
+    "--list-market-sources": ["--list-market-sources", "--format", "json"],
+    # 市场默认清单（多词合并去重，实测约 3-5 秒）
+    "--market-featured": ["--market-featured", "--format", "json"],
+    # DSH 插件市场（数据源是 npm 上的 dsh-plugin-shop-catalog）
+    "--dsh-plugins": ["--dsh-plugins", "--format", "json"],
+    "--dsh-market": ["--dsh-market", "featured", "--format", "json"],
     "--market": ["--market", "check", "--format", "json"],
 }
 

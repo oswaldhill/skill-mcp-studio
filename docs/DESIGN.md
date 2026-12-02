@@ -2294,6 +2294,17 @@ Esc / 点遮罩 / 按钮）。
 | `.market-row-installed` | 已装行整体降权（`opacity: .62`），让「还没装的」浮出来 |
 | `.list-act-danger` | 列表行内的**不可逆操作**按钮（当前用于「卸载」） |
 
+#### 2.6c 页头精简与溢出菜单（`.page-more`）
+
+页面操作超过 5 个时，低频项收进「更多」弹层（`.page-more` 按钮 + `.pop-menu`）：
+
+| 规则 | 说明 |
+|---|---|
+| 主操作排最前 | 用户窗口窄（约 770px）时工具栏会换行，排后面的按钮视觉上消失 |
+| 只用 `.hidden` 控制条件按钮 | 不用 `hidden` 属性，避免被 flex 容器的 `display` 覆盖 |
+| 弹层内用 `pm-sep` 分组 | 把「只读查看」与「写操作」隔开，避免误点不可逆操作 |
+| 弹层项也用 `data-action` | 与页面按钮同一套分发契约，不引入中间层 |
+
 **`.list-act-danger` 的两个约束**（2026-12-01 实测）：
 
 1. **选择器必须写 `button.btn-soft.list-act-danger`**。全局规则是
@@ -2743,11 +2754,12 @@ null 软删除，**不绑定活动端点**）。两处同源：概览页显示�
 - 状态覆盖：执行失败（error JSON 无 state）→ 红色「检查执行失败」+ 详情；
   未检查 → 中性灰「尚未检查」。
 
-原生身份治理面板：`.native-identity-card` 复用 card，区块底距 `--sp-5`；
-`.native-fields` 使用响应式 grid（最小列宽 240px），列间距 `--gap-5`，标签间距 `--gap-3`。
-指令 textarea 最小高度 150px；`.native-result` 最大高度 320px 并可滚动。
-宿主、端点改变后清空旧计划与验收选择；应用修复须先预览，再确认；
-认证与对话保持独立状态，只读配置检查不会自动显示通过。支持恢复历史验收。
+> **已移除（2026-12-02）**：原「原生 MCP 接入与身份治理」面板已整体删除
+> （连同其响应式网格字段、结果滚动区三个专用类）。
+> 该功能需要给宿主 App 打 `app.asar` 补丁才能写入 MCP 配置 —— 每支持一个版本
+> 都要实测内部结构与入口 SHA，且上游一升级就可能崩溃。而 MCP 官方正在推进
+> [SEP-2633（标准 `mcp.json` 配置格式）](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2633-standard-client-mcp-json-configuration.md)，
+> 走普通配置文件才是方向。现在所有客户端统一使用普通配置通道。
 
 ## 3. 排版与间距
 

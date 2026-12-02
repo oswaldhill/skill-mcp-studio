@@ -407,12 +407,6 @@
   .card:hover { border-color: var(--line-strong); box-shadow: var(--shadow-card-hover); }
   .card .title { display: flex; align-items: center; gap: var(--gap-3); font-weight: 600; }
   .card .type { color: var(--muted); font-size: var(--fs-xs); margin-top: var(--sp-0b); }
-  .native-identity-card { margin-bottom: var(--sp-5); }
-  .native-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--gap-5); margin: var(--sp-4) 0; }
-  .native-fields label { display: flex; flex-direction: column; gap: var(--gap-3); font-size: var(--fs-sm); }
-  .native-fields input, .native-fields select, .native-fields textarea { width: 100%; min-width: 0; box-sizing: border-box; padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); color: var(--text); }
-  .native-fields textarea { min-height: 150px; resize: vertical; font-family: var(--mono); }
-  .native-result { max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
   .card .rows { margin-top: var(--sp-4); display: flex; flex-direction: column; gap: var(--gap-2); font-size: var(--fs-sm); }
   .card .rows .row .k { flex: 0 0 74px; }
   .card.card-dim { opacity: .62; }
@@ -2325,10 +2319,34 @@
   .market-toolbar { display: flex; align-items: center; gap: var(--gap-3); flex-wrap: wrap; padding: var(--sp-0b) 0 var(--sp-3); }
   /* 市场筛选/排序（2026-12-01）。单独一行：与搜索框混排时输入框会被挤窄，
      而搜索是这块的主操作。 */
+  /* 页头「更多」溢出菜单按钮（2026-12-02 页头精简）。
+     与相邻的 btn-soft 保持同样的高度/圆角，但更窄：它只承载一个词。 */
+  .page-more { min-width: 0; padding-inline: var(--sp-4); }
   .market-filters { padding-top: 0; }
+  /* 快捷浏览行（2026-12-02）：与筛选/排序同族，但语义是「一次点开一个方向」，
+     因此用 seg-btn 并允许换行（6 个词在窄窗口下会挤）。 */
+  .market-quick { flex-wrap: wrap; padding-top: 0; }
+  .market-quick .seg-btn { font-size: var(--fs-2xs); }
+  /* 弹窗内的市场源区块：与设置页共用渲染，但这里空间更窄，
+     给一个左侧强调线把它与结果列表分开。 */
+  #market-sources-inline {
+    border-left: 2px solid var(--line);
+    padding-left: var(--sp-4);
+    margin: var(--gap-3) 0;
+  }
   .market-filter-label { font-size: var(--fs-2xs); color: var(--muted); margin-right: var(--gap-1); }
   .market-owner-input { max-width: 180px; }
   .market-count { font-size: var(--fs-2xs); color: var(--muted); padding: var(--gap-1) var(--gap-2); }
+  /* 市场行的元信息现在含描述（2026-12-02）。描述普遍超过 100 字符，
+     不截断会把行高撑到两三行、一屏只看得到四五条。单行省略 + title 看全文。 */
+  .market-results .list-meta {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+  .market-results .list-row { align-items: center; }
   /* 已安装的行整体降权 —— 让「还没装的」在视觉上浮出来 */
   .market-row-installed { opacity: .62; }
   /* 卸载按钮的危险色（2026-12-01）：卸载不可逆，不能与「安装」长得一样。
@@ -2727,32 +2745,76 @@
     <section id="page-skills" class="hidden">
       <div class="page-head">
         <div class="hd"><h2>Skills</h2><div class="hint">技能清单与每客户端启用状态</div></div>
+        <!-- 页头操作（2026-12-02 精简）：原来平铺 8 个按钮，只读查看、写操作、
+             安装入口、报表混排在一起，没有视觉优先级，一屏塞满还挤占了表格宽度。
+             现在按「多久用一次」只留 3 个，其余收进「更多」菜单：
+               · 顶部：检查更新（主操作）/ 刷新技能（最高频）/ 一键升级（有更新时才出现）
+               · 菜单：安装类 2 项、只读查看 2 项、修复链接 1 项
+             分组用 pm-sep 分隔，把「只读」与「写操作」隔开，避免误点。 -->
+        <!-- 顺序遵循 tests/test_dashboard_github_install.py 的 ToolbarPriorityTest：
+             主操作（来源视图 / 从 GitHub 安装）必须排最前。用户窗口约 770px，
+             工具栏换行时排在后面的按钮视觉上会「消失」，这正是「找不到 GitHub
+             安装」那次事故的成因。次要操作按使用频率排后。 -->
         <div class="page-actions">
           <button class="ghost" data-action="open-provenance" title="按来源仓库分组查看已安装技能（只读）">来源视图</button>
-            <button class="ghost" data-action="open-github-install" title="粘贴 GitHub 仓库地址，读取其中技能后选择性安装">从 GitHub 安装</button>
-          <button class="ghost" data-action="open-market">技能市场</button>
-          <button class="ghost" data-action="open-insight">使用分析</button>
-          <button class="ghost" data-action="refresh-skills">刷新技能</button>
+          <!-- 合并（2026-12-02）：原「从 GitHub 安装」与「技能市场」是同一个动作的
+               两种输入，弹窗里一个输入框同时接受关键词与仓库地址，自动分流。
+               保留 action 名 `open-market`（既有测试与探测依赖它），
+               只改用户看到的文案。 -->
+          <button class="ghost" data-action="open-market" title="搜技能名，或粘贴 GitHub 仓库地址后勾选安装">安装技能</button>
+          <button class="ghost" data-action="refresh-skills" title="重新拉取技能清单">刷新技能</button>
+          <button class="btn-soft hidden" data-action="skill-upgrade-all" id="skill-upgrade-all-btn" title="按顺序逐个升级全部「有更新」的技能（每个先备份）">一键升级</button>
           <button class="primary" data-action="skill-check-updates" title="只读检查：本地版本 vs 远端最新版（不修改任何技能）">检查更新</button>
-          <button class="btn-soft" data-action="skill-upgrade-all" title="按顺序逐个升级全部「有更新」的技能（每个先备份）">一键升级</button>
-          <button class="btn-soft" data-action="merge" title="仅重建各客户端 skills 链接，不合并重复技能">修复链接</button>
+          <button class="btn-soft page-more" data-action="skills-more" aria-haspopup="menu" aria-expanded="false" aria-label="更多技能操作">更多</button>
         </div>
       </div>
       <div id="skills-summary" class="subline"></div>
 
-      <dialog id="market-panel" class="insight-backdrop hidden" aria-label="技能市场">
+      <!-- 安装技能（2026-12-02 合并自「技能市场」+「从 GitHub 安装」）。
+           ## 为什么合并
+           两个入口对用户来说都是「装东西」，分两个按钮等于让用户先判断
+           「我这算搜索还是算粘贴地址」，这个判断本身就是负担。
+           而且市场面板**早就支持**粘贴地址（同一个输入框），
+           GitHub 弹窗只是它的一个重复实现。
+           ## 两条路径现在由输入内容自动分流
+             · 关键词  → 搜 skills.sh 社区库（发现）
+             · 粘贴地址 → 读该仓库技能清单，勾选后安装（指定） -->
+      <dialog id="market-panel" class="insight-backdrop hidden" aria-label="安装技能">
         <div class="insight-dialog">
         <div class="insight-toolbar">
-          <span class="insight-title">技能市场</span>
+          <span class="insight-title">安装技能</span>
           <span class="insight-spacer"></span>
           <button class="btn-soft" data-action="market-close">关闭</button>
         </div>
         <div class="market-toolbar">
-          <input type="text" id="market-query" placeholder="搜索技能市场，或粘贴 GitHub 地址（https://github.com/owner/repo）" aria-label="搜索技能市场或粘贴 GitHub 地址" />
+          <input type="text" id="market-query" placeholder="搜技能名，或粘贴 GitHub 仓库地址（https://github.com/owner/repo）" aria-label="搜索技能市场或粘贴 GitHub 地址" />
           <input type="text" id="market-owner" class="market-owner-input" placeholder="限定作者（可选）" aria-label="限定作者/组织" />
           <button class="btn-soft" data-action="market-search">搜索</button>
           <button class="btn-soft" data-action="market-check">检查更新</button>
+          <button class="btn-soft" data-action="market-sources-toggle" aria-expanded="false" title="配置接入哪些市场源">市场源</button>
         </div>
+        <!-- 快捷浏览（2026-12-02）。
+             ## 为什么不做「全局排行」
+             skills.sh 的首页确实是排行页（含每周安装量），但**没有公开 JSON API**；
+             爬 HTML 只能靠选择器，站点改版后静默返回空，用户会以为「没有技能」，
+             这是最难排查的一类故障。
+             ## 折中
+             给一组常用关键词，点一下等于「搜索 + 按安装量排序」。
+             效果接近浏览热门，但不依赖任何爬取。
+             词表刻意少而宽：每个都能命中一个真实生态。 -->
+        <div class="market-toolbar market-quick">
+          <span class="market-filter-label">常见方向</span>
+          <button class="seg-btn" data-action="market-quick" data-q="mcp">MCP</button>
+          <button class="seg-btn" data-action="market-quick" data-q="claude">Claude</button>
+          <button class="seg-btn" data-action="market-quick" data-q="browser">浏览器</button>
+          <button class="seg-btn" data-action="market-quick" data-q="design">设计</button>
+          <button class="seg-btn" data-action="market-quick" data-q="test">测试</button>
+          <button class="seg-btn" data-action="market-quick" data-q="git">Git</button>
+        </div>
+        <!-- 市场源配置（2026-12-02 从设置页接入本弹窗）。
+             理由：在「装什么」的地方才最需要「从哪装」。设置页那份保留，
+             两处渲染同一个容器 id 会有冲突，故此处用独立容器 + 复用同一组函数。 -->
+        <div id="market-sources-inline" class="market-lines hidden"></div>
         <!-- 浏览增强（2026-12-01）：搜索结果有几十条时，用户真正关心的是
              「哪些我还没装」「哪些最热门」。这两个筛选在纯列表上看不出来。 -->
         <div class="market-toolbar market-filters">
@@ -2773,34 +2835,6 @@
         <div id="market-results" class="market-results"></div>
         </div>
       </dialog>
-
-        <!-- 从 GitHub 安装（2026-11-15）：独立入口。
-             为什么不塞进「技能市场」弹窗：实测用户打开市场弹窗、输入关键词，
-             完全看不到 GitHub 相关痕迹，以为功能没做。独立按钮 + 独立弹窗
-             让这条路径自己说明自己。 -->
-        <dialog id="github-install-panel" class="insight-backdrop hidden" aria-label="从 GitHub 安装技能">
-          <div class="insight-dialog">
-          <div class="insight-toolbar">
-            <span class="insight-title">从 GitHub 安装技能</span>
-            <span class="insight-spacer"></span>
-            <button class="btn-soft" data-action="github-install-close">关闭</button>
-          </div>
-          <div class="market-toolbar">
-            <input type="text" id="github-install-url" placeholder="粘贴 GitHub 仓库地址，如 https://github.com/owner/repo" aria-label="GitHub 仓库地址" />
-            <button class="btn-soft" data-action="github-install-fetch">读取技能</button>
-          </div>
-          <div id="github-install-progress" class="market-lines"></div>
-          <div id="github-install-list" class="market-results"></div>
-          <!-- 操作栏放在滚动区之外：结果区是唯一的滚动容器，
-               按钮若放进列表内部，技能一多就会被滚出视野（实测被裁切）。 -->
-          <div id="github-install-actions" class="market-toolbar hidden">
-            <button class="btn-soft" data-action="github-install-select-all">全选</button>
-            <button class="btn-soft" data-action="github-install-select-none">全不选</button>
-            <span class="insight-spacer"></span>
-            <button class="primary" data-action="github-install-go">安装所选</button>
-          </div>
-          </div>
-        </dialog>
 
         <!-- 来源视图（2026-11-15）：按来源仓库分组列出已安装技能。
              数据源是 npx skills 的 lock，只读投影；覆盖缺口如实报出。 -->
@@ -2876,10 +2910,6 @@
         <div class="hd"><h2>MCP</h2><div class="hint">每客户端挂载与 MCP 清单；「自动」= 未显式声明 mcp_attach，按端点库全集期望；端点库请在「设置」中管理</div></div>
         <div class="page-actions"><button class="btn-soft" data-action="refresh-mcp">刷新 MCP</button></div>
       </div>
-      <details class="card native-identity-card">
-        <summary>原生 MCP 接入与身份治理 · WorkBuddy / DeepSeek</summary>
-        <div id="native-identity-panel"></div>
-      </details>
       <div id="mcp-clients"></div>
     </section>
 
@@ -2900,10 +2930,35 @@
       <div class="page-head">
         <div class="hd"><h2>DSH 插件</h2><div class="hint">DeepSeek Harness 各 profile 的插件与启用状态（只读；patch 层 config 值不显示）</div></div>
         <div class="page-actions">
+          <button class="ghost" data-action="open-dsh-market" title="浏览 DSH 插件市场（33k+ 插件，按 star 排行）">插件市场</button>
           <button class="btn-soft" data-action="refresh-dsh">重新读取</button>
         </div>
       </div>
       <div id="dsh-body"></div>
+
+      <!-- DSH 插件市场（2026-12-02）。
+           数据源是 npm 上的 `dsh-plugin-shop-catalog`（33633 个插件，带 SHA-256
+           校验分片），与技能市场的 `npx skills find` 完全是两套。
+           安装要改 profile 的 package.json（dependencies + dsh.profile.bundles），
+           所以弹窗里必须先选 profile、再预览、再执行。 -->
+      <dialog id="dsh-market-panel" class="insight-backdrop hidden" aria-label="DSH 插件市场">
+        <div class="insight-dialog">
+        <div class="insight-toolbar">
+          <span class="insight-title">DSH 插件市场</span>
+          <span class="insight-spacer"></span>
+          <button class="btn-soft" data-action="dsh-market-close">关闭</button>
+        </div>
+        <div class="market-toolbar">
+          <input type="text" id="dsh-market-query" placeholder="搜插件名或描述" aria-label="搜索 DSH 插件" />
+          <select id="dsh-market-profile" aria-label="目标 profile"></select>
+          <button class="btn-soft" data-action="dsh-market-search">搜索</button>
+          <button class="btn-soft" data-action="dsh-market-refresh" title="忽略 24 小时缓存重新拉目录">强制刷新</button>
+        </div>
+        <div class="market-toolbar market-filters" id="dsh-market-cats"></div>
+        <div id="dsh-market-progress" class="market-lines"></div>
+        <div id="dsh-market-results" class="market-results"></div>
+        </div>
+      </dialog>
     </section>
 
     <!-- ===== 设置（通用：目录 / 端点库 / 自动发现 / 关于） ===== -->
@@ -3510,6 +3565,14 @@ const SMS = (() => {
       el.textContent = ok ? String((d.summary || {}).plugins || 0) : "-";
     }
 
+    /* 「更多」溢出菜单（2026-12-02）：把技能页 5 个低频入口从页头收进来。
+       ## 为什么用菜单而不是继续平铺
+       原来 8 个按钮同排：只读查看（来源视图/使用分析）、安装（市场/GitHub）、
+       写操作（修复链接）混在一起，没有视觉优先级，也挤占表格宽度。
+       ## 分组
+       用 `pm-sep` 把「安装」「只读查看」「写操作」隔开 —— 修复链接会重写
+       各客户端链接，不该和只读项挨着让人误点。 */
+
     function toggleSkillMenu(btnEl, skill) {
       const root = $("pop-root");
       if (!root) return;
@@ -3908,6 +3971,14 @@ const SMS = (() => {
       return (a.skills_dir_found && total > 0) ? linked !== total : true;
     }
 
+    function syncUpgradeAllButton() {
+      const btn = $("skill-upgrade-all-btn");
+      if (!btn) return;
+      const updates = SKILL_UPDATES || {};
+      const hasOutdated = Object.keys(updates).some((k) => (updates[k] || {}).state === "outdated");
+      btn.classList.toggle("hidden", !hasOutdated);
+    }
+
     function restoreSkillUpdates() {
       try {
         const raw = loadStore(SKILL_UPDATES_STORE, "");
@@ -3916,6 +3987,7 @@ const SMS = (() => {
         if (!parsed || typeof parsed !== "object" || !parsed.map) return;
         SKILL_UPDATES = parsed.map;
         SKILL_UPDATES_CHECKED_AT = parsed.checkedAt || "";
+        syncUpgradeAllButton();
       } catch (e) { /* 旧格式/损坏：忽略，走「未检查」 */ }
     }
 
@@ -4255,12 +4327,24 @@ const SMS = (() => {
     }
 
     /* 技能页整体重绘（第⑤步）：闭包只剩自己，下游已被前几步迁走。 */
+
+
     function renderSkills() {
       const skills = (SNAP && SNAP.skills) || {};
       $("count-skills").textContent = skills.skill_count || 0;
       $("skills-summary").textContent = `共 ${skills.skill_count || 0} 个技能，统一目录 ${skills.unified_dir || "未设置"}`;
+      syncUpgradeAllButton();
       renderSkillList();
     }
+
+    /* 「一键升级」只在**确有可升级技能**时出现（2026-12-02 页头精简）。
+       ## 为什么
+       它是写操作且低频 —— 没东西可升级时挂在那里，既占位置又暗示「有个
+       待办」。收起来后页头日常只有 5 个按钮，检查更新后真有更新才多一个。
+       ## 不用 hidden 属性而用 class
+       与页内其它条件元素一致，走 `.hidden`（display:none），
+       避免 `hidden` 属性被某些 flex 容器的 `display` 覆盖。 */
+
 
     /* ── 第 1 轮批量（3 个零依赖函数）── */
     /* 真卸载（2026-12-01）：走 `npx skills remove`，撤掉各客户端链接并删目录。
@@ -4946,7 +5030,7 @@ const SMS = (() => {
       _agentSkillsSummary,
       deriveSkillCategories,
       needFixSkillsFor,
-      restoreSkillUpdates,
+      restoreSkillUpdates, syncUpgradeAllButton,
       skillCat,
       skillPage,
       skillSeg,
@@ -5358,6 +5442,25 @@ const SMS = (() => {
 
     /* 「IDE/Agent」面板的条目：排除 is_agent === false 的供应商切换器
        （如 CC Switch —— 它有技能管理但不跑 agent）。统计与列表共用这一份口径。 */
+    function toggleSkillsMoreMenu(btnEl) {
+      const root = $("pop-root");
+      if (!root) return;
+      if (root.innerHTML) { root.innerHTML = ""; return; }
+      const rect = btnEl ? btnEl.getBoundingClientRect() : null;
+      const left = rect ? Math.max(12, rect.right - 200) : window.innerWidth - 220;
+      const top = rect ? rect.bottom + 6 : 120;
+      if (btnEl) btnEl.setAttribute("aria-expanded", "true");
+      // 菜单项直接用 `data-action`，与页面其他按钮走**同一个**分发契约 ——
+      // 这样不需要中间层，也不会漏掉 `delegation_contract` 要求的可识别按钮。
+      root.innerHTML = `<div class="pop-menu" style="left:${left}px;top:${top}px" role="menu">
+        <button class="pm-item" role="menuitem" data-action="open-provenance">${ICONS.info}<span>来源视图</span></button>
+        <button class="pm-item" role="menuitem" data-action="open-insight">${ICONS.info}<span>使用分析</span></button>
+        <div class="pm-sep"></div>
+        <button class="pm-item" role="menuitem" data-action="merge">${ICONS.refresh}<span>修复链接</span></button>
+      </div>`;
+      setupMenuA11y(root);
+    }
+
     function _agentsForPanel() {
       return ((SNAP && SNAP.agents) || []).filter((a) => a.is_agent !== false);
     }
@@ -5455,35 +5558,8 @@ const SMS = (() => {
     }
 
     /* ── MCP 客户端渲染链（第③步）──
-       nativeIdentityMarkup（原生身份徽标）→ renderNativeIdentity（身份区块）
        → renderMcpClients（客户端矩阵）。 */
-    function nativeIdentityMarkup(state, endpoints) {
-      const esc = escapeHtml;
-      const host = state.adapter || "workbuddy";
-      const rows = (state.hosts || []).map(h => `<tr><td>${esc(h.name)}</td><td>${esc(h.app_version || "未发现")}</td><td>${esc(h.config_state)}</td><td>${esc(h.authentication)}</td><td>${esc(h.conversation)}</td><td>${esc(h.trust)}</td></tr>`).join("");
-      const options = (endpoints || []).map(e => `<option value="${esc(e.key)}" ${e.key === state.endpoint ? "selected" : ""}>${esc(e.label || e.name || e.key)}</option>`).join("");
-      const plan = state.plan;
-      const run = state.run;
-      const result = state.result;
-      return `<p class="hint">配置、设备认证、Agent 名称、当前对话和任务分别核对。实际请求只由宿主原生 MCP 发起；不恢复桥接或旧队列。</p>
-        <div class="native-fields">
-          <label>宿主<select id="native-host" aria-label="原生宿主"><option value="workbuddy" ${host === "workbuddy" ? "selected" : ""}>WorkBuddy</option><option value="deepseek-harness" ${host === "deepseek-harness" ? "selected" : ""}>DeepSeek Harness</option></select></label>
-          <label>端点<select id="native-endpoint" aria-label="原生验收端点"><option value="">当前活动端点</option>${options}</select></label>
-          <label>验收仓库身份<input id="native-repository" aria-label="验收仓库身份" placeholder="v1|git.example/team/repo|." value="${esc(state.repository || "")}" /></label>
-        </div>
-        <div class="card-link"><button class="btn-soft" data-action="native-inspect">只读检查</button><button class="btn-soft" data-action="native-plan">预览修复</button><button class="btn-soft" data-action="native-apply" ${!plan || plan.status !== "ready" ? "disabled" : ""}>应用已预览修复</button><button class="btn-soft" data-action="native-rollback" ${!state.receipt || state.receipt.adapter_id !== host ? "disabled" : ""}>回滚本次修复</button></div>
-        ${state.error ? `<p role="alert" class="hint">${esc(state.error)}</p>` : ""}
-        <div class="table-scroll"><table><thead><tr><th>宿主</th><th>应用版本</th><th>配置</th><th>认证</th><th>对话</th><th>信任</th></tr></thead><tbody>${rows || '<tr><td colspan="6">尚未检查；配置状态不会自动计作原生认证。</td></tr>'}</tbody></table></div>
-        ${plan ? `<p class="hint">修复计划：${esc(plan.status)} · ${esc((plan.changes || []).join(" / ") || "无变更")} ${esc(plan.error_code || "")}</p>` : ""}
-        <p class="hint">有配置变更时，在宿主正常面板完成信任，并等待全部活动对话结束后重载。本工具不会修改信任账本或自动重启宿主。应用配置后仍需真实对话验收。</p>
-        <div class="card-link"><button class="btn-soft" data-action="native-start">生成双对话验收</button>
-          <select id="native-run-history" aria-label="历史验收"><option value="">选择历史验收</option>${(state.runs || []).map(r => `<option value="${esc(r.run_id)}">${esc(r.adapter_id)} · ${esc(r.run_id)} · ${esc(r.status)}</option>`).join("")}</select><button class="btn-soft" data-action="native-resume">恢复验收</button></div>
-        ${run ? `<p class="hint">验收编号 ${esc(run.run_id)} · 将 A、B 指令分别交给两个独立真实对话。编号仅用于关联验收，不能充当聊天 ID。</p>
-          <div class="native-fields">${["A", "B"].map(slot => `<div><label>对话 ${slot} 指令<textarea readonly aria-label="对话${slot}验收指令">${esc((run.prompts || {})[slot] || "")}</textarea></label><label>宿主返回的真实对话 ID<input id="native-session-${slot}" aria-label="对话${slot}真实ID" value="${esc(((run.slots || {})[slot] || {}).native_session_id || "")}" /></label><button class="btn-soft" data-action="native-capture-${slot}">读取 ${slot} 原始工具证据</button></div>`).join("")}</div>
-          <div class="card-link"><button class="btn-soft" data-action="native-verify">回读并比较两条对话</button></div>` : ""}
-        ${result ? `<p role="status">${result.ok === true ? "双对话验收通过（显式会话参数）" : "验收尚未通过"}</p><pre class="native-result">${esc(JSON.stringify(result, null, 2))}</pre>` : ""}
-        <p class="hint">原始证据来自指定宿主、指定会话的工具历史；Agent 摘要不作为 RPC 回执。未证明所有通用调用自动携带对话 ID；unbound 保持未绑定。</p>`;
-    }
+
 
     function renderMcpClients(mcp, endpoints) {
       const el = $("mcp-clients");
@@ -5649,10 +5725,6 @@ const SMS = (() => {
         '</thead><tbody>' + rows + '</tbody></table></div>';
     }
 
-    function renderNativeIdentity() {
-      const holder = $("native-identity-panel");
-      if (holder) holder.innerHTML = nativeIdentityMarkup(NATIVE_IDENTITY, ((SNAP || {}).mcp || {}).endpoints || []);
-    }
 
     /* MCP 页整体重绘（第⑤步）：闭包只剩自己。 */
     function renderMcp() {
@@ -5660,8 +5732,6 @@ const SMS = (() => {
       const endpoints = mcp.endpoints || [];
       $("count-mcp").textContent = endpoints.length;
       renderMcpClients(mcp, endpoints);
-      if (!NATIVE_IDENTITY.endpoint) NATIVE_IDENTITY.endpoint = (SNAP && SNAP.active_profile) || "";
-      renderNativeIdentity();
     }
 
     /* ── 第 1 轮批量（12 个零依赖函数）── */
@@ -5726,15 +5796,6 @@ const SMS = (() => {
       }, () => refreshBlocks(["agents", "mcp"]));
     }
 
-    async function nativeIdentityCall(args) {
-      const res = await runCli([...args, "--format", "json"]);
-      if (!res) throw new Error("需要桌面 CLI 才能执行此操作");
-      let data;
-      try { data = JSON.parse(res.stdout); } catch (_) { throw new Error("原生身份命令没有返回有效回执"); }
-      if (data.error_code) throw new Error(data.error_code);
-      if (res.code !== 0 && !data.status) throw new Error("原生身份操作失败");
-      return data;
-    }
 
     async function showConfigBackups(name) {
       const res = await runCli(["--list-config-backups", "--client", name, "--format", "json"]);
@@ -6033,64 +6094,7 @@ const SMS = (() => {
     }
 
     /* ── 第 2 轮批量（6 个）── */
-    async function nativeIdentityAction(action, button) {
-      if (button.disabled) return;
-      NATIVE_IDENTITY.adapter = $("native-host").value;
-      NATIVE_IDENTITY.endpoint = $("native-endpoint").value;
-      NATIVE_IDENTITY.repository = $("native-repository").value.trim();
-      const endpoint = NATIVE_IDENTITY.endpoint ? ["--native-endpoint", NATIVE_IDENTITY.endpoint] : [];
-      const host = NATIVE_IDENTITY.adapter;
-      const label = button.textContent;
-      button.disabled = true;
-      button.textContent = "处理中…";
-      NATIVE_IDENTITY.error = "";
-      try {
-        if (action === "native-inspect") {
-          const data = await nativeIdentityCall(["--native-identity", ...endpoint]);
-          NATIVE_IDENTITY.hosts = data.hosts || [];
-          NATIVE_IDENTITY.runs = data.runs || [];
-        } else if (action === "native-plan") {
-          NATIVE_IDENTITY.plan = await nativeIdentityCall(["--native-plan", host, ...endpoint]);
-        } else if (action === "native-apply") {
-          const plan = NATIVE_IDENTITY.plan;
-          if (!plan || plan.adapter_id !== host) throw new Error("请先重新预览该宿主修复");
-          if (!await confirmModal("应用原生身份修复", "仅应用已预览的原生配置与身份 Skill，先保存私有备份。不会重启宿主、恢复桥接或处理旧队列。", false)) return;
-          NATIVE_IDENTITY.receipt = await nativeIdentityCall(["--native-apply", host, "--native-if-match", plan.plan_hash, ...endpoint]);
-          NATIVE_IDENTITY.plan = null;
-        } else if (action === "native-rollback") {
-          if (!await confirmModal("回滚原生身份修复", "仅撤销本次回执对应变更；如有后续编辑将拒绝覆盖。旧队列不受影响。", false)) return;
-          await nativeIdentityCall(["--native-rollback", NATIVE_IDENTITY.receipt.receipt_id]);
-          NATIVE_IDENTITY.receipt = null;
-        } else if (action === "native-resume") {
-          const id = $("native-run-history").value;
-          if (!id) throw new Error("请选择历史验收");
-          NATIVE_IDENTITY.run = await nativeIdentityCall(["--native-show", id]);
-          NATIVE_IDENTITY.plan = null;
-          NATIVE_IDENTITY.adapter = NATIVE_IDENTITY.run.adapter_id;
-          NATIVE_IDENTITY.repository = NATIVE_IDENTITY.run.repository_key;
-          NATIVE_IDENTITY.result = null;
-        } else if (action === "native-start") {
-          NATIVE_IDENTITY.run = await nativeIdentityCall(["--native-start", host, ...endpoint,
-            "--native-repository-key", NATIVE_IDENTITY.repository]);
-          NATIVE_IDENTITY.result = null;
-        } else if (action.startsWith("native-capture-")) {
-          const slot = action.slice(-1);
-          if (!NATIVE_IDENTITY.run) throw new Error("请先生成验收指令");
-          const data = await nativeIdentityCall(["--native-capture", NATIVE_IDENTITY.run.run_id,
-            "--native-slot", slot, "--native-session", $("native-session-" + slot).value.trim()]);
-          NATIVE_IDENTITY.run.slots = NATIVE_IDENTITY.run.slots || {};
-          NATIVE_IDENTITY.run.slots[slot] = data.observation;
-        } else if (action === "native-verify") {
-          NATIVE_IDENTITY.result = await nativeIdentityCall(["--native-verify", NATIVE_IDENTITY.run.run_id]);
-        }
-      } catch (err) {
-        NATIVE_IDENTITY.error = String(err.message || err);
-      } finally {
-        button.disabled = false;
-        button.textContent = label;
-        renderNativeIdentity();
-      }
-    }
+
 
     async function removeMcpEntry(name, key, high, reason) {
       const msg = high
@@ -6255,16 +6259,15 @@ const SMS = (() => {
     }
 
     return { _supportsMcp, _mcpEndpointScope, needFixMcpFor, mcpResultToTask,
-             AUTH_MODES, _agentsForPanel,
+             AUTH_MODES, _agentsForPanel, toggleSkillsMoreMenu,
              probeVerdict, probeVerdictFromRecord, _autoConfigurable,
              _acPathVals, endpointAuthMode, _manualOnly, authBadge, authModeBlock,
              _agentMcpSummary,
-             nativeIdentityMarkup, renderNativeIdentity, renderMcpClients, renderMcp,
+             renderMcpClients, renderMcp,
       cleanLegacyMcp,
       confirmRemoveClient,
       removeEndpoint,
       removeMcpClassEntries,
-      nativeIdentityCall,
       showConfigBackups,
       showMcpClass,
       testEndpointConnection,
@@ -6272,7 +6275,6 @@ const SMS = (() => {
       openUnifiedDirModal,
       renderMergeRows,
       _homeDir,
-      nativeIdentityAction,
       removeMcpEntry,
       reprobeEndpoints,
       loadDshPlugins,
@@ -7838,18 +7840,6 @@ const SMS = (() => {
 
     async function fixMcpFor(name) {
       const adapter = /^(workbuddy|codebuddy)$/i.test(name) ? "workbuddy" : /^(deepseek harness|dsh)$/i.test(name) ? "deepseek-harness" : null;
-      if (adapter) {
-        NATIVE_IDENTITY.adapter = adapter;
-        NATIVE_IDENTITY.plan = null;
-        NATIVE_IDENTITY.run = null;
-        NATIVE_IDENTITY.result = null;
-        $("nav-mcp").click();
-        const panel = $("native-identity-panel");
-        panel.closest("details").open = true;
-        renderNativeIdentity();
-        panel.scrollIntoView({ block: "center", behavior: "smooth" });
-        return;
-      }
       console.info("[ops] fix-mcp target=", name, "from:", new Error().stack?.split("\n")[2]?.trim() || "unknown");
       const ok = await confirmModal("修复 MCP 配置", `将对 ${name} 写入统一 Hermes MCP 配置（带备份）。继续？`, false);
       if (!ok) return;
@@ -9673,12 +9663,12 @@ const bindAuthModeBlock = SMS.settings.bindAuthModeBlock;
 const checkEndpointCredential = SMS.settings.checkEndpointCredential;
 const openStoreCredentialModal = SMS.settings.openStoreCredentialModal;
 const renderMergePreview = SMS.settings.renderMergePreview;
-const nativeIdentityAction = SMS.mcp.nativeIdentityAction;
 const removeMcpEntry = SMS.mcp.removeMcpEntry;
 const reprobeEndpoints = SMS.mcp.reprobeEndpoints;
 const loadDshPlugins = SMS.mcp.loadDshPlugins;
 const loadDshNavCount = SMS.mcp.loadDshNavCount;
 const toggleAgentMenu = SMS.mcp.toggleAgentMenu;
+const toggleSkillsMoreMenu = SMS.mcp.toggleSkillsMoreMenu;
 const backupSkill = SMS.skills.backupSkill;
 const exportSkill = SMS.skills.exportSkill;
 const renderAddPanel = SMS.skills.renderAddPanel;
@@ -9713,7 +9703,6 @@ const cleanLegacyMcp = SMS.mcp.cleanLegacyMcp;
 const confirmRemoveClient = SMS.mcp.confirmRemoveClient;
 const removeEndpoint = SMS.mcp.removeEndpoint;
 const removeMcpClassEntries = SMS.mcp.removeMcpClassEntries;
-const nativeIdentityCall = SMS.mcp.nativeIdentityCall;
 const showConfigBackups = SMS.mcp.showConfigBackups;
 const showMcpClass = SMS.mcp.showMcpClass;
 const testEndpointConnection = SMS.mcp.testEndpointConnection;
@@ -9741,9 +9730,7 @@ const syncCell = SMS.skills.syncCell;
 const renderSkillList = SMS.skills.renderSkillList;
 const renderSkillCatChips = SMS.skills.renderSkillCatChips;
 const renderSkillPager = SMS.skills.renderSkillPager;
-const nativeIdentityMarkup = SMS.mcp.nativeIdentityMarkup;
 const renderMcpClients = SMS.mcp.renderMcpClients;
-const renderNativeIdentity = SMS.mcp.renderNativeIdentity;
 
 
 const applyNavGroup = SMS.ui.applyNavGroup;
@@ -10249,20 +10236,9 @@ let _skillFilterSig;
 
 // ---------------- MCP（业务视图） ----------------
 
-const NATIVE_IDENTITY = { hosts: [], endpoint: "", adapter: "workbuddy", repository: "" };
 
 
 
-document.addEventListener("change", event => {
-  if (!["native-host", "native-endpoint", "native-repository"].includes(event.target.id)) return;
-  NATIVE_IDENTITY.adapter = $("native-host").value;
-  NATIVE_IDENTITY.endpoint = $("native-endpoint").value;
-  NATIVE_IDENTITY.repository = $("native-repository").value.trim();
-  NATIVE_IDENTITY.plan = null;
-  NATIVE_IDENTITY.run = null;
-  NATIVE_IDENTITY.result = null;
-  renderNativeIdentity();
-});
 
 
 
@@ -11165,7 +11141,47 @@ let LOADING = false;
     if (!el) return;
     const open = show === undefined ? el.classList.contains("hidden") : show;
     if (open) openOverlay(el); else closeOverlay(el);
-    if (open) refreshMarketSources();
+    if (open) {
+      refreshMarketSources();
+      // 打开就给一份清单（2026-12-02 用户：「默认就应该有一个清单」）。
+      // 只在**首次打开**或结果为空时拉，避免每次开合都联网 ——
+      // 用户关掉再打开通常只是想看刚才的结果。
+      if (!MARKET_VIEW.rows.length && !MARKET_VIEW.loading) loadMarketFeatured();
+    }
+  }
+
+  /* 市场默认清单（2026-12-02）。
+     ## 数据从哪来
+     后端 `--market-featured`：多方向词分别查 `npx skills find`、按包名去重、
+     按安装量降序。实测 3 个词能合并出 17 条（4.6M 到 600K 安装量）。
+     ## 为什么不直接显示「加载中」骨架
+     这项要联网，约 3 到 5 秒。空转的骨架屏会让人以为卡住，
+     所以给明确文案 + 可取消感（进度区文字，不是转圈）。 */
+  async function loadMarketFeatured() {
+    const el = $("market-results");
+    if (!el || MARKET_VIEW.loading) return;
+    MARKET_VIEW.loading = true;
+    el.className = "market-results list-rows";
+    el.innerHTML = '<div class="market-count">正在获取推荐清单（首次需联网，约 3 秒）…</div>';
+    try {
+      const res = await runCli(["--market-featured", "--format", "json"]);
+      if (!res || res.code !== 0) {
+        el.innerHTML = "";
+        el.appendChild(marketEmpty("推荐清单获取失败",
+          cliErrDetail(res) || "可改用上方搜索框直接搜关键词"));
+        return;
+      }
+      let data = null;
+      try { data = JSON.parse(stripAnsi(res.stdout || "{}")); } catch (e) { data = null; }
+      if (!data) {
+        el.innerHTML = "";
+        el.appendChild(marketEmpty("推荐清单解析失败", "可改用上方搜索框直接搜关键词"));
+        return;
+      }
+      renderMarketResults(data);
+    } finally {
+      MARKET_VIEW.loading = false;
+    }
   }
 
   /** 每次打开面板都重新探测。源可用性会随环境变化（例如事后才装上 Node/npx），
@@ -11681,6 +11697,217 @@ let LOADING = false;
     el.appendChild(marketLine(text, kind));
   }
 
+  /* 快捷浏览（2026-12-02）：点一个方向词 = 搜索 + 按安装量排序。
+     不爬取任何站点，因此不会因上游改版而静默失效。 */
+  function runMarketQuick(q) {
+    const input = $("market-query");
+    if (!input) return;
+    input.value = q;
+    // 明确切到「按安装量」——快捷浏览的语义就是看热门
+    setMarketSort("installs");
+    runMarketSearch(null);
+  }
+
+  /* 市场源就地配置（2026-12-02）：在「装什么」的地方直接管「从哪装」。
+     设置页那份不变，两者渲染同一个数据源（`_marketSourcesData`）。 */
+  /* ── DSH 插件市场（2026-12-02）───────────────────────────────
+     与技能市场共用 pop-menu / marketRow 那套 DOM 结构，但数据源与写操作完全不同：
+     · 数据来自 npm 包 `dsh-plugin-shop-catalog`（33633 插件，SHA-256 校验）
+     · 安装要改 profile 的 package.json 两处（dependencies + dsh.profile.bundles）
+     因此这里独立一套状态与渲染，不复用 MARKET_VIEW（两者的过滤口径不同）。 */
+  let DSH_MARKET = { rows: [], category: "", profile: "", loaded: false };
+
+  function dshProfileOptions() {
+    // profile 列表来自 `DSH_DATA`（`loadDshPlugins` 的缓存），不额外发一次 CLI。
+    // 注意不是 `SNAP.dsh` —— 那个键不存在，实测拿到空数组导致下拉为空。
+    const dsh = (typeof DSH_DATA !== "undefined" && DSH_DATA) || {};
+    const profiles = (dsh.profiles || []).map((p) => p.name).filter(Boolean);
+    const sel = $("dsh-market-profile");
+    if (!sel) return profiles;
+    const prev = sel.value || DSH_MARKET.profile || profiles[0] || "";
+    sel.innerHTML = profiles.map((n) =>
+      `<option value="${escapeHtml(n)}" ${n === prev ? "selected" : ""}>${escapeHtml(n)}</option>`).join("");
+    DSH_MARKET.profile = sel.value || prev;
+    return profiles;
+  }
+
+  function toggleDshMarketPanel(show) {
+    const el = $("dsh-market-panel");
+    if (!el) return;
+    const open = show === undefined ? el.classList.contains("hidden") : show;
+    if (open) openOverlay(el); else closeOverlay(el);
+    if (!open) return;
+    dshProfileOptions();
+    if (!DSH_MARKET.loaded) loadDshMarket();
+  }
+
+  async function loadDshMarket(force) {
+    const res = $("dsh-market-results");
+    if (!res) return;
+    res.className = "market-results list-rows";
+    res.innerHTML = `<div class="market-count">正在获取插件目录${force ? "（强制刷新）" : ""}…首次约 5 到 10 秒</div>`;
+    renderMarketProgress([]);
+    try {
+      const args = ["--dsh-market", "featured", "--format", "json"];
+      const out = await runCli(args, "读取 DSH 插件目录（npm registry）");
+      if (!out || out.code !== 0) {
+        res.innerHTML = "";
+        res.appendChild(marketEmpty("插件目录不可用",
+          cliErrDetail(out) || "可稍后重试，或检查网络能否访问 registry.npmjs.org"));
+        return;
+      }
+      let data = null;
+      try { data = JSON.parse(stripAnsi(out.stdout || "{}")); } catch (e) { data = null; }
+      if (!data || data.error) {
+        res.innerHTML = "";
+        res.appendChild(marketEmpty("插件目录不可用", (data && data.error) || "返回无法解析"));
+        return;
+      }
+      DSH_MARKET.rows = data.results || [];
+      DSH_MARKET.loaded = true;
+      DSH_MARKET.meta = { version: data.catalog_version, count: data.catalog_count };
+      paintDshMarket();
+    } catch (e) {
+      res.innerHTML = "";
+      res.appendChild(marketEmpty("读取失败", String(e)));
+    }
+  }
+
+  function paintDshMarket() {
+    const el = $("dsh-market-results");
+    if (!el) return;
+    el.innerHTML = "";
+    el.className = "market-results list-rows";
+
+    const q = (($("dsh-market-query") || {}).value || "").trim().toLowerCase();
+    const all = DSH_MARKET.rows || [];
+    let rows = all;
+    if (DSH_MARKET.category) rows = rows.filter((r) => r.category === DSH_MARKET.category);
+    if (q) {
+      rows = rows.filter((r) => String(r.name).toLowerCase().includes(q)
+        || String(r.description || "").toLowerCase().includes(q));
+    }
+
+    const meta = DSH_MARKET.meta || {};
+    const info = document.createElement("div");
+    info.className = "market-count";
+    info.textContent = meta.version
+      ? `catalog v${meta.version} · 共 ${meta.count} 个插件 · 当前 ${rows.length} 条`
+      : `当前 ${rows.length} 条`;
+    el.appendChild(info);
+
+    // 分类筛选（只渲染一次，计数来自当前全量行）
+    const catBox = $("dsh-market-cats");
+    if (catBox && !catBox.dataset.built) {
+      const counts = {};
+      all.forEach((r) => { const k = r.category || ""; if (k) counts[k] = (counts[k] || 0) + 1; });
+      const chips = Object.entries(counts)
+        .sort((a, b) => b[1] - a[1]).slice(0, 8)
+        .map(([k, n]) => {
+          const label = (all.find((r) => r.category === k) || {}).category_label || k;
+          return `<button class="seg-btn" data-action="dsh-market-cat" data-dsh-cat="${escapeHtml(k)}">${escapeHtml(label)} ${n}</button>`;
+        }).join("");
+      catBox.innerHTML = `<span class="market-filter-label">分类</span>`
+        + `<button class="seg-btn" data-action="dsh-market-cat" data-dsh-cat="">全部</button>` + chips;
+      catBox.dataset.built = "1";
+    }
+    document.querySelectorAll("[data-action='dsh-market-cat']").forEach((b) => {
+      b.classList.toggle("active", (b.dataset.dshCat || "") === (DSH_MARKET.category || ""));
+    });
+
+    if (!rows.length) {
+      el.appendChild(marketEmpty("没有匹配的插件", "换个关键词，或点上方「全部」看排行"));
+      return;
+    }
+
+    rows.slice(0, 60).forEach((r) => {
+      // 已装判定：与该 profile 的 dependencies / bundles 比对
+      const prof = ((typeof DSH_DATA !== "undefined" && DSH_DATA && DSH_DATA.profiles) || [])
+        .find((p) => p.name === DSH_MARKET.profile) || null;
+      const installed = !!(prof && (prof.plugins || []).some((pl) => pl.name === r.name));
+      const desc = String(r.description || "").trim();
+      // 不使用 ★ 符号：规范禁止 emoji 作图标（tests/test_design_spec_contract
+      // 的 EmojiAsIconBanTest）。用「star」文字表达同一个意思。
+      const head = r.stars ? `star ${r.stars} · ${r.category_label || "未分类"}`
+                           : (r.category_label || "未分类");
+      const metaText = desc ? `${head} · ${desc}` : head;
+      const row = installed
+        ? marketRow(r.name, metaText, "卸载", "dsh-plugin-uninstall", "name", r.name)
+        : marketRow(r.name, metaText, "安装", "dsh-plugin-install", "name", r.name);
+      if (desc) {
+        const m = row.querySelector(".list-meta");
+        if (m) m.title = desc;
+      }
+      if (r.repository) row.querySelector(".list-title").title = r.repository;
+      el.appendChild(row);
+    });
+  }
+
+  function setDshMarketCategory(cat) {
+    DSH_MARKET.category = cat || "";
+    paintDshMarket();
+  }
+
+  async function dshPluginInstall(name) {
+    const profile = DSH_MARKET.profile || (dshProfileOptions()[0] || "");
+    if (!profile) { modalNotice("err", "操作失败", "没有可用的 DSH profile"); return; }
+    // 先取计划并展示：安装会改 package.json 两处，用户有权先看清楚
+    const planRes = await runCli(["--dsh-plugin-install", name, "--dsh-profile", profile,
+                                  "--dry-run", "--format", "json"]);
+    let steps = [];
+    let notes = [];
+    if (planRes && planRes.code === 0) {
+      try {
+        const plan = JSON.parse(stripAnsi(planRes.stdout || "{}"));
+        steps = plan.steps || [];
+        notes = plan.notes || [];
+      } catch (e) { /* 计划解析失败时仍可继续，下面有兜底文案 */ }
+    }
+    const detail = steps.length
+      ? steps.map((s) => "· " + s).join("\n") + (notes.length ? "\n\n注意：\n" + notes.map((n) => "· " + n).join("\n") : "")
+      : `将把 ${name} 装进 profile「${profile}」并追加到启用清单。`;
+    const ok = await confirmModal("安装 DSH 插件",
+      `目标 profile：${profile}\n\n${detail}\n\n会先备份 package.json，失败自动回滚。继续？`,
+      false, "安装");
+    if (!ok) return;
+    if (!tauriInvoke) { modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行"); return; }
+    await runTaskModal(`安装 ${name}`, async () => {
+      const res = await runCli(["--dsh-plugin-install", name, "--dsh-profile", profile, "--format", "json"]);
+      let payload = null;
+      try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+      if (payload && payload.ok) return { ok: true, message: payload.message || "已安装" };
+      return { ok: false, message: "安装失败",
+               detail: (payload && (payload.reason || payload.message)) || cliErrDetail(res) };
+    }, () => { loadDshPlugins(); loadDshMarket(); });
+  }
+
+  async function dshPluginUninstall(name) {
+    const profile = DSH_MARKET.profile || (dshProfileOptions()[0] || "");
+    if (!profile) { modalNotice("err", "操作失败", "没有可用的 DSH profile"); return; }
+    const ok = await confirmModal("卸载 DSH 插件",
+      `将从 profile「${profile}」移除 ${name}：从启用清单删掉，并从 dependencies 卸载。\n\n`
+        + "会先备份 package.json。继续？", true, "卸载");
+    if (!ok) return;
+    if (!tauriInvoke) { modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行"); return; }
+    await runTaskModal(`卸载 ${name}`, async () => {
+      const res = await runCli(["--dsh-plugin-uninstall", name, "--dsh-profile", profile, "--format", "json"]);
+      let payload = null;
+      try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+      if (payload && payload.ok) return { ok: true, message: payload.message || "已卸载" };
+      return { ok: false, message: "卸载失败",
+               detail: (payload && (payload.reason || payload.message)) || cliErrDetail(res) };
+    }, () => { loadDshPlugins(); loadDshMarket(); });
+  }
+
+  async function toggleMarketSourcesInline(btn) {
+    const box = $("market-sources-inline");
+    if (!box) return;
+    const opening = box.classList.contains("hidden");
+    box.classList.toggle("hidden", !opening);
+    if (btn) btn.setAttribute("aria-expanded", opening ? "true" : "false");
+    if (opening) await loadMarketSources("market-sources-inline");
+  }
+
   async function runMarketSearch(btn) {
     const input = $("market-query");
     const q = ((input && input.value) || "").trim();
@@ -11954,7 +12181,7 @@ let LOADING = false;
       const msg = allSkills
         ? `确定要从「${src}」安装该仓库的全部技能吗？\n\n它们都会写入统一技能库。`
         : `确定要从「${src}」安装这 ${picked.length} 个技能吗？\n\n${picked.join("、")}\n\n它们都会写入统一技能库。`;
-      // 同 confirmGithubInstall：必须用 confirmModal，Tauri ACL 不给 dialog:confirm。
+      // 必须用 confirmModal：Tauri ACL 不给 dialog:confirm。
       if (!(await confirmModal("安装技能", msg, false, "安装"))) { return; }
       executeRepoInstall(src, allSkills);
     }
@@ -11962,144 +12189,11 @@ let LOADING = false;
     // ── 从 GitHub 安装（2026-11-15，独立入口）──────────────────────────
     // 与市场弹窗里那条路径共用 --market-preview / --market-install 出口，
     // 只是把「贴地址」这件事放到一个自己说明自己的按钮后面。
-    function toggleGithubInstallPanel(show) {
-      const el = $("github-install-panel");
-      if (!el) return;
-      const open = show === undefined ? el.classList.contains("hidden") : show;
-      if (open) openOverlay(el); else closeOverlay(el);
-      if (open) {
-        const inp = $("github-install-url");
-        if (inp) { inp.value = ""; inp.focus(); }
-        clearGithubInstallResults();
-      }
-    }
 
-    function clearGithubInstallResults() {
-      const prog = $("github-install-progress");
-      const list = $("github-install-list");
-      const bar = $("github-install-actions");
-      if (prog) prog.innerHTML = "";
-      if (list) { list.innerHTML = ""; list.className = "market-results"; }
-      if (bar) bar.classList.add("hidden");
-    }
 
     /** 读取仓库技能清单。只读：走 --market-preview，绝不安装。 */
-    async function runGithubInstallFetch(btn) {
-      const inp = $("github-install-url");
-      const url = ((inp && inp.value) || "").trim();
-      const prog = $("github-install-progress");
-      const list = $("github-install-list");
-      if (!url) { modalNotice("err", "操作失败", "请先粘贴 GitHub 仓库地址"); return; }
-      if (btn) { btn.disabled = true; btn.textContent = "读取中…"; }
-      if (prog) prog.textContent = `正在读取「${url}」…`;
-      if (list) { list.innerHTML = ""; list.className = "market-results"; }
-      try {
-        const res = await runCli(["--market-preview", url, "--format", "json"],
-                                 "读取 GitHub 仓库技能列表（只读，不安装）");
-        // 先解析再判退出码：`--market-preview` 在「仓库里没有技能」时
-        // 仍输出完整 JSON、但退出码为 2（2 = 没有技能，不是崩溃）。
-        // 曾经先按退出码判失败、再把 stdout 末行当错误文案，界面上只剩个右花括号。
-        // （实测 Goblinmine/homelab-diagram）。
-        let plan = null;
-        try { plan = JSON.parse((res && res.stdout) || ""); } catch (e) { plan = null; }
 
-        if (plan && plan.action === "preview") {
-          if (!plan.ok) {
-            if (prog) prog.textContent = plan.reason || "仓库里没有可安装的技能";
-            renderGithubInstallList({ skills: [], source: plan.source });
-            return;
-          }
-          if (prog) {
-            const inst = plan.installed_count || 0;
-            const fresh = plan.new_count != null ? plan.new_count
-              : (plan.skills || []).length - inst;
-            prog.textContent = inst
-              ? `共 ${(plan.skills || []).length} 个技能：已安装 ${inst} 个（不可重复勾选），未安装 ${fresh} 个`
-              : `共 ${(plan.skills || []).length} 个技能，勾选后点「安装所选」`;
-          }
-          renderGithubInstallList(plan);
-          return;
-        }
 
-        // 拿不到可解析的 JSON 才按命令失败处理，并优先用 stderr 的正文。
-        if (prog) {
-          prog.textContent = ((res && (res.stderr || res.stdout)) || "读取失败")
-            .trim().split("\n").filter(Boolean).slice(-3).join(" ")
-            || "读取失败";
-        }
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = "读取技能"; }
-      }
-    }
-
-    function renderGithubInstallList(plan) {
-      const list = $("github-install-list");
-      if (!list) return;
-      list.innerHTML = "";
-      list.className = "market-results list-rows";
-      const skills = Array.isArray(plan.skills) ? plan.skills : [];
-      if (!skills.length) {
-        list.appendChild(marketEmpty("该仓库里没有可安装的技能", "技能需要在仓库里带 SKILL.md（含 name 与 description）。这个仓库没有，所以没有可装的东西。"));
-        return;
-      }
-      skills.forEach((s) => {
-        const row = document.createElement("label");
-        row.className = "list-row";
-        row.style.cursor = s.installed ? "default" : "pointer";
-        const cb = document.createElement("input");
-        cb.type = "checkbox";
-        cb.className = "github-install-cb";
-        cb.value = s.name;
-        // 已安装的不能再勾：重复安装没有意义，而且会覆盖本地内容。
-        if (s.installed) { cb.disabled = true; cb.checked = false; }
-        row.appendChild(cb);
-        const cell = document.createElement("div");
-        cell.className = "list-main";
-        const t = document.createElement("div");
-        t.className = "list-title mono";
-        t.textContent = s.name;
-        if (s.installed) {
-          // 用文字徽标而不是 emoji 图标（规范 3b 禁止 emoji 当 UI 图标）。
-          const badge = document.createElement("span");
-          badge.className = "list-meta";
-          badge.textContent = " · 已安装";
-          t.appendChild(badge);
-        }
-        const m = document.createElement("div");
-        m.className = "list-meta";
-        m.textContent = s.description || "";
-        cell.appendChild(t);
-        cell.appendChild(m);
-        row.appendChild(cell);
-        list.appendChild(row);
-      });
-    }
-
-    function selectedGithubRepoNames() {
-      return Array.from(document.querySelectorAll(".github-install-cb:checked"))
-        .map((cb) => cb.value);
-    }
-
-    function toggleGithubChecks(on) {
-      document.querySelectorAll(".github-install-cb").forEach((cb) => { cb.checked = !!on; });
-    }
-
-    async function confirmGithubInstall() {
-      const inp = $("github-install-url");
-      const url = ((inp && inp.value) || "").trim();
-      const picked = selectedGithubRepoNames();
-      if (!picked.length) {
-        modalNotice("err", "操作失败", "请先勾选要安装的技能");
-        return;
-      }
-      // 用 confirmModal 而不是浏览器原生确认框：Tauri 的 ACL 只放行
-      // dialog:default 与 dialog:allow-open，原生确认框会抛
-      // 「plugin:dialog|confirm not allowed by ACL」，安装成功后还弹一次红框。
-      const msg = `确定要从「${url}」安装这 ${picked.length} 个技能吗？\n\n`
-        + `${picked.join("、")}\n\n它们都会写入统一技能库。`;
-      if (!(await confirmModal("安装技能", msg, false, "安装"))) { return; }
-      executeGithubInstall(url, picked);
-    }
 
     /** 把命令失败转成一句人能读的话；兼容 scan.py 的 JSON err 与纯 stderr。 */
     function cliFailureText(res, fallback) {
@@ -12120,50 +12214,6 @@ let LOADING = false;
       return tail.slice(0, 400);
     }
 
-    async function executeGithubInstall(url, names) {
-      if (!tauriInvoke) {
-        modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行");
-        return;
-      }
-      const prog = $("github-install-progress");
-      if (prog) prog.textContent = `正在安装 ${names.length} 个技能…`;
-      const res = await runCli(
-        ["--market-install", url, "--market-skills", (names || []).join(","),
-         "--yes", "--format", "json"],
-        `安装：从 ${url} 拉取 ${names.length} 个技能`);
-
-      // 失败原因统一走「标准弹框」承载；面板只留一句摘要。
-      // 曾经把整段 traceback 写进 prog.textContent，弹框却说「详见面板提示」——
-      // 主次完全颠倒，且 traceback 对用户没有意义。
-      if (!res || res.code !== 0) {
-        const detail = cliFailureText(res, "安装失败");
-        if (prog) prog.textContent = "安装失败";
-        modalNotice("err", "安装失败", detail);
-        return;
-      }
-
-      let payload = null;
-      try { payload = JSON.parse(res.stdout || "{}"); } catch (e) { payload = null; }
-      if (!payload) {
-        if (prog) prog.textContent = "安装失败";
-        modalNotice("err", "安装失败", "命令输出无法解析，详见终端日志");
-        return;
-      }
-      if (payload.ok === false) {
-        const detail = payload.reason || payload.stderr
-          || (payload.verify && (payload.verify.missing || []).length
-              ? `命令执行了，但统一库里没找到：${payload.verify.missing.join("、")}`
-              : "安装未成功");
-        if (prog) prog.textContent = "安装失败";
-        modalNotice("err", "安装失败", String(detail).slice(0, 400));
-        if (payload.stdout) appendMarketProgress(String(payload.stdout).slice(0, 2000), "err");
-        return;
-      }
-
-      if (prog) prog.textContent = `已安装 ${names.length} 个技能`;
-      modalNotice("ok", "已完成", `已安装 ${names.join("、")}`);
-      await refreshBlocks(["skills"]);
-    }
 
     // ── 技能来源视图（2026-11-15）────────────────────────────────────
     // 数据源是 npx skills 的 lock（`~/.agents/.skill-lock.json`），只读投影。
@@ -12242,7 +12292,7 @@ let LOADING = false;
     /* 市场浏览状态（2026-12-01）：筛选 / 排序 / 原始结果。
        放模块级而不是 DOM 里，因为「切换筛选」要重新渲染整份结果，
        若从 DOM 反推就会丢失已装的安装量等元信息。 */
-    let MARKET_VIEW = { rows: [], filter: "all", sort: "installs", reason: "" };
+    let MARKET_VIEW = { rows: [], filter: "all", sort: "installs", reason: "", loading: false };
 
     function marketIsInstalled(pkg) {
       // 市场包名形如 `owner/repo@skill`，统一库里存的是 skill 段。
@@ -12322,14 +12372,24 @@ let LOADING = false;
         // 已装条目：不显示「安装」（重复安装会覆盖本地改动），改为「卸载」。
         // 之前是「什么都不显示」—— 用户在市场里看到已装技能却无法处置，
         // 得跑回技能页找 kebab 菜单，路径断裂。
-        const meta = r.installed
+        // 描述（2026-12-02）：市场清单里「这技能干嘛的」是决定装不装的第一依据。
+        // `marketRow` 的第二个参数是元信息行，把描述并进去比另开一行更紧凑
+        // （清单本来就长，两行文字会让一屏能看到的条数减半）。
+        const desc = String(r.description || "").trim();
+        const metaBase = r.installed
           ? `${fmtInstalls(r.installs)} · 已安装`
           : fmtInstalls(r.installs);
+        const meta = desc ? `${metaBase} · ${desc}` : metaBase;
         const row = r.installed
           ? marketRow(r.package, meta, "卸载", "market-uninstall", "pkg", r.package,
                       "list-act-danger")
           : marketRow(r.package, meta, "安装", "market-install", "pkg", r.package);
         if (r.url) row.querySelector(".list-title").title = r.url;
+        // 描述被 CSS 截断成一行，完整内容放进 title（悬停可读全文）
+        if (desc) {
+          const metaEl = row.querySelector(".list-meta");
+          if (metaEl) metaEl.title = desc;
+        }
         if (r.installed) {
           row.classList.add("market-row-installed");
           // 卸载按钮已表明「已装」，不再额外加胶囊（两个标记并列反而拥挤）。
@@ -12642,8 +12702,12 @@ let LOADING = false;
     $("rules-close").onclick = closeModal;
   }
 
-  async function loadMarketSources() {
-    const body = $("market-sources-body");
+  /* `targetId` 让同一个数据源渲染到两个位置（2026-12-02）：
+       · 设置页：`market-sources-body`（默认）
+       · 安装技能弹窗：`market-sources-inline`
+     两处共用一个 `_marketSourcesData` 缓存，避免各拉一次 CLI。 */
+  async function loadMarketSources(targetId) {
+    const body = $(targetId || "market-sources-body");
     if (!body) return;
     const res = await runCli(["--list-market-sources", "--format", "json"]);
     if (!res || res.code !== 0) {
@@ -12652,11 +12716,11 @@ let LOADING = false;
     }
     try { _marketSourcesData = JSON.parse(res.stdout || "{}"); }
     catch (e) { body.innerHTML = '<div class="empty">解析失败</div>'; return; }
-    renderMarketSources();
+    renderMarketSources(targetId);
   }
 
-  function renderMarketSources() {
-    const body = $("market-sources-body");
+  function renderMarketSources(targetId) {
+    const body = $(targetId || "market-sources-body");
     if (!body || !_marketSourcesData) return;
     const sources = _marketSourcesData.sources || [];
     // 源行：k = 源名，v = 类型标签 + 状态 + 操作按钮，仓库地址另起一行。
@@ -12698,11 +12762,11 @@ let LOADING = false;
       </div>
     </div>`;
     body.innerHTML = listBlock + fallbackNote + invalidNote + addForm;
-    bindMarketSourcesActions();
+    bindMarketSourcesActions(targetId);
   }
 
-  function bindMarketSourcesActions() {
-    const body = $("market-sources-body");
+  function bindMarketSourcesActions(targetId) {
+    const body = $(targetId || "market-sources-body");
     if (!body) return;
     body.querySelectorAll("[data-ms-remove]").forEach((b) => {
       b.onclick = async () => {
@@ -12756,6 +12820,8 @@ let LOADING = false;
 
   // v0.31.0：Skills 页「检查更新」：跑 --market check（版本比对，只读），
   // 结果存 SKILL_UPDATES 供技能行「更新」列渲染；toast 汇总三态计数。
+
+
   async function runSkillCheckUpdates(btn) {
     if (btn) { btn.disabled = true; btn.textContent = "检查中…"; }
     try {
@@ -12779,6 +12845,10 @@ let LOADING = false;
       }
       SKILL_UPDATES = map;
       SKILL_UPDATES_CHECKED_AT = data.checked_at || new Date().toISOString();
+      // 有更新时才把「一键升级」放出来（页头精简）。
+      // 走 SMS 而不是裸调用：这个函数定义在 IIFE 内，而本处位于 IIFE 外，
+      // 裸调用会 ReferenceError（用户实测报「检查返回无法解析」）。
+      SMS.skills.syncUpgradeAllButton();
       try {
         saveStore(SKILL_UPDATES_STORE, JSON.stringify({ checkedAt: SKILL_UPDATES_CHECKED_AT, map }));
       } catch (e) { /* 配额满/隐私模式：静默降级为「仅本次会话有效」 */ }
@@ -13419,6 +13489,7 @@ document.addEventListener("click", (e) => {
   if (popItem) { runAgentMenu(popItem.dataset.pm, popItem.dataset.name); return; }
   const skPopItem = e.target.closest(".pop-menu [data-spm]");
   if (skPopItem) { runSkillMenu(skPopItem.dataset.spm, skPopItem.dataset.skill); return; }
+
   if (e.target.closest(".pop-menu") || e.target.closest(".palette")) return;
   // 点弹窗的遮罩（而不是弹窗卡片本身）即关闭：这是弹窗最基础的肌肉记忆。
   // 只能在这里判 id，不能给遮罩挂 data-action —— 那样卡片内部的普通点击
@@ -13436,7 +13507,6 @@ document.addEventListener("click", (e) => {
     // 提前 return → 点了菜单项后菜单不关，视觉上像「没生效」。
     // 放在入口处一次处理，不再依赖每个分支记得写。
     if ($("pop-root") && $("pop-root").innerHTML) closePop();
-    if (a.startsWith("native-")) nativeIdentityAction(a, act);
     else if (a === "git-source-check") runGitSourceAction("检查 Git 源更新", ["--check-git-sources", "--format", "json"], "检查完成");
     else if (a === "git-source-pull") runGitSourceAction("拉取 Git 源（仅快进）", ["--pull-git-sources", "--format", "json"], "拉取完成");
     else if (a === "git-source-merge-pull") runGitSourceAction("拉取 Git 源（允许合并）", ["--pull-git-sources", "--git-merge", "--format", "json"], "拉取完成");
@@ -13462,6 +13532,7 @@ document.addEventListener("click", (e) => {
     else if (a === "refresh-mcp") refreshWithBtn(act);
     else if (a === "rescan") doRescan(act);
     else if (a === "refresh") refreshWithBtn(act);
+    else if (a === "skills-more") toggleSkillsMoreMenu(act);
     else if (a === "refresh-skills") refreshWithBtn(act);
     else if (a === "open-insight") toggleInsightPanel();
     else if (a === "insight-close") toggleInsightPanel(false);
@@ -13501,17 +13572,13 @@ document.addEventListener("click", (e) => {
     }
     else if (a === "merge-all") runMergeAll(act)
     else if (a === "open-market") toggleMarketPanel();
-    else if (a === "open-github-install") toggleGithubInstallPanel();
     else if (a === "open-provenance") toggleProvenancePanel();
     else if (a === "provenance-close") toggleProvenancePanel(false);
     else if (a === "provenance-refresh") loadProvenance();
-    else if (a === "github-install-close") toggleGithubInstallPanel(false);
-    else if (a === "github-install-fetch") runGithubInstallFetch(act);
-    else if (a === "github-install-select-all") toggleGithubChecks(true);
-    else if (a === "github-install-select-none") toggleGithubChecks(false);
-    else if (a === "github-install-go") confirmGithubInstall();
     else if (a === "market-close") toggleMarketPanel(false);
     else if (a === "market-search") runMarketSearch(act);
+    else if (a === "market-quick") runMarketQuick(act.dataset.q || "");
+    else if (a === "market-sources-toggle") toggleMarketSourcesInline(act);
     else if (a === "market-check") runMarketCheck(act);
     else if (a === "market-filter") setMarketFilter(act.dataset.mfilter || "all");
     else if (a === "market-sort") setMarketSort(act.dataset.msort || "installs");
@@ -13550,6 +13617,14 @@ document.addEventListener("click", (e) => {
     else if (a === "overview-snapshot") runOverviewSnapshot();
     else if (a === "change-detail") switchPage("changes");
     else if (a === "refresh-dsh") loadDshPlugins();
+    // DSH 插件市场（2026-12-02）
+    else if (a === "open-dsh-market") toggleDshMarketPanel();
+    else if (a === "dsh-market-close") toggleDshMarketPanel(false);
+    else if (a === "dsh-market-search") paintDshMarket();
+    else if (a === "dsh-market-refresh") { DSH_MARKET.loaded = false; loadDshMarket(true); }
+    else if (a === "dsh-market-cat") setDshMarketCategory(act.dataset.dshCat || "");
+    else if (a === "dsh-plugin-install") dshPluginInstall(act.dataset.name);
+    else if (a === "dsh-plugin-uninstall") dshPluginUninstall(act.dataset.name);
     else if (a === "ignore-change") ignoreChange(act.dataset.dim, act.dataset.name, act.dataset.type);
     else if (a === "show-mcp-class") showMcpClass(act.dataset.name, act.dataset.class);
     else if (a === "remove-mcp-entry") removeMcpEntry(act.dataset.name, act.dataset.key, act.dataset.high === "1", act.dataset.reason);

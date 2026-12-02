@@ -21,8 +21,10 @@ import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
+from html import unescape as html_unescape
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlsplit
 
 from paths import is_reserved_skill_dir
 from skill_wellknown import classify_source
@@ -387,6 +389,216 @@ def search(query: str, owner: Optional[str] = None) -> Dict[str, Any]:
         "results": [],
         "reason": m.group(0).strip() if m else "未找到匹配技能",
     }
+
+
+#: 精选清单的取样词（2026-12-02）。
+#
+# ## 为什么要多个词
+#
+# `npx skills find` 每次只返回固定条数（实测 5 到 6 条），单词查询撑不起
+# 一份有意义的「默认清单」。多词合并 + 去重才能凑出足够的选择面。
+#
+# ## 为什么选这些词
+#
+# 覆盖 MCP / Agent 生态里最常被搜的几类。刻意**不用**「热门」这类主观词
+# （npx 不支持按安装量裸查），而是用能稳定命中真实技能的方向词。
+FEATURED_QUERIES = ("mcp", "skill", "agent")
+
+
+def _installs_value(raw) -> float:
+    """把 ``"12.7M installs"`` 这类文案转成可比数值。
+
+    解析失败返回 ``0.0`` 而不是抛错：排序是展示增强，不该让整个清单请求失败。
+    """
+    m = _INSTALLS_RE.match(str(raw or "").strip())
+    if not m:
+        return 0.0
+    try:
+        n = float(m.group(1))
+    except ValueError:
+        return 0.0
+    mult = {"": 1.0, "K": 1e3, "M": 1e6, "B": 1e9}.get((m.group(2) or "").upper(), 1.0)
+    return n * mult
+
+
+_INSTALLS_RE = re.compile(r"^([\d.]+)\s*([KMB]?)\s*install", re.IGNORECASE)
+
+
+def featured(limit: int = 40) -> Dict[str, Any]:
+    """默认清单：多词搜索 → 按包名去重 → 按安装量降序。
+
+    ## 为什么在**后端**合并而不是前端并发三次
+
+    1. `npx skills find` 每次启动一个新进程（实测约 1-2 秒），前端并发三次
+       会同时拉起三个 npm 进程，互相争抢且更难观察失败。
+    2. 去重与排序规则应当只有一份实现（前端已有 `_marketInstalls`，
+       但那只是**已拿到数据后的排序**；这里的跨词合并必须有个归属地）。
+    3. 某个词查失败时不该让整份清单失败 —— 内部逐词容错，只统计成功数。
+
+    返回结构与 `search()` 对齐（`results` + `reason`），前端可复用同一套渲染。
+    """
+    merged: Dict[str, Dict[str, Any]] = {}
+    failures: List[str] = []
+    for q in FEATURED_QUERIES:
+        try:
+            payload = search(q)
+        except Exception as exc:                      # noqa: BLE001 - 单词失败不影响整体
+            failures.append(f"{q}: {exc}")
+            continue
+        if payload.get("reason"):
+            failures.append(f"{q}: {payload['reason']}")
+        for row in payload.get("results") or []:
+            pkg = row.get("package")
+            if not pkg:
+                continue
+            # 同一包可能被多个词命中；保留安装量最高的那条记录
+            prev = merged.get(pkg)
+            if prev is None or _installs_value(row.get("installs")) > _installs_value(prev.get("installs")):
+                merged[pkg] = row
+
+    rows = sorted(merged.values(), key=lambda r: _installs_value(r.get("installs")),
+                  reverse=True)[:limit]
+    # 补描述（2026-12-02）：`npx skills find` 不带描述，而「这技能干嘛的」
+    # 是决定装不装的第一依据。并发抓 + 一天缓存；失败留空，不编造占位文案。
+    rows = enrich_descriptions(rows)
+    return {
+        "results": rows,
+        "reason": "" if rows else ("；".join(failures[:3]) or "没有可用的精选结果"),
+        "queries": list(FEATURED_QUERIES),
+        "unique": len(merged),
+        "failures": failures,
+    }
+
+
+#: 技能描述抓取的并发数与超时（2026-12-02）。
+#
+# ## 描述从哪来
+#
+# `npx skills find` 的输出**只有**包名/安装量/URL，没有描述。而清单里
+# 「这个技能是干嘛的」恰恰是用户决定装不装的第一依据。
+#
+# 描述存在于 skills.sh 的详情页 `<meta name="description">` 里
+# （与仓库里 SKILL.md 的 frontmatter 同源，由站点生成）。实测 3 条并发
+# 约 2.3 秒，17 条在 5 秒内可完成。
+#
+# ## 为什么不在前端并发
+#
+# 前端并发 17 个请求会撞浏览器连接数上限，且拿不到统一的缓存与失败统计。
+# 放后端还能复用 `data/` 下的描述缓存。
+_DESC_WORKERS = 8
+_DESC_TIMEOUT = 8.0
+_DESC_CACHE_RELPATH = os.path.join("data", "market_descriptions.json")
+_DESC_CACHE_TTL = 24 * 3600        # 描述变化不频繁，一天足够
+
+
+def _desc_cache_path() -> str:
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", _DESC_CACHE_RELPATH)
+
+
+def _load_desc_cache() -> Dict[str, Any]:
+    """读描述缓存。损坏一律当作空缓存（描述是展示增强，不该阻断清单）。"""
+    path = _desc_cache_path()
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_desc_cache(cache: Dict[str, Any]) -> None:
+    """原子写缓存。失败静默 —— 缓存写不进不该影响本次结果。"""
+    try:
+        from file_atomic import atomic_write
+        atomic_write(_desc_cache_path(),
+                     json.dumps(cache, ensure_ascii=False, indent=2), 0o644)
+    except (OSError, ImportError, ValueError):
+        pass
+
+
+def _url_to_slug(url: str) -> str:
+    """`https://skills.sh/owner/repo/skill` → `owner/repo/skill`。"""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return ""
+    return parts.path.strip("/")
+
+
+def _fetch_one_description(url: str) -> str:
+    """抓单个技能详情页的描述。任何失败返回空串。"""
+    slug = _url_to_slug(url)
+    if not slug:
+        return ""
+    try:
+        import urllib.request
+        req = urllib.request.Request(
+            f"https://skills.sh/{slug}",
+            headers={"User-Agent": _UA, "Accept": "text/html"},
+        )
+        with urllib.request.urlopen(req, timeout=_DESC_TIMEOUT) as resp:
+            html = resp.read(200_000).decode("utf-8", "replace")
+    except (OSError, ValueError):
+        return ""
+    m = _META_DESC_RE.search(html)
+    if not m:
+        return ""
+    desc = html_unescape(m.group(1)).strip()
+    desc = re.sub(r"\s+", " ", desc)
+    return desc[:400]
+
+
+_META_DESC_RE = re.compile(
+    r'<meta\s+name="description"\s+content="([^"]*)"', re.IGNORECASE)
+
+
+def enrich_descriptions(rows: List[Dict[str, Any]], *,
+                        use_cache: bool = True) -> List[Dict[str, Any]]:
+    """给清单补 `description` 字段。并发抓取 + 本地缓存。
+
+    ## 容错策略
+
+    * 缓存命中直接用（一天有效）
+    * 抓不到留空串 —— **不**用「暂无描述」之类的占位文案冒充内容
+    * 任何异常都不抛出：描述缺失只影响一行文字的展示
+
+    返回**新的**行列表（不原地改传入对象），避免调用方共享状态被意外污染。
+    """
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    cache = _load_desc_cache() if use_cache else {}
+    now = time.time()
+    out = [dict(r) for r in rows or []]
+
+    pending = []
+    for row in out:
+        url = row.get("url") or ""
+        hit = cache.get(url)
+        if isinstance(hit, dict) and (now - float(hit.get("at") or 0)) < _DESC_CACHE_TTL:
+            row["description"] = hit.get("text") or ""
+        elif url:
+            pending.append(row)
+        else:
+            row["description"] = ""
+
+    if not pending:
+        return out
+
+    with ThreadPoolExecutor(max_workers=_DESC_WORKERS) as pool:
+        futures = {pool.submit(_fetch_one_description, r["url"]): r for r in pending}
+        for fut in as_completed(futures):
+            row = futures[fut]
+            try:
+                text = fut.result()
+            except Exception:                        # noqa: BLE001 - 单条失败不影响其它
+                text = ""
+            row["description"] = text
+            if text:
+                cache[row["url"]] = {"text": text, "at": now}
+
+    if use_cache:
+        _save_desc_cache(cache)
+    return out
 
 
 # GitHub API：按 path 取最新提交时间，与 lock 的 updatedAt 比较。

@@ -81,6 +81,8 @@ from cli_parser import build_parser
 # A1：Skill / 市场域处理器已抽出到 core/cli_handlers_market.py（862 行）。
 from cli_handlers_market import (
     _run_list_skill_states,
+    _run_dsh_market,
+    _run_dsh_plugin_op,
     _run_market,
     _run_market_preview,
     _run_market_source_cmds,
@@ -126,49 +128,6 @@ from mcp_inventory import inventory_client
 # 阶段五增量：MCP 条目删除 / 清理与配置备份还原
 from config_backups import list_config_backups, restore_config_backup
 from mcp_entry_removal import remove_class, remove_entries
-
-
-def _run_native_identity(args, config, config_path):
-    """Native control plane: no endpoint probe, transport fallback or outbox."""
-    from native_identity import NativeIdentityService, NativeIdentityError, HOSTS
-    from native_evidence import EvidenceError
-    service = NativeIdentityService()
-    try:
-        if args.native_rollback:
-            result = service.rollback(args.native_rollback)
-        elif args.native_capture:
-            result = service.capture(args.native_capture, args.native_slot, args.native_session or '')
-        elif args.native_verify:
-            result = service.verify(args.native_verify)
-        elif args.native_show:
-            result = service.show_run(args.native_show)
-        elif args.native_runs:
-            result = {'runs': service.runs()}
-        else:
-            endpoint = load_profile(config, args.native_endpoint, config_path)['profile']
-            if args.native_identity:
-                result = {'hosts': [service.inspect(host, endpoint) for host in HOSTS],
-                          'runs': service.runs(), 'queue_action': 'none'}
-            elif args.native_start:
-                result = service.start_verification(args.native_start, endpoint,
-                                                    args.native_repository_key or '')
-            else:
-                host = args.native_plan or args.native_apply
-                if args.native_plan or args.dry_run:
-                    result = service.plan(host, endpoint)
-                else:
-                    result = service.apply(host, endpoint, args.native_if_match or '')
-        print(json.dumps({'kind': 'native-identity', **result}, ensure_ascii=False, indent=2))
-        return 1 if result.get('ok') is False or result.get('status') in ('blocked', 'failed') else 0
-    except (NativeIdentityError, EvidenceError) as exc:
-        print(json.dumps({'kind': 'native-identity', 'error_code': str(exc),
-                          'queue_action': 'none'}, ensure_ascii=False))
-        return 2
-    except (OSError, ValueError, KeyError):
-        # Never include raw YAML/JSON, source output, credentials or file contents.
-        print(json.dumps({'kind': 'native-identity', 'error_code': 'native_operation_failed',
-                          'queue_action': 'none'}))
-        return 2
 
 
 def _run_all_profiles(args, config, config_path) -> int:
@@ -2473,7 +2432,18 @@ def _dispatch_early(args, config, config_path):
     # 技能市场（FEAT-9）同属这一组：它带 --format json，且 GUI 直接
     # JSON.parse 整个 stdout，若排在通用快照路由之后会被截走。
     # 只读；安装/升级不在 CLI 出口内。
-    if getattr(args, "market", None):
+    # `--market-featured` 是独立出口（不带 `--market <子命令>`）：
+    # 默认清单需要多词合并去重，语义上不是某个子命令的变体。
+    # DSH 插件市场（2026-12-02）：数据源是 npm 上的 dsh-plugin-shop-catalog，
+    # 与技能市场（npx skills find）完全不同，故独立出口。
+    if getattr(args, "dsh_market", None):
+        return _run_dsh_market(args)
+    if getattr(args, "dsh_plugin_install", None):
+        return _run_dsh_plugin_op(args, install=True)
+    if getattr(args, "dsh_plugin_uninstall", None):
+        return _run_dsh_plugin_op(args, install=False)
+
+    if getattr(args, "market", None) or getattr(args, "market_featured", False):
         return _run_market(args)
     if getattr(args, "skill_provenance", False):
         return _run_skill_provenance(args)
@@ -3064,10 +3034,6 @@ def main() -> int:
     config_path = args.config or os.path.join(
         os.path.dirname(os.path.abspath(__file__)), "config.yaml"
     )
-
-    if any(getattr(args, 'native_' + name, None) for name in
-           ('identity', 'plan', 'apply', 'rollback', 'start', 'capture', 'verify', 'runs', 'show')):
-        return _run_native_identity(args, config, config_path)
 
     # 阶段一 endpoint profile 抽象：解析 --profile / active_profile，选择目标端点。
     if args.list_profiles:
