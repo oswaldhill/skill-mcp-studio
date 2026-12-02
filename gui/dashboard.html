@@ -2178,7 +2178,12 @@
   }
   .skill-table tr:hover .st-cli { color: var(--text); border-color: var(--muted); }
   .skill-table td.st-sync { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .skill-table td.st-sync .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  /* `.tag` 是全站组件（77 处），自身没声明 vertical-align → 浏览器默认
+     `baseline`。在表格单元格里这会按**文字基线**对齐，而同一行其他列
+     （.st-count / .sk-cat）都是 `middle`，于是「同步」里的日期胶囊比
+     邻列内容**偏上 3px**（2026-12-02 用户指出）。
+     只在这一列改，不动全局 .tag —— 否则会影响所有非表格场景的标签。 */
+  .skill-table td.st-sync .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
   /* 统一升级模态（v0.31.0 三阶段：确认 → 进度 → 完成；2026-10-23
    * taste-skill 重设计——视觉锚点（display 字体技能名/大数字）+ 层次
    * 分层（主句 text / 次要 muted）+ 留白节奏，取值全 token） */

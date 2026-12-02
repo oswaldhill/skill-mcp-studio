@@ -280,5 +280,51 @@ class NameCellLayoutTest(unittest.TestCase):
                       "探针应固定真机视口，默认 800×600 会制造假的截断")
 
 
+class RowVerticalAlignTest(unittest.TestCase):
+    """同一行内各列内容的**垂直**中心必须一致（2026-12-02 用户指出）。
+
+    ## 症状
+
+    「同步」列的「11月30日」胶囊比邻列内容**偏上 3px**，看着像没对齐。
+
+    ## 根因
+
+    `.tag` 是全站组件（77 处），自身**没有**声明 `vertical-align` →
+    浏览器默认 `baseline`（按文字基线对齐）。而同一行其他列用的是
+    `middle`：
+
+    | 列 | 元素 | vertical-align | 中心偏差 |
+    |---|---|---|---|
+    | sync | `.tag` | `baseline` | **-3px** |
+    | status | `.st-count` | `middle` | 0 |
+    | cat | `.sk-cat` | `middle` | 0 |
+
+    ## 修法
+
+    只改 `.skill-table td.st-sync .tag` 为 `middle`，**不动全局 `.tag`** ——
+    全局改会影响所有非表格场景（卡片、面板里的标签）。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_sync_tag_is_middle_aligned(self):
+        idx = self.src.find(".skill-table td.st-sync .tag")
+        self.assertNotEqual(idx, -1, "缺少 sync 列的 .tag 样式")
+        block = self.src[idx:idx + 260]
+        self.assertIn("vertical-align: middle", block,
+                      "sync 列的日期胶囊必须 middle 对齐，否则比邻列偏上")
+
+    def test_global_tag_not_changed(self):
+        """全局 `.tag` 不该被加上 vertical-align —— 会影响非表格场景。"""
+        # 找到全局 .tag 定义块（以 `.tag {` 开头，不含 `.skill-table` 前缀）
+        idx = self.src.find("  .tag { display: inline-block;")
+        self.assertNotEqual(idx, -1, "未找到全局 .tag 定义")
+        block = self.src[idx:idx + 400]
+        self.assertNotIn("vertical-align", block,
+                         "全局 .tag 不应声明 vertical-align（只在该列局部覆盖）")
+
+
 if __name__ == "__main__":
     unittest.main()
