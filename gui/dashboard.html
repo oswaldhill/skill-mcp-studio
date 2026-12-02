@@ -12047,6 +12047,8 @@ let LOADING = false;
       grid.appendChild(marketCard({
         name: r.name,
         sub: r.category_label || "未分类",
+        // DSH 的 repository 是 github URL，从中取 owner；取不到退回色块
+        icon: githubAvatarOf(String(r.repository || "").replace(/^.*github\.com[/:]/, "")),
         desc: desc || "（该插件未提供描述）",
         stats: [
           { icon: ICONS.star, text: String(r.stars || 0) },
@@ -12209,6 +12211,10 @@ let LOADING = false;
       grid.appendChild(marketCard({
         name: r.key,
         sub: r.registry_name || "",
+        // MCP registry 名形如 `io.github.owner/repo`，首段是反向域名而非
+        // GitHub 用户名 —— githubAvatarOf 会返回空，于是退回首字母色块。
+        // 少数条目名里带真实 owner 时能拿到图标。
+        icon: githubAvatarOf(String(r.registry_name || "").replace(/^io\.github\./, "")),
         desc: desc || detail || "（registry 未提供描述）",
         stats: [
           { icon: ICONS.tag, text: kind },
@@ -12670,10 +12676,46 @@ let LOADING = false;
       return MCARD_HUES[h % MCARD_HUES.length];
     }
 
-    function marketAvatar(name) {
+    /* 头像（2026-12-02）：
+       ## 有图标时用图标
+       skills.sh / DSH 的包名都形如 `owner/repo` 或 `@scope/name`，
+       可以推导出 GitHub 头像：`https://github.com/<owner>.png`（302 到真实图）。
+       实测该地址返回 200 + 64×64 PNG。
+       ## 没有时用首字母色块
+       MCP registry 的条目没有 owner 概念（形如 `io.github.x/y`），
+       且部分本地包与 registry 无关 —— 这类一律用色块。
+       ## 加载失败必须能退回色块
+       图标域名不可达时（离线、被墙）`<img>` 会显示破图，比没有更难看。
+       用 onerror 把 img 换成色块文本 —— 不依赖额外 JS。 */
+    function marketAvatar(name, iconUrl) {
       const initial = String(name || "?").replace(/^[@]/, "").charAt(0).toUpperCase() || "?";
       const hue = marketHue(name);
-      return `<span class="mcard-avatar" style="background:hsl(${hue} 42% 42%)" aria-hidden="true">${escapeHtml(initial)}</span>`;
+      const fallback = escapeHtml(initial);
+      if (iconUrl) {
+        // onerror 里把父节点的背景色设为哈希色、内容换成首字母。
+        // 用单引号包住属性值，避免与外层模板的引号冲突。
+        return `<span class="mcard-avatar" style="background:hsl(${hue} 42% 42%)"`
+          + ` data-initial="${fallback}" data-hue="${hue}" aria-hidden="true">`
+          + `<img src="${escapeHtml(iconUrl)}" alt="" loading="lazy"`
+          + ` onerror="this.parentNode.textContent=this.parentNode.dataset.initial;">`
+          + `</span>`;
+      }
+      return `<span class="mcard-avatar" style="background:hsl(${hue} 42% 42%)" aria-hidden="true">${fallback}</span>`;
+    }
+
+    /* 从包名推导 GitHub 头像地址。取不到返回空串。
+       `vercel-labs/skills@find-skills` → `https://github.com/vercel-labs.png?size=64`
+       `@scope/name` → `https://github.com/scope.png?size=64`（去掉 @）
+       MCP 的 `io.github.owner/repo` 首段是反向域名，不是 GitHub 用户名 —— 返回空。 */
+    function githubAvatarOf(source) {
+      const s = String(source || "").trim().replace(/^@/, "");
+      if (!s) return "";
+      const owner = s.split("/")[0];
+      // 反向域名（含 .）不是 GitHub 用户名
+      if (!owner || owner.includes(".") || owner.includes("@")) return "";
+      // GitHub 用户名：字母数字与连字符，1-39 字符
+      if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(owner)) return "";
+      return `https://github.com/${owner}.png?size=64`;
     }
 
     /* 一张市场卡片。
@@ -12702,7 +12744,7 @@ let LOADING = false;
           + ` data-name="${escapeHtml(o.actVal || "")}">${escapeHtml(o.action)}</button>`;
       }
       card.innerHTML = `<div class="mcard-head">`
-        + marketAvatar(o.name)
+        + marketAvatar(o.name, o.icon)
         + `<div class="mcard-id">`
         + `<div class="mcard-name" title="${escapeHtml(o.name || "")}">${escapeHtml(o.name || "")}</div>`
         + (o.sub ? `<div class="mcard-sub" title="${escapeHtml(o.sub)}">${escapeHtml(o.sub)}</div>` : "")
@@ -12807,6 +12849,9 @@ let LOADING = false;
         grid.appendChild(marketCard({
           name: skillName,
           sub: author || "skills.sh",
+          // 头像由后端代理（CSP 只允许 img-src 'self' data:，
+          // 前端直连 github.com 会被拦）。后端返回 data URI，取不到则空串。
+          icon: r.avatar || "",
           desc: desc || "（该来源未提供描述）",
           stats: [{ icon: ICONS.download, text: fmtInstalls(r.installs) }],
           action: "安装",
