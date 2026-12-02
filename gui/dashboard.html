@@ -2337,6 +2337,16 @@
   .market-filter-label { font-size: var(--fs-2xs); color: var(--muted); margin-right: var(--gap-1); }
   .market-owner-input { max-width: 180px; }
   .market-count { font-size: var(--fs-2xs); color: var(--muted); padding: var(--gap-1) var(--gap-2); }
+  /* 市场行的元信息现在含描述（2026-12-02）。描述普遍超过 100 字符，
+     不截断会把行高撑到两三行、一屏只看得到四五条。单行省略 + title 看全文。 */
+  .market-results .list-meta {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+  .market-results .list-row { align-items: center; }
   /* 已安装的行整体降权 —— 让「还没装的」在视觉上浮出来 */
   .market-row-installed { opacity: .62; }
   /* 卸载按钮的危险色（2026-12-01）：卸载不可逆，不能与「安装」长得一样。
@@ -12148,14 +12158,24 @@ let LOADING = false;
         // 已装条目：不显示「安装」（重复安装会覆盖本地改动），改为「卸载」。
         // 之前是「什么都不显示」—— 用户在市场里看到已装技能却无法处置，
         // 得跑回技能页找 kebab 菜单，路径断裂。
-        const meta = r.installed
+        // 描述（2026-12-02）：市场清单里「这技能干嘛的」是决定装不装的第一依据。
+        // `marketRow` 的第二个参数是元信息行，把描述并进去比另开一行更紧凑
+        // （清单本来就长，两行文字会让一屏能看到的条数减半）。
+        const desc = String(r.description || "").trim();
+        const metaBase = r.installed
           ? `${fmtInstalls(r.installs)} · 已安装`
           : fmtInstalls(r.installs);
+        const meta = desc ? `${metaBase} · ${desc}` : metaBase;
         const row = r.installed
           ? marketRow(r.package, meta, "卸载", "market-uninstall", "pkg", r.package,
                       "list-act-danger")
           : marketRow(r.package, meta, "安装", "market-install", "pkg", r.package);
         if (r.url) row.querySelector(".list-title").title = r.url;
+        // 描述被 CSS 截断成一行，完整内容放进 title（悬停可读全文）
+        if (desc) {
+          const metaEl = row.querySelector(".list-meta");
+          if (metaEl) metaEl.title = desc;
+        }
         if (r.installed) {
           row.classList.add("market-row-installed");
           // 卸载按钮已表明「已装」，不再额外加胶囊（两个标记并列反而拥挤）。
