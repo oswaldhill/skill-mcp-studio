@@ -605,6 +605,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="列出 DSH（DeepSeek Harness）各 profile 的插件与启用状态（只读；patch 层 config 值不输出）",
     )
     parser.add_argument(
+        "--dsh-market", choices=["featured", "categories", "search"],
+        default=None,
+        help="DSH 插件市场（只读）：featured=按 star 排行 categories=分类统计 "
+             "search=按关键词过滤（需 --market-query）",
+    )
+    parser.add_argument(
+        "--dsh-plugin-install", type=str, default=None, metavar="NAME",
+        help="把 npm 包装进指定 DSH profile 并追加到启用清单（需 --dsh-profile；配 --dry-run 只看计划）",
+    )
+    parser.add_argument(
+        "--dsh-plugin-uninstall", type=str, default=None, metavar="NAME",
+        help="从指定 DSH profile 卸载插件（需 --dsh-profile；内置 bundle 一律拒绝）",
+    )
+    parser.add_argument(
+        "--dsh-profile", type=str, default=None, metavar="NAME",
+        help="配合 --dsh-plugin-install / --dsh-plugin-uninstall：目标 profile 名（如 desktop）",
+    )
+    parser.add_argument(
         "--dsh-home", type=str, default=None, metavar="PATH",
         help="配合 --dsh-plugins：指定 DSH 配置根目录（默认 ~/.dsh）",
     )

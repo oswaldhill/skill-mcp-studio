@@ -81,6 +81,8 @@ from cli_parser import build_parser
 # A1：Skill / 市场域处理器已抽出到 core/cli_handlers_market.py（862 行）。
 from cli_handlers_market import (
     _run_list_skill_states,
+    _run_dsh_market,
+    _run_dsh_plugin_op,
     _run_market,
     _run_market_preview,
     _run_market_source_cmds,
@@ -2432,6 +2434,15 @@ def _dispatch_early(args, config, config_path):
     # 只读；安装/升级不在 CLI 出口内。
     # `--market-featured` 是独立出口（不带 `--market <子命令>`）：
     # 默认清单需要多词合并去重，语义上不是某个子命令的变体。
+    # DSH 插件市场（2026-12-02）：数据源是 npm 上的 dsh-plugin-shop-catalog，
+    # 与技能市场（npx skills find）完全不同，故独立出口。
+    if getattr(args, "dsh_market", None):
+        return _run_dsh_market(args)
+    if getattr(args, "dsh_plugin_install", None):
+        return _run_dsh_plugin_op(args, install=True)
+    if getattr(args, "dsh_plugin_uninstall", None):
+        return _run_dsh_plugin_op(args, install=False)
+
     if getattr(args, "market", None) or getattr(args, "market_featured", False):
         return _run_market(args)
     if getattr(args, "skill_provenance", False):

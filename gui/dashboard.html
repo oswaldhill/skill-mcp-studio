@@ -2930,10 +2930,35 @@
       <div class="page-head">
         <div class="hd"><h2>DSH 插件</h2><div class="hint">DeepSeek Harness 各 profile 的插件与启用状态（只读；patch 层 config 值不显示）</div></div>
         <div class="page-actions">
+          <button class="ghost" data-action="open-dsh-market" title="浏览 DSH 插件市场（33k+ 插件，按 star 排行）">插件市场</button>
           <button class="btn-soft" data-action="refresh-dsh">重新读取</button>
         </div>
       </div>
       <div id="dsh-body"></div>
+
+      <!-- DSH 插件市场（2026-12-02）。
+           数据源是 npm 上的 `dsh-plugin-shop-catalog`（33633 个插件，带 SHA-256
+           校验分片），与技能市场的 `npx skills find` 完全是两套。
+           安装要改 profile 的 package.json（dependencies + dsh.profile.bundles），
+           所以弹窗里必须先选 profile、再预览、再执行。 -->
+      <dialog id="dsh-market-panel" class="insight-backdrop hidden" aria-label="DSH 插件市场">
+        <div class="insight-dialog">
+        <div class="insight-toolbar">
+          <span class="insight-title">DSH 插件市场</span>
+          <span class="insight-spacer"></span>
+          <button class="btn-soft" data-action="dsh-market-close">关闭</button>
+        </div>
+        <div class="market-toolbar">
+          <input type="text" id="dsh-market-query" placeholder="搜插件名或描述" aria-label="搜索 DSH 插件" />
+          <select id="dsh-market-profile" aria-label="目标 profile"></select>
+          <button class="btn-soft" data-action="dsh-market-search">搜索</button>
+          <button class="btn-soft" data-action="dsh-market-refresh" title="忽略 24 小时缓存重新拉目录">强制刷新</button>
+        </div>
+        <div class="market-toolbar market-filters" id="dsh-market-cats"></div>
+        <div id="dsh-market-progress" class="market-lines"></div>
+        <div id="dsh-market-results" class="market-results"></div>
+        </div>
+      </dialog>
     </section>
 
     <!-- ===== 设置（通用：目录 / 端点库 / 自动发现 / 关于） ===== -->
@@ -11685,6 +11710,195 @@ let LOADING = false;
 
   /* 市场源就地配置（2026-12-02）：在「装什么」的地方直接管「从哪装」。
      设置页那份不变，两者渲染同一个数据源（`_marketSourcesData`）。 */
+  /* ── DSH 插件市场（2026-12-02）───────────────────────────────
+     与技能市场共用 pop-menu / marketRow 那套 DOM 结构，但数据源与写操作完全不同：
+     · 数据来自 npm 包 `dsh-plugin-shop-catalog`（33633 插件，SHA-256 校验）
+     · 安装要改 profile 的 package.json 两处（dependencies + dsh.profile.bundles）
+     因此这里独立一套状态与渲染，不复用 MARKET_VIEW（两者的过滤口径不同）。 */
+  let DSH_MARKET = { rows: [], category: "", profile: "", loaded: false };
+
+  function dshProfileOptions() {
+    // profile 列表来自 `DSH_DATA`（`loadDshPlugins` 的缓存），不额外发一次 CLI。
+    // 注意不是 `SNAP.dsh` —— 那个键不存在，实测拿到空数组导致下拉为空。
+    const dsh = (typeof DSH_DATA !== "undefined" && DSH_DATA) || {};
+    const profiles = (dsh.profiles || []).map((p) => p.name).filter(Boolean);
+    const sel = $("dsh-market-profile");
+    if (!sel) return profiles;
+    const prev = sel.value || DSH_MARKET.profile || profiles[0] || "";
+    sel.innerHTML = profiles.map((n) =>
+      `<option value="${escapeHtml(n)}" ${n === prev ? "selected" : ""}>${escapeHtml(n)}</option>`).join("");
+    DSH_MARKET.profile = sel.value || prev;
+    return profiles;
+  }
+
+  function toggleDshMarketPanel(show) {
+    const el = $("dsh-market-panel");
+    if (!el) return;
+    const open = show === undefined ? el.classList.contains("hidden") : show;
+    if (open) openOverlay(el); else closeOverlay(el);
+    if (!open) return;
+    dshProfileOptions();
+    if (!DSH_MARKET.loaded) loadDshMarket();
+  }
+
+  async function loadDshMarket(force) {
+    const res = $("dsh-market-results");
+    if (!res) return;
+    res.className = "market-results list-rows";
+    res.innerHTML = `<div class="market-count">正在获取插件目录${force ? "（强制刷新）" : ""}…首次约 5 到 10 秒</div>`;
+    renderMarketProgress([]);
+    try {
+      const args = ["--dsh-market", "featured", "--format", "json"];
+      const out = await runCli(args, "读取 DSH 插件目录（npm registry）");
+      if (!out || out.code !== 0) {
+        res.innerHTML = "";
+        res.appendChild(marketEmpty("插件目录不可用",
+          cliErrDetail(out) || "可稍后重试，或检查网络能否访问 registry.npmjs.org"));
+        return;
+      }
+      let data = null;
+      try { data = JSON.parse(stripAnsi(out.stdout || "{}")); } catch (e) { data = null; }
+      if (!data || data.error) {
+        res.innerHTML = "";
+        res.appendChild(marketEmpty("插件目录不可用", (data && data.error) || "返回无法解析"));
+        return;
+      }
+      DSH_MARKET.rows = data.results || [];
+      DSH_MARKET.loaded = true;
+      DSH_MARKET.meta = { version: data.catalog_version, count: data.catalog_count };
+      paintDshMarket();
+    } catch (e) {
+      res.innerHTML = "";
+      res.appendChild(marketEmpty("读取失败", String(e)));
+    }
+  }
+
+  function paintDshMarket() {
+    const el = $("dsh-market-results");
+    if (!el) return;
+    el.innerHTML = "";
+    el.className = "market-results list-rows";
+
+    const q = (($("dsh-market-query") || {}).value || "").trim().toLowerCase();
+    const all = DSH_MARKET.rows || [];
+    let rows = all;
+    if (DSH_MARKET.category) rows = rows.filter((r) => r.category === DSH_MARKET.category);
+    if (q) {
+      rows = rows.filter((r) => String(r.name).toLowerCase().includes(q)
+        || String(r.description || "").toLowerCase().includes(q));
+    }
+
+    const meta = DSH_MARKET.meta || {};
+    const info = document.createElement("div");
+    info.className = "market-count";
+    info.textContent = meta.version
+      ? `catalog v${meta.version} · 共 ${meta.count} 个插件 · 当前 ${rows.length} 条`
+      : `当前 ${rows.length} 条`;
+    el.appendChild(info);
+
+    // 分类筛选（只渲染一次，计数来自当前全量行）
+    const catBox = $("dsh-market-cats");
+    if (catBox && !catBox.dataset.built) {
+      const counts = {};
+      all.forEach((r) => { const k = r.category || ""; if (k) counts[k] = (counts[k] || 0) + 1; });
+      const chips = Object.entries(counts)
+        .sort((a, b) => b[1] - a[1]).slice(0, 8)
+        .map(([k, n]) => {
+          const label = (all.find((r) => r.category === k) || {}).category_label || k;
+          return `<button class="seg-btn" data-action="dsh-market-cat" data-dsh-cat="${escapeHtml(k)}">${escapeHtml(label)} ${n}</button>`;
+        }).join("");
+      catBox.innerHTML = `<span class="market-filter-label">分类</span>`
+        + `<button class="seg-btn" data-action="dsh-market-cat" data-dsh-cat="">全部</button>` + chips;
+      catBox.dataset.built = "1";
+    }
+    document.querySelectorAll("[data-action='dsh-market-cat']").forEach((b) => {
+      b.classList.toggle("active", (b.dataset.dshCat || "") === (DSH_MARKET.category || ""));
+    });
+
+    if (!rows.length) {
+      el.appendChild(marketEmpty("没有匹配的插件", "换个关键词，或点上方「全部」看排行"));
+      return;
+    }
+
+    rows.slice(0, 60).forEach((r) => {
+      // 已装判定：与该 profile 的 dependencies / bundles 比对
+      const prof = ((typeof DSH_DATA !== "undefined" && DSH_DATA && DSH_DATA.profiles) || [])
+        .find((p) => p.name === DSH_MARKET.profile) || null;
+      const installed = !!(prof && (prof.plugins || []).some((pl) => pl.name === r.name));
+      const desc = String(r.description || "").trim();
+      // 不使用 ★ 符号：规范禁止 emoji 作图标（tests/test_design_spec_contract
+      // 的 EmojiAsIconBanTest）。用「star」文字表达同一个意思。
+      const head = r.stars ? `star ${r.stars} · ${r.category_label || "未分类"}`
+                           : (r.category_label || "未分类");
+      const metaText = desc ? `${head} · ${desc}` : head;
+      const row = installed
+        ? marketRow(r.name, metaText, "卸载", "dsh-plugin-uninstall", "name", r.name)
+        : marketRow(r.name, metaText, "安装", "dsh-plugin-install", "name", r.name);
+      if (desc) {
+        const m = row.querySelector(".list-meta");
+        if (m) m.title = desc;
+      }
+      if (r.repository) row.querySelector(".list-title").title = r.repository;
+      el.appendChild(row);
+    });
+  }
+
+  function setDshMarketCategory(cat) {
+    DSH_MARKET.category = cat || "";
+    paintDshMarket();
+  }
+
+  async function dshPluginInstall(name) {
+    const profile = DSH_MARKET.profile || (dshProfileOptions()[0] || "");
+    if (!profile) { modalNotice("err", "操作失败", "没有可用的 DSH profile"); return; }
+    // 先取计划并展示：安装会改 package.json 两处，用户有权先看清楚
+    const planRes = await runCli(["--dsh-plugin-install", name, "--dsh-profile", profile,
+                                  "--dry-run", "--format", "json"]);
+    let steps = [];
+    let notes = [];
+    if (planRes && planRes.code === 0) {
+      try {
+        const plan = JSON.parse(stripAnsi(planRes.stdout || "{}"));
+        steps = plan.steps || [];
+        notes = plan.notes || [];
+      } catch (e) { /* 计划解析失败时仍可继续，下面有兜底文案 */ }
+    }
+    const detail = steps.length
+      ? steps.map((s) => "· " + s).join("\n") + (notes.length ? "\n\n注意：\n" + notes.map((n) => "· " + n).join("\n") : "")
+      : `将把 ${name} 装进 profile「${profile}」并追加到启用清单。`;
+    const ok = await confirmModal("安装 DSH 插件",
+      `目标 profile：${profile}\n\n${detail}\n\n会先备份 package.json，失败自动回滚。继续？`,
+      false, "安装");
+    if (!ok) return;
+    if (!tauriInvoke) { modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行"); return; }
+    await runTaskModal(`安装 ${name}`, async () => {
+      const res = await runCli(["--dsh-plugin-install", name, "--dsh-profile", profile, "--format", "json"]);
+      let payload = null;
+      try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+      if (payload && payload.ok) return { ok: true, message: payload.message || "已安装" };
+      return { ok: false, message: "安装失败",
+               detail: (payload && (payload.reason || payload.message)) || cliErrDetail(res) };
+    }, () => { loadDshPlugins(); loadDshMarket(); });
+  }
+
+  async function dshPluginUninstall(name) {
+    const profile = DSH_MARKET.profile || (dshProfileOptions()[0] || "");
+    if (!profile) { modalNotice("err", "操作失败", "没有可用的 DSH profile"); return; }
+    const ok = await confirmModal("卸载 DSH 插件",
+      `将从 profile「${profile}」移除 ${name}：从启用清单删掉，并从 dependencies 卸载。\n\n`
+        + "会先备份 package.json。继续？", true, "卸载");
+    if (!ok) return;
+    if (!tauriInvoke) { modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行"); return; }
+    await runTaskModal(`卸载 ${name}`, async () => {
+      const res = await runCli(["--dsh-plugin-uninstall", name, "--dsh-profile", profile, "--format", "json"]);
+      let payload = null;
+      try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+      if (payload && payload.ok) return { ok: true, message: payload.message || "已卸载" };
+      return { ok: false, message: "卸载失败",
+               detail: (payload && (payload.reason || payload.message)) || cliErrDetail(res) };
+    }, () => { loadDshPlugins(); loadDshMarket(); });
+  }
+
   async function toggleMarketSourcesInline(btn) {
     const box = $("market-sources-inline");
     if (!box) return;
@@ -13403,6 +13617,14 @@ document.addEventListener("click", (e) => {
     else if (a === "overview-snapshot") runOverviewSnapshot();
     else if (a === "change-detail") switchPage("changes");
     else if (a === "refresh-dsh") loadDshPlugins();
+    // DSH 插件市场（2026-12-02）
+    else if (a === "open-dsh-market") toggleDshMarketPanel();
+    else if (a === "dsh-market-close") toggleDshMarketPanel(false);
+    else if (a === "dsh-market-search") paintDshMarket();
+    else if (a === "dsh-market-refresh") { DSH_MARKET.loaded = false; loadDshMarket(true); }
+    else if (a === "dsh-market-cat") setDshMarketCategory(act.dataset.dshCat || "");
+    else if (a === "dsh-plugin-install") dshPluginInstall(act.dataset.name);
+    else if (a === "dsh-plugin-uninstall") dshPluginUninstall(act.dataset.name);
     else if (a === "ignore-change") ignoreChange(act.dataset.dim, act.dataset.name, act.dataset.type);
     else if (a === "show-mcp-class") showMcpClass(act.dataset.name, act.dataset.class);
     else if (a === "remove-mcp-entry") removeMcpEntry(act.dataset.name, act.dataset.key, act.dataset.high === "1", act.dataset.reason);
