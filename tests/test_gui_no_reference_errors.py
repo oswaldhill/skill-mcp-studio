@@ -122,5 +122,81 @@ class NoReferenceErrorTest(unittest.TestCase):
         )
 
 
+class DomainNameShadowingTest(unittest.TestCase):
+    """域对象名不得与被调用的函数同名（2026-12-02 用户报「重新扫描」崩溃）。
+
+    ## 症状
+
+        扫描失败：TypeError: render is not a function.
+        (In 'render(JSON.parse(mgmt.stdout))', 'render' is an instance of Object)
+
+    ## 根因
+
+    `SMS.render` 这个**域对象**，与域内那个 `function render(data)` 同名。
+    IIFE 内的裸 `render(...)` 会解析到域对象（Object），调用即抛。
+
+    这类错误 `node --check` 查不出（语法合法），加载时也不报（那条路径没执行），
+    只有真的点一下才炸。
+
+    ## 守什么
+
+    1. 每个域对象名，不得同时是某个被调函数的函数名
+    2. 域内不得出现与**自身域名**同名的裸调用
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        src = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+        lines = src.split("\n")
+        # 收集域边界与名称
+        cls.domains = []
+        for i, ln in enumerate(lines):
+            m = re.match(r"^  const (\w+) = \(\(\) => \{", ln)
+            if not m:
+                continue
+            for j in range(i + 1, len(lines)):
+                if re.match(r"^  \}\)\(\);", lines[j]):
+                    cls.domains.append((m.group(1), i, j))
+                    break
+        cls.lines = lines
+
+    def test_no_function_shares_a_domain_name(self):
+        """函数名不得与任一域对象名相同 —— 同层 `const` 会遮蔽函数声明。"""
+        domain_names = {d[0] for d in self.domains}
+        offenders = []
+        for i, ln in enumerate(self.lines):
+            m = re.match(r"^\s+(?:async )?function (\w+)\(", ln)
+            if m and m.group(1) in domain_names:
+                offenders.append(f"L{i + 1}: function {m.group(1)}() 与域对象同名")
+        self.assertEqual(
+            offenders, [],
+            "函数与域对象同名会导致裸调用解析到 Object：\n  " + "\n  ".join(offenders),
+        )
+
+    def test_no_bare_call_of_own_domain_name(self):
+        """域内不得裸调用与自身域名同名的标识符。"""
+        # 逐行剥离块注释后再查：源码里那段说明在解释「为什么不能叫 render」，
+        # 其中的 `render(...)` 是示例而非调用。
+        offenders = []
+        for name, start, end in self.domains:
+            in_block = False
+            for idx in range(start, end):
+                ln = self.lines[idx]
+                stripped = ln.strip()
+                if in_block:
+                    if "*/" in stripped:
+                        in_block = False
+                    continue
+                if stripped.startswith("/*"):
+                    if "*/" not in stripped:
+                        in_block = True
+                    continue
+                if stripped.startswith(("//", "*")):
+                    continue
+                if re.search(rf"(?<![.\w$]){re.escape(name)}\s*\(", ln):
+                    offenders.append(f"L{idx + 1}: {name} 域内裸调用 {name}()")
+        self.assertEqual(offenders, [], "\n  ".join(offenders[:5]))
+
+
 if __name__ == "__main__":
     unittest.main()
