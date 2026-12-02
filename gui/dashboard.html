@@ -2921,9 +2921,33 @@
     <section id="page-mcp" class="hidden">
       <div class="page-head">
         <div class="hd"><h2>MCP</h2><div class="hint">每客户端挂载与 MCP 清单；「自动」= 未显式声明 mcp_attach，按端点库全集期望；端点库请在「设置」中管理</div></div>
-        <div class="page-actions"><button class="btn-soft" data-action="refresh-mcp">刷新 MCP</button></div>
+        <div class="page-actions">
+          <button class="ghost" data-action="open-mcp-market" title="浏览 MCP 官方 Registry 并把服务加入端点库">服务市场</button>
+          <button class="btn-soft" data-action="refresh-mcp">刷新 MCP</button>
+        </div>
       </div>
       <div id="mcp-clients"></div>
+
+      <!-- MCP 服务市场（2026-12-02）。
+           数据源是 MCP 官方 registry（registry.modelcontextprotocol.io，分页 API）。
+           安装 = 写一条端点库记录（远程写 url，本地包写 command+args）；
+           写进各客户端是下一步（--fix-mcp），刻意分开。 -->
+      <dialog id="mcp-market-panel" class="insight-backdrop hidden" aria-label="MCP 服务市场">
+        <div class="insight-dialog">
+        <div class="insight-toolbar">
+          <span class="insight-title">MCP 服务市场</span>
+          <span class="insight-spacer"></span>
+          <button class="btn-soft" data-action="mcp-market-close">关闭</button>
+        </div>
+        <div class="market-toolbar">
+          <input type="text" id="mcp-market-query" placeholder="搜服务名或用途（如 filesystem / github）" aria-label="搜索 MCP 服务" />
+          <button class="btn-soft" data-action="mcp-market-search">搜索</button>
+          <button class="btn-soft" data-action="mcp-market-featured" title="按常见用途取一批">推荐</button>
+        </div>
+        <div id="mcp-market-progress" class="market-lines"></div>
+        <div id="mcp-market-results" class="market-results"></div>
+        </div>
+      </dialog>
     </section>
 
     <!-- ===== 变更详情（Phase E：3 维度快照对比结果） ===== -->
@@ -11980,6 +12004,137 @@ let LOADING = false;
     }, () => { loadDshPlugins(); loadDshMarket(); });
   }
 
+  /* ── MCP 服务市场（2026-12-02）─────────────────────────────
+     数据源是 MCP 官方 registry（分页 API）。与技能市场/DSH 市场的差异：
+     · 安装 = 写端点库，**不是**装文件；写进客户端是另一步（--fix-mcp）
+     · 条目分两种形态：远程（url）与本地包（command + args）
+     因此列表里必须标出形态，否则用户不知道装进来的是哪种。 */
+  let MCP_MARKET = { rows: [], loaded: false };
+
+  function toggleMcpMarketPanel(show) {
+    const el = $("mcp-market-panel");
+    if (!el) return;
+    const open = show === undefined ? el.classList.contains("hidden") : show;
+    if (open) openOverlay(el); else closeOverlay(el);
+    if (open && !MCP_MARKET.loaded) loadMcpMarket("featured");
+  }
+
+  async function loadMcpMarket(mode) {
+    const res = $("mcp-market-results");
+    if (!res) return;
+    const q = (($("mcp-market-query") || {}).value || "").trim();
+    if (mode === "search" && !q) {
+      modalNotice("warn", "请输入搜索词", "例如 filesystem / github / database");
+      return;
+    }
+    res.className = "market-results list-rows";
+    res.innerHTML = `<div class="market-count">正在从 MCP registry 获取…（首次约 3 到 8 秒）</div>`;
+    try {
+      const args = mode === "search"
+        ? ["--mcp-market", "search", "--market-query", q, "--format", "json"]
+        : ["--mcp-market", "featured", "--format", "json"];
+      const out = await runCli(args, "查询 MCP 官方 registry");
+      if (!out || out.code !== 0) {
+        res.innerHTML = "";
+        res.appendChild(marketEmpty("市场不可用",
+          cliErrDetail(out) || "稍后重试，或检查能否访问 registry.modelcontextprotocol.io"));
+        return;
+      }
+      let data = null;
+      try { data = JSON.parse(stripAnsi(out.stdout || "{}")); } catch (e) { data = null; }
+      if (!data || data.error) {
+        res.innerHTML = "";
+        res.appendChild(marketEmpty("市场不可用", (data && data.error) || "返回无法解析"));
+        return;
+      }
+      MCP_MARKET.rows = data.results || [];
+      MCP_MARKET.loaded = true;
+      paintMcpMarket(data);
+    } catch (e) {
+      res.innerHTML = "";
+      res.appendChild(marketEmpty("读取失败", String(e)));
+    }
+  }
+
+  function paintMcpMarket(data) {
+    const el = $("mcp-market-results");
+    if (!el) return;
+    el.innerHTML = "";
+    el.className = "market-results list-rows";
+    const rows = (data && data.results) || MCP_MARKET.rows || [];
+
+    // 已入库判定：与该 profile 端点库的 key 比对
+    const known = new Set(((SNAP && SNAP.mcp && SNAP.mcp.endpoints) || [])
+      .map((e) => String(e.key || "")));
+
+    const info = document.createElement("div");
+    info.className = "market-count";
+    info.textContent = `命中 ${(data && data.total) || rows.length} 条`
+      + ((data && data.queries) ? ` · 取样词：${data.queries.join(" / ")}` : "");
+    el.appendChild(info);
+
+    if (!rows.length) {
+      el.appendChild(marketEmpty("没有匹配的服务", "换个关键词，或点「推荐」看一批常用服务"));
+      return;
+    }
+
+    rows.slice(0, 60).forEach((r) => {
+      const installed = known.has(r.key);
+      const kind = r.install_kind === "remote" ? "远程" : "本地包";
+      const desc = String(r.description || "").trim();
+      const detail = r.install_kind === "remote"
+        ? (r.url || "")
+        : `${r.command || ""} ${(r.args || []).join(" ")}`.trim();
+      const head = `${kind} · ${r.version || "无版本"}`;
+      const metaText = desc ? `${head} · ${desc}` : `${head} · ${detail}`;
+      const row = installed
+        ? marketRow(r.key, `${metaText} · 已入库`, "", "", "", "")
+        : marketRow(r.key, metaText, "安装", "mcp-market-install", "name", r.registry_name);
+      if (desc) {
+        const m = row.querySelector(".list-meta");
+        if (m) m.title = `${detail}\n\n${desc}`;
+      }
+      row.querySelector(".list-title").title = r.registry_name || r.key;
+      el.appendChild(row);
+    });
+  }
+
+  async function mcpMarketInstall(registryName) {
+    if (!registryName) return;
+    // 先取 dry-run 计划：本地包会带环境变量要求，用户必须看到
+    let plan = null;
+    try {
+      const r = await runCli(["--mcp-market-install", registryName, "--dry-run", "--format", "json"]);
+      if (r && r.code === 0) plan = JSON.parse(stripAnsi(r.stdout || "{}"));
+    } catch (e) { plan = null; }
+
+    const lines = [];
+    if (plan) {
+      lines.push(`端点 key：${plan.key}`);
+      lines.push(`形态：${plan.transport === "stdio" ? "本地包（stdio）" : "远程（HTTP）"}`);
+      if (plan.url) lines.push(`地址：${plan.url}`);
+      if (plan.command) lines.push(`命令：${plan.command} ${(plan.args || []).join(" ")}`);
+      if ((plan.env_required || []).length) {
+        lines.push(`需要环境变量：${plan.env_required.join("、")}`);
+      }
+    } else {
+      lines.push("（未能预览计划，将直接写入）");
+    }
+    const ok = await confirmModal("添加到端点库",
+      `${lines.join("\n")}\n\n写入后还需「修复 MCP」才会生效到各客户端。继续？`,
+      false, "添加");
+    if (!ok) return;
+    if (!tauriInvoke) { modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行"); return; }
+    await runTaskModal(`添加 ${registryName}`, async () => {
+      const res = await runCli(["--mcp-market-install", registryName, "--format", "json"]);
+      let payload = null;
+      try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+      if (payload && payload.ok) return { ok: true, message: payload.next_step || "已写入端点库" };
+      return { ok: false, message: "写入失败",
+               detail: (payload && (payload.stderr || payload.reason)) || cliErrDetail(res) };
+    }, () => { refreshBlocks(["mcp", "settings"]); loadMcpMarket("featured"); });
+  }
+
   async function toggleMarketSourcesInline(btn) {
     const box = $("market-sources-inline");
     if (!box) return;
@@ -13615,6 +13770,12 @@ document.addEventListener("click", (e) => {
     // 单独一个 action 名而不是复用 "refresh"，是为了让「哪一页的哪个按钮」
     // 在测试里可定位（tests/test_gui_dashboard_structure.py 断言每页都有入口）。
     else if (a === "refresh-mcp") refreshWithBtn(act);
+    // MCP 服务市场（2026-12-02）
+    else if (a === "open-mcp-market") toggleMcpMarketPanel();
+    else if (a === "mcp-market-close") toggleMcpMarketPanel(false);
+    else if (a === "mcp-market-search") loadMcpMarket("search");
+    else if (a === "mcp-market-featured") { MCP_MARKET.loaded = false; loadMcpMarket("featured"); }
+    else if (a === "mcp-market-install") mcpMarketInstall(act.dataset.name);
     else if (a === "rescan") doRescan(act);
     else if (a === "refresh") refreshWithBtn(act);
     else if (a === "skills-more") toggleSkillsMoreMenu(act);

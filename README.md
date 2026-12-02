@@ -10,7 +10,7 @@
 </p>
 
 **Skill MCP Studio** 是一套本地多客户端 **Skill / MCP 合规审计与修复工具**，由一个
-Python 审计 CLI、一个纯前端 <!--stats:gui-pages-sidebar-->6<!--/stats--> 页管理台（Tauri 桌面壳，另 <!--stats:gui-pages-total-->7<!--/stats--> 个页面容器）和 <!--stats:core-modules-->75<!--/stats--> 个领域模块组成。
+Python 审计 CLI、一个纯前端 <!--stats:gui-pages-sidebar-->6<!--/stats--> 页管理台（Tauri 桌面壳，另 <!--stats:gui-pages-total-->7<!--/stats--> 个页面容器）和 <!--stats:core-modules-->76<!--/stats--> 个领域模块组成。
 
 它回答**三类合规问题**，并把这三类结论之外的东西也做成可查的能力：
 
@@ -99,7 +99,7 @@ skill-mcp-studio/
 ├── gui/                       管理台前端（源文件单文件；dist/ 为构建产物）
 ├── src-tauri/                 Tauri v2 桌面壳（cargo tauri build → .app）
 ├── scripts/                   构建 / 校验 / 网关辅助脚本
-├── tests/                     单元测试（unittest，共 <!--stats:test-files-->155<!--/stats--> 个文件）
+├── tests/                     单元测试（unittest，共 <!--stats:test-files-->156<!--/stats--> 个文件）
 ├── docs/                      产品 / 设计 / 决策 / 评审文档（分类归档）
 │   ├── product/               产品需求 · 定位 · 形态
 │   ├── design/                阶段一~五设计 · 跨平台矩阵
@@ -164,7 +164,7 @@ cleanup / commit / push / 修复。
 
 ## 常用命令速查
 
-> 下表是**按主题分组的常用项**，不是全量清单。完整参数（当前 <!--stats:cli-options-->188<!--/stats--> 个）见
+> 下表是**按主题分组的常用项**，不是全量清单。完整参数（当前 <!--stats:cli-options-->191<!--/stats--> 个）见
 > `python3 scan.py --help`；每个参数的权威说明以 argparse 的 help 文本与代码为准。
 
 **只读审计**

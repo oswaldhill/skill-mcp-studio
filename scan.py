@@ -82,6 +82,8 @@ from cli_parser import build_parser
 from cli_handlers_market import (
     _run_list_skill_states,
     _run_dsh_market,
+    _run_mcp_market,
+    _run_mcp_market_install,
     _run_dsh_plugin_op,
     _run_market,
     _run_market_preview,
@@ -491,6 +493,10 @@ def _run_add_endpoint(args, config, config_path) -> int:
         if not command:
             print("  ❌ stdio 端点需要 --endpoint-command（本地命令）")
             return 2
+        # args（2026-12-02）：从 MCP registry 装本地包时需要带包名，
+        # 例如 `npx -y remote-filesystem-mcp-server` 的后两段。
+        # 此前只存 command，args 会被静默丢弃 —— 那样的端点是跑不起来的。
+        extra_args = [str(a) for a in (getattr(args, "endpoint_arg", None) or [])]
         profile = {
             "name": name,
             "transport": "stdio",
@@ -498,6 +504,8 @@ def _run_add_endpoint(args, config, config_path) -> int:
             "url_policy": "strict",
             "required_capabilities": required,
         }
+        if extra_args:
+            profile["args"] = extra_args
     else:
         if not url:
             print("  ❌ streamable-http 端点需要 --endpoint-url")
@@ -2436,6 +2444,12 @@ def _dispatch_early(args, config, config_path):
     # 默认清单需要多词合并去重，语义上不是某个子命令的变体。
     # DSH 插件市场（2026-12-02）：数据源是 npm 上的 dsh-plugin-shop-catalog，
     # 与技能市场（npx skills find）完全不同，故独立出口。
+    # MCP 服务市场（2026-12-02）：数据源是官方 registry（分页 API）。
+    if getattr(args, "mcp_market", None):
+        return _run_mcp_market(args)
+    if getattr(args, "mcp_market_install", None):
+        return _run_mcp_market_install(args)
+
     if getattr(args, "dsh_market", None):
         return _run_dsh_market(args)
     if getattr(args, "dsh_plugin_install", None):

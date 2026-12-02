@@ -1110,3 +1110,146 @@ def _run_dsh_plugin_op(args, install: bool) -> int:
             if result.get("pnpm", {}).get("stderr"):
                 print(f"    pnpm: {result['pnpm']['stderr'][:300]}", file=sys.stderr)
     return 0 if result.get("ok") else 2
+
+
+def _run_mcp_market(args) -> int:
+    """MCP 服务市场：只读浏览 / 搜索官方 registry。"""
+    from mcp_market import McpMarketError, featured, search
+
+    want_json = getattr(args, "format", None) == "json"
+    try:
+        mode = getattr(args, "mcp_market", None)
+        if mode == "search":
+            query = getattr(args, "market_query", None) or ""
+            if not query.strip():
+                print("  --mcp-market search 需要 --market-query <词>", file=sys.stderr)
+                return 2
+            payload = search(query, limit=60)
+        else:
+            payload = featured(limit=60)
+    except McpMarketError as exc:
+        if want_json:
+            print(json.dumps({"error": str(exc), "results": []}, ensure_ascii=False))
+        else:
+            print(f"  ✗ MCP 服务市场不可用：{exc}", file=sys.stderr)
+        return 2
+
+    if want_json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+
+    results = payload.get("results") or []
+    print(f"  命中 {payload.get('total')} 条（来源 registry）")
+    for r in results:
+        kind = "远程" if r.get("install_kind") == "remote" else "本地包"
+        print(f"  [{kind}] {r['key']:<32} {r.get('name', '')[:40]}")
+        if r.get("description"):
+            print(f"           {r['description'][:88]}")
+    return 0
+
+
+def _run_mcp_market_install(args) -> int:
+    """把一个 registry 服务写成端点库条目。
+
+    ## 落到哪里
+
+    `--add-endpoint` 的同一套写入通道（端点库 = profile 的 endpoints 段）。
+    远程服务写 `url` + `transport=streamable-http`；本地包写
+    `command` + `args` + `transport=stdio`。
+
+    ## 不自动注入客户端配置
+
+    装进端点库 ≠ 已在各客户端生效 —— 还需要 `--fix-mcp` 把端点写进各客户端。
+    这一步刻意分开：用户可能想先看看端点库，再决定给哪些客户端接。
+    """
+    import subprocess
+
+    from mcp_market import McpMarketError, describe
+
+    name = getattr(args, "mcp_market_install", None)
+    want_json = getattr(args, "format", None) == "json"
+    try:
+        row = describe(name)
+    except McpMarketError as exc:
+        print(f"  ✗ 市场不可用：{exc}", file=sys.stderr)
+        return 2
+    if not row:
+        msg = f"registry 里找不到 {name}（先用 --mcp-market search 确认名字）"
+        if want_json:
+            print(json.dumps({"ok": False, "reason": msg}, ensure_ascii=False))
+        else:
+            print(f"  ✗ {msg}", file=sys.stderr)
+        return 2
+
+    plan = {
+        "ok": True,
+        "action": "mcp-market-install",
+        "registry_name": row.get("registry_name"),
+        "key": row.get("key"),
+        "transport": row.get("transport"),
+        "url": row.get("url"),
+        "command": row.get("command"),
+        "args": row.get("args"),
+        "env_required": [e["name"] for e in (row.get("env") or []) if e.get("required")],
+    }
+
+    if getattr(args, "dry_run", False):
+        if want_json:
+            print(json.dumps({**plan, "dry_run": True}, ensure_ascii=False, indent=2))
+        else:
+            print(f"  [dry-run] 将写入端点库：{plan['key']}")
+            print(f"    transport={plan['transport']}")
+            if plan["url"]:
+                print(f"    url={plan['url']}")
+            if plan["command"]:
+                print(f"    command={plan['command']} {' '.join(plan['args'] or [])}")
+            if plan["env_required"]:
+                print(f"    需要环境变量（安装后自行配置）：{', '.join(plan['env_required'])}")
+            print("    注意：写入端点库后，还需 --fix-mcp 才会生效到各客户端")
+        return 0
+
+    # 复用既有端点写入通道。
+    # `--config` 必须透传：否则子进程会读默认 config.yaml，把端点写进
+    # **真实** 配置 —— 用户用 `--config` 指定其它配置时会被静默忽略。
+    argv = [sys.executable, "scan.py"]
+    cfg_path = getattr(args, "config", None)
+    if cfg_path:
+        argv += ["--config", str(cfg_path)]
+    argv += ["--add-endpoint", plan["key"],
+             "--endpoint-name", row.get("name") or plan["key"],
+             "--endpoint-transport", plan["transport"]]
+    if plan["transport"] == "stdio":
+        argv += ["--endpoint-command", plan["command"] or ""]
+        for a in (plan["args"] or []):
+            # 必须用 `--endpoint-arg=VALUE` 形式：registry 的 args 里常有
+            # `-y` 这类以短横线开头的值，argparse 会把它当成选项而报 usage 错。
+            argv.append(f"--endpoint-arg={a}")
+    else:
+        argv += ["--endpoint-url", plan["url"] or ""]
+
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    try:
+        proc = subprocess.run(argv, cwd=here, capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"  ✗ 调用写入命令失败：{exc}", file=sys.stderr)
+        return 2
+
+    ok = proc.returncode == 0
+    out = {
+        "ok": ok,
+        "action": "mcp-market-install",
+        "key": plan["key"],
+        "registry_name": plan["registry_name"],
+        "transport": plan["transport"],
+        "next_step": "端点已入库；用 --fix-mcp 把它写进各客户端配置",
+        "stdout": (proc.stdout or "")[-600:],
+        "stderr": (proc.stderr or "")[-600:],
+    }
+    if want_json:
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+    elif ok:
+        print(f"  ✓ 已写入端点库：{plan['key']}（{plan['transport']}）")
+        print(f"    {out['next_step']}")
+    else:
+        print(f"  ✗ 写入失败：{out['stderr'] or out['stdout']}", file=sys.stderr)
+    return 0 if ok else 2
