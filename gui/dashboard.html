@@ -2736,8 +2736,11 @@
              安装」那次事故的成因。次要操作按使用频率排后。 -->
         <div class="page-actions">
           <button class="ghost" data-action="open-provenance" title="按来源仓库分组查看已安装技能（只读）">来源视图</button>
-          <button class="ghost" data-action="open-github-install" title="粘贴 GitHub 仓库地址，读取其中技能后选择性安装">从 GitHub 安装</button>
-          <button class="ghost" data-action="open-market" title="浏览 skills.sh 社区技能库">技能市场</button>
+          <!-- 合并（2026-12-02）：原「从 GitHub 安装」与「技能市场」是同一个动作的
+               两种输入，弹窗里一个输入框同时接受关键词与仓库地址，自动分流。
+               保留 action 名 `open-market`（既有测试与探测依赖它），
+               只改用户看到的文案。 -->
+          <button class="ghost" data-action="open-market" title="搜技能名，或粘贴 GitHub 仓库地址后勾选安装">安装技能</button>
           <button class="ghost" data-action="refresh-skills" title="重新拉取技能清单">刷新技能</button>
           <button class="btn-soft hidden" data-action="skill-upgrade-all" id="skill-upgrade-all-btn" title="按顺序逐个升级全部「有更新」的技能（每个先备份）">一键升级</button>
           <button class="primary" data-action="skill-check-updates" title="只读检查：本地版本 vs 远端最新版（不修改任何技能）">检查更新</button>
@@ -2746,15 +2749,24 @@
       </div>
       <div id="skills-summary" class="subline"></div>
 
-      <dialog id="market-panel" class="insight-backdrop hidden" aria-label="技能市场">
+      <!-- 安装技能（2026-12-02 合并自「技能市场」+「从 GitHub 安装」）。
+           ## 为什么合并
+           两个入口对用户来说都是「装东西」，分两个按钮等于让用户先判断
+           「我这算搜索还是算粘贴地址」，这个判断本身就是负担。
+           而且市场面板**早就支持**粘贴地址（同一个输入框），
+           GitHub 弹窗只是它的一个重复实现。
+           ## 两条路径现在由输入内容自动分流
+             · 关键词  → 搜 skills.sh 社区库（发现）
+             · 粘贴地址 → 读该仓库技能清单，勾选后安装（指定） -->
+      <dialog id="market-panel" class="insight-backdrop hidden" aria-label="安装技能">
         <div class="insight-dialog">
         <div class="insight-toolbar">
-          <span class="insight-title">技能市场</span>
+          <span class="insight-title">安装技能</span>
           <span class="insight-spacer"></span>
           <button class="btn-soft" data-action="market-close">关闭</button>
         </div>
         <div class="market-toolbar">
-          <input type="text" id="market-query" placeholder="搜索技能市场，或粘贴 GitHub 地址（https://github.com/owner/repo）" aria-label="搜索技能市场或粘贴 GitHub 地址" />
+          <input type="text" id="market-query" placeholder="搜技能名，或粘贴 GitHub 仓库地址（https://github.com/owner/repo）" aria-label="搜索技能市场或粘贴 GitHub 地址" />
           <input type="text" id="market-owner" class="market-owner-input" placeholder="限定作者（可选）" aria-label="限定作者/组织" />
           <button class="btn-soft" data-action="market-search">搜索</button>
           <button class="btn-soft" data-action="market-check">检查更新</button>
@@ -2779,34 +2791,6 @@
         <div id="market-results" class="market-results"></div>
         </div>
       </dialog>
-
-        <!-- 从 GitHub 安装（2026-11-15）：独立入口。
-             为什么不塞进「技能市场」弹窗：实测用户打开市场弹窗、输入关键词，
-             完全看不到 GitHub 相关痕迹，以为功能没做。独立按钮 + 独立弹窗
-             让这条路径自己说明自己。 -->
-        <dialog id="github-install-panel" class="insight-backdrop hidden" aria-label="从 GitHub 安装技能">
-          <div class="insight-dialog">
-          <div class="insight-toolbar">
-            <span class="insight-title">从 GitHub 安装技能</span>
-            <span class="insight-spacer"></span>
-            <button class="btn-soft" data-action="github-install-close">关闭</button>
-          </div>
-          <div class="market-toolbar">
-            <input type="text" id="github-install-url" placeholder="粘贴 GitHub 仓库地址，如 https://github.com/owner/repo" aria-label="GitHub 仓库地址" />
-            <button class="btn-soft" data-action="github-install-fetch">读取技能</button>
-          </div>
-          <div id="github-install-progress" class="market-lines"></div>
-          <div id="github-install-list" class="market-results"></div>
-          <!-- 操作栏放在滚动区之外：结果区是唯一的滚动容器，
-               按钮若放进列表内部，技能一多就会被滚出视野（实测被裁切）。 -->
-          <div id="github-install-actions" class="market-toolbar hidden">
-            <button class="btn-soft" data-action="github-install-select-all">全选</button>
-            <button class="btn-soft" data-action="github-install-select-none">全不选</button>
-            <span class="insight-spacer"></span>
-            <button class="primary" data-action="github-install-go">安装所选</button>
-          </div>
-          </div>
-        </dialog>
 
         <!-- 来源视图（2026-11-15）：按来源仓库分组列出已安装技能。
              数据源是 npx skills 的 lock，只读投影；覆盖缺口如实报出。 -->
@@ -11877,7 +11861,7 @@ let LOADING = false;
       const msg = allSkills
         ? `确定要从「${src}」安装该仓库的全部技能吗？\n\n它们都会写入统一技能库。`
         : `确定要从「${src}」安装这 ${picked.length} 个技能吗？\n\n${picked.join("、")}\n\n它们都会写入统一技能库。`;
-      // 同 confirmGithubInstall：必须用 confirmModal，Tauri ACL 不给 dialog:confirm。
+      // 必须用 confirmModal：Tauri ACL 不给 dialog:confirm。
       if (!(await confirmModal("安装技能", msg, false, "安装"))) { return; }
       executeRepoInstall(src, allSkills);
     }
@@ -11885,144 +11869,11 @@ let LOADING = false;
     // ── 从 GitHub 安装（2026-11-15，独立入口）──────────────────────────
     // 与市场弹窗里那条路径共用 --market-preview / --market-install 出口，
     // 只是把「贴地址」这件事放到一个自己说明自己的按钮后面。
-    function toggleGithubInstallPanel(show) {
-      const el = $("github-install-panel");
-      if (!el) return;
-      const open = show === undefined ? el.classList.contains("hidden") : show;
-      if (open) openOverlay(el); else closeOverlay(el);
-      if (open) {
-        const inp = $("github-install-url");
-        if (inp) { inp.value = ""; inp.focus(); }
-        clearGithubInstallResults();
-      }
-    }
 
-    function clearGithubInstallResults() {
-      const prog = $("github-install-progress");
-      const list = $("github-install-list");
-      const bar = $("github-install-actions");
-      if (prog) prog.innerHTML = "";
-      if (list) { list.innerHTML = ""; list.className = "market-results"; }
-      if (bar) bar.classList.add("hidden");
-    }
 
     /** 读取仓库技能清单。只读：走 --market-preview，绝不安装。 */
-    async function runGithubInstallFetch(btn) {
-      const inp = $("github-install-url");
-      const url = ((inp && inp.value) || "").trim();
-      const prog = $("github-install-progress");
-      const list = $("github-install-list");
-      if (!url) { modalNotice("err", "操作失败", "请先粘贴 GitHub 仓库地址"); return; }
-      if (btn) { btn.disabled = true; btn.textContent = "读取中…"; }
-      if (prog) prog.textContent = `正在读取「${url}」…`;
-      if (list) { list.innerHTML = ""; list.className = "market-results"; }
-      try {
-        const res = await runCli(["--market-preview", url, "--format", "json"],
-                                 "读取 GitHub 仓库技能列表（只读，不安装）");
-        // 先解析再判退出码：`--market-preview` 在「仓库里没有技能」时
-        // 仍输出完整 JSON、但退出码为 2（2 = 没有技能，不是崩溃）。
-        // 曾经先按退出码判失败、再把 stdout 末行当错误文案，界面上只剩个右花括号。
-        // （实测 Goblinmine/homelab-diagram）。
-        let plan = null;
-        try { plan = JSON.parse((res && res.stdout) || ""); } catch (e) { plan = null; }
 
-        if (plan && plan.action === "preview") {
-          if (!plan.ok) {
-            if (prog) prog.textContent = plan.reason || "仓库里没有可安装的技能";
-            renderGithubInstallList({ skills: [], source: plan.source });
-            return;
-          }
-          if (prog) {
-            const inst = plan.installed_count || 0;
-            const fresh = plan.new_count != null ? plan.new_count
-              : (plan.skills || []).length - inst;
-            prog.textContent = inst
-              ? `共 ${(plan.skills || []).length} 个技能：已安装 ${inst} 个（不可重复勾选），未安装 ${fresh} 个`
-              : `共 ${(plan.skills || []).length} 个技能，勾选后点「安装所选」`;
-          }
-          renderGithubInstallList(plan);
-          return;
-        }
 
-        // 拿不到可解析的 JSON 才按命令失败处理，并优先用 stderr 的正文。
-        if (prog) {
-          prog.textContent = ((res && (res.stderr || res.stdout)) || "读取失败")
-            .trim().split("\n").filter(Boolean).slice(-3).join(" ")
-            || "读取失败";
-        }
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = "读取技能"; }
-      }
-    }
-
-    function renderGithubInstallList(plan) {
-      const list = $("github-install-list");
-      if (!list) return;
-      list.innerHTML = "";
-      list.className = "market-results list-rows";
-      const skills = Array.isArray(plan.skills) ? plan.skills : [];
-      if (!skills.length) {
-        list.appendChild(marketEmpty("该仓库里没有可安装的技能", "技能需要在仓库里带 SKILL.md（含 name 与 description）。这个仓库没有，所以没有可装的东西。"));
-        return;
-      }
-      skills.forEach((s) => {
-        const row = document.createElement("label");
-        row.className = "list-row";
-        row.style.cursor = s.installed ? "default" : "pointer";
-        const cb = document.createElement("input");
-        cb.type = "checkbox";
-        cb.className = "github-install-cb";
-        cb.value = s.name;
-        // 已安装的不能再勾：重复安装没有意义，而且会覆盖本地内容。
-        if (s.installed) { cb.disabled = true; cb.checked = false; }
-        row.appendChild(cb);
-        const cell = document.createElement("div");
-        cell.className = "list-main";
-        const t = document.createElement("div");
-        t.className = "list-title mono";
-        t.textContent = s.name;
-        if (s.installed) {
-          // 用文字徽标而不是 emoji 图标（规范 3b 禁止 emoji 当 UI 图标）。
-          const badge = document.createElement("span");
-          badge.className = "list-meta";
-          badge.textContent = " · 已安装";
-          t.appendChild(badge);
-        }
-        const m = document.createElement("div");
-        m.className = "list-meta";
-        m.textContent = s.description || "";
-        cell.appendChild(t);
-        cell.appendChild(m);
-        row.appendChild(cell);
-        list.appendChild(row);
-      });
-    }
-
-    function selectedGithubRepoNames() {
-      return Array.from(document.querySelectorAll(".github-install-cb:checked"))
-        .map((cb) => cb.value);
-    }
-
-    function toggleGithubChecks(on) {
-      document.querySelectorAll(".github-install-cb").forEach((cb) => { cb.checked = !!on; });
-    }
-
-    async function confirmGithubInstall() {
-      const inp = $("github-install-url");
-      const url = ((inp && inp.value) || "").trim();
-      const picked = selectedGithubRepoNames();
-      if (!picked.length) {
-        modalNotice("err", "操作失败", "请先勾选要安装的技能");
-        return;
-      }
-      // 用 confirmModal 而不是浏览器原生确认框：Tauri 的 ACL 只放行
-      // dialog:default 与 dialog:allow-open，原生确认框会抛
-      // 「plugin:dialog|confirm not allowed by ACL」，安装成功后还弹一次红框。
-      const msg = `确定要从「${url}」安装这 ${picked.length} 个技能吗？\n\n`
-        + `${picked.join("、")}\n\n它们都会写入统一技能库。`;
-      if (!(await confirmModal("安装技能", msg, false, "安装"))) { return; }
-      executeGithubInstall(url, picked);
-    }
 
     /** 把命令失败转成一句人能读的话；兼容 scan.py 的 JSON err 与纯 stderr。 */
     function cliFailureText(res, fallback) {
@@ -12043,50 +11894,6 @@ let LOADING = false;
       return tail.slice(0, 400);
     }
 
-    async function executeGithubInstall(url, names) {
-      if (!tauriInvoke) {
-        modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行");
-        return;
-      }
-      const prog = $("github-install-progress");
-      if (prog) prog.textContent = `正在安装 ${names.length} 个技能…`;
-      const res = await runCli(
-        ["--market-install", url, "--market-skills", (names || []).join(","),
-         "--yes", "--format", "json"],
-        `安装：从 ${url} 拉取 ${names.length} 个技能`);
-
-      // 失败原因统一走「标准弹框」承载；面板只留一句摘要。
-      // 曾经把整段 traceback 写进 prog.textContent，弹框却说「详见面板提示」——
-      // 主次完全颠倒，且 traceback 对用户没有意义。
-      if (!res || res.code !== 0) {
-        const detail = cliFailureText(res, "安装失败");
-        if (prog) prog.textContent = "安装失败";
-        modalNotice("err", "安装失败", detail);
-        return;
-      }
-
-      let payload = null;
-      try { payload = JSON.parse(res.stdout || "{}"); } catch (e) { payload = null; }
-      if (!payload) {
-        if (prog) prog.textContent = "安装失败";
-        modalNotice("err", "安装失败", "命令输出无法解析，详见终端日志");
-        return;
-      }
-      if (payload.ok === false) {
-        const detail = payload.reason || payload.stderr
-          || (payload.verify && (payload.verify.missing || []).length
-              ? `命令执行了，但统一库里没找到：${payload.verify.missing.join("、")}`
-              : "安装未成功");
-        if (prog) prog.textContent = "安装失败";
-        modalNotice("err", "安装失败", String(detail).slice(0, 400));
-        if (payload.stdout) appendMarketProgress(String(payload.stdout).slice(0, 2000), "err");
-        return;
-      }
-
-      if (prog) prog.textContent = `已安装 ${names.length} 个技能`;
-      modalNotice("ok", "已完成", `已安装 ${names.join("、")}`);
-      await refreshBlocks(["skills"]);
-    }
 
     // ── 技能来源视图（2026-11-15）────────────────────────────────────
     // 数据源是 npx skills 的 lock（`~/.agents/.skill-lock.json`），只读投影。
@@ -13431,15 +13238,9 @@ document.addEventListener("click", (e) => {
     }
     else if (a === "merge-all") runMergeAll(act)
     else if (a === "open-market") toggleMarketPanel();
-    else if (a === "open-github-install") toggleGithubInstallPanel();
     else if (a === "open-provenance") toggleProvenancePanel();
     else if (a === "provenance-close") toggleProvenancePanel(false);
     else if (a === "provenance-refresh") loadProvenance();
-    else if (a === "github-install-close") toggleGithubInstallPanel(false);
-    else if (a === "github-install-fetch") runGithubInstallFetch(act);
-    else if (a === "github-install-select-all") toggleGithubChecks(true);
-    else if (a === "github-install-select-none") toggleGithubChecks(false);
-    else if (a === "github-install-go") confirmGithubInstall();
     else if (a === "market-close") toggleMarketPanel(false);
     else if (a === "market-search") runMarketSearch(act);
     else if (a === "market-check") runMarketCheck(act);

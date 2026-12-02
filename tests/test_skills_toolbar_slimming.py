@@ -68,10 +68,14 @@ class ToolbarSlimmingTest(unittest.TestCase):
         )
 
     def test_primary_actions_still_first(self):
-        """来源视图与从 GitHub 安装必须排最前（770px 窗口下换行会被忽略）。"""
+        """来源视图与安装入口必须排最前（770px 窗口下换行会被忽略）。
+
+        2026-12-02：「从 GitHub 安装」并入「技能市场」成为单个「安装技能」，
+        action 名仍是 `open-market`。
+        """
         head = _section().split('id="skills-summary"')[0]
         actions = re.findall(r'data-action="([^"]+)"', head)
-        self.assertEqual(actions[:2], ["open-provenance", "open-github-install"],
+        self.assertEqual(actions[:2], ["open-provenance", "open-market"],
                          f"主操作顺序被改了：{actions[:3]}")
 
     def test_more_menu_holds_low_frequency_entries(self):

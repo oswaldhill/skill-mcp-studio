@@ -152,7 +152,8 @@ class MarketDialogTest(unittest.TestCase):
     def test_market_panel_is_dialog(self):
         s = _src()
         self.assertIn('<dialog id="market-panel" class="insight-backdrop hidden"', s)
-        self.assertIn('aria-label="技能市场"', s)
+        # 2026-12-02：与「从 GitHub 安装」合并后改名为「安装技能」
+        self.assertIn('aria-label="安装技能"', s)
         # 关闭标签也要是 dialog
         i = s.index('<dialog id="market-panel"')
         seg = s[i:i + 2000]
