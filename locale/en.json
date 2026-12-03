@@ -414,5 +414,6 @@
   "dsh.uninstallFailed": "Uninstall failed",
   "dsh.installed": "Installed",
   "dsh.installedPartial": "Added to profile",
-  "dsh.installFailed": "Install failed"
+  "dsh.installFailed": "Install failed",
+  "dsh.searching": "Searching all 30k+ plugins…"
 }

@@ -12110,6 +12110,49 @@ let LOADING = false;
     }
   }
 
+  /* DSH 市场搜索（2026-12-03 修）。
+     ## 为什么必须走后端
+     catalog 有 **33972 个**插件，而首屏只加载 60 条。
+     原来的「搜索」是在这 60 条里本地过滤 —— 用户搜 `dsh-go` 时，
+     真正的 `dsh-go-*` 根本不在已加载的那批里，所以看起来「没反应」。
+     后端 `--dsh-market search --market-query X` 是全量搜索。
+     ## 与本地过滤的分工
+     输入框有内容 → 走后端全量搜索；空 → 用 featured（本地）。
+     分类 chip 仍在前端对当前结果集过滤（那是同一批数据的视图切换）。 */
+  async function searchDshMarket() {
+    const res = $("dsh-market-results");
+    if (!res) return;
+    const q = (($("dsh-market-query") || {}).value || "").trim();
+    if (!q) { paintDshMarket(); return; }
+
+    res.className = "market-results list-rows";
+    res.innerHTML = `<div class="market-count">${escapeHtml(t("dsh.searching"))}</div>`;
+    try {
+      const out = await runCli(["--dsh-market", "search", "--market-query", q,
+                                "--format", "json"], t("dsh.searching"));
+      if (!out || out.code !== 0) {
+        res.innerHTML = "";
+        res.appendChild(marketEmpty(t("msg.failed"), cliErrDetail(out) || ""));
+        return;
+      }
+      let data = null;
+      try { data = JSON.parse(stripAnsi(out.stdout || "{}")); } catch (e) { data = null; }
+      if (!data || data.error) {
+        res.innerHTML = "";
+        res.appendChild(marketEmpty(t("msg.failed"), (data && data.error) || ""));
+        return;
+      }
+      // 搜索结果替换当前行集；`query` 记下来供 paint 显示
+      DSH_MARKET.rows = data.results || [];
+      DSH_MARKET.query = q;
+      DSH_MARKET.meta = { version: data.catalog_version, count: data.catalog_count };
+      paintDshMarket();
+    } catch (e) {
+      res.innerHTML = "";
+      res.appendChild(marketEmpty(t("msg.failed"), String(e)));
+    }
+  }
+
   function paintDshMarket() {
     const el = $("dsh-market-results");
     if (!el) return;
@@ -14582,7 +14625,7 @@ document.addEventListener("click", (e) => {
     // DSH 插件市场（2026-12-02）
     else if (a === "open-dsh-market") toggleDshMarketPanel();
     else if (a === "dsh-market-close") toggleDshMarketPanel(false);
-    else if (a === "dsh-market-search") paintDshMarket();
+    else if (a === "dsh-market-search") searchDshMarket();
     else if (a === "dsh-market-refresh") { DSH_MARKET.loaded = false; loadDshMarket(true); }
     else if (a === "dsh-market-cat") setDshMarketCategory(act.dataset.dshCat || "");
     else if (a === "dsh-plugin-install") dshPluginInstall(act.dataset.name);
