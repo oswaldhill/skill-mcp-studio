@@ -7325,16 +7325,16 @@ const SMS = (() => {
           <div class="row"><span class="k" data-i18n="set.patrolEnable">启用后台巡检</span><span class="v">
             <button type="button" class="switch" role="switch"
               aria-checked="${_patrolEnabled ? "true" : "false"}"
-              data-patrol-switch aria-label="启用后台巡检">
+              data-patrol-switch aria-label="${escapeHtml(t('set.patrolEnable'))}">
               <span class="sw-track"></span><span class="sw-knob"></span>
             </button>
-            <span class="patrol-state" aria-hidden="true">${_patrolEnabled ? "已开启" : "已关闭"}</span>
+            <span class="patrol-state" aria-hidden="true">${_patrolEnabled ? escapeHtml(t("state.on")) : escapeHtml(t("state.off"))}</span>
           </span></div>
-          <div class="row"><span class="k" data-i18n="set.patrolInterval">巡检间隔</span><span class="v"><span class="segmented" id="patrol-interval-seg" role="group" aria-label="巡检间隔">
+          <div class="row"><span class="k" data-i18n="set.patrolInterval">巡检间隔</span><span class="v"><span class="segmented" id="patrol-interval-seg" role="group" aria-label="${escapeHtml(t('set.patrolInterval'))}">
             ${patrolBtns}
           </span></span></div>
         </div>
-        <div class="note" style="margin-top:var(--sp-4)" data-i18n="set.patrolNote">后台按间隔对比配置变更，有变更时更新托盘并通知。<span class="hint-q" role="img" tabindex="0" aria-label="关于后台巡检的完整说明" data-tip="开启后按间隔在后台运行快照对比（IDE/Agent · MCP · Skill），检测到变更时更新托盘图标状态并发通知。关闭则只在手动点「检查变更」时执行。与托盘菜单的「后台巡检」是同一个开关。" title="开启后按间隔在后台运行快照对比（IDE/Agent · MCP · Skill），检测到变更时更新托盘图标状态并发通知。关闭则只在手动点「检查变更」时执行。与托盘菜单的「后台巡检」是同一个开关。">?</span></div>
+        <div class="note" style="margin-top:var(--sp-4)"><span data-i18n="set.patrolNote">后台按间隔对比配置变更，有变更时更新托盘并通知。</span><span class="hint-q" role="img" tabindex="0" aria-label="${escapeHtml(t("tip.patrolAria"))}" data-tip="${escapeHtml(t("tip.patrolDetail"))}" title="${escapeHtml(t("tip.patrolDetail"))}">?</span></div>
       </div>`;
 
       // 「通用」：关于（版本 / 许可 / 说明）—— 数据源是快照 SNAP.app.full（与页脚同源）。
@@ -7392,7 +7392,7 @@ const SMS = (() => {
             </span></div>
           </div>
         </div>
-        <div class="note" style="margin-top:var(--sp-5)"><strong data-i18n="set.backupWarn">备份含密钥，请勿分享</strong data-i18n="set.backupTail">；内容已加密，换机或分享请用「导出」。<span class="hint-q" role="img" tabindex="0" aria-label="备份与导出的完整说明" data-tip="备份：把 config.yaml 与 data/ 下的 overlay、discovered、sources、token 打包到 iCloud Drive，只保留最新一份，内容已加密（密钥存本机登录钥匙串），恢复前自动备份原文件（.bak-&lt;时间戳&gt;）。导出 / 导入：换机或分享用的单 JSON，端点密钥已脱敏，导入按「导入值优先、不删除本地已有项」合并。icloud 别名指向 iCloud Drive（仅 macOS）。" title="备份：把 config.yaml 与 data/ 下的 overlay、discovered、sources、token 打包到 iCloud Drive，只保留最新一份，内容已加密（密钥存本机登录钥匙串），恢复前自动备份原文件（.bak-&lt;时间戳&gt;）。导出 / 导入：换机或分享用的单 JSON，端点密钥已脱敏，导入按「导入值优先、不删除本地已有项」合并。icloud 别名指向 iCloud Drive（仅 macOS）。">?</span></div>
+        <div class="note" style="margin-top:var(--sp-5)"><strong data-i18n="set.backupWarn">备份含密钥，请勿分享</strong><span data-i18n="set.backupTail">；内容已加密，换机或分享请用「导出」。</span><span class="hint-q" role="img" tabindex="0" aria-label="${escapeHtml(t("tip.backupAria"))}" data-tip="${escapeHtml(t("tip.backupDetail"))}" title="${escapeHtml(t("tip.backupDetail"))}">?</span></div>
       </div>`;
 
       // 统一技能目录已并入「Git 技能源」卡片（2026-11-08）：二者本是同一目录，
@@ -9415,7 +9415,7 @@ let _generalTabLoaded = false;   // general tab 的按需数据是否已拉过
         showBanner("err", "切换失败：" + ((payload && payload.reason) || cliErrDetail(res)));
         return;
       }
-      showBanner("ok", `${client} ${payload.enabled ? "已参与" : "已关闭"}共享约束同步`);
+      showBanner("ok", t("msg.ruleSync", { c: client, s: payload.enabled ? t("state.joined") : t("state.off") }));
       await auditSharedRules();
     }
 
@@ -12742,6 +12742,14 @@ let LOADING = false;
       I18N.messages = {};
       I18N.loaded = false;
     }
+    // 顺序要紧（2026-12-03 真机踩过）：
+    //   ① 先重绘设置页 —— 它的卡片是**渲染时**用 t() 拼出来的字符串
+    //      （patrolCard 里的 `unit.minN` 等），applyI18n 管不到；
+    //   ② 再 applyI18n —— 重绘会把 data-i18n 元素的原文重新写回 DOM，
+    //      所以必须放在重绘**之后**，否则刚翻译好的又被覆盖成中文。
+    if (I18N.loaded && typeof renderSettings === "function") {
+      try { renderSettings(); } catch (e) { /* 设置页未挂载时忽略 */ }
+    }
     applyI18n();
     // 语言影响 `document.documentElement.lang`（影响读屏发音与断词）
     try { document.documentElement.lang = I18N.code === "zh" ? "zh-CN" : I18N.code; } catch (e) {}
@@ -13304,6 +13312,8 @@ let LOADING = false;
     // 语言变了，已经渲染出来的动态内容（导航计数之外的表格/卡片）需要重绘 ——
     // 它们里面的文案是渲染时用 t() 拼的，不会自动跟着变。
     if (typeof refreshBlocks === "function") refreshBlocks(["agents", "skills", "mcp"]);
+    // 设置页卡片同样要重绘（见 loadI18n 里的说明）
+    if (typeof renderSettings === "function") renderSettings();
     showBanner("ok", `界面语言已切换为 ${code}`);
   }
 

@@ -295,5 +295,11 @@
   "unit.min120": "120 min",
   "time.daysAgo": "{n} days ago",
   "msg.skillBackedUp": "{n} backed up",
-  "unit.minN": "{n} min"
+  "unit.minN": "{n} min",
+  "tip.patrolAria": "About the background patrol",
+  "tip.patrolDetail": "When on, snapshot diffs (IDE/Agent · MCP · Skill) run in the background on an interval; the tray icon updates and a notification fires when something changed. When off, it only runs on “Check changes”. Same switch as the tray menu item.",
+  "state.joined": "joined",
+  "msg.ruleSync": "{c} {s} shared rule sync",
+  "tip.backupAria": "About backup and export",
+  "tip.backupDetail": "Backup packs config.yaml plus overlay, discovered, sources and token under data/ into iCloud Drive, keeping only the newest copy. Contents are encrypted (key in the login keychain) and the original file is backed up to .bak-<timestamp> before restoring. Export/import uses one JSON for moving or sharing; endpoint keys are redacted, and import merges with imported values winning without deleting local entries. The icloud alias maps to iCloud Drive (macOS only)."
 }
