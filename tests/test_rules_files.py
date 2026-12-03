@@ -171,7 +171,8 @@ class RulesGuiContract(unittest.TestCase):
         用户原话：「这个约束文件应该合并到上面的列表中，而不是单独展示。
         然后下面每个 Agent 的具体配置，应该在设置里单独有一行。」
         """
-        self.assertIn("约束<span class=\"th-help\"", self.dashboard,
+        # 2026-12-03 i18n：约束列头文案改为 t("agent.colRules")。
+        self.assertIn("agent.colRules", self.dashboard,
                       "IDE/Agent 主表缺「约束」列")
         self.assertIn("rulesCell", self.dashboard, "缺约束列渲染逻辑")
         self.assertNotIn('id="rules-panel"', self.dashboard,

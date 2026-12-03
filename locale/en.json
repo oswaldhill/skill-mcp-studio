@@ -348,5 +348,12 @@
   "help.installCol": "#check.ok:installed;warn.warn:config only;cross.err:not installed",
   "help.linkCol": "#link.ok:points at unified dir;folder.warn:separate dir;cross.err:no dir;minus:n/a",
   "help.rulesCol": "N / M = configured rule files / total for this client|#.ok:all set;.warn:some set;.na:none or n/a",
-  "help.mcpCol": "N / M = configured endpoints / declared endpoints|#.ok:all set;.warn:some set;.err:none;.na:no MCP support or no endpoints"
+  "help.mcpCol": "N / M = configured endpoints / declared endpoints|#.ok:all set;.warn:some set;.err:none;.na:no MCP support or no endpoints",
+  "agent.colName": "Name",
+  "agent.colType": "Type",
+  "agent.colSkillsDir": "Skills dir",
+  "agent.colRules": "Rules",
+  "agent.colOps": "Actions",
+  "agent.listCount": "{n} total (category filter: {cat})",
+  "agent.noMatch": "No matches"
 }

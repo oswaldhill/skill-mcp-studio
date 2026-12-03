@@ -28,6 +28,14 @@ DASHBOARD = ROOT / "gui" / "dashboard.html"
 NODE = shutil.which("node")
 
 
+def _zh_dict() -> dict:
+    """读基准语言字典（原文映射），供 t() 桩返回中文。"""
+    import json as _json
+    path = Path(__file__).resolve().parents[1] / "locale" / "zh.json"
+    data = _json.loads(path.read_text(encoding="utf-8"))
+    return {k: v for k, v in data.items() if not k.startswith("_")}
+
+
 def _src() -> str:
     return DASHBOARD.read_text(encoding="utf-8")
 
@@ -78,7 +86,13 @@ def _render_list_view(agents):
             "const ICONS = new Proxy({}, { get: () => '' });",
             # i18n 桩（2026-12-03）：渲染函数现在用 t() 取文案。
             # 返回键名本身 —— 本测试断言的是结构与计数，不关心译文。
-            "const t = (k, p) => k;",
+            # 桩返回**中文原文**（2026-12-03 i18n）：本测试断言表格结构与计数，
+            # 但也检查部分文案，返回键名会让那些断言失效。
+            "const __ZH = " + json.dumps(_zh_dict(), ensure_ascii=False) + ";",
+            "const t = (k, p) => { let s = (__ZH[k] !== undefined ? __ZH[k] : k);"
+            "  if (p) for (const kk of Object.keys(p)) s = s.split('{'+kk+'}').join(String(p[kk]));"
+            "  return s; };",
+
             # 只捕获 agent-home-body 的 innerHTML 写入
             "const holder = { _v: '', set innerHTML(v) { this._v = v; }, get innerHTML() { return this._v; },",
             "  querySelectorAll: () => [] };",
