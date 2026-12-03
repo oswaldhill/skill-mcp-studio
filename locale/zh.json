@@ -402,5 +402,11 @@
   "ov.recentHint": "与上次快照相比，IDE / Agent、MCP、技能有哪些变化",
   "page.mcp.hint": "每客户端挂载与 MCP 清单；「自动」= 未显式声明 mcp_attach，按端点库全集期望；端点库请在「设置」中管理",
   "title.dshMarket": "DSH 插件市场",
-  "title.mcpMarket": "MCP 服务市场"
+  "title.mcpMarket": "MCP 服务市场",
+  "dsh.colOps": "操作",
+  "dsh.uninstallTip": "从该 profile 移除：先备份 package.json，再从启用清单与 dependencies 删掉",
+  "dsh.unlink": "解除链接",
+  "dsh.noProfile": "没有可用的 DSH profile",
+  "dsh.uninstallTitle": "卸载 DSH 插件",
+  "dsh.uninstallBody": "将从 profile「{profile}」移除 {name}：从启用清单删掉，并从 dependencies 卸载。"
 }

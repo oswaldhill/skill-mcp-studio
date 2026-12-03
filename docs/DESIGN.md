@@ -2346,6 +2346,18 @@ Esc / 点遮罩 / 按钮）。
 **为什么不用 `window.prompt`**：它在 headless Chrome 里会永久阻塞
 （实测让两个交互测试超时），在 Tauri webview 里行为也不可靠。
 
+#### 2.6b5 DSH 插件表操作列（`.dsh-op-cell`）
+
+DSH 插件表格的第 6 列（卸载入口，2026-12-03）。
+
+| 行为 | 说明 |
+|---|---|
+| 内置 bundle | 渲染「不适用」，**不给按钮** |
+| registry 类型 | 按钮文案「卸载」（真正 pnpm remove） |
+| local 类型 | 按钮文案「解除链接」（`link:` 只解链接，不删源码） |
+
+宽度由 `.dsh-table` 的 `table-layout: fixed` 统一分配。
+
 #### 2.6c 页头精简与溢出菜单（`.page-more`）
 
 页面操作超过 5 个时，低频项收进「更多」弹层（`.page-more` 按钮 + `.pop-menu`）：
