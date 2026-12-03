@@ -81,7 +81,19 @@ def _render(mcp: dict, endpoints: list) -> str:
     """在 node 里执行真实 renderMcpClients，返回它写入面板的 HTML。"""
     src = _src()
     esc = re.search(r'const escapeHtml = \(v\) =>.*?&#39;"\);', src, re.S).group(0)
-    translate = re.search(r"const CLASS_TRANSLATE = \{[^}]*\};", src).group(0)
+    # 2026-12-03：CLASS_TRANSLATE 改成 getter 形式（内部有嵌套 {}），
+    # 简单的 `\{[^}]*\}` 匹配不到。改用括号配对提取整块。
+    _start = src.index("const CLASS_TRANSLATE = {")
+    _depth, _i = 0, _start
+    while _i < len(src):
+        if src[_i] == "{":
+            _depth += 1
+        elif src[_i] == "}":
+            _depth -= 1
+            if _depth == 0:
+                break
+        _i += 1
+    translate = src[_start:_i + 2].rstrip(";") + ";"
     color = re.search(r"const CLASS_COLOR = \{[^}]*\};", src).group(0)
     js = "\n".join(
         [
@@ -95,6 +107,8 @@ def _render(mcp: dict, endpoints: list) -> str:
             "const t = (k, p) => { let s = (__ZH[k] !== undefined ? __ZH[k] : k);"
             "  if (p) for (const kk of Object.keys(p)) s = s.split('{'+kk+'}').join(String(p[kk]));"
             "  return s; };",
+            # CLASS_TRANSLATE 用 SMS.text.t 取翻译（getter 形式），桩必须提供它。
+            "const SMS = { text: { t } };",
             'const holder = { _v: "", set innerHTML(v) { this._v = v; }, get innerHTML() { return this._v; } };',
             'const $ = (id) => (id === "mcp-clients" ? holder : null);',
             _fn("_supportsMcp"),
@@ -258,12 +272,19 @@ class StaticShapeTest(unittest.TestCase):
         """
         src = _src()
         self.assertNotIn("不支持 MCP 修复", src, "tooltip 文案应说明是能力缺失而非待修复")
-        self.assertIn("不支持 MCP 或无端点", src, "MCP 列头说明须与面板用同一套词汇")
+        # 2026-12-03 i18n：列头说明移进 locale/zh.json 的 help.mcpCol，
+        # 源码里只剩 data-help="${t('help.mcpCol')}"。同时在字典里校验措辞。
+        self.assertIn("help.mcpCol", src, "MCP 列头说明须指向 help.mcpCol")
+        zh = json.loads((ROOT / "locale" / "zh.json").read_text(encoding="utf-8"))
+        self.assertIn("不支持 MCP 或无端点", zh.get("help.mcpCol", ""),
+                      "MCP 列头说明须与面板用同一套词汇")
         # 列头 data-help 里必须真的挂了这套词汇（图例撤销后含义的承载处）
         head = [ln for ln in src.split("\n") if ">MCP<span" in ln]
         self.assertTrue(head, "未找到 MCP 列头")
-        self.assertIn("不支持 MCP 或无端点", head[0], "MCP 列头 data-help 应带不支持口径")
-        self.assertGreaterEqual(src.count("不支持 MCP（非故障）"), 1, "首页单元格文案")
+        self.assertIn("help.mcpCol", head[0], "MCP 列头 data-help 应指向 help.mcpCol")
+        # 首页单元格文案同样已进字典（dsh/mcp 的「不支持 MCP」口径）
+        self.assertRegex(src, r"mcp\.unsupportedLong|不支持 MCP（无 MCP 能力，非故障）",
+                         "首页单元格文案")
 
 
 @unittest.skipUnless(NODE, "需要 node 才能执行渲染护栏")

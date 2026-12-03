@@ -79,7 +79,11 @@ class EnableLegendTest(unittest.TestCase):
 
     def test_legend_explains_both_letters(self):
         src = _src()
-        self.assertIn("已挂载该技能的客户端数", src,
+        # 2026-12-03 i18n：文案进 locale/zh.json 的 skill.mountHint。
+        import json as _json
+        _zh = _json.loads((Path(__file__).resolve().parents[1]
+                           / "locale" / "zh.json").read_text(encoding="utf-8"))
+        self.assertIn("已挂载该技能的客户端数", _zh.get("skill.mountHint", ""),
                       "图例必须说明 N 是「已挂载该技能的客户端数」")
         self.assertIn("客户端总数", src,
                       "图例必须说明 M 是「客户端总数」，否则会被当成技能总数")
