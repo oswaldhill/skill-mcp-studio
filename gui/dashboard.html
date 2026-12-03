@@ -2876,7 +2876,7 @@
              工具栏换行时排在后面的按钮视觉上会「消失」，这正是「找不到 GitHub
              安装」那次事故的成因。次要操作按使用频率排后。 -->
         <div class="page-actions">
-          <button class="ghost" data-action="open-provenance" title="按来源仓库分组查看已安装技能（只读）">来源视图</button>
+          <button class="ghost" data-action="open-provenance" title="${t('tip.provenance')}" data-i18n="btn.provenance">来源视图</button>
           <!-- 合并（2026-12-02）：原「从 GitHub 安装」与「技能市场」是同一个动作的
                两种输入，弹窗里一个输入框同时接受关键词与仓库地址，自动分流。
                保留 action 名 `open-market`（既有测试与探测依赖它），
@@ -2923,13 +2923,13 @@
              效果接近浏览热门，但不依赖任何爬取。
              词表刻意少而宽：每个都能命中一个真实生态。 -->
         <div class="market-toolbar market-quick">
-          <span class="market-filter-label">常见方向</span>
+          <span class="market-filter-label" data-i18n="label.quickDirs">常见方向</span>
           <button class="seg-btn" data-action="market-quick" data-q="mcp" data-i18n="nav.mcp">MCP</button>
-          <button class="seg-btn" data-action="market-quick" data-q="claude">Claude</button>
-          <button class="seg-btn" data-action="market-quick" data-q="browser">浏览器</button>
-          <button class="seg-btn" data-action="market-quick" data-q="design">设计</button>
-          <button class="seg-btn" data-action="market-quick" data-q="test">测试</button>
-          <button class="seg-btn" data-action="market-quick" data-q="git">Git</button>
+          <button class="seg-btn" data-action="market-quick" data-q="claude" data-i18n="dir.claude">Claude</button>
+          <button class="seg-btn" data-action="market-quick" data-q="browser" data-i18n="dir.browser">浏览器</button>
+          <button class="seg-btn" data-action="market-quick" data-q="design" data-i18n="dir.design">设计</button>
+          <button class="seg-btn" data-action="market-quick" data-q="test" data-i18n="dir.test">测试</button>
+          <button class="seg-btn" data-action="market-quick" data-q="git" data-i18n="dir.git">Git</button>
         </div>
         <!-- 市场源配置（2026-12-02 从设置页接入本弹窗）。
              理由：在「装什么」的地方才最需要「从哪装」。设置页那份保留，
@@ -2971,16 +2971,16 @@
           </div>
         </dialog>
 
-      <dialog id="insight-panel" class="insight-backdrop hidden" aria-label="技能使用分析">
+      <dialog id="insight-panel" class="insight-backdrop hidden" aria-label="${t('btn.insight')}">
         <div class="insight-dialog">
         <div class="insight-toolbar">
-          <span class="insight-title">技能使用分析</span>
+          <span class="insight-title" data-i18n="btn.insight">技能使用分析</span>
           <span class="segmented" id="insight-tab" role="group" aria-label="分析视图">
             <button type="button" class="seg-btn" data-action="insight-tab" data-insight-tab="usage">使用统计</button>
             <button type="button" class="seg-btn" data-action="insight-tab" data-insight-tab="advice">整理建议</button>
           </span>
           <span class="segmented" id="insight-seg" role="group" aria-label="统计窗口">
-            <button type="button" class="seg-btn" data-action="insight-window" data-win="7">7 天</button>
+            <button type="button" class="seg-btn" data-action="insight-window" data-win="7" data-i18n="time.d7">7 天</button>
             <button type="button" class="seg-btn" data-action="insight-window" data-win="30">30 天</button>
             <button type="button" class="seg-btn" data-action="insight-window" data-win="90">90 天</button>
             <button type="button" class="seg-btn" data-action="insight-window" data-win="0">全部时间</button>
@@ -3088,7 +3088,7 @@
       <dialog id="dsh-market-panel" class="insight-backdrop hidden" aria-label="DSH 插件市场">
         <div class="insight-dialog">
         <div class="insight-toolbar">
-          <span class="insight-title">DSH 插件市场</span>
+          <span class="insight-title" data-i18n="title.dshMarket">DSH 插件市场</span>
           <span class="insight-spacer"></span>
           <button class="btn-soft" data-action="dsh-market-close" data-i18n="btn.close">关闭</button>
         </div>
@@ -4348,23 +4348,23 @@ const SMS = (() => {
         // v0.31.0：「可升级」段的空态要区分两种（否则误导）：
         // 未检查 → 引导先检查；检查过但无 outdated → 明确说没有
         if (skillSeg() === "updatable" && !SKILL_UPDATES) {
-          lel.innerHTML = '<div class="empty">尚未检查更新：点工具栏「检查更新」后，此处显示可升级的技能</div>';
+          lel.innerHTML = `<div class="empty">${escapeHtml(t("skill.notCheckedYet"))}</div>`;
           return;
         }
         lel.innerHTML = '<div class="empty">' + (skillSeg() === "updatable" && SKILL_UPDATES
-          ? '没有可升级的技能（检查结果均为最新或未知）'
-          : '无匹配技能') + '<div class="empty-cta"><button class="primary sm" data-action="merge">修复链接</button></div></div>';
+          ? t("skill.noneUpdatable")
+          : t("skill.noMatch")) + `<div class="empty-cta"><button class="primary sm" data-action="merge">${escapeHtml(t("btn.fixLinks"))}</button></div></div>`;
         renderSkillPager(0, 0, 0);
         return;
       }
 
       // 官网链接（统一：蓝色域名 + 外链图标，放描述前面，可点击）。
       const homeLink = (r) => r.home
-        ? `<button type="button" class="st-home-link" data-open-url="${escapeHtml(r.home)}" title="打开官网 ${escapeHtml(r.home)}">${ICONS.external}<span>${escapeHtml(r.homeHost || r.home)}</span></button>`
+        ? `<button type="button" class="st-home-link" data-open-url="${escapeHtml(r.home)}" title="${escapeHtml(t("skill.openHome", { url: r.home }))}">${ICONS.external}<span>${escapeHtml(r.homeHost || r.home)}</span></button>`
         : "";
       // 用途列内容：官网在前，描述在后；无官网时描述允许两行换行。
       const usageCell = (s, r) => {
-        const desc = `<span class="st-usage-text">${escapeHtml(r.usage) || "（无描述）"}</span>`;
+        const desc = `<span class="st-usage-text">${escapeHtml(r.usage) || escapeHtml(t("skill.noDescription"))}</span>`;
         return (r.home ? homeLink(r) : "") + desc;
       };
 
@@ -4392,30 +4392,30 @@ const SMS = (() => {
           return `<div class="nest-item" title="${escapeHtml(rel)}">
             <span class="nest-item-name" title="${escapeHtml(nd.name || nm)}">${escapeHtml(nd.name || nm)}</span>
             <span class="nest-item-cat"></span>
-            <span class="nest-item-desc" title="${escapeHtml(fullDesc)}">${escapeHtml(desc) || "（无描述）"}</span>
+            <span class="nest-item-desc" title="${escapeHtml(fullDesc)}">${escapeHtml(desc) || escapeHtml(t("skill.noDescription"))}</span>
             <span class="nest-item-state"></span>
             <span class="nest-item-ops"></span>
           </div>`;
         }).join("");
-        const hint = `<div class="nest-hint">嵌套内容的子技能，未纳入启用管理</div>`;
+        const hint = `<div class="nest-hint">${escapeHtml(t("skill.nestedHint"))}</div>`;
         return items + hint;
       };
-      const nestToggle = (s) => `<button type="button" class="nest-toggle" data-toggle-nest="${escapeHtml(s)}" aria-label="展开子技能" aria-expanded="false">${ICONS.chev}</button>`;
+      const nestToggle = (s) => `<button type="button" class="nest-toggle" data-toggle-nest="${escapeHtml(s)}" aria-label="${escapeHtml(t("aria.expandNested"))}" aria-expanded="false">${ICONS.chev}</button>`;
       // 非容器行也用等宽占位，保证名称列与容器行严格对齐
       const nestSlot = '<span class="nest-toggle nest-slot" aria-hidden="true"></span>';
-      const skillKebab = (s) => `<button type="button" class="kebab skill-kebab" data-skill="${escapeHtml(s)}" aria-label="技能操作">${ICONS.kebab}</button>`;
-      const nestCountBadge = (n) => `<span class="nest-count" title="${n} 个子技能">${n}</span>`;
+      const skillKebab = (s) => `<button type="button" class="kebab skill-kebab" data-skill="${escapeHtml(s)}" aria-label="${escapeHtml(t("aria.skillActions"))}">${ICONS.kebab}</button>`;
+      const nestCountBadge = (n) => `<span class="nest-count" title="${escapeHtml(t("skill.nChildren", { n }))}">${n}</span>`;
 
       if (skillView() === "list") {
         lel.className = "skill-list";
         lel.innerHTML = `<div class="table-scroll"><table class="skill-table">
             <thead><tr>
-              <th class="st-name">名称</th>
+              <th class="st-name" data-i18n="skill.colName">名称</th>
               <th class="st-cat" data-i18n="filter.category">分类</th>
-              <th class="st-sync" title="该技能与上游的同步关系（悬停每一行可看具体时间）">同步</th>
-              <th class="st-usage">用途</th>
+              <th class="st-sync" data-i18n-title="skill.colSyncTip" data-i18n="skill.colSync">同步</th>
+              <th class="st-usage" data-i18n="skill.colUsage">用途</th>
               <th class="st-status" data-i18n="state.enabled">启用</th>
-              <th class="st-ops">操作</th>
+              <th class="st-ops" data-i18n="skill.colOps">操作</th>
             </tr></thead>
             <tbody>` + pageItems.map((s) => {
           const r = renderRow(s);
@@ -4429,8 +4429,8 @@ const SMS = (() => {
           const _cliMeta = (meta[s] || {});
           const cliBadge = _cliMeta.is_cli
             ? `<span class="st-cli" title="${escapeHtml(
-                "依赖外部命令行工具" + (_cliMeta.cli ? "（" + _cliMeta.cli + "）" : "")
-                + " · 判定依据：" + (_cliMeta.cli_basis || "未知"))}">CLI</span>`
+                t("skill.cliTitle") + (_cliMeta.cli ? " (" + _cliMeta.cli + ")" : "")
+                + " · " + t("skill.cliBasis") + " " + (_cliMeta.cli_basis || t("common.unknown"))) }">CLI</span>`
             : "";
           const nameCell = (r.isContainer ? nestToggle(s) : nestSlot)
             + `<span class="st-name-text" title="${escapeHtml(s)}">${escapeHtml(skillDisplayName(s))}</span>`
@@ -4455,12 +4455,12 @@ const SMS = (() => {
           const ver = m.version || (m.updated_at
             ? new Date(m.updated_at).toLocaleDateString("zh-CN", { month: "2-digit", day: "2-digit" })
             : "");
-          return `<tr class="skill-row" data-skill="${escapeHtml(s)}" tabindex="0" aria-label="查看 ${escapeHtml(s)} 详情" title="查看详情">
+          return `<tr class="skill-row" data-skill="${escapeHtml(s)}" tabindex="0" aria-label="${escapeHtml(t("aria.viewDetail", { name: s }))}" title="${escapeHtml(t("skill.viewDetail"))}">
             <td class="st-name"><div class="st-name-cell">${nameCell}</div></td>
             <td class="st-cat"><span class="sk-cat">${escapeHtml(r.cat)}</span></td>
             <td class="st-sync">${syncCell(upd, m)}</td>
             <td class="st-usage" title="${escapeHtml((meta[s] && meta[s].description) || "")}"><div class="st-usage-in">${usageCell(s, r)}</div></td>
-            <td class="st-status"><span class="st-count ${r.countCls}" title="${r.enabled} / ${r.total} 个客户端已启用">${r.enabled}/${r.total} 启用</span></td>
+            <td class="st-status"><span class="st-count ${r.countCls}" title="${escapeHtml(t("skill.enabledOf", { e: r.enabled, t: r.total }))}">${r.enabled}/${r.total} ${escapeHtml(t("skill.enabledShort"))}</span></td>
             <td class="st-ops">${skillKebab(s)}</td>
           </tr>${nestRow}`;
         }).join("") + `</tbody></table></div>`;
@@ -4469,10 +4469,10 @@ const SMS = (() => {
         lel.innerHTML = pageItems.map((s) => {
           const r = renderRow(s);
           const homeBtn = r.home
-            ? `<button type="button" class="sk-home" data-open-url="${escapeHtml(r.home)}" title="打开官网 ${escapeHtml(r.home)}">${ICONS.external}<span>${escapeHtml(r.homeHost || r.home)}</span></button>`
+            ? `<button type="button" class="sk-home" data-open-url="${escapeHtml(r.home)}" title="${escapeHtml(t("skill.openHome", { url: r.home }))}">${ICONS.external}<span>${escapeHtml(r.homeHost || r.home)}</span></button>`
             : "";
           const nameLine = `<span class="sk-name-text" title="${escapeHtml(s)}">${escapeHtml(skillDisplayName(s))}</span>` + (r.isContainer ? nestCountBadge(r.children.length) : "");
-          return `<div class="skill-card" data-skill="${escapeHtml(s)}" role="button" tabindex="0" title="查看详情">
+          return `<div class="skill-card" data-skill="${escapeHtml(s)}" role="button" tabindex="0" title="${escapeHtml(t("skill.viewDetail"))}">
             <div class="sk-top"><span class="sk-cat">${escapeHtml(r.cat)}</span><span class="sk-top-right"><span class="sk-count ${r.countCls}" title="${r.enabled} / ${r.total} 个客户端已启用">${r.enabled}/${r.total} 启用</span>${skillKebab(s)}</span></div>
             <div class="sk-name">${nameLine}</div>
             ${homeBtn}
@@ -4529,7 +4529,7 @@ const SMS = (() => {
     function renderSkills() {
       const skills = (SNAP && SNAP.skills) || {};
       $("count-skills").textContent = skills.skill_count || 0;
-      $("skills-summary").textContent = `共 ${skills.skill_count || 0} 个技能，统一目录 ${skills.unified_dir || "未设置"}`;
+      $("skills-summary").textContent = t("skill.summary", { n: skills.skill_count || 0, dir: skills.unified_dir || t("state.notSet") });
       syncUpgradeAllButton();
       renderSkillList();
     }
@@ -7160,12 +7160,12 @@ const SMS = (() => {
       const el = $("dsh-body");
       if (!el) return;
       if (!DSH_DATA) {
-        el.innerHTML = '<div class="hint">点「重新读取」加载 DSH 插件清单</div>';
+        el.innerHTML = `<div class="hint">${escapeHtml(t("dsh.clickReload"))}</div>`;
         return;
       }
       const d = DSH_DATA;
       if (d.error) {
-        el.innerHTML = `<div class="empty"><b>读取 DSH 插件失败</b>${escapeHtml(d.error)}</div>`;
+        el.innerHTML = `<div class="empty"><b>${escapeHtml(t("dsh.readFailed"))}</b>${escapeHtml(d.error)}</div>`;
         return;
       }
       const s = d.summary || {};
@@ -7178,13 +7178,13 @@ const SMS = (() => {
       const stat = (num, label, cls) =>
         `<div class="upg-stat"><span class="upg-stat-num ${cls}">${num}</span><span class="upg-stat-label">${label}</span></div>`;
       const summaryBar = `<div class="upg-stats">
-          ${stat(s.enabled || 0, "已启用", "ok")}
-          ${stat(s.installed_only || 0, "装了未启用", "warn")}
-          ${stat(s.broken || 0, "来源失效", "err")}
+          ${stat(s.enabled || 0, t("dsh.enabled"), "ok")}
+          ${stat(s.installed_only || 0, t("dsh.installedOff"), "warn")}
+          ${stat(s.broken || 0, t("dsh.broken"), "err")}
         </div>
         <div class="hint" style="margin:var(--sp-2) 0 var(--sp-4)">
-          共 ${s.plugins || 0} 个插件 · ${s.profiles || 0} 个 profile · 来源 <span class="mono">${escapeHtml(d.profiles_dir || "")}</span>
-          ${d.secrets_redacted ? '· <span class="tag" title="patch 文件的 config 段含明文 apiKey，本页只统计结构，不显示任何 config 值">patch 值已脱敏</span>' : ""}
+          ${escapeHtml(t("dsh.summary", { p: s.plugins || 0, f: s.profiles || 0 }))} <span class="mono">${escapeHtml(d.profiles_dir || "")}</span>
+          ${d.secrets_redacted ? `· <span class="tag" title="${escapeHtml(t("dsh.redactedTip"))}">${escapeHtml(t("dsh.redacted"))}</span>` : ""}
         </div>`;
 
       // 跨 profile 聚合：同一插件常被多个 profile 同时声明（如 @deepseek-ai/dsh-base、
@@ -7220,10 +7220,10 @@ const SMS = (() => {
       const profileBrief = (d.profiles || []).map((p) => {
         const patch = p.patch || {};
         const bits = [
-          `<b>${escapeHtml(p.name)}</b> · ${p.plugin_count || 0} 个插件 / 启用 ${p.enabled_count || 0}`,
-          patch.exists ? `patch 条目 ${patch.entries || 0}` : "无 patch 层",
-          patch.disables ? `禁用 ${patch.disables}` : "",
-          patch.inserts ? `插入 ${patch.inserts}` : "",
+          `<b>${escapeHtml(p.name)}</b> · ${escapeHtml(t("dsh.profileLine", { n: p.plugin_count || 0, e: p.enabled_count || 0 }))}`,
+          patch.exists ? t("dsh.patchEntries", { n: patch.entries || 0 }) : t("dsh.noPatch"),
+          patch.disables ? t("dsh.patchDisables", { n: patch.disables }) : "",
+          patch.inserts ? t("dsh.patchInserts", { n: patch.inserts }) : "",
         ].filter(Boolean).join(" · ");
         return `<div>${bits}</div>`;
       }).join("");
@@ -7241,7 +7241,7 @@ const SMS = (() => {
         const stateCell = uniq.length === 1
           ? `<span class="tag ${meta.cls}" title="${escapeHtml(detail)}">${escapeHtml(meta.label)}</span>`
           : `<span class="tag ${meta.cls}" title="${escapeHtml(detail)}">${escapeHtml(meta.label)}</span>` +
-            `<span class="muted" title="${escapeHtml(detail)}" style="margin-left:var(--sp-2)">各 profile 不一致</span>`;
+            `<span class="muted" title="${escapeHtml(detail)}" style="margin-left:var(--sp-2)">${escapeHtml(t("dsh.inconsistent"))}</span>`;
         const profCell = r.states
           .map((x) => `<span class="tag">${escapeHtml(x.profile)}</span>`)
           .join(" ");
@@ -7260,13 +7260,13 @@ const SMS = (() => {
       }).join("");
 
       const tableHtml = `<div class="settings-card">
-          <h4>全部插件 <span class="muted" style="font-weight:400">· ${plugins.length} 个唯一插件（去重前 ${s.plugins || 0} 条）</span></h4>
+          <h4>${escapeHtml(t("dsh.allPlugins"))} <span class="muted" style="font-weight:400">· ${escapeHtml(t("dsh.uniqueCount", { n: plugins.length, raw: s.plugins || 0 }))}</span></h4>
           <div class="hint" style="margin-bottom:var(--sp-3)">${profileBrief}</div>
           ${rows
             ? `<div class="table-scroll"><table class="mcp-table dsh-table"><thead><tr>
-                 <th>插件</th><th>类型</th><th>状态</th><th>版本</th><th>profile</th>
+                 <th>${escapeHtml(t("dsh.colPlugin"))}</th><th>${escapeHtml(t("dsh.colType"))}</th><th>${escapeHtml(t("dsh.colState"))}</th><th>${escapeHtml(t("dsh.colVersion"))}</th><th>profile</th>
                </tr></thead><tbody>${rows}</tbody></table></div>`
-            : '<div class="hint">所有 profile 均未声明任何插件</div>'}
+            : `<div class="hint">${escapeHtml(t("dsh.noneDeclared"))}</div>`}
         </div>`;
 
       el.innerHTML = summaryBar + tableHtml;
