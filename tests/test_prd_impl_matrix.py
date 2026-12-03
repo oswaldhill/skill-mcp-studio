@@ -74,11 +74,40 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual([], bad, f"代码符号证据不成立: {bad}")
 
     def test_every_gui_evidence_exists(self):
+        """GUI 证据必须在源码里找到。
+
+        2026-12-03 i18n 改造后，许多可见文案从字面量变成 `t("key")`。
+        因此证据匹配两种形态：
+
+        * **原中文原文**（未 i18n 的部分仍是这样）
+        * **对应的键名**（`zh.json` 里 `key -> 该中文` 的反查）
+
+        这样 PRD 矩阵不必因为 i18n 而改一堆 value，同时仍然证明
+        「这段文案确实在界面上」（通过键名间接证明）。
+        """
+        import json as _json
+
+        # 中文 → 键 反查（基准语言就是原文映射）
+        zh_path = ROOT / "locale" / "zh.json"
+        rev = {}
+        if zh_path.is_file():
+            zh = _json.loads(zh_path.read_text(encoding="utf-8"))
+            for k, v in zh.items():
+                if not k.startswith("_"):
+                    rev.setdefault(v, k)
+
         bad = []
         for row in self.data["rows"]:
             for ev in row["evidence"]:
-                if ev["kind"] == "gui" and ev["value"] not in self.gui:
-                    bad.append(f"{row['id']} → {ev['value']}")
+                if ev["kind"] != "gui":
+                    continue
+                val = ev["value"]
+                if val in self.gui:
+                    continue
+                key = rev.get(val)
+                if key and key in self.gui:
+                    continue
+                bad.append(f"{row['id']} → {val}" + (f"（键 {key}）" if key else ""))
         self.assertEqual([], bad, f"GUI 证据不成立: {bad}")
 
     def test_rows_without_machine_evidence_explain_why(self):

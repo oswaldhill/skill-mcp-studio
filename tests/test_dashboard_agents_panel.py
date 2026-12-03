@@ -76,6 +76,9 @@ def _render_list_view(agents):
             "const showAgentDetail = () => {};",
             "const togglePathPop = () => {};",
             "const ICONS = new Proxy({}, { get: () => '' });",
+            # i18n 桩（2026-12-03）：渲染函数现在用 t() 取文案。
+            # 返回键名本身 —— 本测试断言的是结构与计数，不关心译文。
+            "const t = (k, p) => k;",
             # 只捕获 agent-home-body 的 innerHTML 写入
             "const holder = { _v: '', set innerHTML(v) { this._v = v; }, get innerHTML() { return this._v; },",
             "  querySelectorAll: () => [] };",

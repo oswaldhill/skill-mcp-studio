@@ -76,6 +76,13 @@ def _render_overview():
         [
             "const SNAP = " + json.dumps(SNAP) + ";",
             esc,
+            # i18n 桩（2026-12-03）：统计卡文案现在走 t()。
+            # 桩要返回**中文原文**而不是键名 —— 本测试断言的是具体中文措辞
+            # （如「受管客户端」），返回键名会让断言失去意义。
+            "const __ZH = " + json.dumps(_zh_dict(), ensure_ascii=False) + ";",
+            "const t = (k, p) => { let s = (__ZH[k] !== undefined ? __ZH[k] : k);"
+            "  if (p) for (const kk of Object.keys(p)) s = s.split('{'+kk+'}').join(String(p[kk]));"
+            "  return s; };",
             _fn("_agentsForPanel"),
             _fn("statCard"),
             _fn("renderOverview"),
@@ -92,6 +99,18 @@ def _render_overview():
     if proc.returncode != 0:
         raise AssertionError("node 渲染失败：" + proc.stderr[:400])
     return proc.stdout
+
+
+def _zh_dict() -> dict:
+    """读基准语言字典。
+
+    桩 `t()` 返回中文原文，这样「断言具体中文措辞」的用例仍然有效 ——
+    否则改成 i18n 后这些测试会全部失去意义。
+    """
+    import json as _json
+    path = ROOT / "locale" / "zh.json"
+    data = _json.loads(path.read_text(encoding="utf-8"))
+    return {k: v for k, v in data.items() if not k.startswith("_")}
 
 
 def _card(html: str, label: str) -> str:

@@ -3552,7 +3552,7 @@ const SMS = (() => {
         hint = "点击路径打开只读预览";
         const listHtml2 = paths.length
           ? paths.map((x, i) => `<button type="button" class="pp-item" data-action="view-rules"
-              data-client="${escapeHtml(name)}" data-index="${i}">${ICONS.info}<span>${escapeHtml(_shortPath(x.path))}${x.exists ? "" : "（未配置）"}</span></button>`).join("")
+              data-client="${escapeHtml(name)}" data-index="${i}">${ICONS.info}<span>${escapeHtml(_shortPath(x.path))}${x.exists ? "" : t("state.notConfigured")}</span></button>`).join("")
           : '<div class="pp-empty">该客户端没有官方约定的用户级约束文件</div>';
         const rect2 = btnEl.getBoundingClientRect();
         $("pop-root").innerHTML = `<div class="path-pop" style="left:${Math.min(Math.max(12, rect2.left), window.innerWidth - 332)}px;top:${rect2.bottom + 6}px">
@@ -4133,22 +4133,24 @@ const SMS = (() => {
       return segs.length ? segs[segs.length - 1] : relPath;
     }
 
-    function _agentSkillsSummary(t) {
-      const dirs = (t.skills_paths || []).filter(Boolean);
+    function _agentSkillsSummary(tool) {
+      // 参数原名 `t`，与 i18n 的 `t()` **撞名**（参数会遮蔽函数）。
+      // 改名 `tool`，函数体里直接调 `t()` 取文案。
+      const dirs = (tool.skills_paths || []).filter(Boolean);
       // 未安装 → 目录只是注册表的「默认位置」，不是本机状态：用淡化变体（.is-dim），
       // 与右侧「不适用」标签一起表达「这条路径尚未在本机生效」。仍可点击复制。
-      const dimCls = t.installed ? "" : " is-dim";
+      const dimCls = tool.installed ? "" : " is-dim";
       const dirTag = dirs.length
-        ? `<span class="ac-path-val${dimCls}" title="${escapeHtml(dirs.join("\n"))}（点击复制）">${escapeHtml(dirs[0])}${dirs.length > 1 ? ` +${dirs.length - 1}` : ""}</span>`
-        : '<span class="ac-path-none">未收录目录</span>';
-      if (!t.installed) return dirTag + '<span class="tag" title="客户端未安装，技能状态不适用">不适用</span>';
-      const total = t.skills_total || 0;
-      const linked = t.skills_enabled_count || 0;
+        ? `<span class="ac-path-val${dimCls}" title="${escapeHtml(dirs.join("\n"))}（${escapeHtml(t("tip.clickToCopy"))}）">${escapeHtml(dirs[0])}${dirs.length > 1 ? ` +${dirs.length - 1}` : ""}</span>`
+        : `<span class="ac-path-none">${escapeHtml(t("state.noDirRecorded"))}</span>`;
+      if (!tool.installed) return dirTag + `<span class="tag" title="${escapeHtml(t("tip.notInstalled"))}">${escapeHtml(t("state.na"))}</span>`;
+      const total = tool.skills_total || 0;
+      const linked = tool.skills_enabled_count || 0;
       let st;
-      if (!t.skills_dir_found) st = '<span class="tag err" title="未找到 skills 目录">无目录</span>';
-      else if (total > 0 && linked === total) st = `<span class="tag ok" title="全部技能均来自统一目录">${linked}/${total} 统一目录</span>`;
-      else if (linked > 0) st = `<span class="tag warn" title="仅部分技能来自统一目录">${linked}/${total} 统一目录</span>`;
-      else st = '<span class="tag err" title="技能目录未链接到统一仓库">未接入统一目录</span>';
+      if (!tool.skills_dir_found) st = `<span class="tag err" title="${escapeHtml(t("tip.noSkillsDir"))}">${escapeHtml(t("state.noDir"))}</span>`;
+      else if (total > 0 && linked === total) st = `<span class="tag ok" title="${escapeHtml(t("tip.allUnified"))}">${escapeHtml(t("state.unifiedRatio", { linked, total }))}</span>`;
+      else if (linked > 0) st = `<span class="tag warn" title="${escapeHtml(t("tip.partUnified"))}">${escapeHtml(t("state.unifiedRatio", { linked, total }))}</span>`;
+      else st = `<span class="tag err" title="${escapeHtml(t("tip.notLinked"))}">${escapeHtml(t("state.notUnified"))}</span>`;
       return dirTag + st;
     }
 
@@ -5737,17 +5739,17 @@ const SMS = (() => {
     }
 
     /* 「∑」摘要：一个 Agent 的 MCP 配置路径与已挂端点计数（批次 13）。 */
-    function _agentMcpSummary(t) {
-      const path = t.mcp_config_path || "";
+    function _agentMcpSummary(tool) {
+      const path = tool.mcp_config_path || "";
       // 未安装时该路径只是注册表默认值，与 Skills 目录同性质 → 一并淡化，三行保持一致
-      const dimCls = t.installed ? "" : " is-dim";
+      const dimCls = tool.installed ? "" : " is-dim";
       const pathTag = path
         ? `<span class="ac-path-val${dimCls}" title="${escapeHtml(path)}（点击复制）">${escapeHtml(path)}</span>`
         : '<span class="ac-path-none">未收录配置</span>';
-      const attach = (t.mcp_attach || []).filter(Boolean);
+      const attach = (tool.mcp_attach || []).filter(Boolean);
       const n = attach.length;
       const countTag = n
-        ? `<span class="tag" title="${t.has_explicit_attach ? "手动指定端点" : "自动挂载全部可用端点"}">${n} 个端点</span>`
+        ? `<span class="tag" title="${tool.has_explicit_attach ? "手动指定端点" : "自动挂载全部可用端点"}">${n} 个端点</span>`
         : '<span class="tag" title="未声明挂载端点（非故障）">无端点</span>';
       return pathTag + countTag;
     }
@@ -7135,16 +7137,16 @@ const SMS = (() => {
       // 三张卡的 tip 必须互相呼应：看任何一张都能自己推出口径，不用再问。
       el.innerHTML =
         '<div class="stat-grid">' +
-        card(agents.length, "受管客户端", "", false,
+        card(agents.length, t("stat.managedClients"), "", false,
           "注册表里收录、由本工具统一管理的客户端总数，含本机未安装的")
-        + card(installed, "已安装", "", true,
+        + card(installed, t("state.installed"), "", true,
           "本机检测到可执行文件 / App / 配置文件证据的客户端")
-        + card(configOnly, "仅发现配置", "warn", false,
+        + card(configOnly, t("stat.configOnly"), "warn", false,
           "只找到配置文件、没有可执行文件的客户端（多为已卸载残留）")
-        + card(uncovered, "未安装", "", false,
+        + card(uncovered, t("filter.notInstalled"), "", false,
           "本机未安装的客户端：只在注册表中存在，不参与 Skills / MCP 页的运行时列表")
-        + card(skills.skill_count || 0, "统一技能", "", false)
-        + card(`${registered}/${mainstream.length}`, "主流已纳入", "", false)
+        + card(skills.skill_count || 0, t("stat.unifiedSkills"), "", false)
+        + card(`${registered}/${mainstream.length}`, t("stat.mainstreamIncluded"), "", false)
         + "</div>" +
         '<div class="quickbox"><span class="quickbox-label">快捷操作</span>' +
         '<button class="btn-soft" data-action="add-agent" data-i18n="btn.addAgent">添加 IDE / API</button>' +
@@ -7768,8 +7770,8 @@ const SMS = (() => {
       el.innerHTML = discHtml + `<div class="agent-toolbar">
           <input type="text" class="agent-search" id="agent-home-search" placeholder="搜索名称或路径…" aria-label="搜索 IDE / Agent" />
           <span class="view-toggle" role="group" aria-label="视图切换">
-            <button type="button" class="seg-btn" data-hview="cards">卡片</button>
-            <button type="button" class="seg-btn" data-hview="list">列表</button>
+            <button type="button" class="seg-btn" data-hview="cards" data-i18n="view.cards">卡片</button>
+            <button type="button" class="seg-btn" data-hview="list" data-i18n="view.list">列表</button>
           </span>
         </div>
         <div class="agent-chips">${chips}</div>
@@ -7876,20 +7878,20 @@ const SMS = (() => {
         // --- Skills 行：目录 + 统一目录接入（颜色由实际接入数量驱动）---
         let skillsHtml;
         if (!a.installed) {
-          skillsHtml = '<span class="tag" title="客户端未安装，技能状态不适用">不适用</span>';
+          skillsHtml = `<span class="tag" title="${escapeHtml(t("tip.notInstalled"))}">${escapeHtml(t("state.na"))}</span>`;
         } else {
           const sp = [];
           sp.push(a.skills_dir_found
-            ? '<span class="tag ok" title="已定位到 skills 目录">已有目录</span>'
-            : '<span class="tag err" title="未找到 skills 目录">无目录</span>');
+            ? `<span class="tag ok" title="${escapeHtml(t("tip.dirFound"))}">${escapeHtml(t("state.dirFound"))}</span>`
+            : `<span class="tag err" title="${escapeHtml(t("tip.noSkillsDir"))}">${escapeHtml(t("state.noDir"))}</span>`);
           const linked = a.skills_enabled_count || 0;
           const total = a.skills_total || 0;
           if (!a.skills_dir_found || total === 0) {
-            sp.push('<span class="tag err" title="未接入统一仓库">未接入统一目录</span>');
+            sp.push(`<span class="tag err" title="${escapeHtml(t("tip.notLinked"))}">${escapeHtml(t("state.notUnified"))}</span>`);
           } else if (linked === total) {
-            sp.push(`<span class="tag ok" title="全部 ${total} 个技能均来自统一仓库">${linked}/${total} 来自统一目录</span>`);
+            sp.push(`<span class="tag ok" title="${escapeHtml(t("tip.allUnifiedN", { total }))}">${escapeHtml(t("state.fromUnified", { linked, total }))}</span>`);
           } else if (linked > 0) {
-            sp.push(`<span class="tag warn" title="仅部分技能来自统一仓库">${linked}/${total} 来自统一目录</span>`);
+            sp.push(`<span class="tag warn" title="${escapeHtml(t("tip.partUnified"))}">${escapeHtml(t("state.fromUnified", { linked, total }))}</span>`);
             sp.push(`<span class="tag" title="未链接到统一仓库的独立技能">${total - linked} 独立</span>`);
           } else {
             sp.push('<span class="tag err" title="技能目录未链接到统一仓库，为独立目录">未接入统一目录</span>');
@@ -7947,7 +7949,7 @@ const SMS = (() => {
             : "自动挂载全部可用端点";
           let countTag;
           if (configuredCount === total) {
-            countTag = `<span class="tag ok" title="${modeTitle}，全部端点已在设置中正确配置">${configuredCount}/${total} 端点已设置</span>`;
+            countTag = `<span class="tag ok" title="${modeTitle}，${escapeHtml(t("tip.allEndpointsConfigured"))}">${escapeHtml(t("state.endpointsConfigured", { configured: configuredCount, total }))}</span>`;
           } else if (configuredCount > 0) {
             countTag = `<span class="tag warn" title="${modeTitle}，部分端点已在设置中配置">${configuredCount}/${total} 端点已设置</span>`;
           } else {
@@ -8037,7 +8039,7 @@ const SMS = (() => {
       }).join("");
 
       body.innerHTML = `<div class="agent-grid">${sections}</div>
-        <div class="note" style="margin-top:var(--sp-5)">按安装状态（真实检测）展示。<span class="hint-q" role="img" tabindex="0" aria-label="关于主页展示规则" data-tip="分组与设置页注册表分类一致；APP / CLI / CONFIG 各自显示「有 / 无」。点击组标题可折叠，点击路径可复制，点「⋯」或「详情」查看操作。" title="分组与设置页注册表分类一致；APP / CLI / CONFIG 各自显示「有 / 无」。点击组标题可折叠，点击路径可复制，点「⋯」或「详情」查看操作。">?</span></div>`;
+        <div class="note" style="margin-top:var(--sp-5)" data-i18n="note.byInstallState">按安装状态（真实检测）展示。<span class="hint-q" role="img" tabindex="0" aria-label="关于主页展示规则" data-tip="分组与设置页注册表分类一致；APP / CLI / CONFIG 各自显示「有 / 无」。点击组标题可折叠，点击路径可复制，点「⋯」或「详情」查看操作。" title="分组与设置页注册表分类一致；APP / CLI / CONFIG 各自显示「有 / 无」。点击组标题可折叠，点击路径可复制，点「⋯」或「详情」查看操作。">?</span></div>`;
       body.querySelectorAll(".agent-group-title").forEach((g) => {
         g.addEventListener("click", () => g.closest(".agent-group").classList.toggle("collapsed"));
       });
@@ -8202,7 +8204,7 @@ const SMS = (() => {
         const n = (arr && arr.length) ? arr.length : 0;
         // 0 值走 .dim（虚线 + 透明底）：此前 0 与 1 几乎同款，逐行读数字才知道有没有
         const cls = "al-metric" + (n ? " hit" : " dim") + " al-metric-btn" + (kind === "mcp" ? " mcp" : "");
-        return `<button type="button" class="${cls}" data-popkind="${kind}" data-name="${escapeHtml(name)}" title="${n ? "点击查看明细" : "未声明任何路径，点击查看"}">${n}</button>`;
+        return `<button type="button" class="${cls}" data-popkind="${kind}" data-name="${escapeHtml(name)}" title="${n ? t("tip.clickDetail") : t("tip.noPaths")}">${n}</button>`;
       };
       const rows = list.map((a) => {
         const dot = dotFor(a.installed, a.install_state);
@@ -8216,7 +8218,7 @@ const SMS = (() => {
     const statusText = a.installed ? "已安装" : (isConfigOnly ? "仅配置" : "未安装");
     const statusCls = a.installed ? "ok" : (isConfigOnly ? "warn" : "err");
     const statusIco = a.installed ? ICONS.check : (isConfigOnly ? ICONS.warn : ICONS.cross);
-    const statusCell = `<button type="button" class="al-ico ${statusCls}" data-popkind="install" data-name="${escapeHtml(a.name)}" title="点击查看安装证据" aria-label="${statusText}，点击查看安装证据">${statusIco}</button>`;
+    const statusCell = `<button type="button" class="al-ico ${statusCls}" data-popkind="install" data-name="${escapeHtml(a.name)}" title="${t("tip.clickInstallEvidence")}" aria-label="${statusText}，点击查看安装证据">${statusIco}</button>`;
     // 技能目录：链接统一目录=link(ok) / 独立目录=folder(warn) / 无目录=cross(err) / 不适用=minus(中性)
     // 用三元 + 数组解构，**刻意不写 if/else 链**：本仓库测试用「换行 + 单个右花括号 + 换行」
     // 定位函数结尾（tests/test_dashboard_agents_panel.py::_fn），而 if/else 的收尾右花括号
@@ -8229,7 +8231,7 @@ const SMS = (() => {
         : (a.skills_compliant
           ? [`已通过软链接/快捷方式链接到统一技能目录（${linkFormText(a.skill_link_form)}）`, "ok", ICONS.link]
           : ["使用客户端各自的独立 Skill 目录，未链接到统一技能目录", "warn", ICONS.folder]));
-    const skillsCell = `<button type="button" class="al-ico ${skillsCls}" data-popkind="skills" data-name="${escapeHtml(a.name)}" title="点击查看技能目录" aria-label="${escapeHtml(skillsText)}，点击查看技能目录">${skillsIco}</button>`;
+    const skillsCell = `<button type="button" class="al-ico ${skillsCls}" data-popkind="skills" data-name="${escapeHtml(a.name)}" title="${t("tip.clickSkillsDir")}" aria-label="${escapeHtml(skillsText)}，点击查看技能目录">${skillsIco}</button>`;
         // MCP 列与卡片页同口径（见 _mcpEndpointScope）：分母 = 端点库全集。
         // 旧实现用 mcp_attach 申报数当分母，Codex 申报 1 个而实际挂了 2 个时
         // 会显示绿色 1/1，把「漏申报」伪装成「全配好了」（2026-11-22 用户实测）。
@@ -8250,11 +8252,11 @@ const SMS = (() => {
         } else if (!mcpTotal) {
           mcpCell = '<span class="tag" title="端点库中没有可用端点">0</span>';
         } else if (mcpConfigured === mcpTotal) {
-          mcpCell = `<button type="button" class="tag tag-btn ok" data-popkind="mcp" data-name="${escapeHtml(a.name)}" title="点击查看端点明细">${mcpConfigured}/${mcpTotal}</button>`;
+          mcpCell = `<button type="button" class="tag tag-btn ok" data-popkind="mcp" data-name="${escapeHtml(a.name)}" title="${t("tip.clickEndpointDetail")}">${mcpConfigured}/${mcpTotal}</button>`;
         } else if (mcpConfigured > 0) {
-          mcpCell = `<button type="button" class="tag tag-btn warn" data-popkind="mcp" data-name="${escapeHtml(a.name)}" title="部分端点已在设置中配置，点击查看明细">${mcpConfigured}/${mcpTotal}</button>`;
+          mcpCell = `<button type="button" class="tag tag-btn warn" data-popkind="mcp" data-name="${escapeHtml(a.name)}" title="${t("tip.partEndpointsConfigured")}">${mcpConfigured}/${mcpTotal}</button>`;
         } else {
-          mcpCell = `<button type="button" class="tag tag-btn err" data-popkind="mcp" data-name="${escapeHtml(a.name)}" title="端点未在设置中配置（可用「修复 MCP」接入），点击查看明细">${mcpConfigured}/${mcpTotal}</button>`;
+          mcpCell = `<button type="button" class="tag tag-btn err" data-popkind="mcp" data-name="${escapeHtml(a.name)}" title="${t("tip.endpointsNotConfigured")}">${mcpConfigured}/${mcpTotal}</button>`;
         }
         // 约束文件（v0.37.9）：从 --list-rules 的结果里按客户端名匹配。
         // 合并进主表而不是单独一块——它就是「这个客户端配了什么」的又一行。
@@ -8328,7 +8330,7 @@ const SMS = (() => {
           const sharedHint = (sharedL && sharedL.enabled !== false && hasShared)
             ? (SHARED_HINT[sharedL.state] || "") : "";
           const fullTip = sharedHint ? `${tip}｜${sharedHint}` : tip;
-          rulesCell = `<button type="button" class="tag tag-btn ${ruleCls}"${ruleAttrs} title="${escapeHtml(fullTip)}" aria-label="约束文件 ${ruleText}，点击查看">${ruleText}</button>`;
+          rulesCell = `<button type="button" class="tag tag-btn ${ruleCls}"${ruleAttrs} title="${escapeHtml(fullTip)}" aria-label="${t("aria.rulesFile", { ratio: ruleText })}">${ruleText}</button>`;
         }
         // 整行可点（v0.39.7）：行本身成为「看详情」的主入口，不再要求瞄准右上角按钮。
         // 行内按钮（计数徽标 / 约束 / MCP）自己 stopPropagation，互不抢事件。
@@ -8407,9 +8409,9 @@ const SMS = (() => {
       body.innerHTML = `<div class="table-scroll"><table><thead><tr><th>端点 key</th><th>认证方式</th><th>来源</th><th>状态</th><th style="width:132px">操作</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     }
 
-    function _agentRulesSummary(t) {
+    function _agentRulesSummary(tool) {
       const rows = (typeof RULES_DATA !== "undefined" && RULES_DATA && RULES_DATA.rows) || [];
-      const row = rows.find((r) => r.name === t.name);
+      const row = rows.find((r) => r.name === tool.name);
       const paths = (row && row.paths) || [];
       if (!paths.length) return "";
       const hit = paths.filter((p) => p.exists).length;
@@ -8422,7 +8424,7 @@ const SMS = (() => {
         // 共享约束块状态（v0.40.3）：用户要求「从约束对应的框里能看出到底有没有加上
       // 我要求的那部分约束」。有审计结果时，把共享块的四态并进同一枚徽标。
       const shared = (typeof SHARED_AUDIT !== "undefined" && SHARED_AUDIT && SHARED_AUDIT.rows || [])
-        .find((r) => r.name === t.name);
+        .find((r) => r.name === tool.name);
       const sharedOn = shared ? shared.enabled !== false : true;
       const sharedState = shared && sharedOn ? shared.state : "";
       // 共享块状态只用 N/M 的颜色表达（v0.45.2，与主表一致）。
@@ -8443,7 +8445,7 @@ const SMS = (() => {
           : "";
         return `<div class="ac-path-item">
           <button type="button" class="ac-path-val rules-path-btn" data-action="view-rules"
-            data-client="${escapeHtml(t.name)}" data-index="${idx}"
+            data-client="${escapeHtml(tool.name)}" data-index="${idx}"
             title="预览 ${escapeHtml(p.path)}">${escapeHtml(_shortPath(p.path))}</button>${badge}
         </div>`;
       }).join("");
@@ -8657,8 +8659,8 @@ const SMS = (() => {
       el.innerHTML = `<div class="agent-toolbar">
           <input type="text" class="agent-search" id="agent-search" placeholder="搜索名称或路径…" />
           <span class="view-toggle" role="group" aria-label="视图切换">
-            <button type="button" class="seg-btn" data-aview="cards">卡片</button>
-            <button type="button" class="seg-btn" data-aview="list">列表</button>
+            <button type="button" class="seg-btn" data-aview="cards" data-i18n="view.cards">卡片</button>
+            <button type="button" class="seg-btn" data-aview="list" data-i18n="view.list">列表</button>
           </span>
         </div>
         <div id="agent-view-body"></div>`;
