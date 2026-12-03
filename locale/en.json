@@ -402,5 +402,11 @@
   "ov.recentHint": "What changed since the last snapshot: IDE/Agent, MCP, skills",
   "page.mcp.hint": "Per-client MCP attachment; “auto” means mcp_attach is not declared, so the whole endpoint library is expected. Manage endpoints in Settings.",
   "title.dshMarket": "DSH plugin market",
-  "title.mcpMarket": "MCP service registry"
+  "title.mcpMarket": "MCP service registry",
+  "dsh.colOps": "Actions",
+  "dsh.uninstallTip": "Remove from this profile: backs up package.json, then drops it from bundles and dependencies",
+  "dsh.unlink": "Unlink",
+  "dsh.noProfile": "No DSH profile available",
+  "dsh.uninstallTitle": "Uninstall DSH plugin",
+  "dsh.uninstallBody": "Remove {name} from profile “{profile}”: drops it from bundles and uninstall from dependencies."
 }

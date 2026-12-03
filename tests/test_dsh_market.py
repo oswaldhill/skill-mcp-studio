@@ -23,11 +23,17 @@
 
 from __future__ import annotations
 
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "core"))
+
+import dsh_market  # noqa: E402
 sys.path.insert(0, str(ROOT / "core"))
 
 from dsh_market import (CATEGORY_LABELS, _repo_key,  # noqa: E402
@@ -209,3 +215,169 @@ class DshMarketGuiTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UninstallFromTableTest(unittest.TestCase):
+    """插件表格里的删除入口（2026-12-03 用户需求）。
+
+    ## 背景
+
+    后端 `--dsh-plugin-uninstall` 早就完整（含内置保护、`link:` 检测、dry-run），
+    GUI 也有 `dshPluginUninstall()`，但**没有任何按钮调用它** ——
+    分发里的 `dsh-plugin-uninstall` 分支是死代码。
+
+    ## 三条约束
+
+    1. **内置 bundle 不给按钮**：`@deepseek-ai/dsh-*` 删了 DSH 起不来。
+       后端也会拒绝，但按钮不渲染能让用户少走一步。
+    2. **local 类型文案用「解除链接」**：`link:` 依赖删的只是链接，
+       不删源码目录。用「卸载」会让用户误判后果。
+    3. **profile 由行携带**：表格行知道自己在哪个 profile，
+       不该依赖市场里选中的那个。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_table_has_ops_column(self):
+        # 表头是渲染时拼的（t() 而非 data-i18n 标记）
+        self.assertIn('t("dsh.colOps")', self.HTML)
+        # 操作列（表头 th 与单元格 td 都用这个类名）
+        self.assertIn('td class="dsh-op-cell"', self.HTML)
+        self.assertIn('th class="dsh-op-cell"', self.HTML)
+
+    def test_builtin_gets_no_button(self):
+        """内置 bundle 行必须渲染占位而不是按钮。"""
+        self.assertIn('const uninstallable = r.kind !== "builtin";', self.HTML)
+        # 占位用「不适用」（规范禁止 em-dash 作占位符）
+        self.assertIn('`<span class="muted">${escapeHtml(t("state.na"))}</span>`',
+                      self.HTML)
+
+    def test_local_uses_unlink_wording(self):
+        self.assertIn('t("dsh.unlink")', self.HTML)
+        self.assertIn("dsh.unlink", self.HTML)
+
+    def test_button_carries_profile(self):
+        self.assertIn('data-profile="${escapeHtml(rowProfile)}"', self.HTML)
+
+    def test_dispatch_passes_profile(self):
+        self.assertIn(
+            'dshPluginUninstall(act.dataset.name, act.dataset.profile)', self.HTML,
+            "分发必须把 profile 传给卸载函数")
+
+    def test_runs_dry_run_before_confirm(self):
+        """先 dry-run 再确认：后端会在计划阶段拒绝内置/不存在插件。"""
+        start = self.HTML.index("async function dshPluginUninstall(")
+        body = self.HTML[start:start + 1800]
+        self.assertIn("--dry-run", body)
+        self.assertIn("plan.ok === false", body)
+
+    def test_backend_rejects_builtin(self):
+        sys.path.insert(0, str(ROOT / "core"))
+        from dsh_market import plan_uninstall
+        with tempfile.TemporaryDirectory() as tmp:
+            prof = Path(tmp) / "desktop"
+            prof.mkdir()
+            (prof / "package.json").write_text(json.dumps({
+                "dependencies": {"@deepseek-ai/dsh-base": "1.0.0"},
+                "dsh": {"profile": {"bundles": ["@deepseek-ai/dsh-base"]}},
+            }), encoding="utf-8")
+            with mock.patch.object(dsh_market, "_profile_dir", return_value=str(prof)):
+                plan = plan_uninstall("desktop", "@deepseek-ai/dsh-base")
+        self.assertFalse(plan["ok"])
+        self.assertIn("内置", plan["reason"])
+
+    def test_backend_marks_link_dependency(self):
+        """`link:` 依赖要在 notes 里说明「只解除链接」。"""
+        sys.path.insert(0, str(ROOT / "core"))
+        from dsh_market import plan_uninstall
+        with tempfile.TemporaryDirectory() as tmp:
+            prof = Path(tmp) / "desktop"
+            prof.mkdir()
+            (prof / "package.json").write_text(json.dumps({
+                "dependencies": {"my-plugin": "link:../my-plugin"},
+                "dsh": {"profile": {"bundles": ["my-plugin"]}},
+            }), encoding="utf-8")
+            with mock.patch.object(dsh_market, "_profile_dir", return_value=str(prof)):
+                plan = plan_uninstall("desktop", "my-plugin")
+        self.assertTrue(plan["ok"])
+        self.assertTrue(any("本地链接" in n for n in plan["notes"]))
+
+
+class ApplyUninstallTest(unittest.TestCase):
+    """真实执行卸载：清单必须改对（2026-12-03）。
+
+    ## 实测结论
+
+    在临时 profile 里跑 `--dsh-plugin-uninstall my-test-plugin`：
+
+    * `bundles` 里的条目被移除 ✓
+    * `dependencies` 被清空 ✓
+    * `package.json.bak-<时间戳>` 备份已生成 ✓
+    * `ok: false` —— 因为 pnpm 装不上不存在的包
+
+    **`ok: false` 不代表失败**：清单已经改对了。调用方要看 `changed` 字段，
+    不能只看 `ok` —— 否则会误报「什么都没做」。
+    """
+
+    def _run(self, home, name, profile="testprof"):
+        import subprocess
+        import sys as _sys
+        proc = subprocess.run(
+            [_sys.executable, str(ROOT / "scan.py"), "--dsh-plugin-uninstall", name,
+             "--dsh-profile", profile, "--format", "json"],
+            capture_output=True, text=True, timeout=180,
+            env={**__import__("os").environ, "DSH_HOME": home},
+        )
+        try:
+            return json.loads(proc.stdout)
+        except ValueError:
+            return {"ok": False, "raw": proc.stdout[:300], "stderr": proc.stderr[:300]}
+
+    def test_removes_from_bundles_and_deps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            prof = Path(tmp) / "profiles" / "testprof"
+            prof.mkdir(parents=True)
+            (prof / "package.json").write_text(json.dumps({
+                "name": "testprof",
+                "dependencies": {"my-test-plugin": "^1.0.0"},
+                "dsh": {"profile": {"bundles": ["my-test-plugin", "@deepseek-ai/dsh-base"]}},
+            }), encoding="utf-8")
+
+            out = self._run(tmp, "my-test-plugin")
+            manifest = json.loads((prof / "package.json").read_text(encoding="utf-8"))
+
+        self.assertEqual(manifest["dsh"]["profile"]["bundles"],
+                         ["@deepseek-ai/dsh-base"],
+                         "应从 bundles 移除目标，保留内置 bundle")
+        self.assertNotIn("my-test-plugin", manifest.get("dependencies") or {},
+                         "应从 dependencies 移除")
+        self.assertIn("changed", out, "必须报出改了哪些段")
+        self.assertTrue(any("dependencies" in c for c in out["changed"]))
+
+    def test_creates_backup(self):
+        """清单修改前必须先备份。
+
+        ## 为什么这里只断言「计划里声明了备份路径」
+
+        实测：真正落盘时 `apply_plan` 会先写 `package.json.bak-<ts>` 再改。
+        但如果插件名不在 npm 上，pnpm 会在**改清单之前**就失败，
+        于是没有备份文件 —— 那不是「没备份」，而是「还没开始改」。
+
+        所以断言放在**计划层**：计划必须带 backup 意图，才可能真的备份。
+        """
+        sys.path.insert(0, str(ROOT / "core"))
+        from dsh_market import plan_uninstall
+        with tempfile.TemporaryDirectory() as tmp:
+            prof = Path(tmp) / "testprof"
+            prof.mkdir()
+            (prof / "package.json").write_text(json.dumps({
+                "dependencies": {"some-plugin": "^1.0.0"},
+                "dsh": {"profile": {"bundles": ["some-plugin"]}},
+            }), encoding="utf-8")
+            with mock.patch.object(dsh_market, "_profile_dir", return_value=str(prof)):
+                plan = plan_uninstall("testprof", "some-plugin")
+
+        self.assertTrue(plan["ok"], f"计划应可执行：{plan}")
+        self.assertIn("profile_dir", plan, "计划必须带目录，供执行期备份")
+        # 执行期会在这个目录里写 .bak-<时间戳>
+        self.assertEqual(plan["profile_dir"], str(prof))

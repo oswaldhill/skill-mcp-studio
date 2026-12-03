@@ -606,6 +606,9 @@
      最小宽度 —— 长路径把该列撑开，与最后一列一起超出容器。
      修法：给该表加专用类，用 CSS 按列定宽并让路径真正省略（title 保留全文）。 */
   .dsh-table { table-layout: fixed; }
+  /* 操作列（2026-12-03）：卸载按钮列。固定窄宽度，按钮右对齐 ——
+     与行内其它单元格的左对齐区分开，避免误点相邻单元格。 */
+  .dsh-op-cell { width: 88px; text-align: right; white-space: nowrap; }
   .dsh-table th:nth-child(1),  .dsh-table td:nth-child(1)  { width: 26%; }  /* 插件 */
   .dsh-table th:nth-child(2),  .dsh-table td:nth-child(2)  { width: 28%; }  /* 类型 */
   .dsh-table th:nth-child(3),  .dsh-table td:nth-child(3)  { width: 13%; }  /* 状态 */
@@ -7280,12 +7283,29 @@ const SMS = (() => {
           (r.source_path
             ? ` <span class="mono muted dsh-src" title="${escapeHtml(r.source_path)}">${escapeHtml(r.source_path)}</span>`
             : "");
+        /* 操作列（2026-12-03 用户需求「DSH 插件删除」）。
+           ## 哪些给卸载按钮
+           · `builtin`（@deepseek-ai/dsh-*）**不给** —— 后端也会拒绝，
+             这里先不渲染按钮，避免用户点了才被拒
+           · 其余（registry / local）给按钮，profile 取该行涉及的第一个
+           ## 为什么按钮文案区分「移除」与「卸载」
+           local 类型是 `link:` 依赖，删的只是链接、不删源码目录；
+           registry 才是真正 pnpm remove。用同一个词会让用户误判后果。 */
+        const uninstallable = r.kind !== "builtin";
+        const rowProfile = (r.states && r.states[0] && r.states[0].profile) || "";
+        const opsCell = uninstallable
+          ? `<button type="button" class="btn-soft sm list-act-danger"
+               data-action="dsh-plugin-uninstall" data-name="${escapeHtml(r.name)}"
+               data-profile="${escapeHtml(rowProfile)}"
+               title="${escapeHtml(t("dsh.uninstallTip"))}">${escapeHtml(r.kind === "local" ? t("dsh.unlink") : t("btn.uninstall"))}</button>`
+          : `<span class="muted">${escapeHtml(t("state.na"))}</span>`;
         return `<tr>
             <td class="mono">${escapeHtml(r.name)}</td>
             <td>${kindCell}</td>
             <td>${stateCell}</td>
             <td>${ver}</td>
             <td>${profCell}</td>
+            <td class="dsh-op-cell">${opsCell}</td>
           </tr>`;
       }).join("");
 
@@ -7294,7 +7314,7 @@ const SMS = (() => {
           <div class="hint" style="margin-bottom:var(--sp-3)">${profileBrief}</div>
           ${rows
             ? `<div class="table-scroll"><table class="mcp-table dsh-table"><thead><tr>
-                 <th>${escapeHtml(t("dsh.colPlugin"))}</th><th>${escapeHtml(t("dsh.colType"))}</th><th>${escapeHtml(t("dsh.colState"))}</th><th>${escapeHtml(t("dsh.colVersion"))}</th><th>profile</th>
+                 <th>${escapeHtml(t("dsh.colPlugin"))}</th><th>${escapeHtml(t("dsh.colType"))}</th><th>${escapeHtml(t("dsh.colState"))}</th><th>${escapeHtml(t("dsh.colVersion"))}</th><th>profile</th><th class="dsh-op-cell">${escapeHtml(t("dsh.colOps"))}</th>
                </tr></thead><tbody>${rows}</tbody></table></div>`
             : `<div class="hint">${escapeHtml(t("dsh.noneDeclared"))}</div>`}
         </div>`;
@@ -12207,12 +12227,39 @@ let LOADING = false;
     }, () => { loadDshPlugins(); loadDshMarket(); });
   }
 
-  async function dshPluginUninstall(name) {
-    const profile = DSH_MARKET.profile || (dshProfileOptions()[0] || "");
-    if (!profile) { modalNotice("err", "操作失败", "没有可用的 DSH profile"); return; }
-    const ok = await confirmModal("卸载 DSH 插件",
-      `将从 profile「${profile}」移除 ${name}：从启用清单删掉，并从 dependencies 卸载。\n\n`
-        + "会先备份 package.json。继续？", true, "卸载");
+  /* 卸载 DSH 插件（2026-12-03：从「仅市场」扩到插件表格）。
+     ## profile 从哪来
+     优先用按钮上的 `data-profile`（表格行知道自己在哪个 profile），
+     回退到市场里选中的 profile —— 两个入口共用这一个函数。
+     ## 为什么先跑 --dry-run
+     后端会在计划阶段拒绝内置 bundle 与「profile 里没有该插件」，
+     提前跑一次能把这两种情况变成人话提示，而不是让用户确认完才失败。 */
+  async function dshPluginUninstall(name, profileArg) {
+    const profile = profileArg || DSH_MARKET.profile || (dshProfileOptions()[0] || "");
+    if (!profile) { modalNotice("err", t("msg.failed"), t("dsh.noProfile")); return; }
+    if (!name) { modalNotice("err", t("msg.failed"), "plugin name required"); return; }
+
+    let plan = null;
+    try {
+      const dr = await runCli(["--dsh-plugin-uninstall", name,
+                               "--dsh-profile", profile, "--dry-run", "--format", "json"]);
+      if (dr && dr.code === 0) plan = JSON.parse(stripAnsi(dr.stdout || "{}"));
+    } catch (e) { plan = null; }
+
+    if (plan && plan.ok === false) {
+      // 后端的拒绝理由已经是人话（内置 bundle / 该 profile 里没有这个插件）
+      modalNotice("warn", t("msg.attention"), plan.reason || t("msg.failed"));
+      return;
+    }
+
+    const lines = [
+      t("dsh.uninstallBody", { profile, name }),
+      "",
+      ...(plan && plan.steps ? plan.steps : []),
+      ...(plan && plan.notes ? plan.notes : []),
+    ];
+    const ok = await confirmModal(t("dsh.uninstallTitle"),
+      lines.filter(Boolean).join("\n"), true, t("btn.uninstall"));
     if (!ok) return;
     if (!tauriInvoke) { modalNotice("warn", "请注意", "浏览器预览模式：写入需在桌面 App 内执行"); return; }
     await runTaskModal(`卸载 ${name}`, async () => {
@@ -14516,7 +14563,7 @@ document.addEventListener("click", (e) => {
     else if (a === "dsh-market-refresh") { DSH_MARKET.loaded = false; loadDshMarket(true); }
     else if (a === "dsh-market-cat") setDshMarketCategory(act.dataset.dshCat || "");
     else if (a === "dsh-plugin-install") dshPluginInstall(act.dataset.name);
-    else if (a === "dsh-plugin-uninstall") dshPluginUninstall(act.dataset.name);
+    else if (a === "dsh-plugin-uninstall") dshPluginUninstall(act.dataset.name, act.dataset.profile);
     else if (a === "ignore-change") ignoreChange(act.dataset.dim, act.dataset.name, act.dataset.type);
     else if (a === "show-mcp-class") showMcpClass(act.dataset.name, act.dataset.class);
     else if (a === "remove-mcp-entry") removeMcpEntry(act.dataset.name, act.dataset.key, act.dataset.high === "1", act.dataset.reason);
