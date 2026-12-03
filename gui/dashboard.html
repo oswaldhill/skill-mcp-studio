@@ -13565,6 +13565,16 @@ let LOADING = false;
     // 关键在于 renderSettings 必须排在 applyI18n **之前**。
     await loadI18n();                    // 取新字典 + 先 applyI18n 一次
     if (typeof refreshBlocks === "function") refreshBlocks(["agents", "skills", "mcp"]);
+    // 上面三个块走 refreshBlocks（会重新拉数据）；其余页面必须**显式重绘**。
+    // ## 为什么 refreshBlocks 不够
+    // · DSH 页：数据在 DSH_DATA 里，`switchPage` 是 `if (!DSH_DATA) loadDshPlugins()`
+    //   —— 已有缓存就不再渲染，切语言后整页停在旧语言的 HTML（用户截图实测）。
+    // · 概览 / 变更 / 端点状态：同理，`renderOverview()` 里的统计卡是
+    //   `t("stat.xxx")` 拼进 innerHTML 的，observer 修不到。
+    if (typeof renderDshPlugins === "function") { try { renderDshPlugins(); } catch (e) {} }
+    if (typeof renderOverview === "function") { try { renderOverview(); } catch (e) {} }
+    if (typeof renderChanges === "function") { try { renderChanges(); } catch (e) {} }
+    if (typeof renderEndpointStatus === "function") { try { renderEndpointStatus(); } catch (e) {} }
     if (typeof renderSettings === "function") renderSettings();
     applyI18n();                         // 重绘后再兜一次，覆盖 renderSettings 写回的原文
     // 重刷下拉的选中项：renderSettings 重建了 <select>，选中态会回到配置里的

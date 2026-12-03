@@ -232,3 +232,46 @@ class PlaceholderTest(unittest.TestCase):
         start = HTML.index("function applyI18n(")
         body = HTML[start:start + 1800]
         self.assertIn("data-i18n-placeholder", body)
+
+
+class LanguageSwitchRedrawTest(unittest.TestCase):
+    """切换语言必须重绘**所有**页面的动态内容（2026-12-03 用户截图）。
+
+    ## 症状
+
+    切回中文后，DSH 插件页仍是英文：统计数字标签 `Enabled` / `Installed, off` /
+    `Broken source`、汇总行 `11 plugins · 5 profiles`、表格表头 —— 全英文。
+
+    页头的 hint 却是中文（它带 `data-i18n`，被 applyI18n 修好了）。
+
+    ## 根因
+
+    `changeLanguage` 只调了 `refreshBlocks(["agents","skills","mcp"])`。
+    DSH 页的数据在 `DSH_DATA` 里，而 `switchPage` 是
+
+        if (page === "dsh" && !DSH_DATA) loadDshPlugins();
+
+    —— **已有缓存就不再渲染**，于是整页停在旧语言的 HTML。
+
+    概览 / 变更 / 端点状态同理：它们的统计卡是 `t("stat.xxx")` 拼进
+    innerHTML 的，MutationObserver 修不到（observer 只修 data-i18n 标记）。
+    """
+
+    def test_redraws_every_dynamic_page(self):
+        start = HTML.index("async function changeLanguage(")
+        body = HTML[start:start + 3000]
+        for fn in ("renderDshPlugins", "renderOverview", "renderChanges",
+                   "renderEndpointStatus", "renderSettings"):
+            with self.subTest(render=fn):
+                self.assertIn(fn, body,
+                              f"切换语言后必须重绘 {fn}()，否则该页停在旧语言")
+
+    def test_dsh_switch_skips_when_cached(self):
+        """确认根因仍在：switchPage 对 DSH 是「有缓存就不渲染」。
+
+        这条不是要它改（缓存是刻意设计），而是记录「为什么必须显式重绘」。
+        """
+        start = HTML.index("function switchPage(")
+        body = HTML[start:start + 1600]
+        self.assertIn("!DSH_DATA", body,
+                      "DSH 页有缓存时跳过渲染 —— 这是必须显式重绘的原因")
