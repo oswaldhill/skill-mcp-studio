@@ -3111,7 +3111,7 @@
         <div class="hd"><h2 data-i18n="nav.settings">设置</h2><div class="hint" data-i18n="page.settings.hint">通用配置集中管理；业务操作在对应菜单</div></div>
       </div>
       <div class="settings-tabs" id="settings-tabs" role="tablist" aria-label="设置子页">
-        <button type="button" class="settings-tab active" data-stab="appearance" role="tab" aria-selected="true">通用</button>
+        <button type="button" class="settings-tab active" data-stab="appearance" role="tab" aria-selected="true" data-i18n="tab.general">通用</button>
         <button type="button" class="settings-tab" data-stab="general" role="tab" aria-selected="false">Skill</button>
         <button type="button" class="settings-tab" data-stab="agents" role="tab" aria-selected="false" data-i18n="nav.agents">IDE / Agent</button>
         <button type="button" class="settings-tab" data-stab="mcp" role="tab" aria-selected="false" data-i18n="nav.mcp">MCP</button>
@@ -3229,7 +3229,7 @@ const SMS = (() => {
       if (diff < 60) return "刚刚";
       if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
       if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`;
-      return `${Math.floor(diff / 86400)} 天前`;
+      return t("time.daysAgo", { n: Math.floor(diff / 86400) });
     }
 
     /* 状态/枚举 → 中文文案（批次 11）：
@@ -4667,7 +4667,7 @@ const SMS = (() => {
       setInlineBusy(`备份 ${skill}…`);
       let res = null;
       try { res = await runCli(["--backup-skill", skill]); } finally { hideBusy(); }
-      if (res && res.code === 0) modalNotice("ok", "已完成", `${skill} 已备份`);
+      if (res && res.code === 0) modalNotice("ok", t("msg.done"), t("msg.skillBackedUp", { n: skill }));
       else modalNotice("err", "操作失败", cliErrDetail(res));
     }
 
@@ -5046,7 +5046,7 @@ const SMS = (() => {
         <div class="sheet-body">
           <div class="sheet-actions">
             <button type="button" class="btn-soft sm" data-action="skill-backup" data-skill="${escapeHtml(skill)}">${ICONS.box}<span>备份</span></button>
-            <button type="button" class="btn-soft sm" data-action="skill-export" data-skill="${escapeHtml(skill)}">${ICONS.download}<span>导出</span></button>
+            <button type="button" class="btn-soft sm" data-action="skill-export" data-skill="${escapeHtml(skill)}">${ICONS.download}<span data-i18n="btn.export">导出</span></button>
             <button type="button" class="btn-soft sm" data-action="skill-rename" data-skill="${escapeHtml(skill)}">${ICONS.edit}<span>编辑名称</span></button>
             <button type="button" class="btn-soft sm danger" data-action="skill-delete" data-skill="${escapeHtml(skill)}">${ICONS.cross}<span data-i18n="btn.delete">删除</span></button>
           </div>
@@ -6562,7 +6562,7 @@ const SMS = (() => {
       if (add.length) {
         parts.push(`<table class="merge-table">
           <thead><tr><th colspan="3">🆕 新增工具（${add.length}）</th></tr>
-          <tr><th>工具</th><th>Skills 路径</th><th>状态</th></tr></thead>
+          <tr><th>工具</th><th>Skills 路径</th><th data-i18n="set.status">状态</th></tr></thead>
           <tbody>${add.map((t) => `<tr>
             <td>${escapeHtml(t.name || "-")}</td>
             <td class="mono path-cell" title="${escapeHtml(t.path || "")}">${escapeHtml(t.path || "-")}</td>
@@ -7300,29 +7300,29 @@ const SMS = (() => {
         .map(s => `<button type="button" class="seg-btn" data-scale-btn="${s}">${Math.round(s * 100)}%</button>`)
         .join("");
       const appearanceCard = `<div class="settings-card">
-        <h4>外观</h4>
+        <h4 data-i18n="set.appearance">外观</h4>
         <div class="rows" style="font-size:var(--fs-sm)">
-          <div class="row"><span class="k">主题</span><span class="v"><span class="segmented" role="group" aria-label="主题模式">
-            <button type="button" class="seg-btn" data-theme-btn="light">浅色</button>
-            <button type="button" class="seg-btn" data-theme-btn="dark">深色</button>
-            <button type="button" class="seg-btn" data-theme-btn="system">跟随系统</button>
+          <div class="row"><span class="k" data-i18n="set.theme">主题</span><span class="v"><span class="segmented" role="group" aria-label="主题模式">
+            <button type="button" class="seg-btn" data-theme-btn="light" data-i18n="set.light">浅色</button>
+            <button type="button" class="seg-btn" data-theme-btn="dark" data-i18n="set.dark">深色</button>
+            <button type="button" class="seg-btn" data-theme-btn="system" data-i18n="set.followSystem">跟随系统</button>
           </span></span></div>
-          <div class="row"><span class="k">界面缩放</span><span class="v"><span class="segmented" role="group" aria-label="界面缩放">
+          <div class="row"><span class="k" data-i18n="set.zoom">界面缩放</span><span class="v"><span class="segmented" role="group" aria-label="界面缩放">
             ${scaleBtns}
           </span></span></div>
         </div>
-        <div class="note" style="margin-top:var(--sp-4)">主题与缩放偏好保存在本机（localStorage），缩放会即时生效。</div>
+        <div class="note" style="margin-top:var(--sp-4)" data-i18n="set.appearanceNote">主题与缩放偏好保存在本机（localStorage），缩放会即时生效。</div>
       </div>`;
 
       // 「通用」：后台巡检（定时检查）—— 数据源是 config.yaml 的 settings 段，
       // 与托盘「后台巡检」勾选项同源；不在 localStorage。
       const patrolBtns = PATROL_INTERVAL_OPTS
-        .map(m => `<button type="button" class="seg-btn${m === _patrolInterval ? " active" : ""}" data-patrol-interval="${m}">${m} 分钟</button>`)
+        .map(m => `<button type="button" class="seg-btn${m === _patrolInterval ? " active" : ""}" data-patrol-interval="${m}">${escapeHtml(t("unit.minN", { n: m }))}</button>`)
         .join("");
       const patrolCard = `<div class="settings-card">
-        <h4>后台巡检（定时检查）</h4>
+        <h4 data-i18n="set.patrol">后台巡检（定时检查）</h4>
         <div class="rows" style="font-size:var(--fs-sm)">
-          <div class="row"><span class="k">启用后台巡检</span><span class="v">
+          <div class="row"><span class="k" data-i18n="set.patrolEnable">启用后台巡检</span><span class="v">
             <button type="button" class="switch" role="switch"
               aria-checked="${_patrolEnabled ? "true" : "false"}"
               data-patrol-switch aria-label="启用后台巡检">
@@ -7330,23 +7330,23 @@ const SMS = (() => {
             </button>
             <span class="patrol-state" aria-hidden="true">${_patrolEnabled ? "已开启" : "已关闭"}</span>
           </span></div>
-          <div class="row"><span class="k">巡检间隔</span><span class="v"><span class="segmented" id="patrol-interval-seg" role="group" aria-label="巡检间隔">
+          <div class="row"><span class="k" data-i18n="set.patrolInterval">巡检间隔</span><span class="v"><span class="segmented" id="patrol-interval-seg" role="group" aria-label="巡检间隔">
             ${patrolBtns}
           </span></span></div>
         </div>
-        <div class="note" style="margin-top:var(--sp-4)">后台按间隔对比配置变更，有变更时更新托盘并通知。<span class="hint-q" role="img" tabindex="0" aria-label="关于后台巡检的完整说明" data-tip="开启后按间隔在后台运行快照对比（IDE/Agent · MCP · Skill），检测到变更时更新托盘图标状态并发通知。关闭则只在手动点「检查变更」时执行。与托盘菜单的「后台巡检」是同一个开关。" title="开启后按间隔在后台运行快照对比（IDE/Agent · MCP · Skill），检测到变更时更新托盘图标状态并发通知。关闭则只在手动点「检查变更」时执行。与托盘菜单的「后台巡检」是同一个开关。">?</span></div>
+        <div class="note" style="margin-top:var(--sp-4)" data-i18n="set.patrolNote">后台按间隔对比配置变更，有变更时更新托盘并通知。<span class="hint-q" role="img" tabindex="0" aria-label="关于后台巡检的完整说明" data-tip="开启后按间隔在后台运行快照对比（IDE/Agent · MCP · Skill），检测到变更时更新托盘图标状态并发通知。关闭则只在手动点「检查变更」时执行。与托盘菜单的「后台巡检」是同一个开关。" title="开启后按间隔在后台运行快照对比（IDE/Agent · MCP · Skill），检测到变更时更新托盘图标状态并发通知。关闭则只在手动点「检查变更」时执行。与托盘菜单的「后台巡检」是同一个开关。">?</span></div>
       </div>`;
 
       // 「通用」：关于（版本 / 许可 / 说明）—— 数据源是快照 SNAP.app.full（与页脚同源）。
       // 叠加 .about-card 类以引用已预留的样式（避免死 CSS）。
       const _aboutCard = `<div class="settings-card about-card">
-        <h4>关于</h4>
+        <h4 data-i18n="set.about">关于</h4>
         <div class="rows" style="font-size:var(--fs-sm)">
-          <div class="row"><span class="k">应用</span><span class="v">Skill MCP Studio</span></div>
-          <div class="row"><span class="k">版本</span><span class="v"><code class="mono">${(SNAP && SNAP.app && SNAP.app.full) || "预览模式"}</code></span></div>
-          <div class="row"><span class="k">许可</span><span class="v">MIT</span></div>
+          <div class="row"><span class="k" data-i18n="btn.apply">应用</span><span class="v">Skill MCP Studio</span></div>
+          <div class="row"><span class="k" data-i18n="set.version">版本</span><span class="v"><code class="mono">${(SNAP && SNAP.app && SNAP.app.full) || "预览模式"}</code></span></div>
+          <div class="row"><span class="k" data-i18n="set.license">许可</span><span class="v">MIT</span></div>
         </div>
-        <div class="note" style="margin-top:var(--sp-4)">本地多客户端 Skill / MCP 合规审计与修复工具。完整文档见仓库 README · CHANGELOG · SECURITY。</div>
+        <div class="note" style="margin-top:var(--sp-4)" data-i18n="set.aboutBlurb">本地多客户端 Skill / MCP 合规审计与修复工具。完整文档见仓库 README · CHANGELOG · SECURITY。</div>
       </div>`;
 
       // 「通用」：备份与恢复（v0.30.0 #3 导出导入 + 2026-11-16 iCloud 备份合并）。
@@ -7367,32 +7367,32 @@ const SMS = (() => {
       //
       // 读写一律经 CLI；行内控件容器用 flex（v0.29.1 教训：不写 inline width:100%）。
       const configPortCard = `<div class="settings-card" id="cfg-port-card">
-        <h4>备份与恢复</h4>
+        <h4 data-i18n="set.backup">备份与恢复</h4>
         <div class="settings-group" style="margin-top:0;padding-top:0;border-top:none">
-          <h4>iCloud 备份 · 本机灾备（含密钥）</h4>
+          <h4 data-i18n="set.icloud">iCloud 备份 · 本机灾备（含密钥）</h4>
           <div class="rows" style="font-size:var(--fs-sm)">
-            <div class="row"><span class="k">状态</span><span class="v" id="icloud-backup-status-line" style="display:flex;align-items:center;gap:var(--gap-2);flex-wrap:wrap" data-i18n="empty.loading">加载中…</span></div>
+            <div class="row"><span class="k" data-i18n="set.status">状态</span><span class="v" id="icloud-backup-status-line" style="display:flex;align-items:center;gap:var(--gap-2);flex-wrap:wrap" data-i18n="empty.loading">加载中…</span></div>
           </div>
         </div>
         <div class="settings-group">
-          <h4>导出 · 换机分享（已脱敏）</h4>
+          <h4 data-i18n="set.exportShare">导出 · 换机分享（已脱敏）</h4>
           <div class="rows" style="font-size:var(--fs-sm)">
-            <div class="row"><span class="k">导出配置</span><span class="v" style="display:flex;align-items:center;gap:var(--gap-2);flex-wrap:wrap">
+            <div class="row"><span class="k" data-i18n="btn.export">导出配置</span><span class="v" style="display:flex;align-items:center;gap:var(--gap-2);flex-wrap:wrap">
               <input type="text" id="cfg-export-path" placeholder="导出路径（绝对路径或 icloud）">
-              <button type="button" class="ghost sm" data-action="export-config">导出</button>
+              <button type="button" class="ghost sm" data-action="export-config" data-i18n="btn.export">导出</button>
             </span></div>
           </div>
         </div>
         <div class="settings-group">
-          <h4>导入 · 从分享包合并</h4>
+          <h4 data-i18n="set.importMerge">导入 · 从分享包合并</h4>
           <div class="rows" style="font-size:var(--fs-sm)">
-            <div class="row"><span class="k">导入配置</span><span class="v" style="display:flex;align-items:center;gap:var(--gap-2);flex-wrap:wrap">
+            <div class="row"><span class="k" data-i18n="btn.import">导入配置</span><span class="v" style="display:flex;align-items:center;gap:var(--gap-2);flex-wrap:wrap">
               <input type="text" id="cfg-import-path" placeholder="导入包路径（绝对路径或 icloud）">
-              <button type="button" class="ghost sm" data-action="import-config">导入</button>
+              <button type="button" class="ghost sm" data-action="import-config" data-i18n="btn.import">导入</button>
             </span></div>
           </div>
         </div>
-        <div class="note" style="margin-top:var(--sp-5)"><strong>备份含密钥，请勿分享</strong>；内容已加密，换机或分享请用「导出」。<span class="hint-q" role="img" tabindex="0" aria-label="备份与导出的完整说明" data-tip="备份：把 config.yaml 与 data/ 下的 overlay、discovered、sources、token 打包到 iCloud Drive，只保留最新一份，内容已加密（密钥存本机登录钥匙串），恢复前自动备份原文件（.bak-&lt;时间戳&gt;）。导出 / 导入：换机或分享用的单 JSON，端点密钥已脱敏，导入按「导入值优先、不删除本地已有项」合并。icloud 别名指向 iCloud Drive（仅 macOS）。" title="备份：把 config.yaml 与 data/ 下的 overlay、discovered、sources、token 打包到 iCloud Drive，只保留最新一份，内容已加密（密钥存本机登录钥匙串），恢复前自动备份原文件（.bak-&lt;时间戳&gt;）。导出 / 导入：换机或分享用的单 JSON，端点密钥已脱敏，导入按「导入值优先、不删除本地已有项」合并。icloud 别名指向 iCloud Drive（仅 macOS）。">?</span></div>
+        <div class="note" style="margin-top:var(--sp-5)"><strong data-i18n="set.backupWarn">备份含密钥，请勿分享</strong data-i18n="set.backupTail">；内容已加密，换机或分享请用「导出」。<span class="hint-q" role="img" tabindex="0" aria-label="备份与导出的完整说明" data-tip="备份：把 config.yaml 与 data/ 下的 overlay、discovered、sources、token 打包到 iCloud Drive，只保留最新一份，内容已加密（密钥存本机登录钥匙串），恢复前自动备份原文件（.bak-&lt;时间戳&gt;）。导出 / 导入：换机或分享用的单 JSON，端点密钥已脱敏，导入按「导入值优先、不删除本地已有项」合并。icloud 别名指向 iCloud Drive（仅 macOS）。" title="备份：把 config.yaml 与 data/ 下的 overlay、discovered、sources、token 打包到 iCloud Drive，只保留最新一份，内容已加密（密钥存本机登录钥匙串），恢复前自动备份原文件（.bak-&lt;时间戳&gt;）。导出 / 导入：换机或分享用的单 JSON，端点密钥已脱敏，导入按「导入值优先、不删除本地已有项」合并。icloud 别名指向 iCloud Drive（仅 macOS）。">?</span></div>
       </div>`;
 
       // 统一技能目录已并入「Git 技能源」卡片（2026-11-08）：二者本是同一目录，
@@ -7405,9 +7405,9 @@ const SMS = (() => {
         .map(m => `<button type="button" class="seg-btn${m === usageAutoMinutes() ? " active" : ""}" data-usage-auto="${m}">${m === 0 ? "关闭" : m + " 分钟"}</button>`)
         .join("");
       const usageCard = `<div class="settings-card">
-        <h4>技能使用统计</h4>
+        <h4 data-i18n="set.usage">技能使用统计</h4>
         <div class="rows" style="font-size:var(--fs-sm)">
-          <div class="row"><span class="k">自动统计间隔</span><span class="v"><span class="segmented" id="usage-auto-seg" role="group" aria-label="自动统计间隔">
+          <div class="row"><span class="k" data-i18n="set.usageInterval">自动统计间隔</span><span class="v"><span class="segmented" id="usage-auto-seg" role="group" aria-label="自动统计间隔">
             ${usageAutoBtns}
           </span></span></div>
         </div>
@@ -7436,12 +7436,12 @@ const SMS = (() => {
       const marketSourcesCard = `<div class="settings-card" id="market-sources-card">
         <h4 data-i18n="btn.marketSources">市场源</h4>
         <div id="market-sources-body"><div class="empty" data-i18n="empty.loading">加载中…</div></div>
-        <div class="note" style="margin-top:var(--sp-4)">默认源 skills.sh 可删可改，也支持添加 GitHub 仓库源。<span class="hint-q" role="img" tabindex="0" aria-label="关于市场源的说明" data-tip="更新检查按 latest release 比对版本。源配置存本机 data/market_sources.yaml。" title="更新检查按 latest release 比对版本。源配置存本机 data/market_sources.yaml。">?</span></div>
+        <div class="note" style="margin-top:var(--sp-4)" data-i18n="set.marketSourcesNote">默认源 skills.sh 可删可改，也支持添加 GitHub 仓库源。<span class="hint-q" role="img" tabindex="0" aria-label="关于市场源的说明" data-tip="更新检查按 latest release 比对版本。源配置存本机 data/market_sources.yaml。" title="更新检查按 latest release 比对版本。源配置存本机 data/market_sources.yaml。">?</span></div>
         <div class="settings-group">
-          <h4>登记表维护</h4>
-          <div class="note">清理磁盘上已不存在的登记条目。<span class="hint-q" role="img" tabindex="0" aria-label="关于清理已卸载登记" data-tip="技能目录被手工删除后，来源登记表里会留下「已卸载但仍有登记」的条目：它们没有内容可升级，却会让检查结果比技能列表多出若干条。清理只删磁盘上确实不存在的条目，改前自动备份整份登记表。" title="技能目录被手工删除后，来源登记表里会留下「已卸载但仍有登记」的条目：它们没有内容可升级，却会让检查结果比技能列表多出若干条。清理只删磁盘上确实不存在的条目，改前自动备份整份登记表。">?</span></div>
+          <h4 data-i18n="set.registryMaintain">登记表维护</h4>
+          <div class="note" data-i18n="set.cleanStaleNote">清理磁盘上已不存在的登记条目。<span class="hint-q" role="img" tabindex="0" aria-label="关于清理已卸载登记" data-tip="技能目录被手工删除后，来源登记表里会留下「已卸载但仍有登记」的条目：它们没有内容可升级，却会让检查结果比技能列表多出若干条。清理只删磁盘上确实不存在的条目，改前自动备份整份登记表。" title="技能目录被手工删除后，来源登记表里会留下「已卸载但仍有登记」的条目：它们没有内容可升级，却会让检查结果比技能列表多出若干条。清理只删磁盘上确实不存在的条目，改前自动备份整份登记表。">?</span></div>
           <div class="form-actions" style="margin-top:var(--sp-4)">
-            <button class="btn-soft" data-action="prune-skill-lock">清理登记残留</button>
+            <button class="btn-soft" data-action="prune-skill-lock" data-i18n="btn.cleanStale">清理登记残留</button>
           </div>
         </div>
       </div>`;
@@ -7450,14 +7450,14 @@ const SMS = (() => {
       // 只读统计经 --skill-backup-stats；清理经 --prune-skill-backups（先 dry-run 再确认）。
       // 规则：内容与上一份完全相同不重复备份；每技能最多保留 10 份不同内容。
       const backupCard = `<div class="settings-card" id="skill-backups-card">
-        <h4>技能备份</h4>
+        <h4 data-i18n="set.skillBackup">技能备份</h4>
         <div class="rows" style="font-size:var(--fs-sm)">
-          <div class="row"><span class="k">备份总量</span><span class="v" id="backup-stats-line" data-i18n="empty.loading">加载中…</span></div>
+          <div class="row"><span class="k" data-i18n="set.backupTotal">备份总量</span><span class="v" id="backup-stats-line" data-i18n="empty.loading">加载中…</span></div>
         </div>
         <div class="form-actions" style="margin-top:var(--sp-4)">
-          <button class="btn-soft" data-action="prune-skill-backups">清理备份</button>
+          <button class="btn-soft" data-action="prune-skill-backups" data-i18n="btn.cleanBackup">清理备份</button>
         </div>
-        <div class="note" style="margin-top:var(--sp-4)">升级前自动备份到 data/skill_backups/，用于回滚。<span class="hint-q" role="img" tabindex="0" aria-label="关于技能备份策略" data-tip="内容与上一份完全相同的不会重复备份；每个技能最多保留 10 份不同内容。清理只删重复副本与超出上限的旧版本，不同内容的历史版本保留。" title="内容与上一份完全相同的不会重复备份；每个技能最多保留 10 份不同内容。清理只删重复副本与超出上限的旧版本，不同内容的历史版本保留。">?</span></div>
+        <div class="note" style="margin-top:var(--sp-4)" data-i18n="set.backupNote">升级前自动备份到 data/skill_backups/，用于回滚。<span class="hint-q" role="img" tabindex="0" aria-label="关于技能备份策略" data-tip="内容与上一份完全相同的不会重复备份；每个技能最多保留 10 份不同内容。清理只删重复副本与超出上限的旧版本，不同内容的历史版本保留。" title="内容与上一份完全相同的不会重复备份；每个技能最多保留 10 份不同内容。清理只删重复副本与超出上限的旧版本，不同内容的历史版本保留。">?</span></div>
       </div>`;
 
       // 「Skill」：GitHub API Token（v0.31.0）——更新检查的配额提升通道。
@@ -7465,26 +7465,26 @@ const SMS = (() => {
       const githubTokenCard = `<div class="settings-card" id="github-token-card">
         <h4>GitHub API Token</h4>
         <div id="github-token-body"><div class="empty" data-i18n="empty.loading">加载中…</div></div>
-        <div class="note" style="margin-top:var(--sp-4)">更新检查走 GitHub API，未鉴权 60 次/小时，配置 token 后 5000 次/小时。<span class="hint-q" role="img" tabindex="0" aria-label="关于 GitHub API 配额" data-tip="技能包本体在 GitHub 仓库。token 存本机 data/github_token（不进 git）。" title="技能包本体在 GitHub 仓库。token 存本机 data/github_token（不进 git）。">?</span></div>
+        <div class="note" style="margin-top:var(--sp-4)" data-i18n="set.githubNote">更新检查走 GitHub API，未鉴权 60 次/小时，配置 token 后 5000 次/小时。<span class="hint-q" role="img" tabindex="0" aria-label="关于 GitHub API 配额" data-tip="技能包本体在 GitHub 仓库。token 存本机 data/github_token（不进 git）。" title="技能包本体在 GitHub 仓库。token 存本机 data/github_token（不进 git）。">?</span></div>
       </div>`;
 
       // 「Skill」：Git 技能源（2026-11-07）——把「一个 Git 目录」当技能来源。
       // 目录既可以从远端 clone，也可以是本地已存在的仓库，登记后是同一类对象。
       // 读写一律经 CLI（--list/add/remove/check/pull/push-git-sources）；异步加载渲染。
       const gitSourcesCard = `<div class="settings-card" id="git-sources-card">
-        <h4>统一技能目录与 Git 源</h4>
+        <h4 data-i18n="set.unifiedDirGit">统一技能目录与 Git 源</h4>
         <div class="rows" style="font-size:var(--fs-sm)">
-          <div class="row"><span class="k">统一技能目录</span><span class="v"><code class="mono" id="git-unified-dir">${escapeHtml(sk.unified_dir || "未设置")}</code></span></div>
+          <div class="row"><span class="k" data-i18n="set.unifiedDir">统一技能目录</span><span class="v"><code class="mono" id="git-unified-dir">${escapeHtml(sk.unified_dir || "未设置")}</code></span></div>
         </div>
         <div id="git-sources-body" style="margin-top:var(--sp-4)"><div class="empty" data-i18n="empty.loading">加载中…</div></div>
         <div class="form-actions" style="margin-top:var(--sp-4)">
-          <button class="btn-soft" data-action="git-source-add">登记本地目录</button>
+          <button class="btn-soft" data-action="git-source-add" data-i18n="btn.registerDir">登记本地目录</button>
           <button class="btn-soft" data-action="git-source-check" data-i18n="btn.checkUpdates">检查更新</button>
-          <button class="btn-soft" data-action="git-source-pull">拉取</button>
-          <button class="btn-soft" data-action="git-source-commit">提交改动</button>
-          <button class="btn-soft" data-action="git-source-push">推送</button>
+          <button class="btn-soft" data-action="git-source-pull" data-i18n="btn.pullShort">拉取</button>
+          <button class="btn-soft" data-action="git-source-commit" data-i18n="btn.commit">提交改动</button>
+          <button class="btn-soft" data-action="git-source-push" data-i18n="btn.pushShort">推送</button>
         </div>
-        <div class="note" style="margin-top:var(--sp-4)">统一技能目录 = 标记为「主源」的 Git 目录，所有客户端都指向它。拉取默认只做快进。<span class="hint-q" role="img" tabindex="0" aria-label="关于统一技能目录与拉取策略" data-tip="要换统一目录，把另一个源设为主源即可；它同时参与检查与同步。拉取默认只做快进：工作区有未提交改动或已与远端分叉时会拒绝，不 stash、不覆盖你的改动；确需合并时用「合并拉取」。配置存本机 data/git_sources.yaml。" title="要换统一目录，把另一个源设为主源即可；它同时参与检查与同步。拉取默认只做快进：工作区有未提交改动或已与远端分叉时会拒绝，不 stash、不覆盖你的改动；确需合并时用「合并拉取」。配置存本机 data/git_sources.yaml。">?</span></div>
+        <div class="note" style="margin-top:var(--sp-4)" data-i18n="set.unifiedDirNote">统一技能目录 = 标记为「主源」的 Git 目录，所有客户端都指向它。拉取默认只做快进。<span class="hint-q" role="img" tabindex="0" aria-label="关于统一技能目录与拉取策略" data-tip="要换统一目录，把另一个源设为主源即可；它同时参与检查与同步。拉取默认只做快进：工作区有未提交改动或已与远端分叉时会拒绝，不 stash、不覆盖你的改动；确需合并时用「合并拉取」。配置存本机 data/git_sources.yaml。" title="要换统一目录，把另一个源设为主源即可；它同时参与检查与同步。拉取默认只做快进：工作区有未提交改动或已与远端分叉时会拒绝，不 stash、不覆盖你的改动；确需合并时用「合并拉取」。配置存本机 data/git_sources.yaml。">?</span></div>
       </div>`;
 
       // 远程同步（WebDAV，v0.31.1）：个人配置跨设备同步。
@@ -7493,35 +7493,35 @@ const SMS = (() => {
       // 凭据走文件通道（与 github_token 同因：GUI 从 launchd 启动读不到 shell env），
       // 界面只显示脱敏状态，不回显明文。
       const webdavCard = `<div class="settings-card" id="webdav-sync-card">
-        <h4>远程同步（WebDAV）</h4>
+        <h4 data-i18n="set.webdav">远程同步（WebDAV）</h4>
         <div id="webdav-body"><div class="empty" data-i18n="empty.loading">加载中…</div></div>
         <div id="webdav-form" class="hidden">
           <div class="rows" style="font-size:var(--fs-sm);margin-top:var(--sp-4)">
-            <div class="row"><span class="k"><label for="webdav-url">远端 URL</label></span>
+            <div class="row"><span class="k"><label for="webdav-url" data-i18n="set.remoteUrl">远端 URL</label></span>
               <span class="v"><input id="webdav-url" type="text" aria-label="WebDAV 远端 URL"
                 placeholder="https://dav.example.com/remote.php/dav/files/me/studio"></span></div>
-            <div class="row"><span class="k"><label for="webdav-cred">凭据</label></span>
+            <div class="row"><span class="k"><label for="webdav-cred" data-i18n="set.credential">凭据</label></span>
               <span class="v"><input id="webdav-cred" type="password" aria-label="WebDAV 凭据（user:pass）"
                 placeholder="user:password" autocomplete="off"></span></div>
           </div>
           <div class="form-actions" style="margin-top:var(--sp-4)">
             <button class="btn-soft" id="webdav-save" data-i18n="btn.save">保存</button>
-            <button class="btn-soft" id="webdav-clear">清除配置</button>
+            <button class="btn-soft" id="webdav-clear" data-i18n="btn.clearConfig">清除配置</button>
           </div>
         </div>
         <div class="form-actions" style="margin-top:var(--sp-4)">
-          <button class="btn-soft" id="webdav-push">推送到远端</button>
-          <button class="btn-soft" id="webdav-pull">从远端拉取</button>
-          <button class="btn-soft" id="webdav-toggle-form">编辑配置</button>
+          <button class="btn-soft" id="webdav-push" data-i18n="set.push">推送到远端</button>
+          <button class="btn-soft" id="webdav-pull" data-i18n="set.pull">从远端拉取</button>
+          <button class="btn-soft" id="webdav-toggle-form" data-i18n="btn.editConfig">编辑配置</button>
         </div>
-        <div class="note" style="margin-top:var(--sp-4)">同步覆盖配置与清单，不含凭据与技能包本体。<span class="hint-q" role="img" tabindex="0" aria-label="关于同步范围与冲突处理" data-tip="同步范围：个人覆盖配置、市场源、自动发现清单、技能版本基准。推 / 拉均为覆盖语义，但两端旧值各自留档（.remote- / .bak- 时间戳），冲突时可手工比对后重推重拉。" title="同步范围：个人覆盖配置、市场源、自动发现清单、技能版本基准。推 / 拉均为覆盖语义，但两端旧值各自留档（.remote- / .bak- 时间戳），冲突时可手工比对后重推重拉。">?</span></div>
+        <div class="note" style="margin-top:var(--sp-4)" data-i18n="set.syncNote">同步覆盖配置与清单，不含凭据与技能包本体。<span class="hint-q" role="img" tabindex="0" aria-label="关于同步范围与冲突处理" data-tip="同步范围：个人覆盖配置、市场源、自动发现清单、技能版本基准。推 / 拉均为覆盖语义，但两端旧值各自留档（.remote- / .bak- 时间戳），冲突时可手工比对后重推重拉。" title="同步范围：个人覆盖配置、市场源、自动发现清单、技能版本基准。推 / 拉均为覆盖语义，但两端旧值各自留档（.remote- / .bak- 时间戳），冲突时可手工比对后重推重拉。">?</span></div>
       </div>`;
 
       // 「IDE / Agent」：内置注册表清单（数据来自内置数据库），支持卡片/列表视图
       const agentsCard = `<div class="settings-card">
-        <h4>IDE / Agent 默认路径</h4>
-        <div class="card-link"><div class="grow note">内置注册表已收录主流 IDE / Agent 的默认 APP / CLI / CONFIG 路径；点「详情」可编辑。</div>
-          <button class="ghost" data-action="add-agent">手动添加</button>
+        <h4 data-i18n="set.agentPaths">IDE / Agent 默认路径</h4>
+        <div class="card-link"><div class="grow note" data-i18n="set.agentPathsNote">内置注册表已收录主流 IDE / Agent 的默认 APP / CLI / CONFIG 路径；点「详情」可编辑。</div>
+          <button class="ghost" data-action="add-agent" data-i18n="btn.addManual">手动添加</button>
         </div>
         <div id="settings-agents-table" style="margin-top:var(--sp-4)"></div>
       </div>`;
@@ -7535,30 +7535,30 @@ const SMS = (() => {
       const _adPaths = (SNAP && SNAP.settings && SNAP.settings.auto_discover && SNAP.settings.auto_discover.scan_paths) || [];
       const _epOpts = _eps.map(e => `<option value="${escapeHtml(e.key)}" ${e.key === _activeProfile ? "selected" : ""}>${escapeHtml(e.name || e.key)} (${escapeHtml(e.key)})</option>`).join("");
       const _activeProfileCard = `<div class="settings-card">
-        <h4>活动端点</h4>
+        <h4 data-i18n="set.activeEndpoint">活动端点</h4>
         <div class="rows" style="font-size:var(--fs-sm)">
-          <div class="row"><span class="k">当前活动</span><span class="v">
+          <div class="row"><span class="k" data-i18n="set.currentActive">当前活动</span><span class="v">
             <select id="settings-active-profile" style="width:auto;min-width:200px" aria-label="活动端点">
-              <option value="" ${!_activeProfile ? "selected" : ""}>无活动端点</option>
+              <option value="" ${!_activeProfile ? "selected" : ""} data-i18n="set.noActiveEndpoint">无活动端点</option>
               ${_epOpts}
             </select>
           </span></div>
         </div>
-        <div class="note" style="margin-top:var(--sp-4)">活动端点是所有客户端共享的统一 MCP 端点。切换后所有客户端的 MCP 配置将指向新端点。</div>
+        <div class="note" style="margin-top:var(--sp-4)" data-i18n="set.activeEndpointNote">活动端点是所有客户端共享的统一 MCP 端点。切换后所有客户端的 MCP 配置将指向新端点。</div>
       </div>`;
       const _adPathsHtml = _adPaths.length
         ? _adPaths.map(p => `<code class="mono" style="display:block;padding:var(--sp-0a) 0">${escapeHtml(p)}</code>`).join("")
-        : '<span class="muted">未配置</span>';
+        : '<span class="muted" data-i18n="state.unconfigured">未配置</span>';
       const _autoDiscoverCard = `<div class="settings-card">
-        <h4>自动发现</h4>
+        <h4 data-i18n="set.autoDiscover">自动发现</h4>
         <div class="rows" style="font-size:var(--fs-sm)">
-          <div class="row"><span class="k">状态</span><span class="v">
-            <button type="button" class="seg-btn${_adEnabled ? " active" : ""}" data-ad-toggle="true">开启</button>
+          <div class="row"><span class="k" data-i18n="set.status">状态</span><span class="v">
+            <button type="button" class="seg-btn${_adEnabled ? " active" : ""}" data-ad-toggle="true" data-i18n="btn.on">开启</button>
             <button type="button" class="seg-btn${!_adEnabled ? " active" : ""}" data-ad-toggle="false" data-i18n="btn.close">关闭</button>
           </span></div>
-          <div class="row"><span class="k">扫描路径</span><span class="v" style="flex:1;min-width:0">${_adPathsHtml}</span></div>
+          <div class="row"><span class="k" data-i18n="set.scanPaths">扫描路径</span><span class="v" style="flex:1;min-width:0">${_adPathsHtml}</span></div>
         </div>
-        <div class="note" style="margin-top:var(--sp-4)">开启后扫描时会自动发现未登记的技能目录。扫描路径与排除清单在 config.yaml 中维护。</div>
+        <div class="note" style="margin-top:var(--sp-4)" data-i18n="set.autoDiscoverNote">开启后扫描时会自动发现未登记的技能目录。扫描路径与排除清单在 config.yaml 中维护。</div>
       </div>`;
       // 「MCP 端点凭据」：把凭据存进它声明的来源（钥匙串 / 文件），
       // 并列出各端点的来源状态。此前 token 只能明文存进端点库、再抄进每个客户端配置；
@@ -7567,13 +7567,13 @@ const SMS = (() => {
       // 安全纪律：凭据值只从 password 输入框读出、当次传给 CLI，不回显、不进 DOM 属性、
       // 不进快照；状态行只显示「模式 / 来源 / 是否存在」（脱敏）。
       const credCard = `<div class="settings-card" id="endpoint-cred-card">
-        <h4>MCP 端点凭据</h4>
+        <h4 data-i18n="set.mcpCred">MCP 端点凭据</h4>
         <div id="endpoint-cred-body"><div class="empty" data-i18n="empty.loading">加载中…</div></div>
-        <div class="note" style="margin-top:var(--sp-4)">凭据以「引用」形式生效，明文不落盘。<span class="hint-q" role="img" tabindex="0" aria-label="关于凭据引用的机制" data-tip="端点库只记录来源（环境变量名 / 钥匙串服务名 / 文件路径），客户端配置里写的也是引用。检测与存储经 CLI（--auth-secret-status / --set-auth-secret）。" title="端点库只记录来源（环境变量名 / 钥匙串服务名 / 文件路径），客户端配置里写的也是引用。检测与存储经 CLI（--auth-secret-status / --set-auth-secret）。">?</span></div>
+        <div class="note" style="margin-top:var(--sp-4)" data-i18n="set.credNote">凭据以「引用」形式生效，明文不落盘。<span class="hint-q" role="img" tabindex="0" aria-label="关于凭据引用的机制" data-tip="端点库只记录来源（环境变量名 / 钥匙串服务名 / 文件路径），客户端配置里写的也是引用。检测与存储经 CLI（--auth-secret-status / --set-auth-secret）。" title="端点库只记录来源（环境变量名 / 钥匙串服务名 / 文件路径），客户端配置里写的也是引用。检测与存储经 CLI（--auth-secret-status / --set-auth-secret）。">?</span></div>
       </div>`;
       const mcpCard = `${_activeProfileCard}${_autoDiscoverCard}<div class="settings-card">
-        <h4>MCP 端点库</h4>
-        <div class="card-link"><div class="grow note">端点库为通用 MCP 配置，增删改在此集中进行。</div><button class="primary" data-action="add-endpoint">添加端点</button></div>
+        <h4 data-i18n="set.mcpLib">MCP 端点库</h4>
+        <div class="card-link"><div class="grow note" data-i18n="set.mcpLibNote">端点库为通用 MCP 配置，增删改在此集中进行。</div><button class="primary" data-action="add-endpoint" data-i18n="btn.addEndpoint">添加端点</button></div>
         <div id="settings-endpoints" style="margin-top:var(--sp-4)"></div>
       </div>${credCard}`;
 
@@ -8390,7 +8390,7 @@ const SMS = (() => {
       if (!reports.length) { body.innerHTML = '<div class="empty">无端点<div class="empty-cta">先在「MCP 端点库」添加端点</div></div>'; return; }
       const rows = reports.map((r) => {
         const canStoreSource = r.mode === "keychain" || r.mode === "file";
-        const stateBadge = !r.configured ? '<span class="cred-status warn">未配置</span>'
+        const stateBadge = !r.configured ? '<span class="cred-status warn" data-i18n="state.unconfigured">未配置</span>'
           : r.available ? '<span class="cred-status ok">可用</span>'
           : '<span class="cred-status err">取不到</span>';
         // 空来源占位用 "-"（规范禁止 em-dash，见 DESIGN.md §0 质量规则）
@@ -8406,7 +8406,7 @@ const SMS = (() => {
           </td>
         </tr>`;
       }).join("");
-      body.innerHTML = `<div class="table-scroll"><table><thead><tr><th>端点 key</th><th>认证方式</th><th>来源</th><th>状态</th><th style="width:132px">操作</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      body.innerHTML = `<div class="table-scroll"><table><thead><tr><th>端点 key</th><th>认证方式</th><th>来源</th><th data-i18n="set.status">状态</th><th style="width:132px">操作</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     }
 
     function _agentRulesSummary(tool) {
@@ -8728,7 +8728,7 @@ const SMS = (() => {
               </div>
               <div class="ac-foot">
                 <span class="ac-count">${totalPaths} 条路径</span>
-                <button class="ghost sm btn-agent-detail" data-name="${escapeHtml(t.name)}">详情</button>
+                <button class="ghost sm btn-agent-detail" data-name="${escapeHtml(t.name)}" data-i18n="btn.details">详情</button>
               </div>
             </article>`;
           }).join("");
@@ -8792,7 +8792,7 @@ const SMS = (() => {
               <td><span class="al-type">${escapeHtml(t.type || "Other")}</span></td>
               <td><div class="al-metrics">${metric("APP", app.length, app.length>0)}${metric("CLI", cli.length, cli.length>0)}${metric("CONFIG", cfg.length, cfg.length>0)}</div></td>
               <td><div class="al-metrics">${_agentSkillsSummary(t)}${_agentMcpSummary(t)}${_agentRulesSummary(t)}</div></td>
-              <td class="al-op-cell"><button class="ghost sm btn-agent-detail" data-name="${escapeHtml(t.name)}">详情</button></td>
+              <td class="al-op-cell"><button class="ghost sm btn-agent-detail" data-name="${escapeHtml(t.name)}" data-i18n="btn.details">详情</button></td>
             </tr>`;
           }).join("");
           return `<tr class="al-group-head" data-group="${escapeHtml(type)}">
@@ -8899,7 +8899,7 @@ const SMS = (() => {
       try { d = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { d = null; }
       // 动作按钮跟着状态走：只有「可用」时才出现备份按钮，只有「有备份」时才出现恢复。
       // 没有任何可执行动作时给一个点不动的按钮，比不给按钮更让人困惑。
-      const backupBtn = `<button type="button" class="ghost sm" data-action="icloud-backup">立即备份</button>`;
+      const backupBtn = `<button type="button" class="ghost sm" data-action="icloud-backup" data-i18n="btn.backupNow">立即备份</button>`;
       if (!d) {
         line.innerHTML = '<span class="tag err">读取失败</span>' + backupBtn;
         return;
@@ -8922,11 +8922,11 @@ const SMS = (() => {
       // 「清理旧备份」不是主操作（正常不会有旧份），放在最右作为兜底。
       const latest = items[0];
       const mb = ((d.bytes || 0) / 1024 / 1024).toFixed(2);
-      line.innerHTML = '<span class="tag ok">已备份</span>'
+      line.innerHTML = '<span class="tag ok" data-i18n="state.backedUp">已备份</span>'
         + `<span style="font-size:var(--fs-sm)">${escapeHtml(backupTimeAgo(latest.mtime_text))}</span>`
         + `<span class="muted" style="font-size:var(--fs-xs)">${mb} MB</span>`
         + backupBtn
-        + `<button type="button" class="btn-soft sm" data-action="restore-icloud-backup" data-id="${escapeHtml(latest.id)}">恢复</button>`
+        + `<button type="button" class="btn-soft sm" data-action="restore-icloud-backup" data-id="${escapeHtml(latest.id)}" data-i18n="btn.restore">恢复</button>`
         + (items.length > 1
           ? `<button type="button" class="tag tag-btn" data-action="prune-icloud-backups" title="删除除最新一份以外的旧备份">清理 ${items.length - 1} 份旧备份</button>`
           : "");
@@ -8972,10 +8972,10 @@ const SMS = (() => {
 
     function sharedRulesCard() {
       return `<div class="settings-card" id="shared-rules-card">
-        <h4>共享约束</h4>
+        <h4 data-i18n="set.sharedRules">共享约束</h4>
         <div class="rows">
           <div class="row row-block">
-            <span class="k">约束内容</span>
+            <span class="k" data-i18n="set.rulesContent">约束内容</span>
             <span class="v"><textarea id="shared-rules-text" rows="5" spellcheck="false"
               aria-label="共享约束内容"
               placeholder="例如：- 所有回答使用简体中文&#10;- 提交前必须跑全量测试"></textarea></span>
@@ -9421,7 +9421,7 @@ let _generalTabLoaded = false;   // general tab 的按需数据是否已拉过
 
     function openAddEndpointModal() {
       mountModal(`<div class="modal-backdrop"><div class="modal modal-form">
-        <div class="form-title">添加端点</div>
+        <div class="form-title" data-i18n="btn.addEndpoint">添加端点</div>
         <div class="form-sub">输入 MCP 端点信息，key 为唯一标识符。支持远程（streamable-http）与本地命令（stdio）。</div>
         <div class="form-field"><label>Key *</label><input type="text" id="ep-key" placeholder="endpoint key（如 my-endpoint）" /></div>
         <div class="form-field"><label>名称</label><input type="text" id="ep-name" placeholder="MCP server name（如 hermes）" /></div>
@@ -11300,7 +11300,7 @@ let LOADING = false;
         const table = advEl("table", "adv-members");
         table.innerHTML =
           "<thead><tr><th>技能</th><th class=\"adv-num\">加载</th><th class=\"adv-num\">会话</th>" +
-          "<th>最近</th><th>状态</th></tr></thead>";
+          "<th>最近</th><th data-i18n='set.status'>状态</th></tr></thead>";
         const tb = document.createElement("tbody");
         (g.detail || []).forEach((d) => tb.appendChild(memberRow(d, g.keep)));
         table.appendChild(tb);
@@ -13008,8 +13008,8 @@ let LOADING = false;
       body.innerHTML = `
         <div class="rows" style="font-size:var(--fs-sm)">
           <div class="row"><span class="k">远端地址</span><span class="v mono">${escapeHtml(d.url || "")}</span></div>
-          <div class="row"><span class="k">凭据</span><span class="v mono">${escapeHtml(d.credential || "未配置")}</span></div>
-          <div class="row"><span class="k">状态</span><span class="v">${remoteText}</span></div>
+          <div class="row"><span class="k" data-i18n="set.credential">凭据</span><span class="v mono">${escapeHtml(d.credential || "未配置")}</span></div>
+          <div class="row"><span class="k" data-i18n="set.status">状态</span><span class="v">${remoteText}</span></div>
           <div class="row"><span class="k">可同步文件</span><span class="v">${(d.files || []).length} 个${(d.missing || []).length ? `（缺 ${(d.missing || []).length} 个）` : ""}</span></div>
         </div>`;
     }
@@ -13237,7 +13237,7 @@ let LOADING = false;
     const lineCount = (d.content || "").split("\n").length;
     const sizeText = d.size ? `${d.size} B` : `${(d.content || "").length} 字符`;
     const stateTag = missing
-      ? '<span class="tag">未配置</span>'
+      ? '<span class="tag" data-i18n="state.unconfigured">未配置</span>'
       : '<span class="tag ok">已配置</span>';
     // 只读预览（v0.38.3 用户定案）：「展示部分只需要只读就好了，在这里不需要
     // 提供直接修改文件的功能」——不再有 textarea 与保存按钮。
@@ -13250,7 +13250,7 @@ let LOADING = false;
       <div class="form-title">${escapeHtml(d.client)} · 约束文件</div>
       <div class="form-sub"><code class="mono">${escapeHtml(d.path)}</code></div>
       <div class="rules-meta">
-        <span class="rules-meta-item"><span class="rules-meta-k">状态</span><span class="rules-meta-v">${stateTag}</span></span>
+        <span class="rules-meta-item"><span class="rules-meta-k" data-i18n="set.status">状态</span><span class="rules-meta-v">${stateTag}</span></span>
         <span class="rules-meta-item"><span class="rules-meta-k">规模</span><span class="rules-meta-v">${lineCount} 行 · ${sizeText}</span></span>
       </div>
       ${body}

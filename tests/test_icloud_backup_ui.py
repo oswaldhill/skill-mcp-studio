@@ -146,7 +146,8 @@ class IcloudBackupCardTest(unittest.TestCase):
         card = re.search(r'const configPortCard = `(.*?)`;', self.html, re.S)
         self.assertIsNotNone(card)
         body = card.group(1)
-        self.assertIn("<h4>备份与恢复</h4>", body, "卡片总标题应为「备份与恢复」")
+        # 2026-12-03 i18n：h4 带上了 data-i18n，用正则容忍属性。
+        self.assertRegex(body, r"<h4[^>]*>备份与恢复</h4>", "卡片总标题应为「备份与恢复」")
         for title in ("iCloud 备份", "导出", "导入"):
             self.assertIn(title, body, f"缺少「{title}」段落")
 
