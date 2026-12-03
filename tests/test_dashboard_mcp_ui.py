@@ -227,7 +227,10 @@ class StaticShapeTest(unittest.TestCase):
     def test_source_semantics_explained_once_not_per_row(self):
         src = _src()
         self.assertNotIn("来源：自动（默认全部端点）", _render_fn(), "行内不再重复来源长文案")
-        hint = re.search(r'<h2>MCP</h2><div class="hint">(.*?)</div>', src, re.S).group(1)
+        # 2026-12-03：hint 加了 data-i18n 属性，正则不再紧邻匹配。
+        # 2026-12-03：i18n 给 h2 与 hint 都加了属性，正则要允许属性存在。
+        hint = re.search(r'<h2[^>]*>MCP</h2><div class="hint"[^>]*>(.*?)</div>',
+                         src, re.S).group(1)
         self.assertIn("自动", hint)
         self.assertIn("mcp_attach", hint, "页面提示须解释「自动」= 未显式声明 mcp_attach")
 

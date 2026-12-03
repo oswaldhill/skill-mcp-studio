@@ -2679,7 +2679,11 @@ class SkillVersionUiContractTest(unittest.TestCase):
         self.assertIn('--market-upgrade", name, "--yes"', src,
                       "升级应走 --market-upgrade --yes（写操作带确认）")
         # 可升级筛选段
-        self.assertIn('data-seg="updatable">可升级', src, "筛选段缺「可升级」")
+        # 2026-12-03：条目标记了 data-i18n，属性与文案之间不再紧邻。
+        # 真实意图是「该筛选段存在且文案是『可升级』」，用正则而非相邻匹配。
+        self.assertRegex(
+            src, r'data-seg="updatable"[^>]*>\s*可升级',
+            "筛选段缺「可升级」")
         self.assertIn('seg === "updatable"', src, "筛选逻辑缺 updatable 分支")
         # 升级确认文案：danger 视觉 + 动词「升级」（不得误用「确认删除」，
         # 也不带「确认」前缀 —— v0.46.11 统一为「主按钮 = 动词」）
