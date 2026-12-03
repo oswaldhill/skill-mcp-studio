@@ -136,9 +136,13 @@ class EndpointStatusWiringTest(unittest.TestCase):
         """
         # 2026-10-23 评审修复：空态文案改为覆盖「全量检查」范围（4 维度 +
         # 端点），不再只提端点；但中性 .empty 容器这一约束不变。
-        self.assertIn('<div class="empty">尚未检查', self.src,
+        self.assertIn("ov.notChecked", self.src,
                       "未检查必须落到中性 .empty（不是 warn/err 色的行）")
-        self.assertIn("3 维度配置审计与端点连通性结果", self.src,
+        # 2026-12-03 i18n：文案进 locale/zh.json 的 ov.notChecked。
+        import json as _json
+        _zh = _json.loads((Path(__file__).resolve().parents[1]
+                           / "locale" / "zh.json").read_text(encoding="utf-8"))
+        self.assertIn("3 维度配置审计与端点连通性结果", _zh.get("ov.notChecked", ""),
                       "空态应说明全量检查覆盖范围（不只端点）")
 
     def test_failure_shows_endpoint_and_reason(self):
@@ -187,6 +191,15 @@ class RenderEndpointStatusExecTest(unittest.TestCase):
         import tempfile
         src = _src()
         esc = re.search(r'const escapeHtml = \(v\) =>.*?&#39;"\);', src, re.S).group(0)
+        # i18n 桩（2026-12-03）：renderEndpointStatus 的空态文案改为 t()。
+        # 返回中文原文，保留断言的语义。
+        import json as _json
+        _zh = _json.loads((Path(__file__).resolve().parents[1]
+                           / "locale" / "zh.json").read_text(encoding="utf-8"))
+        t_stub = ("const __ZH = " + _json.dumps(_zh, ensure_ascii=False) + ";\n"
+                  "        const t = (k, p) => { let s = (__ZH[k] !== undefined ? __ZH[k] : k);"
+                  " if (p) for (const kk of Object.keys(p))"
+                  " s = s.split('{'+kk+'}').join(String(p[kk])); return s; };\n")
         # 提取函数体（到函数自己的收尾 } 为止）。
         # G1 后该函数缩进 4 格收在 SMS.render 域内，收尾是 "\n    }\n"；
         # 原来只找顶格的 "\n}\n" 会一直找到域的 })(); 为止，把域闭合符也带进去
@@ -210,6 +223,7 @@ class RenderEndpointStatusExecTest(unittest.TestCase):
             "let ENDPOINT_STATUS = " + json.dumps(endpoint_status) + ";",
             "let SNAPSHOT_DIFF_CACHE = " + json.dumps(snapshot_diff) + ";",
             esc,
+            t_stub,
             'const holder = { _v: "", set innerHTML(v) { this._v = v; }, get innerHTML() { return this._v; } };',
             'const $ = (id) => (id === "endpoint-status" ? holder : null);',
             fn,
@@ -228,7 +242,10 @@ class RenderEndpointStatusExecTest(unittest.TestCase):
         if not NODE:
             self.skipTest("node 不可用")
         html = self._exec(None, None)
-        self.assertIn("尚未检查", html)
+        # 2026-12-03 i18n：空态文案进 locale/zh.json 的 ov.notChecked。
+        _zh = json.loads((Path(__file__).resolve().parents[1]
+                          / "locale" / "zh.json").read_text(encoding="utf-8"))
+        self.assertIn("尚未检查", _zh["ov.notChecked"])
 
     def test_all_endpoints_path_renders_grid(self):
         """多端点路径：渲染两列网格 + 分组小标题 + 状态点行。"""

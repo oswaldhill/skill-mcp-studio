@@ -27,6 +27,7 @@ DESIGN.md 的「§2.9 组件硬数字」表声明了各弹窗/开关/间距的�
 from __future__ import annotations
 
 import html as html_mod
+import json
 import re
 import unittest
 from pathlib import Path
@@ -1248,9 +1249,14 @@ class RowStatusCellUniformityTest(unittest.TestCase):
         """
         src = _src()
         # 1) data-help 用图例行标记格式：#图标名.颜色类:标签;...
-        self.assertEqual(src.count('data-help="#'), 2,
-                         "安装/技能目录的 data-help 应为纯图例行（# 开头）")
-        self.assertIn("|#.ok:", src, "MCP 的 data-help 应含色点图例行")
+        # 2026-12-03 i18n：列头说明移进 locale/zh.json（help.* 键），源码里是
+        # data-help="${escapeHtml(t('help.xxx'))}"。因此改为校验**字典内容**的格式。
+        _zh = json.loads((ROOT / "locale" / "zh.json").read_text(encoding="utf-8"))
+        self.assertTrue(_zh["help.installCol"].startswith("#"),
+                        "安装列的 data-help 应为纯图例行（# 开头）")
+        self.assertTrue(_zh["help.linkCol"].startswith("#"),
+                        "技能目录列的 data-help 应为纯图例行（# 开头）")
+        self.assertIn("|#.ok:", _zh["help.mcpCol"], "MCP 的 data-help 应含色点图例行")
         # 2) showThTip 有图例行的渲染逻辑
         from tests._js_fn import extract_function as function_body
         fn = function_body(src, "showThTip")
@@ -2648,7 +2654,9 @@ class SkillVersionUiContractTest(unittest.TestCase):
         self.assertIn('aria-hidden="true" viewBox=', src,
                       "内联 SVG 图标应统一 aria-hidden，避免读屏器播报")
         # 全量检查空态覆盖 4 维度 + 端点，不只端点
-        self.assertIn("尚未检查：点右上「重新全量检查」", src,
+        # 2026-12-03 i18n：文案进 locale/zh.json 的 ov.notChecked。
+        _zh2 = json.loads((ROOT / "locale" / "zh.json").read_text(encoding="utf-8"))
+        self.assertIn("尚未检查：点右上「重新全量检查」", _zh2.get("ov.notChecked", ""),
                       "全量检查空态文案应覆盖整个检查范围，不只端点连通性")
         self.assertIn("st-sync", _css(), "缺 .st-sync 列样式")
 
@@ -2947,6 +2955,17 @@ class PaginationConsistencyTest(unittest.TestCase):
             'globalThis.localStorage = { getItem: () => null, setItem: () => {} };\n'
             'var loadStore = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };\n'
             'var saveStore = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };\n'
+            # i18n 与 HTML 转义的桩（2026-12-03）：分页文案改为 t() + escapeHtml()。
+            # 返回中文原文，保证后续断言（如「共 N 条」）仍然有效。
+            'var __ZH = ' + json.dumps(
+                {k: v for k, v in json.loads(
+                    (ROOT / "locale" / "zh.json").read_text(encoding="utf-8")).items()
+                 if not k.startswith("_")}, ensure_ascii=False) + ';\n'
+            'var t = (k, p) => { let s = (__ZH[k] !== undefined ? __ZH[k] : k);'
+            ' if (p) for (const kk of Object.keys(p))'
+            ' s = s.split("{"+kk+"}").join(String(p[kk])); return s; };\n'
+            'var escapeHtml = (v) => String(v == null ? "" : v)'
+            '.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");\n'
         ) + code + """
 const out = [];
 for (const [p, n] of [[2,13],[0,5],[6,13]]) {
