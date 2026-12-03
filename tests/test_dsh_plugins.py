@@ -238,7 +238,11 @@ class DshPageGuiTest(unittest.TestCase):
 
     def test_page_does_not_render_config_values(self):
         # 页面只能显示 patch 的结构统计，不得渲染 config 内容
-        self.assertIn('patch 值已脱敏', self.body)
+        # 2026-12-03 i18n：文案改为 t("dsh.redacted")，字面量不再出现。
+        # 真实意图是「脱敏提示存在且不泄漏 config 值」，因此认键名即可。
+        self.assertTrue(
+            'patch 值已脱敏' in self.body or 'dsh.redacted' in self.body,
+            "缺脱敏提示")
         self.assertNotIn(".config", self.body.split("function renderDshPlugins")[1][:4000],
                          "渲染函数里不应触碰 config 字段（可能含密钥）")
 
@@ -433,7 +437,8 @@ class DshPageGuiTest(unittest.TestCase):
         self.assertIn("SEVERITY", fn, "缺少状态严重性表，无法取最严重状态")
         for state in ("enabled", "installed", "broken"):
             self.assertIn(f"{state}:", fn, f"严重性表缺少 {state}")
-        self.assertIn("各 profile 不一致", fn,
+        # 2026-12-03 i18n：文案改为 t("dsh.inconsistent")。
+        self.assertIn('"dsh.inconsistent"', fn,
                       "状态分歧时未显式标注 —— 用户会以为各 profile 一致")
 
     def test_empty_source_column_is_merged_into_kind(self):
