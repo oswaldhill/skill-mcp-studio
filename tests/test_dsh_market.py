@@ -381,3 +381,79 @@ class ApplyUninstallTest(unittest.TestCase):
         self.assertIn("profile_dir", plan, "计划必须带目录，供执行期备份")
         # 执行期会在这个目录里写 .bak-<时间戳>
         self.assertEqual(plan["profile_dir"], str(prof))
+
+
+class PartialUninstallTest(unittest.TestCase):
+    """`pnpm install` 失败 ≠ 卸载失败（2026-12-03 用户截图）。
+
+    ## 症状
+
+    卸载一个 `link:` 指向不存在目录的插件后，弹框显示：
+
+        卸载 dsh-plugin-model-guard · 未完成
+        卸载失败
+        profile 已更新，但 pnpm install 未成功（依赖可能未落地）
+
+    **行为已经发生**（插件从 bundles 里删掉了），界面却说「未完成 / 失败」。
+
+    ## 根因
+
+    `apply_plan` 里 `ok = pnpm 成功`。于是「清单改对、依赖树没同步」
+    被归到失败态。UI 看到 `ok: false` 就画成红叉。
+
+    ## 修法：三态
+
+    | 状态 | 含义 |
+    |---|---|
+    | `ok && !partial` | 清单改了 + 依赖落地 |
+    | `ok && partial` | **清单改了**，依赖没落地（主操作成功） |
+    | `!ok` | 清单都没改，真失败 |
+    """
+
+    def _apply(self, tmp, name="broken-link-plugin"):
+        sys.path.insert(0, str(ROOT / "core"))
+        from dsh_market import apply_plan, plan_uninstall
+        prof = Path(tmp) / "profiles" / "testprof"
+        prof.mkdir(parents=True)
+        (prof / "package.json").write_text(json.dumps({
+            "name": "testprof",
+            "dependencies": {name: "link:../nonexistent-dir"},
+            "dsh": {"profile": {"bundles": [name, "@deepseek-ai/dsh-base"]}},
+        }), encoding="utf-8")
+        with mock.patch.object(dsh_market, "_profile_dir", return_value=str(prof)):
+            plan = plan_uninstall("testprof", name)
+            out = apply_plan(plan)
+        manifest = json.loads((prof / "package.json").read_text(encoding="utf-8"))
+        return out, manifest
+
+    def test_manifest_updated_even_when_pnpm_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out, manifest = self._apply(tmp)
+        self.assertTrue(out["ok"], "主操作成功，ok 必须为 True")
+        self.assertTrue(out["partial"], "pnpm 没成功应标记 partial")
+        self.assertFalse(out["synced"])
+        # 关键：清单真的改了
+        self.assertEqual(manifest["dsh"]["profile"]["bundles"], ["@deepseek-ai/dsh-base"])
+        self.assertNotIn("broken-link-plugin", manifest.get("dependencies") or {})
+
+    def test_message_explains_partial(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out, _ = self._apply(tmp)
+        self.assertIn("已从 profile 移除", out["message"])
+        self.assertIn("pnpm install", out["message"],
+                      "要告诉用户依赖树可能没同步、可手动补")
+
+    def test_changed_lists_both_sections(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out, _ = self._apply(tmp)
+        self.assertIn("dependencies", out["changed"])
+        self.assertIn("bundles", out["changed"])
+
+    def test_gui_treats_partial_as_success(self):
+        """GUI 必须把 `ok && partial` 当成功（弹成功态 + 说明），不是红叉。"""
+        html = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+        self.assertIn("payload.partial", html,
+                      "GUI 必须读 partial 字段，否则会误报失败")
+        self.assertIn("dsh.uninstalledPartial", html)
+        self.assertIn("dsh.installedPartial", html,
+                      "安装路径也要处理 partial（同一个后端契约）")

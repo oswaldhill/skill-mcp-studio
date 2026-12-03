@@ -408,5 +408,11 @@
   "dsh.unlink": "解除链接",
   "dsh.noProfile": "没有可用的 DSH profile",
   "dsh.uninstallTitle": "卸载 DSH 插件",
-  "dsh.uninstallBody": "将从 profile「{profile}」移除 {name}：从启用清单删掉，并从 dependencies 卸载。"
+  "dsh.uninstallBody": "将从 profile「{profile}」移除 {name}：从启用清单删掉，并从 dependencies 卸载。",
+  "dsh.uninstalled": "已卸载",
+  "dsh.uninstalledPartial": "已从 profile 移除",
+  "dsh.uninstallFailed": "卸载失败",
+  "dsh.installed": "已安装",
+  "dsh.installedPartial": "已写入 profile",
+  "dsh.installFailed": "安装失败"
 }

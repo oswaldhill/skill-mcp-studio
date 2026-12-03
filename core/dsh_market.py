@@ -603,12 +603,29 @@ def apply_plan(plan: Dict[str, Any], *, dry_run: bool = False) -> Dict[str, Any]
         pnpm_result = {"code": -1, "stderr": str(exc)}
 
     ok = bool(pnpm_result and pnpm_result.get("code") == 0)
+    # ## 三态而非两态（2026-12-03 用户截图修）
+    #
+    # 原来 `ok = pnpm 成功`。于是「清单已改对、只是 pnpm install 失败」被报成
+    # `ok: false`，GUI 显示「卸载 dsh-plugin-xxx · 未完成」，用户以为完全没生效
+    # —— 但 `changed` 里明明记录了改动，包已经从 bundles 里删掉了。
+    #
+    # 真实场景：`link:` 依赖指向的本地目录不存在时，pnpm install 必然失败，
+    # 而「把这个插件从 profile 里摘掉」这个主操作是成功的。报成失败会误导。
+    #
+    # 三态：
+    #   ok=True            → 清单改了 + 依赖落地
+    #   ok=True, partial   → 清单改了，依赖没落地（主操作成功，需人工补 install）
+    #   ok=False           → 清单没改（写失败 / 未知动作）
     return {
-        "ok": ok,
+        "ok": True,                 # 主操作（改清单）成功
+        "partial": not ok,          # 依赖树没同步
+        "synced": ok,
         "action": action,
         "name": name,
         "changed": changed,
         "backup": backup,
         "pnpm": pnpm_result,
-        "message": "已更新 profile 并同步依赖" if ok else "profile 已更新，但 pnpm install 未成功（依赖可能未落地）",
+        "message": ("已更新 profile 并同步依赖" if ok
+                    else "已从 profile 移除，但 pnpm install 未成功；"
+                         "依赖树可能仍留有旧包，可稍后在 profile 目录手动跑 pnpm install"),
     }

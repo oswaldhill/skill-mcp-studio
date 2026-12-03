@@ -12221,8 +12221,17 @@ let LOADING = false;
       const res = await runCli(["--dsh-plugin-install", name, "--dsh-profile", profile, "--format", "json"]);
       let payload = null;
       try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
-      if (payload && payload.ok) return { ok: true, message: payload.message || "已安装" };
-      return { ok: false, message: "安装失败",
+      // 同卸载：`ok && partial` 是「清单改了但 pnpm 没落地」，
+      // 主操作成功，不该报成失败（用户会以为没装上）。
+      if (payload && payload.ok) {
+        const partial = Boolean(payload.partial);
+        return {
+          ok: true,
+          message: partial ? t("dsh.installedPartial") : (payload.message || t("dsh.installed")),
+          detail: partial ? (payload.message || "") : "",
+        };
+      }
+      return { ok: false, message: t("dsh.installFailed"),
                detail: (payload && (payload.reason || payload.message)) || cliErrDetail(res) };
     }, () => { loadDshPlugins(); loadDshMarket(); });
   }
@@ -12266,8 +12275,22 @@ let LOADING = false;
       const res = await runCli(["--dsh-plugin-uninstall", name, "--dsh-profile", profile, "--format", "json"]);
       let payload = null;
       try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
-      if (payload && payload.ok) return { ok: true, message: payload.message || "已卸载" };
-      return { ok: false, message: "卸载失败",
+      // 三态（2026-12-03 用户截图修）：
+      //   ok && !partial → 完全成功
+      //   ok && partial  → **主操作成功**，只是 pnpm install 没跑通
+      //   !ok            → 清单都没改，真失败
+      // 之前只看 `ok`，把中间那档报成「未完成」，用户以为插件还在。
+      if (payload && payload.ok) {
+        const partial = Boolean(payload.partial);
+        return {
+          ok: true,
+          // runTaskModal 的契约只有 ok / message / detail / detailHtml，
+          // 「部分成功」靠 message 措辞 + detail 说明表达（不能用 tone，会被忽略）
+          message: partial ? t("dsh.uninstalledPartial") : (payload.message || t("dsh.uninstalled")),
+          detail: partial ? (payload.message || "") : "",
+        };
+      }
+      return { ok: false, message: t("dsh.uninstallFailed"),
                detail: (payload && (payload.reason || payload.message)) || cliErrDetail(res) };
     }, () => { loadDshPlugins(); loadDshMarket(); });
   }
