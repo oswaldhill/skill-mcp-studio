@@ -2486,7 +2486,8 @@ class ConfigPortCardContractTest(unittest.TestCase):
         self.assertIn("备份与恢复卡片", spec, "DESIGN.md §2.10 缺该卡片规范")
         self.assertIn("#cfg-port-card", spec, "规范未登记 #cfg-port-card 选择器")
         src = _src()
-        self.assertIn("<h4>备份与恢复</h4>", src, "HTML 卡片标题与规范不一致")
+        # 2026-12-03 i18n：h4 带上了 data-i18n，用正则容忍属性。
+        self.assertRegex(src, r"<h4[^>]*>备份与恢复</h4>", "HTML 卡片标题与规范不一致")
 
 
 class RunTaskModalWrapperContractTest(unittest.TestCase):
