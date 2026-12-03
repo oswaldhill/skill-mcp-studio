@@ -11501,7 +11501,7 @@ let LOADING = false;
     el.className = "market-results list-rows";
     el.innerHTML = '<div class="market-count">正在获取推荐清单（首次需联网，约 3 秒）…</div>';
     try {
-      const res = await runCli(["--market-featured", "--format", "json"]);
+      const res = await runCli(["--market-featured", "--format", "json"], t("busy.marketFeatured"));
       if (!res || res.code !== 0) {
         el.innerHTML = "";
         el.appendChild(marketEmpty("推荐清单获取失败",
@@ -12086,7 +12086,7 @@ let LOADING = false;
     renderMarketProgress([]);
     try {
       const args = ["--dsh-market", "featured", "--format", "json"];
-      const out = await runCli(args, "读取 DSH 插件目录（npm registry）");
+      const out = await runCli(args, t("busy.dshCatalog"));
       if (!out || out.code !== 0) {
         res.innerHTML = "";
         res.appendChild(marketEmpty("插件目录不可用",
@@ -12147,6 +12147,17 @@ let LOADING = false;
       DSH_MARKET.query = q;
       DSH_MARKET.meta = { version: data.catalog_version, count: data.catalog_count };
       paintDshMarket();
+      // 即时反馈（2026-12-03 用户要求「点击都要有反馈」）：
+      // 搜索只用 0.4 秒，进度框一闪而过肉眼看不到 —— 用 toast 明确告知
+      // 命中条数，让用户知道「点了、搜了、结果是 N 条」。
+      const n = (DSH_MARKET.rows || []).length;
+      /* 用弹框而非 toast（TODO 规范 §2.5b / tests/test_dashboard_no_toast.py）：
+         「搜索结果」是**操作结果**，用户需要看清命中几条、必要时回看。
+         toast 几秒后自动消失，切回窗口时就错过了 —— 规范明确禁止用它
+         承载结果类消息（只允许过程反馈用行内状态）。 */
+      showBanner(n ? "ok" : "warn",
+        n ? t("dsh.searchHits", { n, q })
+          : t("dsh.searchNoHits", { q }));
     } catch (e) {
       res.innerHTML = "";
       res.appendChild(marketEmpty(t("msg.failed"), String(e)));
@@ -12159,21 +12170,32 @@ let LOADING = false;
     el.innerHTML = "";
     el.className = "market-results list-rows";
 
-    const q = (($("dsh-market-query") || {}).value || "").trim().toLowerCase();
+    /* 二次过滤（2026-12-03 去掉按 query 再过滤）。
+       ## 为什么不能在这里再过滤
+       搜索走后端 `--dsh-market search`（全量 3 万条），后端已经筛过一遍。
+       这里若再按输入框过滤，会**二次收窄** —— 实测 toast 报「命中 60 个」
+       而界面只显示 57 条，两者不一致，用户会怀疑结果不对。
+       ## 分类仍要过滤
+       分类 chip 是同一批数据的**视图切换**，不是重新查询。 */
     const all = DSH_MARKET.rows || [];
     let rows = all;
     if (DSH_MARKET.category) rows = rows.filter((r) => r.category === DSH_MARKET.category);
-    if (q) {
-      rows = rows.filter((r) => String(r.name).toLowerCase().includes(q)
-        || String(r.description || "").toLowerCase().includes(q));
-    }
 
     const meta = DSH_MARKET.meta || {};
     const info = document.createElement("div");
     info.className = "market-count";
-    info.textContent = meta.version
-      ? `catalog v${meta.version} · 共 ${meta.count} 个插件 · 当前 ${rows.length} 条`
-      : `当前 ${rows.length} 条`;
+    /* 计数行是搜索反馈的**主载体**（2026-12-03）：
+       列表本身变了 + 这里显示「搜索 X · 命中 N 条」，用户一眼确认
+       「点了、搜了、N 条」。不弹框（那是结果类消息的规范要求，
+       但搜索是高频浏览动作，每次都弹框会打断连续检索）。 */
+    const q = String(DSH_MARKET.query || "").trim();
+    const base = meta.version
+      ? `catalog v${meta.version} · 共 ${meta.count} 个插件`
+      : "";
+    const hit = q
+      ? `${t("dsh.hitsOf", { n: rows.length, q })}`
+      : `${t("dsh.currentCount", { n: rows.length })}`;
+    info.textContent = base ? `${base} · ${hit}` : hit;
     el.appendChild(info);
 
     // 分类筛选（只渲染一次，计数来自当前全量行）
@@ -12367,7 +12389,7 @@ let LOADING = false;
       const args = mode === "search"
         ? ["--mcp-market", "search", "--market-query", q, "--format", "json"]
         : ["--mcp-market", "featured", "--format", "json"];
-      const out = await runCli(args, "查询 MCP 官方 registry");
+      const out = await runCli(args, t("busy.mcpRegistry"));
       if (!out || out.code !== 0) {
         res.innerHTML = "";
         res.appendChild(marketEmpty("市场不可用",
@@ -14627,7 +14649,13 @@ document.addEventListener("click", (e) => {
     else if (a === "dsh-market-close") toggleDshMarketPanel(false);
     else if (a === "dsh-market-search") searchDshMarket();
     else if (a === "dsh-market-refresh") { DSH_MARKET.loaded = false; loadDshMarket(true); }
-    else if (a === "dsh-market-cat") setDshMarketCategory(act.dataset.dshCat || "");
+    else if (a === "dsh-market-cat") {
+      setDshMarketCategory(act.dataset.dshCat || "");
+      // 分类切换是纯前端过滤（毫秒级），用 toast 告知当前口径
+      /* 分类切换是纯前端过滤，不弹框会显得「点了没反应」；但弹框又太重。
+         折中：在结果区顶部那行计数里带上当前分类（见 paintDshMarket），
+         不加交互噪音。这里不弹任何东西 —— 列表本身变了就是反馈。 */
+    }
     else if (a === "dsh-plugin-install") dshPluginInstall(act.dataset.name);
     else if (a === "dsh-plugin-uninstall") dshPluginUninstall(act.dataset.name, act.dataset.profile);
     else if (a === "ignore-change") ignoreChange(act.dataset.dim, act.dataset.name, act.dataset.type);

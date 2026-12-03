@@ -415,5 +415,14 @@
   "dsh.installed": "Installed",
   "dsh.installedPartial": "Added to profile",
   "dsh.installFailed": "Install failed",
-  "dsh.searching": "Searching all 30k+ plugins…"
+  "dsh.searching": "Searching all 30k+ plugins…",
+  "dsh.searchHits": "Searched “{q}”: {n} plugins found",
+  "dsh.searchNoHits": "Searched “{q}”: no matching plugins",
+  "dsh.catFiltered": "Filtered: {cat}",
+  "dsh.catAll": "Showing all categories",
+  "dsh.hitsOf": "“{q}”: {n} matches",
+  "dsh.currentCount": "{n} shown",
+  "busy.marketFeatured": "Fetching the featured list (first run needs network, ~10s)…",
+  "busy.dshCatalog": "Fetching the DSH plugin catalog (npm registry, ~5-10s)…",
+  "busy.mcpRegistry": "Querying the MCP registry (~8s)…"
 }
