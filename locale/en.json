@@ -408,5 +408,11 @@
   "dsh.unlink": "Unlink",
   "dsh.noProfile": "No DSH profile available",
   "dsh.uninstallTitle": "Uninstall DSH plugin",
-  "dsh.uninstallBody": "Remove {name} from profile “{profile}”: drops it from bundles and uninstall from dependencies."
+  "dsh.uninstallBody": "Remove {name} from profile “{profile}”: drops it from bundles and uninstall from dependencies.",
+  "dsh.uninstalled": "Uninstalled",
+  "dsh.uninstalledPartial": "Removed from profile",
+  "dsh.uninstallFailed": "Uninstall failed",
+  "dsh.installed": "Installed",
+  "dsh.installedPartial": "Added to profile",
+  "dsh.installFailed": "Install failed"
 }
