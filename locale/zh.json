@@ -414,5 +414,6 @@
   "dsh.uninstallFailed": "卸载失败",
   "dsh.installed": "已安装",
   "dsh.installedPartial": "已写入 profile",
-  "dsh.installFailed": "安装失败"
+  "dsh.installFailed": "安装失败",
+  "dsh.searching": "正在搜索（全量 3 万多个插件）…"
 }

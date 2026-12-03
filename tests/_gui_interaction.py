@@ -290,6 +290,9 @@ _READ_COMMANDS = {
     "--list-languages": ["--list-languages", "--format", "json"],
     "--locale-template": ["--locale-template", "ja", "--format", "json"],
     "--dsh-market": ["--dsh-market", "featured", "--format", "json"],
+    # 全量搜索（catalog 有 3 万多个，首屏只加载 60 条 —— 搜索必须走后端）
+    "--dsh-market search": ["--dsh-market", "search", "--market-query", "dsh-go",
+                            "--format", "json"],
     "--market": ["--market", "check", "--format", "json"],
 }
 

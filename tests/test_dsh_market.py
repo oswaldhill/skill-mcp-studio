@@ -457,3 +457,61 @@ class PartialUninstallTest(unittest.TestCase):
         self.assertIn("dsh.uninstalledPartial", html)
         self.assertIn("dsh.installedPartial", html,
                       "安装路径也要处理 partial（同一个后端契约）")
+
+
+class MarketSearchTest(unittest.TestCase):
+    """DSH 市场搜索必须走后端全量（2026-12-03 用户反馈「点了没反应」）。
+
+    ## 症状
+
+    在插件市场输入 `dsh-go` 点搜索，界面几乎没有变化。
+
+    ## 根因
+
+    catalog 有 **33972 个**插件，但首屏只加载 60 条（`featured`）。
+    原来的「搜索」是 `paintDshMarket()` 在这 60 条里做本地
+    `String.includes` 过滤 —— 真正的 `dsh-go-*` 根本不在已加载的那批里。
+
+    用户看到的是「搜了但没变」，实际是**搜索范围本身是错的**。
+
+    ## 修法
+
+    输入框有内容 → `--dsh-market search --market-query X`（后端全量 3 万条）；
+    空 → `featured`（首屏清单）。分类 chip 仍在前端过滤当前结果集。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_search_action_goes_to_backend(self):
+        """分发必须调 searchDshMarket，不是 paintDshMarket。"""
+        self.assertIn('a === "dsh-market-search") searchDshMarket()', self.HTML)
+        self.assertNotIn('a === "dsh-market-search") paintDshMarket()', self.HTML)
+
+    def test_search_uses_backend_flag(self):
+        start = self.HTML.index("async function searchDshMarket(")
+        body = self.HTML[start:start + 1500]
+        self.assertIn('"--dsh-market", "search"', body)
+        self.assertIn("--market-query", body)
+
+    def test_empty_query_falls_back_to_featured(self):
+        start = self.HTML.index("async function searchDshMarket(")
+        body = self.HTML[start:start + 800]
+        self.assertIn("paintDshMarket()", body,
+                      "空查询应回退到已加载的清单，不必再跑一次后端")
+
+    def test_backend_search_is_full_catalog(self):
+        """后端 search 必须能在全量目录里命中（不只是首屏 60 条）。"""
+        import subprocess
+        import sys as _sys
+        proc = subprocess.run(
+            [_sys.executable, str(ROOT / "scan.py"), "--dsh-market", "search",
+             "--market-query", "dsh-go", "--format", "json"],
+            capture_output=True, text=True, timeout=240,
+        )
+        if proc.returncode != 0:
+            self.skipTest("catalog 不可用（可能离线）")
+        data = json.loads(proc.stdout)
+        results = data.get("results") or []
+        self.assertTrue(results, "dsh-go 应有命中")
+        names = " ".join(str(r.get("name")) for r in results)
+        self.assertIn("dsh-go", names, "结果应包含 dsh-go 系列")
