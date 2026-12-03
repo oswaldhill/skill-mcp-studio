@@ -954,12 +954,12 @@ class CardLabelColumnAlignmentTest(unittest.TestCase):
         i = src.index("function _agentSkillsSummary(")
         j = src.index("function _agentMcpSummary(", i)
         body = src[i:j]
-        # 判据必须绑到**那一行赋值**上：只查 "is-dim"/"t.installed" 会被注释与
+        # 判据必须绑到**那一行赋值**上：只查 "is-dim"/"tool.installed" 会被注释与
         # 下一行的 `if (!t.installed)` 同时满足，反向验证照样通过（实测踩过）。
         m = re.search(r'const\s+dimCls\s*=\s*([^;]+);', body)
         self.assertIsNotNone(m, "未找到目录淡化条件（dimCls 赋值）")
         expr = m.group(1)
-        self.assertIn("t.installed", expr, "淡化条件必须依据「是否安装」")
+        self.assertIn("tool.installed", expr, "淡化条件必须依据「是否安装」")
         self.assertIn("is-dim", expr, "未安装时应给出淡化变体 is-dim")
         self.assertRegex(expr, r'\?\s*""\s*:\s*"\s*is-dim"',
                          "淡化必须写成「已安装→无类；未安装→is-dim」")
@@ -1059,7 +1059,7 @@ class CardLabelColumnAlignmentTest(unittest.TestCase):
             i = src.index(f"function {fn}(")
             j = src.find("\nfunction ", i + 10)
             body = src[i:j if j > 0 else i + 900]
-            self.assertIn('const dimCls = t.installed ? "" : " is-dim";', body,
+            self.assertIn('const dimCls = tool.installed ? "" : " is-dim";', body,
                           f"{fn} 未按安装状态使用淡化变体（两行应一致）")
 
 

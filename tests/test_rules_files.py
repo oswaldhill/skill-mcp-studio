@@ -179,8 +179,11 @@ class RulesGuiContract(unittest.TestCase):
         # v0.38.0：约束摘要合并进 Agent 卡片 / 列表行，不再单独开卡。
         # 断言要精确到「函数定义 + 两处调用」：只查子串的话，
         # 把函数改名成 _agentRulesSummaryXxx 仍会命中（反向验证实测过）。
-        self.assertIn("function _agentRulesSummary(t) {", self.dashboard,
+        # 2026-12-03：参数名 `t` 与 i18n 的 `t()` 撞名（参数会遮蔽函数），
+        # 改名为 `tool`。断言的意图（函数存在 + 两处调用）不变。
+        self.assertIn("function _agentRulesSummary(tool) {", self.dashboard,
                       "缺 Agent 卡片/列表的约束摘要函数")
+        # 调用点用的是**循环变量** `t`（不是函数形参名），所以这里仍查 `(t)`。
         self.assertGreaterEqual(self.dashboard.count("${_agentRulesSummary(t)}"), 2,
                                 "约束摘要必须同时出现在卡片与列表视图里")
         self.assertNotIn('id="settings-rules-card"', self.dashboard,
