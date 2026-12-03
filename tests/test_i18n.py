@@ -183,3 +183,85 @@ class CliTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _used_keys(html: str) -> set:
+    """提取代码里引用的键，**排除注释**。
+
+    注释里会有示例（如 `stat.xxx`）或说明文字，把它们当成真实引用会
+    误报缺失。按行过滤注释后再扫描。
+    """
+    import re as _re
+
+    lines = []
+    in_block = False
+    for ln in html.split("\n"):
+        s = ln.strip()
+        if in_block:
+            if "*/" in s:
+                in_block = False
+            continue
+        if s.startswith("/*"):
+            if "*/" not in s:
+                in_block = True
+            continue
+        if s.startswith("//") or s.startswith("*"):
+            continue
+        lines.append(ln)
+    code = "\n".join(lines)
+
+    used = set()
+    for m in _re.finditer(r'data-i18n(?:-title|-placeholder|-aria)?="([a-zA-Z][\w.]*)"', code):
+        used.add(m.group(1))
+    for m in _re.finditer(r'\bt\("([a-zA-Z][\w.]*)"', code):
+        used.add(m.group(1))
+    return used
+
+
+class NoMissingKeysTest(unittest.TestCase):
+    """代码里引用的每个键都必须在字典里存在（2026-12-03 用户截图暴露）。
+
+    ## 症状
+
+    中文模式下界面显示**裸键名**：`stat.managedClients`、`ov.fullCheck`、
+    `btn.compareNow`……
+
+    ## 根因
+
+    改造时把代码从字面中文改成 `data-i18n="ov.fullCheck"`，但**忘了补字典**。
+    `t()` 查不到键就原样返回键名 —— 这个设计让「缺失」可见，但只有真机
+    长时间使用时才会发现。
+
+    ## 守什么
+
+    扫描 `gui/dashboard.html` 里所有 `data-i18n*="k"` 与 `t("k")` 引用，
+    逐个确认存在于 `locale/zh.json`。
+    """
+
+    def test_every_referenced_key_exists(self):
+        html = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+        zh = json.loads((ROOT / "locale" / "zh.json").read_text(encoding="utf-8"))
+        known = {k for k in zh if not k.startswith("_")}
+
+        used = _used_keys(html)
+
+        # `key` 是模板串里的变量名，不是键
+        used.discard("key")
+
+        missing = sorted(k for k in used if k not in known)
+        self.assertEqual(missing, [],
+                         "以下键在代码里用了但字典里没有（界面会显示裸键名）：\n  "
+                         + "\n  ".join(missing))
+
+    def test_en_covers_every_used_key(self):
+        """英文包同样要覆盖 —— 否则切英文时那些键显示中文或键名。"""
+        html = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+        en = json.loads((ROOT / "locale" / "en.json").read_text(encoding="utf-8"))
+        zh = json.loads((ROOT / "locale" / "zh.json").read_text(encoding="utf-8"))
+        en_keys = {k for k in en if not k.startswith("_")}
+
+        used = _used_keys(html)
+        used.discard("key")
+
+        missing = sorted(k for k in used if k not in en_keys)
+        self.assertEqual(missing, [], f"英文包缺这些键：{missing}")

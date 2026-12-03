@@ -163,3 +163,72 @@ class GuiTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LanguageSwitchTest(unittest.TestCase):
+    """语言切换必须真的生效（2026-12-03 用户反馈「切换了但没变」）。
+
+    ## 两个真 bug（都已修）
+
+    ### ① change 事件绑定在错误的函数里
+
+    `langSel.addEventListener("change", ...)` 写在 `bindMarketSourcesActions()`
+    里 —— 那个函数**只在「市场源」卡片渲染时才跑**。语言下拉在通用页，
+    于是切换毫无反应（真机实测 `dataset.bound === null`）。
+
+    修法：移进 `loadLanguageOptions()`（只要语言列表加载过就一定绑上）。
+
+    ### ② 探针 mock 把切换当写操作拒绝
+
+    `--set-language` 是纯展示配置（只写 config.yaml 的 settings.language，
+    不碰客户端文件），但 mock 把所有非白名单命令都当写操作返回失败。
+    于是 `changeLanguage` 直接走失败分支提前 return，**测试假通过**。
+
+    修法：mock 放行 `--set-language`。
+    """
+
+    def test_change_handler_bound_in_loader(self):
+        start = HTML.index("async function loadLanguageOptions(")
+        body = HTML[start:start + 2200]
+        self.assertIn("addEventListener(\"change\"", body,
+                      "change 事件必须在 loadLanguageOptions 里绑定")
+
+    def test_not_bound_in_market_sources(self):
+        """不能再绑在 bindMarketSourcesActions 里 —— 那个函数很少跑。"""
+        start = HTML.index("function bindMarketSourcesActions(")
+        end = HTML.index("\n  }", start)
+        body = HTML[start:end]
+        self.assertNotIn("ui-language", body,
+                         "语言下拉的绑定不应留在市场源函数里")
+
+    def test_select_uses_effective_language(self):
+        """下拉选中值要用 `I18N.code`（界面实际生效的语言），不是配置里的旧值。"""
+        start = HTML.index("async function loadLanguageOptions(")
+        body = HTML[start:start + 1200]
+        self.assertIn("I18N.code", body)
+
+    def test_switch_refreshes_select_after_rerender(self):
+        """切换后要重刷下拉 —— renderSettings 会重建 <select>，选中态会回退。"""
+        start = HTML.index("async function changeLanguage(")
+        body = HTML[start:start + 2400]
+        self.assertIn("loadLanguageOptions", body)
+
+    def test_mock_allows_set_language(self):
+        """探针 mock 必须放行 --set-language，否则切换永远走失败分支。"""
+        src = (ROOT / "tests" / "_gui_interaction.py").read_text(encoding="utf-8")
+        self.assertIn('flag === "--set-language"', src,
+                      "mock 未放行 --set-language，语言切换测不出来")
+
+
+class PlaceholderTest(unittest.TestCase):
+    """输入框 placeholder 也要多语言（2026-12-03 用户截图指出）。"""
+
+    def test_key_placeholders_marked(self):
+        for key in ("ph.exportPath", "ph.importPath"):
+            with self.subTest(key=key):
+                self.assertIn(f'data-i18n-placeholder="{key}"', HTML)
+
+    def test_apply_i18n_handles_placeholder(self):
+        start = HTML.index("function applyI18n(")
+        body = HTML[start:start + 1800]
+        self.assertIn("data-i18n-placeholder", body)
