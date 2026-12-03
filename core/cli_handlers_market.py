@@ -1293,6 +1293,53 @@ def _run_locale(args, config, config_path) -> int:
                   f"（缺失 {len(payload['missing'])}）")
         return 0
 
+    if getattr(args, "locale_template", None):
+        from i18n import LocaleError, template
+        code = args.locale_template
+        try:
+            payload = template(code)
+        except LocaleError as exc:
+            print(f"  ✗ {exc}", file=sys.stderr)
+            return 2
+        if want_json:
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+        else:
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+
+    if getattr(args, "locale_import", None):
+        from i18n import LocaleError, import_pack
+        path = args.locale_import
+        code = getattr(args, "locale_code", None)
+        if not code:
+            print("  ✗ --locale-import 需要 --locale-code（如 ja / fr / de）",
+                  file=sys.stderr)
+            return 2
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except OSError as exc:
+            print(f"  ✗ 读不到文件：{exc}", file=sys.stderr)
+            return 2
+        except ValueError as exc:
+            print(f"  ✗ JSON 解析失败：{exc}", file=sys.stderr)
+            return 2
+        try:
+            result = import_pack(code, data,
+                                 overwrite=bool(getattr(args, "overwrite", False)))
+        except LocaleError as exc:
+            print(f"  ✗ {exc}", file=sys.stderr)
+            return 2
+        if want_json:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        else:
+            print(f"  ✓ 已导入 {result['code']}：{result['accepted']} 个键"
+                  f"（共 {result['total_keys']}），写入 {result['path']}")
+            if result["ignored_count"]:
+                print(f"    忽略 {result['ignored_count']} 个未知键："
+                      f"{', '.join(result['ignored'][:5])}")
+        return 0
+
     if getattr(args, "set_language", None):
         code = args.set_language
         try:

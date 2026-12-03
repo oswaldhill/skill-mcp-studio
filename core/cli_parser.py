@@ -618,6 +618,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="输出某语言的完整字典（已与基准语言合并，缺键已回退）",
     )
     parser.add_argument(
+        "--locale-template", type=str, default=None, metavar="CODE",
+        help="导出可翻译的 JSON 模板（含 _help 说明），用于自制第三方语言包",
+    )
+    parser.add_argument(
+        "--locale-import", type=str, default=None, metavar="PATH",
+        help="导入第三方语言包 JSON 到 data/locales/（配 --locale-code 指定语言代码）",
+    )
+    parser.add_argument(
+        "--locale-code", type=str, default=None, metavar="CODE",
+        help="配合 --locale-import：目标语言代码（如 ja / fr / de）",
+    )
+    parser.add_argument(
+        "--overwrite", action="store_true",
+        help="配合 --locale-import：允许覆盖已存在的同名语言包",
+    )
+    parser.add_argument(
         "--set-language", type=str, default=None, metavar="CODE",
         help="设置界面语言（写 config.yaml 的 settings.language，带备份）",
     )

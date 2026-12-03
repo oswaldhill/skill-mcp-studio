@@ -2463,6 +2463,8 @@ def _dispatch_early(args, config, config_path):
     # 多语言（2026-12-02）：纯展示配置，与客户端文件无关。
     if (getattr(args, "list_languages", False)
             or getattr(args, "locale_bundle", None)
+            or getattr(args, "locale_template", None)
+            or getattr(args, "locale_import", None)
             or getattr(args, "set_language", None)):
         return _run_locale(args, config, config_path)
 

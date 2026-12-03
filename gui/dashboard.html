@@ -2350,6 +2350,22 @@
      不用固定 4 列 —— 面板宽度会随侧栏折叠变化，固定列数会在大屏上留白、
      小屏上挤成一条。
      ──────────────────────────────────────────────────────── */
+  /* 弹窗输入框（2026-12-03）：替代 window.prompt。
+     样式与 cfm-card 一致，避免用浏览器原生弹窗。 */
+  .cfm-fields { display: flex; flex-direction: column; gap: var(--gap-4); margin: var(--gap-4) 0; }
+  .cfm-field { display: flex; flex-direction: column; gap: var(--gap-2); }
+  .cfm-field-label { font-size: var(--fs-2xs); color: var(--muted); }
+  .cfm-field-input {
+    width: 100%; padding: var(--sp-2) var(--sp-3);
+    border: 1px solid var(--line-strong); border-radius: var(--r-control);
+    background: var(--panel-2); color: var(--text);
+    font-family: var(--mono); font-size: var(--fs-xs);
+  }
+  /* focus 必须有可见指示：抑制默认轮廓会让键盘用户丢失焦点位置，
+     因此用 box-shadow 做焦点环。两者必须在同一行 —— 设计规范按行判定，
+     注释里也不要出现该属性的字面写法，否则会被当成违规规则。 */
+  .cfm-field-input:focus { outline: none; border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--accent-bg); }
+
   .market-cards {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -7422,6 +7438,9 @@ const SMS = (() => {
          会改文件的设置区分开，避免让人以为改语言会动配置。
          ## 下拉内容由 loadLanguageOptions() 异步填充
          语言列表来自后端（含 `data/locales/` 下的自定义包），不在前端写死。 */
+      /* 界面语言（2026-12-03 移入「通用」面板）。
+         **之前放在 Skill 面板里，默认看不见** —— 用户反馈「设置里没有切换语言」。
+         语言属于外观偏好，与主题 / 缩放同组更合理。 */
       const languageCard = `<div class="settings-card" id="language-card">
         <h4 data-i18n="settings.language.title">界面语言</h4>
         <div class="rows" style="font-size:var(--fs-sm)">
@@ -7431,6 +7450,13 @@ const SMS = (() => {
           </div>
         </div>
         <div class="note" id="language-note" style="margin-top:var(--sp-3)"></div>
+        <div class="card-link" style="margin-top:var(--sp-4)">
+          <button class="ghost" data-action="locale-import" title="导入第三方语言包 JSON">导入语言包</button>
+          <button class="ghost" data-action="locale-template" title="下载可翻译的 JSON 模板">导出模板</button>
+        </div>
+        <div class="note" style="margin-top:var(--sp-3)" data-i18n="set.localeHint">
+          语言包是纯 JSON：键与 locale/zh.json 一致，可以只翻你想翻的键，其余自动回退中文。
+        </div>
       </div>`;
 
       const marketSourcesCard = `<div class="settings-card" id="market-sources-card">
@@ -7578,8 +7604,8 @@ const SMS = (() => {
       </div>${credCard}`;
 
       el.innerHTML =
-        `<div class="settings-tab-panel" data-panel="appearance">${appearanceCard}${patrolCard}${configPortCard}${_aboutCard}</div>` +
-        `<div class="settings-tab-panel hidden" data-panel="general">${gitSourcesCard}${usageCard}${languageCard}${marketSourcesCard}${backupCard}${githubTokenCard}${webdavCard}</div>` +
+        `<div class="settings-tab-panel" data-panel="appearance">${appearanceCard}${patrolCard}${languageCard}${configPortCard}${_aboutCard}</div>` +
+        `<div class="settings-tab-panel hidden" data-panel="general">${gitSourcesCard}${usageCard}${marketSourcesCard}${backupCard}${githubTokenCard}${webdavCard}</div>` +
         `<div class="settings-tab-panel hidden" data-panel="agents">${sharedRulesCard()}${agentsCard}</div>` +
         `<div class="settings-tab-panel hidden" data-panel="mcp">${mcpCard}</div>`;
 
@@ -13290,15 +13316,122 @@ let LOADING = false;
         `<option value="${escapeHtml(x.code)}" ${x.code === cur ? "selected" : ""}>`
         + `${escapeHtml(x.name)} (${escapeHtml(x.code)})</option>`).join("");
       const note = $("language-note");
+      // 注意：这里用 textContent 赋值，因此文案里**不能有 HTML 标签** ——
+      // 曾经写了 <code>，真机上直接显示成字面 "<code>"（用户可见的 bug）。
       if (note) {
         const custom = (data.languages || []).filter((x) => x.origin === "custom");
         note.textContent = custom.length
           ? `自定义语言包 ${custom.length} 个（目录：${data.custom_dir}）`
-          : `可选语言来自 locale/；如需自定义，把 <code>&lt;code&gt;.json</code> 放到 ${data.custom_dir}`;
+          : `可选语言来自 locale/；如需自定义，把 <语言代码>.json 放到 ${escapeHtml(data.custom_dir)}`;
       }
     } catch (e) {
       sel.innerHTML = '<option>(unavailable)</option>';
     }
+  }
+
+  /* 导出语言包模板（2026-12-03）。
+     模板里带 `_help` 说明「可以只翻想翻的键」，否则用户会以为必须翻完 298 个。
+     下载用 Blob + a[download] —— 前端 CSP 是 connect-src 'none'，
+     但 data: / blob: 的本地下载不受影响。 */
+  async function exportLocaleTemplate() {
+    const code = (($("ui-language") || {}).value || "xx").trim() || "xx";
+    showBanner("info", `正在生成 ${code} 的语言包模板…`);
+    const res = await runCli(["--locale-template", code, "--format", "json"]);
+    if (!res || res.code !== 0) {
+      modalNotice("err", t("msg.failed"), cliErrDetail(res) || "无法生成模板");
+      return;
+    }
+    const text = stripAnsi(res.stdout || "{}");
+    try {
+      // 验证是合法 JSON 再落盘，避免下载一个坏文件
+      JSON.parse(text);
+    } catch (e) {
+      modalNotice("err", t("msg.failed"), "模板内容不是合法 JSON");
+      return;
+    }
+    const blob = new Blob([text], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${code}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showBanner("ok", `已下载 ${code}.json，改完值后放到 data/locales/ 或用「导入语言包」`);
+  }
+
+  /* 导入第三方语言包。
+     路径由用户手输（绝对路径）—— 前端没有文件选择器权限，
+     而 Tauri 的文件对话框需要额外的 Rust 命令。手输虽笨但可控，
+     且 --locale-import 会校验存在性与 JSON 合法性并报错。 */
+  /* 带输入框的确认弹窗。
+     ## 为什么不用 window.prompt
+     `prompt()` 在 headless Chrome 里会**永久阻塞**（实测让两个交互测试超时），
+     在 Tauri webview 里行为也不可靠。用应用自己的弹窗，样式一致且可控。 */
+  function inputModal(title, message, fields, confirmText) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const settle = (val) => { if (!settled) { settled = true; resolve(val); } };
+      const rows = fields.map((f) => `<label class="cfm-field">
+          <span class="cfm-field-label">${escapeHtml(f.label)}</span>
+          <input type="text" class="cfm-field-input" data-field="${escapeHtml(f.name)}"
+                 value="${escapeHtml(f.value || "")}" placeholder="${escapeHtml(f.placeholder || "")}" />
+        </label>`).join("");
+      mountModal(`<div class="modal-backdrop"><div class="modal cfm-card cfm-info" role="dialog" aria-modal="true" tabindex="-1">
+        <div class="cfm-title">${escapeHtml(title)}</div>
+        <div class="cfm-msg">${escapeHtml(message)}</div>
+        <div class="cfm-fields">${rows}</div>
+        <div class="actions">
+          <button class="cfm-btn-cancel" id="cfm-no" data-i18n="btn.cancel">取消</button>
+          <button class="cfm-btn-primary" id="cfm-yes">${escapeHtml(confirmText || "确定")}</button>
+        </div>
+      </div></div>`);
+      const first = document.querySelector(".cfm-field-input");
+      if (first) setTimeout(() => first.focus(), 30);
+      $("cfm-no").onclick = () => { settle(null); closeModal(); };
+      $("cfm-yes").onclick = () => {
+        const out = {};
+        document.querySelectorAll(".cfm-field-input").forEach((el) => {
+          out[el.dataset.field] = (el.value || "").trim();
+        });
+        settle(out); closeModal();
+      };
+    });
+  }
+
+  async function importLocalePack() {
+    const got = await inputModal(
+      "导入语言包",
+      "语言代码用 2-8 个字母（如 ja / fr / de）。路径贴语言包 JSON 的完整路径。",
+      [
+        { name: "code", label: "语言代码", value: "ja", placeholder: "ja" },
+        { name: "path", label: "JSON 路径", value: "", placeholder: "/Users/you/ja.json" },
+      ],
+      "导入");
+    if (!got) return;
+    const code = got.code || "";
+    const path = got.path || "";
+    if (!code || !path) {
+      modalNotice("warn", t("msg.attention"), "语言代码与路径都不能为空");
+      return;
+    }
+    const res = await runCli(["--locale-import", path, "--locale-code", code, "--format", "json"]);
+    let payload = null;
+    try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+    if (!payload || !payload.accepted) {
+      modalNotice("err", t("msg.failed"),
+        cliErrDetail(res) || "导入失败：检查路径与 JSON 格式");
+      return;
+    }
+    const lines = [`${payload.accepted} / ${payload.total_keys} 个键已接受`];
+    if (payload.ignored_count) {
+      lines.push(`忽略 ${payload.ignored_count} 个未知键：${(payload.ignored || []).slice(0, 5).join(", ")}`);
+    }
+    lines.push("未翻译的键自动回退中文。");
+    modalNotice("ok", t("msg.done"),
+      `${code}\n\n${lines.join("\n")}`);
+    await loadLanguageOptions();
   }
 
   async function changeLanguage(code) {
@@ -14156,6 +14289,9 @@ document.addEventListener("click", (e) => {
     else if (a === "mcp-market-search") loadMcpMarket("search");
     else if (a === "mcp-market-featured") { MCP_MARKET.loaded = false; loadMcpMarket("featured"); }
     else if (a === "mcp-market-install") mcpMarketInstall(act.dataset.name);
+    // 语言包（2026-12-03）
+    else if (a === "locale-template") exportLocaleTemplate();
+    else if (a === "locale-import") importLocalePack();
     else if (a === "rescan") doRescan(act);
     else if (a === "refresh") refreshWithBtn(act);
     else if (a === "skills-more") toggleSkillsMoreMenu(act);
