@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import unittest
 from pathlib import Path
@@ -106,8 +107,14 @@ class IcloudBackupCardTest(unittest.TestCase):
         """安全说明是硬约束：必须讲清「内容已加密 + 密钥在本机钥匙串」。"""
         card = re.search(r'const configPortCard = `(.*?)`;', self.html, re.S)
         self.assertIsNotNone(card)
-        self.assertIn("内容已加密", card.group(1))
-        self.assertIn("钥匙串", card.group(1))
+        body = card.group(1)
+        # 2026-12-03 i18n：安全说明移进 locale/zh.json 的 tip.backupDetail，
+        # 卡片里只留 data-i18n 标记。因此同时查「卡片正文」与「字典正文」。
+        zh = json.loads((Path(__file__).resolve().parents[1]
+                         / "locale" / "zh.json").read_text(encoding="utf-8"))
+        combined = body + "\n" + "\n".join(str(v) for v in zh.values())
+        self.assertIn("内容已加密", combined)
+        self.assertIn("钥匙串", combined)
 
     def test_list_hides_filename_and_absolute_time(self):
         """状态行只显示相对时间，不暴露文件名与绝对时间戳。"""
