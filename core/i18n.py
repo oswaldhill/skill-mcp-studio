@@ -235,3 +235,121 @@ def set_language(config: Dict[str, Any], code: str) -> Dict[str, Any]:
         config["settings"] = settings
     settings["language"] = c
     return {"language": c}
+
+
+#: 模板里的 `_help` 说明（导入时忽略以下划线开头的键）
+TEMPLATE_HELP = {
+    "_meta": {
+        "name": "Your language name",
+        "code": "xx",
+        "note": "Missing keys fall back to the baseline language (zh).",
+    },
+    "_help": {
+        "how": "Copy locale/zh.json, rename the file to <code>.json, "
+               "then translate the values. Keys must not be changed.",
+        "place": "Put the file in data/locales/ (listed by --list-languages).",
+        "fallback": "Any key you omit falls back to the baseline language.",
+        "keys": "Keys starting with an underscore (_meta / _help) are ignored.",
+    },
+}
+
+
+def template(code: str = "xx") -> Dict[str, Any]:
+    """导出一个可翻译的 JSON 模板。
+
+    ## 为什么不是直接复制 zh.json
+
+    直接复制会让用户以为「必须翻完 298 个键」。模板里带上 `_help` 明确
+    说明：**可以只翻想翻的键，其余回退基准语言**。
+
+    ## 占位符保留原样
+    `{n}` / `{total}` 这类占位符是代码里替换用的，翻译时必须原样保留。
+    模板里不剥离它们 —— 剥离后再拼回去容易错位。
+    """
+    c = validate_code(code)
+    base = load_messages(BASE_LANG)
+    out: Dict[str, Any] = {}
+    out["_meta"] = {
+        "name": f"Your language ({c})",
+        "code": c,
+        "note": "Missing keys fall back to the baseline language (zh). "
+                "Do not translate {placeholders}.",
+    }
+    out["_help"] = TEMPLATE_HELP["_help"]
+    for k in sorted(base):
+        if k.startswith("_"):
+            continue
+        out[k] = base[k]
+    return out
+
+
+def import_pack(code: str, data: Any, *, overwrite: bool = False) -> Dict[str, Any]:
+    """导入一个第三方语言包到 `data/locales/<code>.json`。
+
+    ## 校验（缺一不可）
+
+    1. `code` 必须是合法语言标识（防目录穿越）
+    2. 顶层必须是对象，值必须是字符串（否则前端渲染出 `[object Object]`）
+    3. **键必须存在于基准语言** —— 未知键会被忽略并报出，因为拼错的键
+       永远查不到，静默接受等于让用户以为翻译生效了
+    4. 已存在同名包时默认**拒绝覆盖**（覆盖会丢掉用户已有的翻译）
+
+    ## 返回
+
+    `accepted` / `ignored`（未知键）/ `overwritten` 三项计数，
+    让调用方能如实告诉用户「哪些键没生效」。
+    """
+    c = validate_code(code)
+    if not isinstance(data, dict):
+        raise LocaleError("语言包必须是 JSON 对象")
+
+    base = load_messages(BASE_LANG)
+    base_keys = {k for k in base if not k.startswith("_")}
+
+    path = os.path.join(custom_dir(), f"{c}.json")
+    existed = os.path.isfile(path)
+    if existed and not overwrite:
+        raise LocaleError(
+            f"{c} 已存在于 data/locales/（加 --overwrite 才会覆盖）")
+
+    clean: Dict[str, str] = {}
+    ignored: List[str] = []
+    for k, v in data.items():
+        if str(k).startswith("_"):
+            continue
+        if not isinstance(v, str):
+            ignored.append(str(k))
+            continue
+        if k not in base_keys:
+            ignored.append(str(k))
+            continue
+        clean[k] = v
+
+    if not clean:
+        raise LocaleError("语言包里没有任何可用的键（键名须与 locale/zh.json 一致）")
+
+    # `_meta` 保留（语言显示名）
+    meta = data.get("_meta")
+    payload: Dict[str, Any] = {}
+    if isinstance(meta, dict):
+        payload["_meta"] = {k: str(v) for k, v in meta.items()
+                            if k in ("name", "code", "note")}
+    payload.update(clean)
+
+    os.makedirs(custom_dir(), exist_ok=True)
+    try:
+        from file_atomic import atomic_write
+        atomic_write(path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+                     0o644)
+    except (OSError, ImportError) as exc:
+        raise LocaleError(f"写入失败：{exc}") from exc
+
+    return {
+        "code": c,
+        "path": path,
+        "accepted": len(clean),
+        "ignored": ignored[:20],
+        "ignored_count": len(ignored),
+        "overwritten": existed,
+        "total_keys": len(base_keys),
+    }

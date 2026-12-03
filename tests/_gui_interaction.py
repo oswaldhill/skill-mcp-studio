@@ -276,6 +276,7 @@ _READ_COMMANDS = {
     # 多语言（语言包由后端合并好后一次取回）
     "--locale-bundle": ["--locale-bundle", "en", "--format", "json"],
     "--list-languages": ["--list-languages", "--format", "json"],
+    "--locale-template": ["--locale-template", "ja", "--format", "json"],
     "--dsh-market": ["--dsh-market", "featured", "--format", "json"],
     "--market": ["--market", "check", "--format", "json"],
 }

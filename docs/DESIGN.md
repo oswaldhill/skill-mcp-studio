@@ -2332,6 +2332,20 @@ Esc / 点遮罩 / 按钮）。
 3. **统计项必须能截断**：DSH catalog 里有些插件的 `version` 是 commit hash
    （实测 40 字符），不截断会把整行撑到 278px、把「安装」按钮挤出卡片。
 
+#### 2.6b4 弹窗输入框（`.cfm-field` / `.cfm-field-input` / `.cfm-field-label`）
+
+替代 `window.prompt()` 的内嵌输入框（2026-12-03）。
+
+| 类 | 作用 |
+|---|---|
+| `.cfm-fields` | 字段容器（纵向 flex） |
+| `.cfm-field` | 单个字段（标签 + 输入） |
+| `.cfm-field-label` | 字段标签 |
+| `.cfm-field-input` | 输入框；`focus` 用 `box-shadow` 做焦点环 |
+
+**为什么不用 `window.prompt`**：它在 headless Chrome 里会永久阻塞
+（实测让两个交互测试超时），在 Tauri webview 里行为也不可靠。
+
 #### 2.6c 页头精简与溢出菜单（`.page-more`）
 
 页面操作超过 5 个时，低频项收进「更多」弹层（`.page-more` 按钮 + `.pop-menu`）：

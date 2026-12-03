@@ -301,5 +301,6 @@
   "state.joined": "已参与",
   "msg.ruleSync": "{c} {s}共享约束同步",
   "tip.backupAria": "备份与导出的完整说明",
-  "tip.backupDetail": "备份：把 config.yaml 与 data/ 下的 overlay、discovered、sources、token 打包到 iCloud Drive，只保留最新一份，内容已加密（密钥存本机登录钥匙串），恢复前自动备份原文件（.bak-<时间戳>）。导出 / 导入：换机或分享用的单 JSON，端点密钥已脱敏，导入按「导入值优先、不删除本地已有项」合并。icloud 别名指向 iCloud Drive（仅 macOS）。"
+  "tip.backupDetail": "备份：把 config.yaml 与 data/ 下的 overlay、discovered、sources、token 打包到 iCloud Drive，只保留最新一份，内容已加密（密钥存本机登录钥匙串），恢复前自动备份原文件（.bak-<时间戳>）。导出 / 导入：换机或分享用的单 JSON，端点密钥已脱敏，导入按「导入值优先、不删除本地已有项」合并。icloud 别名指向 iCloud Drive（仅 macOS）。",
+  "set.localeHint": "语言包是纯 JSON：键与 locale/zh.json 一致，可以只翻你想翻的键，其余自动回退中文。"
 }

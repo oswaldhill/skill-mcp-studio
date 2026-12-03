@@ -691,6 +691,10 @@ async fn run_cli(args: Vec<String>) -> Result<String, String> {
         // patch 层的 config 值（含明文 apiKey）一律不回显。
         "--dsh-plugins",
         "--list-languages",
+        "--locale-template",
+        "--locale-import",
+        "--locale-code",
+        "--overwrite",
         "--locale-bundle",
         "--set-language",
         "--mcp-market",

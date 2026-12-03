@@ -301,5 +301,6 @@
   "state.joined": "joined",
   "msg.ruleSync": "{c} {s} shared rule sync",
   "tip.backupAria": "About backup and export",
-  "tip.backupDetail": "Backup packs config.yaml plus overlay, discovered, sources and token under data/ into iCloud Drive, keeping only the newest copy. Contents are encrypted (key in the login keychain) and the original file is backed up to .bak-<timestamp> before restoring. Export/import uses one JSON for moving or sharing; endpoint keys are redacted, and import merges with imported values winning without deleting local entries. The icloud alias maps to iCloud Drive (macOS only)."
+  "tip.backupDetail": "Backup packs config.yaml plus overlay, discovered, sources and token under data/ into iCloud Drive, keeping only the newest copy. Contents are encrypted (key in the login keychain) and the original file is backed up to .bak-<timestamp> before restoring. Export/import uses one JSON for moving or sharing; endpoint keys are redacted, and import merges with imported values winning without deleting local entries. The icloud alias maps to iCloud Drive (macOS only).",
+  "set.localeHint": "A language pack is plain JSON: keys match locale/zh.json. Translate only what you want; the rest falls back to Chinese."
 }
