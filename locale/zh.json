@@ -415,5 +415,14 @@
   "dsh.installed": "已安装",
   "dsh.installedPartial": "已写入 profile",
   "dsh.installFailed": "安装失败",
-  "dsh.searching": "正在搜索（全量 3 万多个插件）…"
+  "dsh.searching": "正在搜索（全量 3 万多个插件）…",
+  "dsh.searchHits": "搜索「{q}」：命中 {n} 个插件",
+  "dsh.searchNoHits": "搜索「{q}」：没有匹配的插件",
+  "dsh.catFiltered": "已筛选：{cat}",
+  "dsh.catAll": "已显示全部分类",
+  "dsh.hitsOf": "搜索「{q}」命中 {n} 条",
+  "dsh.currentCount": "当前 {n} 条",
+  "busy.marketFeatured": "正在获取市场推荐清单（首次需联网，约 10 秒）…",
+  "busy.dshCatalog": "正在获取 DSH 插件目录（npm registry，约 5 到 10 秒）…",
+  "busy.mcpRegistry": "正在查询 MCP 官方 registry（约 8 秒）…"
 }

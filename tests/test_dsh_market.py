@@ -515,3 +515,72 @@ class MarketSearchTest(unittest.TestCase):
         self.assertTrue(results, "dsh-go 应有命中")
         names = " ".join(str(r.get("name")) for r in results)
         self.assertIn("dsh-go", names, "结果应包含 dsh-go 系列")
+
+
+class MarketFeedbackTest(unittest.TestCase):
+    """搜索/加载必须有可见反馈（2026-12-03 用户要求）。
+
+    ## 用户原话
+
+    > 仍然没有反应。所有点击按钮之后都应该有相应的反馈。
+    > 如果是需要长时间等待的，都应该有进行中的弹框，且弹框的样式要符合目前的 UI 规范。
+
+    ## 三类耗时与对应反馈
+
+    | 操作 | 耗时 | 反馈方式 |
+    |---|---|---|
+    | 市场搜索 | 0.5-1s | 计数行显示「搜索「X」命中 N 条」+ 列表变化 |
+    | 目录加载 | 5-10s | 进度弹框（`busy-root`，`task-card` 样式） |
+    | 安装/卸载 | 数秒 | `runTaskModal` 任务弹框 |
+
+    ## 为什么搜索不弹框
+
+    规范 §2.5b：**操作结果**要弹框，**过程反馈**可以用行内状态。
+    但搜索是高频浏览动作 —— 每次弹框会打断连续检索。
+    折中：结果体现在**计数行 + 列表本身**，这两处都是用户视线焦点。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_count_line_shows_query_and_hits(self):
+        start = self.HTML.index("function paintDshMarket(")
+        body = self.HTML[start:start + 1600]
+        self.assertIn("dsh.hitsOf", body, "计数行必须显示搜索词与命中数")
+        self.assertIn("DSH_MARKET.query", body)
+
+    def test_long_operations_show_busy(self):
+        """8-10 秒的网络操作必须传进度文案给 runCli。"""
+        for flag, key in (
+            ("--market-featured", "busy.marketFeatured"),
+            ("--mcp-market", "busy.mcpRegistry"),
+            ("--dsh-market", "busy.dshCatalog"),
+        ):
+            with self.subTest(flag=flag):
+                # 找到该调用并确认带第二个参数
+                # runCli 的第二个参数（进度文案）就在同一行或紧邻的下一行
+                idx = 0
+                found = False
+                while True:
+                    idx = self.HTML.find(flag, idx)
+                    if idx < 0:
+                        break
+                    seg = self.HTML[max(0, idx - 200):idx + 600]
+                    if key in seg:
+                        found = True
+                        break
+                    idx += 1
+                self.assertTrue(found, f"{flag} 的调用应带进度文案 {key}")
+
+    def test_busy_dialog_uses_standard_card(self):
+        """进度框必须用规范的 task-card 结构（不是自造样式）。"""
+        idx = self.HTML.index('id="busy-root"')
+        seg = self.HTML[idx:idx + 700]
+        self.assertIn("task-card", seg, "进度框应复用 task-card 样式")
+        self.assertIn("task-spinner", seg)
+
+    def test_no_second_filter_after_backend_search(self):
+        """后端已按 query 搜过，前端不能再过滤（否则计数与实际条数不符）。"""
+        start = self.HTML.index("function paintDshMarket(")
+        body = self.HTML[start:start + 1200]
+        self.assertNotIn("includes(q)", body,
+                         "不能在 paint 里按输入框再过滤一次")
