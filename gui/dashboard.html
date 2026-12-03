@@ -2901,7 +2901,7 @@
           <button class="ghost" data-action="refresh-skills" title="重新拉取技能清单" data-i18n="btn.refreshSkills">刷新技能</button>
           <button class="btn-soft hidden" data-action="skill-upgrade-all" id="skill-upgrade-all-btn" title="按顺序逐个升级全部「有更新」的技能（每个先备份）" data-i18n="btn.upgradeAll">一键升级</button>
           <button class="primary" data-action="skill-check-updates" title="只读检查：本地版本 vs 远端最新版（不修改任何技能）" data-i18n="btn.checkUpdates">检查更新</button>
-          <button class="btn-soft page-more" data-action="skills-more" aria-haspopup="menu" aria-expanded="false" aria-label="更多技能操作" data-i18n="btn.more">更多</button>
+          <button class="btn-soft page-more" data-action="skills-more" aria-haspopup="menu" aria-expanded="false" aria-label="更多技能操作" data-i18n-aria="aria.moreSkillOps" data-i18n="btn.more">更多</button>
         </div>
       </div>
       <div id="skills-summary" class="subline"></div>
@@ -2915,7 +2915,7 @@
            ## 两条路径现在由输入内容自动分流
              · 关键词  → 搜 skills.sh 社区库（发现）
              · 粘贴地址 → 读该仓库技能清单，勾选后安装（指定） -->
-      <dialog id="market-panel" class="insight-backdrop hidden" aria-label="安装技能">
+      <dialog id="market-panel" class="insight-backdrop hidden" aria-label="安装技能" data-i18n-aria="btn.installSkill">
         <div class="insight-dialog">
         <div class="insight-toolbar">
           <span class="insight-title" data-i18n="btn.installSkill">安装技能</span>
@@ -2923,8 +2923,8 @@
           <button class="btn-soft" data-action="market-close" data-i18n="btn.close">关闭</button>
         </div>
         <div class="market-toolbar">
-          <input type="text" id="market-query" placeholder="搜技能名，或粘贴 GitHub 仓库地址（https://github.com/owner/repo）" aria-label="搜索技能市场或粘贴 GitHub 地址" />
-          <input type="text" id="market-owner" class="market-owner-input" placeholder="限定作者（可选）" aria-label="限定作者/组织" />
+          <input type="text" id="market-query" placeholder="搜技能名，或粘贴 GitHub 仓库地址（https://github.com/owner/repo）" aria-label="搜索技能市场或粘贴 GitHub 地址" data-i18n-aria="aria.searchMarket" />
+          <input type="text" id="market-owner" class="market-owner-input" placeholder="限定作者（可选）" data-i18n-placeholder="ph.limitAuthor" aria-label="限定作者/组织" data-i18n-aria="aria.limitAuthor" />
           <button class="btn-soft" data-action="market-search" data-i18n="btn.search">搜索</button>
           <button class="btn-soft" data-action="market-check" data-i18n="btn.checkUpdates">检查更新</button>
           <button class="btn-soft" data-action="market-sources-toggle" aria-expanded="false" title="配置接入哪些市场源" data-i18n="btn.marketSources">市场源</button>
@@ -2974,7 +2974,7 @@
 
         <!-- 来源视图（2026-11-15）：按来源仓库分组列出已安装技能。
              数据源是 npx skills 的 lock，只读投影；覆盖缺口如实报出。 -->
-        <dialog id="provenance-panel" class="insight-backdrop hidden" aria-label="技能来源视图">
+        <dialog id="provenance-panel" class="insight-backdrop hidden" aria-label="技能来源视图" data-i18n-aria="aria.provenance">
           <div class="insight-dialog">
           <div class="insight-toolbar">
             <span class="insight-title">技能来源</span>
@@ -2991,11 +2991,11 @@
         <div class="insight-dialog">
         <div class="insight-toolbar">
           <span class="insight-title" data-i18n="btn.insight">技能使用分析</span>
-          <span class="segmented" id="insight-tab" role="group" aria-label="分析视图">
+          <span class="segmented" id="insight-tab" role="group" aria-label="分析视图" data-i18n-aria="aria.analysisView">
             <button type="button" class="seg-btn" data-action="insight-tab" data-insight-tab="usage">使用统计</button>
             <button type="button" class="seg-btn" data-action="insight-tab" data-insight-tab="advice">整理建议</button>
           </span>
-          <span class="segmented" id="insight-seg" role="group" aria-label="统计窗口">
+          <span class="segmented" id="insight-seg" role="group" aria-label="统计窗口" data-i18n-aria="aria.statWindow">
             <button type="button" class="seg-btn" data-action="insight-window" data-win="7" data-i18n="time.d7">7 天</button>
             <button type="button" class="seg-btn" data-action="insight-window" data-win="30">30 天</button>
             <button type="button" class="seg-btn" data-action="insight-window" data-win="90">90 天</button>
@@ -3012,11 +3012,11 @@
         </div>
       </dialog>
       <div class="skill-search">
-        <input type="text" id="skill-filter" placeholder="搜索技能名称" aria-label="搜索技能" />
+        <input type="text" id="skill-filter" placeholder="搜索技能名称" data-i18n-placeholder="ph.searchSkillName" aria-label="搜索技能" data-i18n-aria="aria.searchSkills" />
         <span class="hint hint-count" id="skill-filter-count"></span>
       </div>
       <div class="skill-toolbar">
-        <span class="segmented" id="skill-seg" role="group" aria-label="按启用状态筛选">
+        <span class="segmented" id="skill-seg" role="group" aria-label="按启用状态筛选" data-i18n-aria="aria.filterByState">
           <button type="button" class="seg-btn" data-seg="all" data-i18n="filter.all">全部</button>
           <button type="button" class="seg-btn" data-seg="on" data-i18n="filter.enabled">已启用</button>
           <button type="button" class="seg-btn" data-seg="partial" data-i18n="filter.partial">部分启用</button>
@@ -3027,10 +3027,10 @@
                requires_cli 声明优先，其次描述推断），basis 透到行内 title。 -->
           <button type="button" class="seg-btn" data-seg="cli" data-i18n="filter.cliDep">依赖 CLI</button>
         </span>
-        <span class="skill-cat-chips" id="skill-cat-chips" role="group" aria-label="按分类筛选"></span>
-        <span class="view-toggle" role="group" aria-label="视图切换">
-          <button type="button" class="view-btn" data-view="grid" aria-label="网格视图"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
-          <button type="button" class="view-btn" data-view="list" aria-label="列表视图"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+        <span class="skill-cat-chips" id="skill-cat-chips" role="group" aria-label="按分类筛选" data-i18n-aria="aria.filterByCat"></span>
+        <span class="view-toggle" role="group" aria-label="视图切换" data-i18n-aria="aria.viewToggle">
+          <button type="button" class="view-btn" data-view="grid" aria-label="网格视图" data-i18n-aria="aria.gridView"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
+          <button type="button" class="view-btn" data-view="list" aria-label="列表视图" data-i18n-aria="aria.listView"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
         </span>
       </div>
       <!-- 图例只保留 N/M 口径说明（v0.47.0）：状态色点与筛选 chip 是同一份信息，
@@ -3063,7 +3063,7 @@
           <button class="btn-soft" data-action="mcp-market-close" data-i18n="btn.close">关闭</button>
         </div>
         <div class="market-toolbar">
-          <input type="text" id="mcp-market-query" placeholder="搜服务名或用途（如 filesystem / github）" aria-label="搜索 MCP 服务" />
+          <input type="text" id="mcp-market-query" placeholder="搜服务名或用途（如 filesystem / github）" data-i18n-placeholder="ph.searchMcp" aria-label="搜索 MCP 服务" />
           <button class="btn-soft" data-action="mcp-market-search" data-i18n="btn.search">搜索</button>
           <button class="btn-soft" data-action="mcp-market-featured" title="按常见用途取一批" data-i18n="btn.recommend">推荐</button>
         </div>
@@ -3109,7 +3109,7 @@
           <button class="btn-soft" data-action="dsh-market-close" data-i18n="btn.close">关闭</button>
         </div>
         <div class="market-toolbar">
-          <input type="text" id="dsh-market-query" placeholder="搜插件名或描述" aria-label="搜索 DSH 插件" />
+          <input type="text" id="dsh-market-query" placeholder="搜插件名或描述" data-i18n-placeholder="ph.searchPlugin" aria-label="搜索 DSH 插件" />
           <select id="dsh-market-profile" aria-label="目标 profile"></select>
           <button class="btn-soft" data-action="dsh-market-search" data-i18n="btn.search">搜索</button>
           <button class="btn-soft" data-action="dsh-market-refresh" title="忽略 24 小时缓存重新拉目录" data-i18n="btn.forceRefresh">强制刷新</button>
@@ -3901,7 +3901,7 @@ const SMS = (() => {
         <div class="form-field">
           <label for="tp-${field}">${label}</label>
           <textarea id="tp-${field}" rows="2" spellcheck="false"
-            placeholder="留空 = 使用内置默认值">${escapeHtml((vals || []).join("\n"))}</textarea>
+            placeholder="留空 = 使用内置默认值" data-i18n-placeholder="ph.blankUsesDefault">${escapeHtml((vals || []).join("\n"))}</textarea>
         </div>`).join("");
       mountModal(`<div class="modal-backdrop"><div class="modal modal-form">
         <div class="form-title">${escapeHtml(name)} · 路径</div>
@@ -4024,7 +4024,7 @@ const SMS = (() => {
       PALETTE = { open: true, q: "", active: 0, items: [] };
       const root = $("pop-root");
       root.innerHTML = '<div class="palette">' +
-        '<div class="pal-input-wrap">' + ICONS.search + '<input class="pal-input" id="pal-input" placeholder="搜索页面、操作或技能…" aria-label="命令搜索" /></div>' +
+        '<div class="pal-input-wrap">' + ICONS.search + '<input class="pal-input" id="pal-input" placeholder="搜索页面、操作或技能…" data-i18n-placeholder="ph.searchPalette" aria-label="命令搜索" /></div>' +
         '<div class="pal-list" id="pal-list"></div></div>';
       const inp = $("pal-input");
       inp.addEventListener("input", () => { PALETTE.q = inp.value; PALETTE.active = 0; renderPaletteList(); });
@@ -4509,7 +4509,7 @@ const SMS = (() => {
       if (!el) return;
       const cats = deriveSkillCategories(list);
       const cur = skillCat();
-      el.innerHTML = `<button type="button" class="cat-chip ${cur === "all" ? "active" : ""}" data-cat="all" data-i18n="filter.all">全部<span class="cat-n">${list.length}</span></button>` +
+      el.innerHTML = `<button type="button" class="cat-chip ${cur === "all" ? "active" : ""}" data-cat="all"><span data-i18n="filter.all">全部</span><span class="cat-n">${list.length}</span></button>` +
         cats.map((c) => `<button type="button" class="cat-chip ${cur === c.value ? "active" : ""}" data-cat="${escapeHtml(c.value)}">${escapeHtml(t(c.label))}<span class="cat-n">${c.count}</span></button>`).join("");
       el.querySelectorAll("[data-cat]").forEach((b) => {
         b.addEventListener("click", () => {
@@ -4553,7 +4553,8 @@ const SMS = (() => {
       $("skills-summary").textContent = t("skill.summary", { n: skills.skill_count || 0, dir: skills.unified_dir || t("state.notSet") });
       syncUpgradeAllButton();
       renderSkillList();
-    }
+    
+        try { applyI18n(); } catch (e) { /* 语言未就绪时忽略 */ }}
 
     /* 「一键升级」只在**确有可升级技能**时出现（2026-12-02 页头精简）。
        ## 为什么
@@ -4746,7 +4747,7 @@ const SMS = (() => {
         <div class="form-title" data-i18n="btn.addAgent">添加 IDE / API</div>
         <div class="form-hint">勾选 = 纳入管理（仅对已安装的客户端生效）；「未安装」的客户端本机未检测到，无法纳入。点「设置」可先改检测路径再纳入。</div>
         <div class="mt-toolbar">
-          <input type="text" class="mt-search" id="mt-filter" placeholder="过滤主流（如 deepseek / cursor）" />
+          <input type="text" class="mt-search" id="mt-filter" placeholder="过滤主流（如 deepseek / cursor）" data-i18n-placeholder="ph.filterMainstream" />
           <span class="mt-sum" id="mt-sum"></span>
           <span class="mt-spacer"></span>
           <button type="button" class="ghost sm" id="mt-all">全选</button>
@@ -4765,7 +4766,7 @@ const SMS = (() => {
                 <option value="IDE Plugin">IDE Plugin</option>
                 <option value="AI Agent">AI Agent</option>
               </select></div>
-            <div class="row"><span class="k" style="flex:0 0 110px">skills 目录</span><input type="text" id="ac-path" placeholder="~/.foo/skills（可选）" style="flex:1" /></div>
+            <div class="row"><span class="k" style="flex:0 0 110px">skills 目录</span><input type="text" id="ac-path" placeholder="~/.foo/skills（可选）" data-i18n-placeholder="ph.scanPath" style="flex:1" /></div>
           </div>
           <div class="note" style="margin:var(--sp-6) 0 var(--sp-3);color:var(--accent)">安装检测（可选）</div>
           <div class="rows">
@@ -5100,11 +5101,11 @@ const SMS = (() => {
         <div class="cfm-msg" style="white-space:normal">仅改写 SKILL.md 里的显示名与用途描述，不动目录名与挂载。</div>
         <div class="form-field" style="margin-top:var(--sp-6)">
           <label class="ff-label" for="sk-rename-name">显示名</label>
-          <input id="sk-rename-name" class="input" value="${escapeHtml(curName)}" placeholder="显示名">
+          <input id="sk-rename-name" class="input" value="${escapeHtml(curName)}" placeholder="显示名" data-i18n-placeholder="ph.displayName">
         </div>
         <div class="form-field">
           <label class="ff-label" for="sk-rename-desc">用途描述</label>
-          <textarea id="sk-rename-desc" class="input" rows="4" placeholder="一句话说明这个 skill 干什么">${escapeHtml(curDesc)}</textarea>
+          <textarea id="sk-rename-desc" class="input" rows="4" placeholder="一句话说明这个 skill 干什么" data-i18n-placeholder="ph.skillDesc">${escapeHtml(curDesc)}</textarea>
         </div>
         <div class="actions">
           <button class="cfm-btn-cancel" id="sk-rn-cancel" data-i18n="btn.cancel">取消</button>
@@ -5546,7 +5547,7 @@ const SMS = (() => {
       }
       for (const n of nums) {
         if (n === "…") out.push('<span class="pg-ellipsis" aria-hidden="true">…</span>');
-        else out.push(`<button type="button" class="ghost sm pg-num${n === cur ? " current" : ""}" data-sp="${n}" ${n === cur ? 'aria-current="page"' : ""} aria-label="第 ${n + 1} 页">${n + 1}</button>`);
+        else out.push(`<button type="button" class="ghost sm pg-num${n === cur ? " current" : ""}" data-sp="${n}" ${n === cur ? 'aria-current="page"' : ""} aria-label="${escapeHtml(t('page.nth', { n: n + 1 }))}">${n + 1}</button>`);
       }
 
       out.push(`<button type="button" class="ghost sm pg-next" data-sp="${cur + 1}" ${cur >= pages - 1 ? "disabled" : ""} aria-label="${escapeHtml(t("page.next"))}">${escapeHtml(t("page.next"))} <span class="pg-arrow">›</span></button>`);
@@ -5565,7 +5566,7 @@ const SMS = (() => {
         // 避免在只读场景（如升级确认框）出现改了不生效的控件。
         if (per > 0) {
           const opts = PAGE_SIZE_OPTIONS.map((n) => `<option value="${n}"${n === per ? " selected" : ""}>${n} 条/页</option>`).join("");
-          out.push(`<label class="pg-size">${escapeHtml(t("page.perPage"))} <select class="pg-size-sel" aria-label="每页显示条数">${opts}</select></label>`);
+          out.push(`<label class="pg-size">${escapeHtml(t("page.perPage"))} <select class="pg-size-sel" aria-label="${escapeHtml(t('page.perPageAria'))}">${opts}</select></label>`);
         }
       }
       return `<div class="pagination">${out.join("")}</div>`;
@@ -5755,7 +5756,7 @@ const SMS = (() => {
         <div class="form-field" id="${prefix}-token-field">
           <label for="${prefix}-token">认证 Token（可选）</label>
           <div class="token-row">
-            <input type="password" id="${prefix}-token" placeholder="Bearer token 或 API key" autocomplete="off" />
+            <input type="password" id="${prefix}-token" placeholder="Bearer token 或 API key" data-i18n-placeholder="ph.token" autocomplete="off" />
             <button type="button" class="token-toggle" id="${prefix}-token-toggle" aria-label="显示或隐藏 Token">显示</button>
           </div>
         </div>`;
@@ -5952,7 +5953,8 @@ const SMS = (() => {
       const endpoints = mcp.endpoints || [];
       $("count-mcp").textContent = endpoints.length;
       renderMcpClients(mcp, endpoints);
-    }
+    
+        try { applyI18n(); } catch (e) { /* 语言未就绪时忽略 */ }}
 
     /* ── 第 1 轮批量（12 个零依赖函数）── */
     async function cleanLegacyMcp(name) {
@@ -6281,7 +6283,7 @@ const SMS = (() => {
         // 这依赖 paginationBar 的「pages<=1 返回空串」——所以单页这里改用它，
         // 让 total/perPage 照常输出，只由 paginationBar 决定页码部分为空。
         pager.innerHTML = paginationBar(_mergePage - 1, pageCount, { total: rows.length, perPage: MERGE_PAGE_SIZE })
-          || `<div class="pagination"><span class="pg-range">共 ${rows.length} 条</span><label class="pg-size">每页 <select class="pg-size-sel" aria-label="每页显示条数">${PAGE_SIZE_OPTIONS.map((n) => `<option value="${n}"${n === MERGE_PAGE_SIZE ? " selected" : ""}>${n} 条/页</option>`).join("")}</select></label></div>`;
+          || `<div class="pagination"><span class="pg-range">共 ${rows.length} 条</span><label class="pg-size">每页 <select class="pg-size-sel" aria-label="${escapeHtml(t('page.perPageAria'))}">${PAGE_SIZE_OPTIONS.map((n) => `<option value="${n}"${n === MERGE_PAGE_SIZE ? " selected" : ""}>${n} 条/页</option>`).join("")}</select></label></div>`;
         pager.querySelectorAll("[data-sp]").forEach((b) => {
           b.onclick = () => {
             _mergePage = parseInt(b.dataset.sp, 10) + 1;
@@ -6737,7 +6739,8 @@ const SMS = (() => {
       const el = $("changes-result");
       if (!el) return;
       el.innerHTML = '<div class="hint">点击「运行快照对比」获取最新变更详情</div>';
-    }
+    
+        try { applyI18n(); } catch (e) { /* 语言未就绪时忽略 */ }}
 
     /* ── 第 1 轮批量（2 个零依赖函数）── */
     async function runSnapshot() {
@@ -7131,7 +7134,8 @@ const SMS = (() => {
         return;
       }
 
-    }
+    
+        try { applyI18n(); } catch (e) { /* 语言未就绪时忽略 */ }}
 
     /* 概览与 DSH 页的整体渲染（第②步）：递归闭包均只有自己，
        只读 SNAP / DSH_DATA 等包裹内状态。 */
@@ -7179,7 +7183,8 @@ const SMS = (() => {
         '<button class="btn-soft" data-action="endpoint-check" data-i18n="ov.fullCheck">全量检查</button>' +
         '<button class="btn-soft" data-goto="settings" data-i18n="ov.manageMcp">管理 MCP 端点</button>' +
         "</div>";
-    }
+    
+        try { applyI18n(); } catch (e) { /* 语言未就绪时忽略 */ }}
 
     function renderDshPlugins() {
       const el = $("dsh-body");
@@ -7295,7 +7300,8 @@ const SMS = (() => {
         </div>`;
 
       el.innerHTML = summaryBar + tableHtml;
-    }
+    
+        try { applyI18n(); } catch (e) { /* 语言未就绪时忽略 */ }}
 
     /* ── 第 3 轮（1 个）── */
     function switchPage(page) {
@@ -7403,7 +7409,7 @@ const SMS = (() => {
           <h4 data-i18n="set.exportShare">导出 · 换机分享（已脱敏）</h4>
           <div class="rows" style="font-size:var(--fs-sm)">
             <div class="row"><span class="k" data-i18n="btn.export">导出配置</span><span class="v" style="display:flex;align-items:center;gap:var(--gap-2);flex-wrap:wrap">
-              <input type="text" id="cfg-export-path" placeholder="导出路径（绝对路径或 icloud）">
+              <input type="text" id="cfg-export-path" placeholder="导出路径（绝对路径或 icloud）" data-i18n-placeholder="ph.exportPath">
               <button type="button" class="ghost sm" data-action="export-config" data-i18n="btn.export">导出</button>
             </span></div>
           </div>
@@ -7412,7 +7418,7 @@ const SMS = (() => {
           <h4 data-i18n="set.importMerge">导入 · 从分享包合并</h4>
           <div class="rows" style="font-size:var(--fs-sm)">
             <div class="row"><span class="k" data-i18n="btn.import">导入配置</span><span class="v" style="display:flex;align-items:center;gap:var(--gap-2);flex-wrap:wrap">
-              <input type="text" id="cfg-import-path" placeholder="导入包路径（绝对路径或 icloud）">
+              <input type="text" id="cfg-import-path" placeholder="导入包路径（绝对路径或 icloud）" data-i18n-placeholder="ph.importPath">
               <button type="button" class="ghost sm" data-action="import-config" data-i18n="btn.import">导入</button>
             </span></div>
           </div>
@@ -7471,10 +7477,10 @@ const SMS = (() => {
       const marketSourcesCard = `<div class="settings-card" id="market-sources-card">
         <h4 data-i18n="btn.marketSources">市场源</h4>
         <div id="market-sources-body"><div class="empty" data-i18n="empty.loading">加载中…</div></div>
-        <div class="note" style="margin-top:var(--sp-4)" data-i18n="set.marketSourcesNote">默认源 skills.sh 可删可改，也支持添加 GitHub 仓库源。<span class="hint-q" role="img" tabindex="0" aria-label="关于市场源的说明" data-tip="更新检查按 latest release 比对版本。源配置存本机 data/market_sources.yaml。" title="更新检查按 latest release 比对版本。源配置存本机 data/market_sources.yaml。">?</span></div>
+        <div class="note" style="margin-top:var(--sp-4)" ><span data-i18n="set.marketSourcesNote">默认源 skills.sh 可删可改，也支持添加 GitHub 仓库源。</span><span class="hint-q" role="img" tabindex="0" aria-label="关于市场源的说明" data-tip="更新检查按 latest release 比对版本。源配置存本机 data/market_sources.yaml。" title="更新检查按 latest release 比对版本。源配置存本机 data/market_sources.yaml。">?</span></div>
         <div class="settings-group">
           <h4 data-i18n="set.registryMaintain">登记表维护</h4>
-          <div class="note" data-i18n="set.cleanStaleNote">清理磁盘上已不存在的登记条目。<span class="hint-q" role="img" tabindex="0" aria-label="关于清理已卸载登记" data-tip="技能目录被手工删除后，来源登记表里会留下「已卸载但仍有登记」的条目：它们没有内容可升级，却会让检查结果比技能列表多出若干条。清理只删磁盘上确实不存在的条目，改前自动备份整份登记表。" title="技能目录被手工删除后，来源登记表里会留下「已卸载但仍有登记」的条目：它们没有内容可升级，却会让检查结果比技能列表多出若干条。清理只删磁盘上确实不存在的条目，改前自动备份整份登记表。">?</span></div>
+          <div class="note" ><span data-i18n="set.cleanStaleNote">清理磁盘上已不存在的登记条目。</span><span class="hint-q" role="img" tabindex="0" aria-label="关于清理已卸载登记" data-tip="技能目录被手工删除后，来源登记表里会留下「已卸载但仍有登记」的条目：它们没有内容可升级，却会让检查结果比技能列表多出若干条。清理只删磁盘上确实不存在的条目，改前自动备份整份登记表。" title="技能目录被手工删除后，来源登记表里会留下「已卸载但仍有登记」的条目：它们没有内容可升级，却会让检查结果比技能列表多出若干条。清理只删磁盘上确实不存在的条目，改前自动备份整份登记表。">?</span></div>
           <div class="form-actions" style="margin-top:var(--sp-4)">
             <button class="btn-soft" data-action="prune-skill-lock" data-i18n="btn.cleanStale">清理登记残留</button>
           </div>
@@ -7492,7 +7498,7 @@ const SMS = (() => {
         <div class="form-actions" style="margin-top:var(--sp-4)">
           <button class="btn-soft" data-action="prune-skill-backups" data-i18n="btn.cleanBackup">清理备份</button>
         </div>
-        <div class="note" style="margin-top:var(--sp-4)" data-i18n="set.backupNote">升级前自动备份到 data/skill_backups/，用于回滚。<span class="hint-q" role="img" tabindex="0" aria-label="关于技能备份策略" data-tip="内容与上一份完全相同的不会重复备份；每个技能最多保留 10 份不同内容。清理只删重复副本与超出上限的旧版本，不同内容的历史版本保留。" title="内容与上一份完全相同的不会重复备份；每个技能最多保留 10 份不同内容。清理只删重复副本与超出上限的旧版本，不同内容的历史版本保留。">?</span></div>
+        <div class="note" style="margin-top:var(--sp-4)" ><span data-i18n="set.backupNote">升级前自动备份到 data/skill_backups/，用于回滚。</span><span class="hint-q" role="img" tabindex="0" aria-label="关于技能备份策略" data-tip="内容与上一份完全相同的不会重复备份；每个技能最多保留 10 份不同内容。清理只删重复副本与超出上限的旧版本，不同内容的历史版本保留。" title="内容与上一份完全相同的不会重复备份；每个技能最多保留 10 份不同内容。清理只删重复副本与超出上限的旧版本，不同内容的历史版本保留。">?</span></div>
       </div>`;
 
       // 「Skill」：GitHub API Token（v0.31.0）——更新检查的配额提升通道。
@@ -7500,7 +7506,7 @@ const SMS = (() => {
       const githubTokenCard = `<div class="settings-card" id="github-token-card">
         <h4>GitHub API Token</h4>
         <div id="github-token-body"><div class="empty" data-i18n="empty.loading">加载中…</div></div>
-        <div class="note" style="margin-top:var(--sp-4)" data-i18n="set.githubNote">更新检查走 GitHub API，未鉴权 60 次/小时，配置 token 后 5000 次/小时。<span class="hint-q" role="img" tabindex="0" aria-label="关于 GitHub API 配额" data-tip="技能包本体在 GitHub 仓库。token 存本机 data/github_token（不进 git）。" title="技能包本体在 GitHub 仓库。token 存本机 data/github_token（不进 git）。">?</span></div>
+        <div class="note" style="margin-top:var(--sp-4)" ><span data-i18n="set.githubNote">更新检查走 GitHub API，未鉴权 60 次/小时，配置 token 后 5000 次/小时。</span><span class="hint-q" role="img" tabindex="0" aria-label="关于 GitHub API 配额" data-tip="技能包本体在 GitHub 仓库。token 存本机 data/github_token（不进 git）。" title="技能包本体在 GitHub 仓库。token 存本机 data/github_token（不进 git）。">?</span></div>
       </div>`;
 
       // 「Skill」：Git 技能源（2026-11-07）——把「一个 Git 目录」当技能来源。
@@ -7519,7 +7525,7 @@ const SMS = (() => {
           <button class="btn-soft" data-action="git-source-commit" data-i18n="btn.commit">提交改动</button>
           <button class="btn-soft" data-action="git-source-push" data-i18n="btn.pushShort">推送</button>
         </div>
-        <div class="note" style="margin-top:var(--sp-4)" data-i18n="set.unifiedDirNote">统一技能目录 = 标记为「主源」的 Git 目录，所有客户端都指向它。拉取默认只做快进。<span class="hint-q" role="img" tabindex="0" aria-label="关于统一技能目录与拉取策略" data-tip="要换统一目录，把另一个源设为主源即可；它同时参与检查与同步。拉取默认只做快进：工作区有未提交改动或已与远端分叉时会拒绝，不 stash、不覆盖你的改动；确需合并时用「合并拉取」。配置存本机 data/git_sources.yaml。" title="要换统一目录，把另一个源设为主源即可；它同时参与检查与同步。拉取默认只做快进：工作区有未提交改动或已与远端分叉时会拒绝，不 stash、不覆盖你的改动；确需合并时用「合并拉取」。配置存本机 data/git_sources.yaml。">?</span></div>
+        <div class="note" style="margin-top:var(--sp-4)" ><span data-i18n="set.unifiedDirNote">统一技能目录 = 标记为「主源」的 Git 目录，所有客户端都指向它。拉取默认只做快进。</span><span class="hint-q" role="img" tabindex="0" aria-label="关于统一技能目录与拉取策略" data-tip="要换统一目录，把另一个源设为主源即可；它同时参与检查与同步。拉取默认只做快进：工作区有未提交改动或已与远端分叉时会拒绝，不 stash、不覆盖你的改动；确需合并时用「合并拉取」。配置存本机 data/git_sources.yaml。" title="要换统一目录，把另一个源设为主源即可；它同时参与检查与同步。拉取默认只做快进：工作区有未提交改动或已与远端分叉时会拒绝，不 stash、不覆盖你的改动；确需合并时用「合并拉取」。配置存本机 data/git_sources.yaml。">?</span></div>
       </div>`;
 
       // 远程同步（WebDAV，v0.31.1）：个人配置跨设备同步。
@@ -7549,7 +7555,7 @@ const SMS = (() => {
           <button class="btn-soft" id="webdav-pull" data-i18n="set.pull">从远端拉取</button>
           <button class="btn-soft" id="webdav-toggle-form" data-i18n="btn.editConfig">编辑配置</button>
         </div>
-        <div class="note" style="margin-top:var(--sp-4)" data-i18n="set.syncNote">同步覆盖配置与清单，不含凭据与技能包本体。<span class="hint-q" role="img" tabindex="0" aria-label="关于同步范围与冲突处理" data-tip="同步范围：个人覆盖配置、市场源、自动发现清单、技能版本基准。推 / 拉均为覆盖语义，但两端旧值各自留档（.remote- / .bak- 时间戳），冲突时可手工比对后重推重拉。" title="同步范围：个人覆盖配置、市场源、自动发现清单、技能版本基准。推 / 拉均为覆盖语义，但两端旧值各自留档（.remote- / .bak- 时间戳），冲突时可手工比对后重推重拉。">?</span></div>
+        <div class="note" style="margin-top:var(--sp-4)" ><span data-i18n="set.syncNote">同步覆盖配置与清单，不含凭据与技能包本体。</span><span class="hint-q" role="img" tabindex="0" aria-label="关于同步范围与冲突处理" data-tip="同步范围：个人覆盖配置、市场源、自动发现清单、技能版本基准。推 / 拉均为覆盖语义，但两端旧值各自留档（.remote- / .bak- 时间戳），冲突时可手工比对后重推重拉。" title="同步范围：个人覆盖配置、市场源、自动发现清单、技能版本基准。推 / 拉均为覆盖语义，但两端旧值各自留档（.remote- / .bak- 时间戳），冲突时可手工比对后重推重拉。">?</span></div>
       </div>`;
 
       // 「IDE / Agent」：内置注册表清单（数据来自内置数据库），支持卡片/列表视图
@@ -7604,7 +7610,7 @@ const SMS = (() => {
       const credCard = `<div class="settings-card" id="endpoint-cred-card">
         <h4 data-i18n="set.mcpCred">MCP 端点凭据</h4>
         <div id="endpoint-cred-body"><div class="empty" data-i18n="empty.loading">加载中…</div></div>
-        <div class="note" style="margin-top:var(--sp-4)" data-i18n="set.credNote">凭据以「引用」形式生效，明文不落盘。<span class="hint-q" role="img" tabindex="0" aria-label="关于凭据引用的机制" data-tip="端点库只记录来源（环境变量名 / 钥匙串服务名 / 文件路径），客户端配置里写的也是引用。检测与存储经 CLI（--auth-secret-status / --set-auth-secret）。" title="端点库只记录来源（环境变量名 / 钥匙串服务名 / 文件路径），客户端配置里写的也是引用。检测与存储经 CLI（--auth-secret-status / --set-auth-secret）。">?</span></div>
+        <div class="note" style="margin-top:var(--sp-4)" ><span data-i18n="set.credNote">凭据以「引用」形式生效，明文不落盘。</span><span class="hint-q" role="img" tabindex="0" aria-label="关于凭据引用的机制" data-tip="端点库只记录来源（环境变量名 / 钥匙串服务名 / 文件路径），客户端配置里写的也是引用。检测与存储经 CLI（--auth-secret-status / --set-auth-secret）。" title="端点库只记录来源（环境变量名 / 钥匙串服务名 / 文件路径），客户端配置里写的也是引用。检测与存储经 CLI（--auth-secret-status / --set-auth-secret）。">?</span></div>
       </div>`;
       const mcpCard = `${_activeProfileCard}${_autoDiscoverCard}<div class="settings-card">
         <h4 data-i18n="set.mcpLib">MCP 端点库</h4>
@@ -7810,14 +7816,14 @@ const SMS = (() => {
       const typeCount = {};
       visible.forEach((a) => { const k = a.type || "其他"; typeCount[k] = (typeCount[k] || 0) + 1; });
       const typeOrder = ["AI Agent", "AI IDE", "IDE Plugin"];
-      const chips = [`<button type="button" class="agent-chip ${homeType()==="all"?"active":""}" data-htype="all" data-i18n="filter.all">全部<span class="chip-count">${visible.length}</span></button>`]
+      const chips = [`<button type="button" class="agent-chip ${homeType()==="all"?"active":""}" data-htype="all"><span data-i18n="filter.all">全部</span><span class="chip-count">${visible.length}</span></button>`]
         .concat(typeOrder
           .filter((k) => typeCount[k])
           .map((k) => `<button type="button" class="agent-chip ${homeType()===k?"active":""}" data-htype="${escapeHtml(k)}">${escapeHtml(k)}<span class="chip-count">${typeCount[k]}</span></button>`))
         .join("");
       el.innerHTML = discHtml + `<div class="agent-toolbar">
-          <input type="text" class="agent-search" id="agent-home-search" placeholder="搜索名称或路径…" aria-label="搜索 IDE / Agent" />
-          <span class="view-toggle" role="group" aria-label="视图切换">
+          <input type="text" class="agent-search" id="agent-home-search" placeholder="搜索名称或路径…" data-i18n-placeholder="ph.searchNamePath" aria-label="搜索 IDE / Agent" />
+          <span class="view-toggle" role="group" aria-label="视图切换" data-i18n-aria="aria.viewToggle">
             <button type="button" class="seg-btn" data-hview="cards" data-i18n="view.cards">卡片</button>
             <button type="button" class="seg-btn" data-hview="list" data-i18n="view.list">列表</button>
           </span>
@@ -7866,7 +7872,8 @@ const SMS = (() => {
 
       if (homeView() === "list") { renderHomeListView(""); return; }
       renderHomeCardsView("");
-    }
+    
+        try { applyI18n(); } catch (e) { /* 语言未就绪时忽略 */ }}
 
     function bindHomeCardEvents() {
       const body = $("agent-home-body");
@@ -8087,7 +8094,7 @@ const SMS = (() => {
       }).join("");
 
       body.innerHTML = `<div class="agent-grid">${sections}</div>
-        <div class="note" style="margin-top:var(--sp-5)" data-i18n="note.byInstallState">按安装状态（真实检测）展示。<span class="hint-q" role="img" tabindex="0" aria-label="关于主页展示规则" data-tip="分组与设置页注册表分类一致；APP / CLI / CONFIG 各自显示「有 / 无」。点击组标题可折叠，点击路径可复制，点「⋯」或「详情」查看操作。" title="分组与设置页注册表分类一致；APP / CLI / CONFIG 各自显示「有 / 无」。点击组标题可折叠，点击路径可复制，点「⋯」或「详情」查看操作。">?</span></div>`;
+        <div class="note" style="margin-top:var(--sp-5)" ><span data-i18n="note.byInstallState">按安装状态（真实检测）展示。</span><span class="hint-q" role="img" tabindex="0" aria-label="关于主页展示规则" data-tip="分组与设置页注册表分类一致；APP / CLI / CONFIG 各自显示「有 / 无」。点击组标题可折叠，点击路径可复制，点「⋯」或「详情」查看操作。" title="分组与设置页注册表分类一致；APP / CLI / CONFIG 各自显示「有 / 无」。点击组标题可折叠，点击路径可复制，点「⋯」或「详情」查看操作。">?</span></div>`;
       body.querySelectorAll(".agent-group-title").forEach((g) => {
         g.addEventListener("click", () => g.closest(".agent-group").classList.toggle("collapsed"));
       });
@@ -8705,8 +8712,8 @@ const SMS = (() => {
 
       // 顶部工具栏：搜索 + 视图切换（卡片 / 列表）
       el.innerHTML = `<div class="agent-toolbar">
-          <input type="text" class="agent-search" id="agent-search" placeholder="搜索名称或路径…" />
-          <span class="view-toggle" role="group" aria-label="视图切换">
+          <input type="text" class="agent-search" id="agent-search" placeholder="搜索名称或路径…" data-i18n-placeholder="ph.searchNamePath" />
+          <span class="view-toggle" role="group" aria-label="视图切换" data-i18n-aria="aria.viewToggle">
             <button type="button" class="seg-btn" data-aview="cards" data-i18n="view.cards">卡片</button>
             <button type="button" class="seg-btn" data-aview="list" data-i18n="view.list">列表</button>
           </span>
@@ -9319,7 +9326,7 @@ let _generalTabLoaded = false;   // general tab 的按需数据是否已拉过
         <div class="form-sub">把凭据写入端点 <code class="mono">${escapeHtml(key)}</code> 声明的来源。凭据只在本次操作中传入，不会存进端点库或页面。</div>
         <div class="form-field"><label for="cs-secret">凭据值 *</label>
           <div class="token-row">
-            <input type="password" id="cs-secret" placeholder="Bearer token 或 API key" autocomplete="off" />
+            <input type="password" id="cs-secret" placeholder="Bearer token 或 API key" data-i18n-placeholder="ph.token" autocomplete="off" />
             <button type="button" class="token-toggle" id="cs-secret-toggle" aria-label="显示或隐藏凭据">显示</button>
           </div>
         </div>
@@ -9475,8 +9482,8 @@ let _generalTabLoaded = false;   // general tab 的按需数据是否已拉过
       mountModal(`<div class="modal-backdrop"><div class="modal modal-form">
         <div class="form-title" data-i18n="btn.addEndpoint">添加端点</div>
         <div class="form-sub">输入 MCP 端点信息，key 为唯一标识符。支持远程（streamable-http）与本地命令（stdio）。</div>
-        <div class="form-field"><label>Key *</label><input type="text" id="ep-key" placeholder="endpoint key（如 my-endpoint）" /></div>
-        <div class="form-field"><label>名称</label><input type="text" id="ep-name" placeholder="MCP server name（如 hermes）" /></div>
+        <div class="form-field"><label>Key *</label><input type="text" id="ep-key" placeholder="endpoint key（如 my-endpoint）" data-i18n-placeholder="ph.endpointKey" /></div>
+        <div class="form-field"><label>名称</label><input type="text" id="ep-name" placeholder="MCP server name（如 hermes）" data-i18n-placeholder="ph.mcpServerName" /></div>
         <div class="form-field"><label>传输类型</label>
           <div class="transport-row" id="ep-transport-row">
             <label class="transport-opt"><input type="radio" name="ep-transport" value="streamable-http" checked /> 远程 HTTP</label>
@@ -11516,7 +11523,7 @@ let LOADING = false;
       <div class="form-field"><label>目录路径 *</label>
         <input type="text" id="gs-path" placeholder="~/.my-skills" autocomplete="off" /></div>
       <div class="form-field"><label>名称（可选）</label>
-        <input type="text" id="gs-label" placeholder="留空则用目录名" autocomplete="off" /></div>
+        <input type="text" id="gs-label" placeholder="留空则用目录名" data-i18n-placeholder="ph.blankUsesDirName" autocomplete="off" /></div>
       <div id="gs-msg" class="note"></div>
       <div class="form-actions">
         <button class="btn-cancel" id="gs-cancel" data-i18n="btn.cancel">取消</button>
@@ -11605,7 +11612,7 @@ let LOADING = false;
       <div class="cfm-msg">共 ${totalFiles} 个文件将被提交为一个 commit。提交后可在「推送」里同步到远端。</div>
       ${blocks}
       <div class="form-field"><label for="git-commit-msg">提交信息（留空则自动生成）</label>
-        <input type="text" id="git-commit-msg" placeholder="chore: 同步技能改动" autocomplete="off" /></div>
+        <input type="text" id="git-commit-msg" placeholder="chore: 同步技能改动" data-i18n-placeholder="ph.commitMsg" autocomplete="off" /></div>
       <div class="upg-warn"><span class="w-ic">${ICONS.info}</span><span>提交会把<strong data-i18n="filter.all">全部</strong>改动一起记入（含删除）。若只是想丢弃某些改动，请先在终端处理。</span></div>
       <div class="actions">
         <button class="cfm-btn-cancel" id="git-commit-cancel" data-i18n="btn.cancel">取消</button>
@@ -12780,11 +12787,47 @@ let LOADING = false;
     return text;
   }
 
+  /* 自动 i18n 兜底（2026-12-03）。
+     ## 为什么需要 observer
+     逐个渲染函数补 `applyI18n()` 试过 —— 但函数里有多个**提前 return**
+     （数据为空、读取失败、未登录…），补在末尾覆盖不到那些路径。
+     真机表现为「首次进页有中文，再点一次就正常了」。
+
+     ## 做法
+     监听某个根容器的子树变化，去抖后调一次 applyI18n。
+     覆盖所有路径（含提前 return、异步回调、第三方插入），不依赖
+     每个函数自己记得调。
+
+     ## 为什么去抖 60ms
+     一次渲染可能产生几十个 mutation 记录；逐条处理会反复遍历 DOM。
+     60ms 能合并同一批渲染，又不至于让用户看到闪烁。 */
+  let _i18nObserver = null;
+  let _i18nApplying = false;
+  let _i18nTimer = null;
+  function startI18nObserver() {
+    if (_i18nObserver || typeof MutationObserver === "undefined") return;
+    const root = document.body;
+    if (!root) return;
+    _i18nObserver = new MutationObserver(() => {
+      if (_i18nTimer) clearTimeout(_i18nTimer);
+      _i18nTimer = setTimeout(() => {
+        _i18nTimer = null;
+        // 重入保护：applyI18n 自己也改 DOM，会再触发 observer
+        if (_i18nApplying) return;
+        try { applyI18n(); } catch (e) { /* 忽略 */ }
+      }, 60);
+    });
+    _i18nObserver.observe(root, { childList: true, subtree: true });
+  }
+
   /* 幂等：可重复调用，每次都按当前字典重写 textContent。
      2026-12-03：多处异步渲染（iCloud 备份状态、端点凭据、市场源列表）在
      applyI18n 之后才把内容写进 DOM，那些区域会停在原文。因此这些异步点
      自己也要调一次。 */
   function applyI18n(rootEl) {
+    if (_i18nApplying) return;
+    _i18nApplying = true;
+    try {
     const scope = rootEl || document;
     scope.querySelectorAll("[data-i18n]").forEach((el) => {
       const key = el.dataset.i18n;
@@ -12802,6 +12845,7 @@ let LOADING = false;
     scope.querySelectorAll("[data-i18n-aria]").forEach((el) => {
       el.setAttribute("aria-label", t(el.dataset.i18nAria));
     });
+    } finally { _i18nApplying = false; }
   }
 
   async function loadI18n() {
@@ -13195,7 +13239,7 @@ let LOADING = false;
     body.innerHTML = `
       <div class="row"><span class="k">当前状态</span><span class="v">${state}</span></div>
       <div class="row"><span class="k">设置 Token</span><span class="v" style="display:flex;align-items:center;gap:var(--gap-2);flex-wrap:wrap">
-        <input type="password" id="gt-input" placeholder="github_pat_… 或 ghp_…" aria-label="GitHub token" style="min-width:16rem">
+        <input type="password" id="gt-input" placeholder="github_pat_… 或 ghp_…" data-i18n-placeholder="ph.githubToken" aria-label="GitHub token" style="min-width:16rem">
         <button type="button" class="ghost sm" data-gt-save="1" data-i18n="btn.save">保存</button>
         <button type="button" class="ghost sm" data-gt-clear="1">清除</button>
       </span></div>`;
@@ -13364,10 +13408,21 @@ let LOADING = false;
       const res = await runCli(["--list-languages", "--format", "json"]);
       if (!res || res.code !== 0) { sel.innerHTML = '<option>(unavailable)</option>'; return; }
       const data = JSON.parse(stripAnsi(res.stdout || "{}"));
-      const cur = data.current || "zh";
+      // 当前值以后端配置为准，但**刚切换过**时 I18N.code 更新、
+      // 配置还没重新读，两者会不一致（下拉显示旧语言）。
+      // 优先用 I18N.code：它是界面实际生效的语言。
+      const cur = I18N.code || data.current || "zh";
       sel.innerHTML = (data.languages || []).map((x) =>
         `<option value="${escapeHtml(x.code)}" ${x.code === cur ? "selected" : ""}>`
         + `${escapeHtml(x.name)} (${escapeHtml(x.code)})</option>`).join("");
+      // 绑定 change（2026-12-03 修）：原来这行写在 bindMarketSourcesActions 里，
+      // 那个函数只在「市场源」卡片渲染时才跑 —— 语言下拉在通用页，
+      // 市场源在别处，于是**切换毫无反应**（真机实测 hasBound=null）。
+      // 放在这里：只要语言列表加载过就一定绑上。
+      if (!sel.dataset.bound) {
+        sel.dataset.bound = "1";
+        sel.addEventListener("change", () => changeLanguage(sel.value));
+      }
       const note = $("language-note");
       // 注意：这里用 textContent 赋值，因此文案里**不能有 HTML 标签** ——
       // 曾经写了 <code>，真机上直接显示成字面 "<code>"（用户可见的 bug）。
@@ -13512,6 +13567,9 @@ let LOADING = false;
     if (typeof refreshBlocks === "function") refreshBlocks(["agents", "skills", "mcp"]);
     if (typeof renderSettings === "function") renderSettings();
     applyI18n();                         // 重绘后再兜一次，覆盖 renderSettings 写回的原文
+    // 重刷下拉的选中项：renderSettings 重建了 <select>，选中态会回到配置里的
+    // 旧值（配置要等下次读取才更新）。
+    if (typeof loadLanguageOptions === "function") await loadLanguageOptions();
     showBanner("ok", `界面语言已切换为 ${code}`);
   }
 
@@ -13564,7 +13622,7 @@ let LOADING = false;
       <h4>添加源</h4>
       <div class="rows" style="font-size:var(--fs-sm)">
         <div class="row"><span class="k">源 ID</span><span class="v"><input type="text" id="ms-add-id" placeholder="my-hub" aria-label="源 ID"></span></div>
-        <div class="row"><span class="k">名称</span><span class="v"><input type="text" id="ms-add-label" placeholder="显示名称" aria-label="源名称"></span></div>
+        <div class="row"><span class="k">名称</span><span class="v"><input type="text" id="ms-add-label" placeholder="显示名称" data-i18n-placeholder="ph.displayName2" aria-label="源名称"></span></div>
         <div class="row"><span class="k">类型</span><span class="v"><select id="ms-add-type" aria-label="源类型"><option value="skills-sh">skills.sh</option><option value="github-repo">GitHub 仓库</option></select></span></div>
         <div class="row"><span class="k">仓库 URL</span><span class="v"><input type="text" id="ms-add-url" placeholder="https://github.com/owner/repo" aria-label="仓库 URL（github-repo 类型必填）"></span></div>
       </div>
@@ -13608,11 +13666,6 @@ let LOADING = false;
         }, () => loadMarketSources());
       };
     });
-    const langSel = $("ui-language");
-    if (langSel && !langSel.dataset.bound) {
-      langSel.dataset.bound = "1";
-      langSel.addEventListener("change", () => changeLanguage(langSel.value));
-    }
     const addBtn = body.querySelector("[data-ms-add]");
     if (addBtn) {
       addBtn.onclick = async () => {
@@ -14626,14 +14679,22 @@ window.addEventListener("unhandledrejection", (ev) => {
       setI18nCode(((snap.settings || {}).language) || "zh");
     }
   } catch (e) { /* 取不到就用基准语言 */ }
+  // **必须先加载完字典再渲染**（2026-12-03 真机踩过）：
+  // 之前 loadManagement() 与 loadI18n() 并发跑，而统计卡是渲染时用
+  // `t("stat.xxx")` 拼的 —— 字典还没到时 t() 返回键名，界面就显示
+  // `stat.managedClients` 这样的裸键名。
+  // observer 只能修 data-i18n 标记，修不了这种「拼进 innerHTML 的字符串」。
   await loadI18n();
+  // 启动自动兜底：此后任何 DOM 变化都会补一次 i18n。
+  startI18nObserver();
+  // 字典就绪后再跑首次渲染与数据加载。
+  initNavGroups();
+  initSkillToolbar();
+  scheduleUsageAutoRefresh();
+  restoreSkillUpdates();
+  loadPatrolSettings();
+  loadManagement();
 })();
-initNavGroups();
-initSkillToolbar();
-scheduleUsageAutoRefresh();
-restoreSkillUpdates();     // 上次的更新检查结果（localStorage），避免每次重启都显示「未检查」
-loadPatrolSettings();      // 后台巡检设置来自 config.yaml，不是 localStorage
-loadManagement();
 })();
 </script>
 </body>

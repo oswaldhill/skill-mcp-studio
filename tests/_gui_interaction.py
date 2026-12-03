@@ -115,6 +115,14 @@ MOCK_IPC = """<script>
         if (ro !== undefined) {
           return Promise.resolve(JSON.stringify({ code: 0, stdout: ro, stderr: "" }));
         }
+        // `--set-language` 是**纯展示配置**（只写 config.yaml 的 settings.language，
+        // 不碰任何客户端文件），因此允许在探针里「成功」——
+        // 否则语言下拉永远走失败分支，测不出切换是否生效（真机 bug 被掩盖）。
+        if (flag === "--set-language") {
+          return Promise.resolve(JSON.stringify({
+            code: 0, stdout: JSON.stringify({ language: args[1] }), stderr: ""
+          }));
+        }
         // 其余（写操作）一律失败：测试里不该真的改东西
         return Promise.resolve(JSON.stringify({
           code: 1, stdout: "", stderr: "mock: 写操作在探针中不执行"
@@ -274,7 +282,11 @@ _READ_COMMANDS = {
     # MCP 服务市场（官方 registry）
     "--mcp-market": ["--mcp-market", "featured", "--format", "json"],
     # 多语言（语言包由后端合并好后一次取回）
-    "--locale-bundle": ["--locale-bundle", "en", "--format", "json"],
+    # 必须能按请求语言返回不同字典，否则测不出「切回中文」——
+    # 之前写死 en，切 zh 时后端仍回 en，前端以前者为准则不切换（假通过）。
+    # 两种语言各取一份：切到 zh 时要能拿到中文字典，否则测不出「切回中文」。
+    "--locale-bundle zh": ["--locale-bundle", "zh", "--format", "json"],
+    "--locale-bundle en": ["--locale-bundle", "en", "--format", "json"],
     "--list-languages": ["--list-languages", "--format", "json"],
     "--locale-template": ["--locale-template", "ja", "--format", "json"],
     "--dsh-market": ["--dsh-market", "featured", "--format", "json"],
