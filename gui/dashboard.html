@@ -6934,6 +6934,8 @@ const SMS = (() => {
         if (fn) fn();
         else console.warn("[refreshBlocks] 未注册的块:", b);
       });
+      // 分区重绘后补 i18n（同 renderAll 末尾的理由）。
+      try { applyI18n(); } catch (e) { /* 语言未就绪时忽略 */ }
       clearBanner();
       return true;
     }
@@ -7692,7 +7694,15 @@ const SMS = (() => {
     }
 
     /* 级联第 2 轮（1 个）── */
-    function renderAll() {
+    /* 每次整页重绘后补一次 i18n（2026-12-03）。
+     ## 为什么需要这一步
+     各渲染函数用 innerHTML 重建 DOM，会把 data-i18n 元素的**原文**写回。
+     只在 loadI18n / changeLanguage 里调 applyI18n 不够 —— 任何一次
+     分区重绘（refreshBlocks / renderAll / 切视图）之后，那片区域就又变回中文。
+     真机上表现为「切了英文，某些区域还是中文」。
+     ## 为什么放这里而不是每个渲染函数里
+     放一处，所有路径都覆盖；逐个函数加必然漏。 */
+  function renderAll() {
       renderOverview();
       renderEndpointStatus();
       renderAgents();
@@ -7704,6 +7714,11 @@ const SMS = (() => {
       const app = (SNAP && SNAP.app) || {};
       const fv = $("foot-version");
       if (fv) fv.textContent = app.full || "预览模式";
+      // 整页重绘后补一次 i18n（2026-12-03）：上面的 render* 都用 innerHTML
+      // 重建 DOM，会把 data-i18n 元素的**原文**写回。不补这一步，真机上会
+      // 出现「切了英文，某些区域还是中文」—— 只在 loadI18n 里调不够，
+      // 任何一次分区重绘之后那片区域就又回去了。
+      try { applyI18n(); } catch (e) { /* 语言未就绪时忽略 */ }
     }
 
     /* 级联第 3 轮（1 个）── */
@@ -8383,10 +8398,10 @@ const SMS = (() => {
       }).join("");
 
       body.innerHTML = `<div class="agent-list-wrap">
-          <div class="agent-list-count">共 ${list.length} 个（分类筛选：${homeType() === "all" ? "全部" : escapeHtml(homeType())}）</div>
+          <div class="agent-list-count">${escapeHtml(t("agent.listCount", { n: list.length, cat: homeType() === "all" ? t("filter.all") : homeType() }))}</div>
           <div class="table-scroll"><table class="agent-list-table">
-            <thead><tr><th>名称</th><th>类型</th><th data-help="${escapeHtml(t('help.installCol'))}" data-i18n="btn.install">安装<span class="th-help" aria-hidden="true">${ICONS.help}</span></th><th>APP</th><th>CLI</th><th>CONFIG</th><th data-help="${escapeHtml(t('help.linkCol'))}">技能目录<span class="th-help" aria-hidden="true">${ICONS.help}</span></th><th data-help="${escapeHtml(t('help.rulesCol'))}">约束<span class="th-help" aria-hidden="true">${ICONS.help}</span></th><th data-help="${escapeHtml(t('help.mcpCol'))}" data-i18n="nav.mcp">MCP<span class="th-help" aria-hidden="true">${ICONS.help}</span></th><th class="al-op-cell">操作</th></tr></thead>
-            <tbody>${rows || '<tr><td colspan="10" class="path-none">无匹配结果</td></tr>'}</tbody>
+            <thead><tr><th>${escapeHtml(t("agent.colName"))}</th><th>${escapeHtml(t("agent.colType"))}</th><th data-help="${escapeHtml(t('help.installCol'))}">${escapeHtml(t("btn.install"))}<span class="th-help" aria-hidden="true">${ICONS.help}</span></th><th>APP</th><th>CLI</th><th>CONFIG</th><th data-help="${escapeHtml(t('help.linkCol'))}">${escapeHtml(t("agent.colSkillsDir"))}<span class="th-help" aria-hidden="true">${ICONS.help}</span></th><th data-help="${escapeHtml(t('help.rulesCol'))}">${escapeHtml(t("agent.colRules"))}<span class="th-help" aria-hidden="true">${ICONS.help}</span></th><th data-help="${escapeHtml(t('help.mcpCol'))}">${escapeHtml(t("nav.mcp"))}<span class="th-help" aria-hidden="true">${ICONS.help}</span></th><th class="al-op-cell">${escapeHtml(t("agent.colOps"))}</th></tr></thead>
+            <tbody>${rows || '<tr><td colspan="10" class="path-none">${escapeHtml(t("agent.noMatch"))}</td></tr>'}</tbody>
           </table></div>
         </div>`;
       body.querySelectorAll("[data-open]").forEach((b) => {
@@ -8963,6 +8978,8 @@ const SMS = (() => {
         + (items.length > 1
           ? `<button type="button" class="tag tag-btn" data-action="prune-icloud-backups" title="删除除最新一份以外的旧备份">清理 ${items.length - 1} 份旧备份</button>`
           : "");
+    
+      try { applyI18n(); } catch (e) { /* 语言未就绪时忽略 */ }
     }
 
     async function loadSharedRules() {
@@ -9223,6 +9240,8 @@ let _generalTabLoaded = false;   // general tab 的按需数据是否已拉过
       let data = {};
       try { data = JSON.parse(res.stdout || "{}"); } catch (e) { data = {}; }
       renderEndpointCredentials(data.endpoints || []);
+    
+      try { applyI18n(); } catch (e) { /* 语言未就绪时忽略 */ }
     }
 
     async function restoreConfigBackup(name, path) {
@@ -12761,6 +12780,10 @@ let LOADING = false;
     return text;
   }
 
+  /* 幂等：可重复调用，每次都按当前字典重写 textContent。
+     2026-12-03：多处异步渲染（iCloud 备份状态、端点凭据、市场源列表）在
+     applyI18n 之后才把内容写进 DOM，那些区域会停在原文。因此这些异步点
+     自己也要调一次。 */
   function applyI18n(rootEl) {
     const scope = rootEl || document;
     scope.querySelectorAll("[data-i18n]").forEach((el) => {
@@ -13357,7 +13380,9 @@ let LOADING = false;
     } catch (e) {
       sel.innerHTML = '<option>(unavailable)</option>';
     }
-  }
+  
+      try { applyI18n(); } catch (e) { /* 语言未就绪时忽略 */ }
+    }
 
   /* 导出语言包模板（2026-12-03）。
      模板里带 `_help` 说明「可以只翻想翻的键」，否则用户会以为必须翻完 298 个。
@@ -13501,7 +13526,9 @@ let LOADING = false;
     try { _marketSourcesData = JSON.parse(res.stdout || "{}"); }
     catch (e) { body.innerHTML = '<div class="empty">解析失败</div>'; return; }
     renderMarketSources(targetId);
-  }
+  
+      try { applyI18n(); } catch (e) { /* 语言未就绪时忽略 */ }
+    }
 
   function renderMarketSources(targetId) {
     const body = $(targetId || "market-sources-body");

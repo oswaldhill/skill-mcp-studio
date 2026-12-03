@@ -279,7 +279,9 @@ class StaticShapeTest(unittest.TestCase):
         self.assertIn("不支持 MCP 或无端点", zh.get("help.mcpCol", ""),
                       "MCP 列头说明须与面板用同一套词汇")
         # 列头 data-help 里必须真的挂了这套词汇（图例撤销后含义的承载处）
-        head = [ln for ln in src.split("\n") if ">MCP<span" in ln]
+        # 2026-12-03 i18n：列头文案改为 t("nav.mcp")，不再有字面 ">MCP<span"。
+        head = [ln for ln in src.split("\n")
+                if "help.mcpCol" in ln and "th-help" in ln]
         self.assertTrue(head, "未找到 MCP 列头")
         self.assertIn("help.mcpCol", head[0], "MCP 列头 data-help 应指向 help.mcpCol")
         # 首页单元格文案同样已进字典（dsh/mcp 的「不支持 MCP」口径）

@@ -348,5 +348,12 @@
   "help.installCol": "#check.ok:已安装;warn.warn:仅配置;cross.err:未安装",
   "help.linkCol": "#link.ok:已指向统一技能目录;folder.warn:独立目录;cross.err:无目录;minus:不适用",
   "help.rulesCol": "N / M = 已配置的约束文件数 / 该客户端的约束文件总数|#.ok:全部已配置;.warn:部分已配置;.na:未配置或无约定",
-  "help.mcpCol": "N / M = 已设置端点数 / 声明挂载的端点总数|#.ok:全部已设置;.warn:部分已设置;.err:未设置;.na:不支持 MCP 或无端点"
+  "help.mcpCol": "N / M = 已设置端点数 / 声明挂载的端点总数|#.ok:全部已设置;.warn:部分已设置;.err:未设置;.na:不支持 MCP 或无端点",
+  "agent.colName": "名称",
+  "agent.colType": "类型",
+  "agent.colSkillsDir": "技能目录",
+  "agent.colRules": "约束",
+  "agent.colOps": "操作",
+  "agent.listCount": "共 {n} 个（分类筛选：{cat}）",
+  "agent.noMatch": "无匹配结果"
 }
