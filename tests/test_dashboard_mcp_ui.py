@@ -42,6 +42,13 @@ def _fn(name: str) -> str:
     return extract_function(_src(), name)
 
 
+def _zh_dict() -> dict:
+    """读基准语言字典（原文映射），供 t() 桩返回中文。"""
+    path = ROOT / "locale" / "zh.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {k: v for k, v in data.items() if not k.startswith("_")}
+
+
 def _render_fn() -> str:
     return _fn("renderMcpClients")
 
@@ -82,6 +89,12 @@ def _render(mcp: dict, endpoints: list) -> str:
             translate,
             color,
             esc,
+            # i18n 桩（2026-12-03）：返回**中文原文**，这样断言具体措辞
+            # （如「已挂载」「缺失」）的用例仍然有效。
+            "const __ZH = " + json.dumps(_zh_dict(), ensure_ascii=False) + ";",
+            "const t = (k, p) => { let s = (__ZH[k] !== undefined ? __ZH[k] : k);"
+            "  if (p) for (const kk of Object.keys(p)) s = s.split('{'+kk+'}').join(String(p[kk]));"
+            "  return s; };",
             'const holder = { _v: "", set innerHTML(v) { this._v = v; }, get innerHTML() { return this._v; } };',
             'const $ = (id) => (id === "mcp-clients" ? holder : null);',
             _fn("_supportsMcp"),
