@@ -2799,7 +2799,7 @@
     <div class="foot">
       <div class="foot-row"><span class="live-dot"></span> <span data-i18n="foot.live">实时读取，写入带备份回滚</span></div>
       <div class="foot-row mono" id="foot-version">…</div>
-      <div class="foot-row mono"><span class="foot-kbd">⌘K</span><span>命令面板</span></div>
+      <div class="foot-row mono"><span class="foot-kbd">⌘K</span><span data-i18n="nav.commandPalette">命令面板</span></div>
     </div>
   </aside>
 
@@ -2808,8 +2808,8 @@
     <!-- ===== 概览 ===== -->
     <section id="page-overview">
       <div class="page-head">
-        <div class="hd"><h2>概览</h2><div class="hint">客户端、技能、MCP 健康总览</div></div>
-        <div class="page-actions"><button class="btn-soft" data-action="refresh">刷新审计</button></div>
+        <div class="hd"><h2 data-i18n="nav.overview">概览</h2><div class="hint" data-i18n="page.overview.hint">客户端、技能、MCP 健康总览</div></div>
+        <div class="page-actions"><button class="btn-soft" data-action="refresh" data-i18n="btn.refreshAudit">刷新审计</button></div>
       </div>
       <div id="overview-body"></div>
 
@@ -2825,7 +2825,7 @@
           </div>
           <div class="page-actions">
             <button type="button" class="btn-soft" data-action="overview-snapshot">立即对比</button>
-            <button type="button" class="ghost" data-action="change-detail">查看详情</button>
+            <button type="button" class="ghost" data-action="change-detail" data-i18n="btn.viewDetail">查看详情</button>
           </div>
         </div>
         <div id="overview-changes"><div class="hint">尚未运行对比：点「立即对比」查看自上次以来的变化</div></div>
@@ -2850,12 +2850,12 @@
     <!-- ===== IDE / Agent（业务：客户端纳入与安装） ===== -->
     <section id="page-agents" class="hidden">
       <div class="page-head">
-        <div class="hd"><h2>IDE / Agent</h2><div class="hint">安装状态、配置正确性、Skills 路径</div></div>
+        <div class="hd"><h2 data-i18n="nav.agents">IDE / Agent</h2><div class="hint" data-i18n="page.agents.hint">安装状态、配置正确性、Skills 路径</div></div>
         <div class="page-actions">
-          <button class="btn-soft" data-action="refresh-audit">刷新审计</button>
-          <button class="btn-soft" data-action="rescan">重新扫描</button>
-          <button class="btn-soft" data-action="fix-all">一键修复所有</button>
-          <button class="primary" data-action="add-agent">添加 IDE / API</button>
+          <button class="btn-soft" data-action="refresh-audit" data-i18n="btn.refreshAudit">刷新审计</button>
+          <button class="btn-soft" data-action="rescan" data-i18n="btn.rescan">重新扫描</button>
+          <button class="btn-soft" data-action="fix-all" data-i18n="btn.fixAll">一键修复所有</button>
+          <button class="primary" data-action="add-agent" data-i18n="btn.addAgent">添加 IDE / API</button>
         </div>
       </div>
       <div id="agents-list"></div>
@@ -2864,7 +2864,7 @@
     <!-- ===== Skills（业务：合并 / 逐技能状态） ===== -->
     <section id="page-skills" class="hidden">
       <div class="page-head">
-        <div class="hd"><h2>Skills</h2><div class="hint">技能清单与每客户端启用状态</div></div>
+        <div class="hd"><h2 data-i18n="nav.skills">Skills</h2><div class="hint" data-i18n="page.skills.hint">技能清单与每客户端启用状态</div></div>
         <!-- 页头操作（2026-12-02 精简）：原来平铺 8 个按钮，只读查看、写操作、
              安装入口、报表混排在一起，没有视觉优先级，一屏塞满还挤占了表格宽度。
              现在按「多久用一次」只留 3 个，其余收进「更多」菜单：
@@ -2881,11 +2881,11 @@
                两种输入，弹窗里一个输入框同时接受关键词与仓库地址，自动分流。
                保留 action 名 `open-market`（既有测试与探测依赖它），
                只改用户看到的文案。 -->
-          <button class="ghost" data-action="open-market" title="搜技能名，或粘贴 GitHub 仓库地址后勾选安装">安装技能</button>
-          <button class="ghost" data-action="refresh-skills" title="重新拉取技能清单">刷新技能</button>
-          <button class="btn-soft hidden" data-action="skill-upgrade-all" id="skill-upgrade-all-btn" title="按顺序逐个升级全部「有更新」的技能（每个先备份）">一键升级</button>
-          <button class="primary" data-action="skill-check-updates" title="只读检查：本地版本 vs 远端最新版（不修改任何技能）">检查更新</button>
-          <button class="btn-soft page-more" data-action="skills-more" aria-haspopup="menu" aria-expanded="false" aria-label="更多技能操作">更多</button>
+          <button class="ghost" data-action="open-market" title="搜技能名，或粘贴 GitHub 仓库地址后勾选安装" data-i18n="btn.installSkill">安装技能</button>
+          <button class="ghost" data-action="refresh-skills" title="重新拉取技能清单" data-i18n="btn.refreshSkills">刷新技能</button>
+          <button class="btn-soft hidden" data-action="skill-upgrade-all" id="skill-upgrade-all-btn" title="按顺序逐个升级全部「有更新」的技能（每个先备份）" data-i18n="btn.upgradeAll">一键升级</button>
+          <button class="primary" data-action="skill-check-updates" title="只读检查：本地版本 vs 远端最新版（不修改任何技能）" data-i18n="btn.checkUpdates">检查更新</button>
+          <button class="btn-soft page-more" data-action="skills-more" aria-haspopup="menu" aria-expanded="false" aria-label="更多技能操作" data-i18n="btn.more">更多</button>
         </div>
       </div>
       <div id="skills-summary" class="subline"></div>
@@ -2902,16 +2902,16 @@
       <dialog id="market-panel" class="insight-backdrop hidden" aria-label="安装技能">
         <div class="insight-dialog">
         <div class="insight-toolbar">
-          <span class="insight-title">安装技能</span>
+          <span class="insight-title" data-i18n="btn.installSkill">安装技能</span>
           <span class="insight-spacer"></span>
-          <button class="btn-soft" data-action="market-close">关闭</button>
+          <button class="btn-soft" data-action="market-close" data-i18n="btn.close">关闭</button>
         </div>
         <div class="market-toolbar">
           <input type="text" id="market-query" placeholder="搜技能名，或粘贴 GitHub 仓库地址（https://github.com/owner/repo）" aria-label="搜索技能市场或粘贴 GitHub 地址" />
           <input type="text" id="market-owner" class="market-owner-input" placeholder="限定作者（可选）" aria-label="限定作者/组织" />
-          <button class="btn-soft" data-action="market-search">搜索</button>
-          <button class="btn-soft" data-action="market-check">检查更新</button>
-          <button class="btn-soft" data-action="market-sources-toggle" aria-expanded="false" title="配置接入哪些市场源">市场源</button>
+          <button class="btn-soft" data-action="market-search" data-i18n="btn.search">搜索</button>
+          <button class="btn-soft" data-action="market-check" data-i18n="btn.checkUpdates">检查更新</button>
+          <button class="btn-soft" data-action="market-sources-toggle" aria-expanded="false" title="配置接入哪些市场源" data-i18n="btn.marketSources">市场源</button>
         </div>
         <!-- 快捷浏览（2026-12-02）。
              ## 为什么不做「全局排行」
@@ -2924,7 +2924,7 @@
              词表刻意少而宽：每个都能命中一个真实生态。 -->
         <div class="market-toolbar market-quick">
           <span class="market-filter-label">常见方向</span>
-          <button class="seg-btn" data-action="market-quick" data-q="mcp">MCP</button>
+          <button class="seg-btn" data-action="market-quick" data-q="mcp" data-i18n="nav.mcp">MCP</button>
           <button class="seg-btn" data-action="market-quick" data-q="claude">Claude</button>
           <button class="seg-btn" data-action="market-quick" data-q="browser">浏览器</button>
           <button class="seg-btn" data-action="market-quick" data-q="design">设计</button>
@@ -2938,14 +2938,14 @@
         <!-- 浏览增强（2026-12-01）：搜索结果有几十条时，用户真正关心的是
              「哪些我还没装」「哪些最热门」。这两个筛选在纯列表上看不出来。 -->
         <div class="market-toolbar market-filters">
-          <span class="market-filter-label">筛选</span>
-          <button class="seg-btn" data-action="market-filter" data-mfilter="all">全部</button>
-          <button class="seg-btn" data-action="market-filter" data-mfilter="new">未安装</button>
-          <button class="seg-btn" data-action="market-filter" data-mfilter="installed">已安装</button>
+          <span class="market-filter-label" data-i18n="filter.label">筛选</span>
+          <button class="seg-btn" data-action="market-filter" data-mfilter="all" data-i18n="filter.all">全部</button>
+          <button class="seg-btn" data-action="market-filter" data-mfilter="new" data-i18n="filter.notInstalled">未安装</button>
+          <button class="seg-btn" data-action="market-filter" data-mfilter="installed" data-i18n="filter.installed">已安装</button>
           <span class="insight-spacer"></span>
-          <span class="market-filter-label">排序</span>
-          <button class="seg-btn" data-action="market-sort" data-msort="installs">按安装量</button>
-          <button class="seg-btn" data-action="market-sort" data-msort="name">按名称</button>
+          <span class="market-filter-label" data-i18n="sort.label">排序</span>
+          <button class="seg-btn" data-action="market-sort" data-msort="installs" data-i18n="sort.byInstalls">按安装量</button>
+          <button class="seg-btn" data-action="market-sort" data-msort="name" data-i18n="sort.byName">按名称</button>
         </div>
         <!-- GitHub 仓库预览（2026-11-14）：一个仓库常含多个技能，直接装会把它们
              全部写进统一库。先 `add -l` 列出，再让用户勾选要装哪些。 -->
@@ -2964,7 +2964,7 @@
             <span class="insight-title">技能来源</span>
             <span class="insight-spacer"></span>
             <button class="btn-soft" data-action="provenance-refresh">刷新</button>
-            <button class="btn-soft" data-action="provenance-close">关闭</button>
+            <button class="btn-soft" data-action="provenance-close" data-i18n="btn.close">关闭</button>
           </div>
           <div id="provenance-summary" class="market-lines"></div>
           <div id="provenance-list" class="market-results"></div>
@@ -2988,7 +2988,7 @@
           <span class="insight-spacer"></span>
           <span id="insight-age" class="insight-age"></span>
           <button class="btn-soft" data-action="insight-force">强制重新统计</button>
-          <button class="btn-soft" data-action="insight-close">关闭</button>
+          <button class="btn-soft" data-action="insight-close" data-i18n="btn.close">关闭</button>
         </div>
         <div id="insight-status" class="market-lines"></div>
         <div id="usage-results" class="market-results"></div>
@@ -3001,15 +3001,15 @@
       </div>
       <div class="skill-toolbar">
         <span class="segmented" id="skill-seg" role="group" aria-label="按启用状态筛选">
-          <button type="button" class="seg-btn" data-seg="all">全部</button>
-          <button type="button" class="seg-btn" data-seg="on">已启用</button>
-          <button type="button" class="seg-btn" data-seg="partial">部分启用</button>
-          <button type="button" class="seg-btn" data-seg="off">未启用</button>
-          <button type="button" class="seg-btn" data-seg="updatable">可升级</button>
+          <button type="button" class="seg-btn" data-seg="all" data-i18n="filter.all">全部</button>
+          <button type="button" class="seg-btn" data-seg="on" data-i18n="filter.enabled">已启用</button>
+          <button type="button" class="seg-btn" data-seg="partial" data-i18n="filter.partial">部分启用</button>
+          <button type="button" class="seg-btn" data-seg="off" data-i18n="filter.disabled">未启用</button>
+          <button type="button" class="seg-btn" data-seg="updatable" data-i18n="filter.updatable">可升级</button>
           <!-- 依赖 CLI 筛选（2026-12-01）：与「已启用/可升级」正交的**类型**维度。
                判定依据见 core/version_checker.infer_cli_kind（frontmatter 的
                requires_cli 声明优先，其次描述推断），basis 透到行内 title。 -->
-          <button type="button" class="seg-btn" data-seg="cli">依赖 CLI</button>
+          <button type="button" class="seg-btn" data-seg="cli" data-i18n="filter.cliDep">依赖 CLI</button>
         </span>
         <span class="skill-cat-chips" id="skill-cat-chips" role="group" aria-label="按分类筛选"></span>
         <span class="view-toggle" role="group" aria-label="视图切换">
@@ -3027,10 +3027,10 @@
     <!-- ===== MCP（业务：每客户端挂载与清单） ===== -->
     <section id="page-mcp" class="hidden">
       <div class="page-head">
-        <div class="hd"><h2>MCP</h2><div class="hint">每客户端挂载与 MCP 清单；「自动」= 未显式声明 mcp_attach，按端点库全集期望；端点库请在「设置」中管理</div></div>
+        <div class="hd"><h2 data-i18n="nav.mcp">MCP</h2><div class="hint">每客户端挂载与 MCP 清单；「自动」= 未显式声明 mcp_attach，按端点库全集期望；端点库请在「设置」中管理</div></div>
         <div class="page-actions">
-          <button class="ghost" data-action="open-mcp-market" title="浏览 MCP 官方 Registry 并把服务加入端点库">服务市场</button>
-          <button class="btn-soft" data-action="refresh-mcp">刷新 MCP</button>
+          <button class="ghost" data-action="open-mcp-market" title="浏览 MCP 官方 Registry 并把服务加入端点库" data-i18n="btn.mcpMarket">服务市场</button>
+          <button class="btn-soft" data-action="refresh-mcp" data-i18n="btn.refreshMcp">刷新 MCP</button>
         </div>
       </div>
       <div id="mcp-clients"></div>
@@ -3044,12 +3044,12 @@
         <div class="insight-toolbar">
           <span class="insight-title">MCP 服务市场</span>
           <span class="insight-spacer"></span>
-          <button class="btn-soft" data-action="mcp-market-close">关闭</button>
+          <button class="btn-soft" data-action="mcp-market-close" data-i18n="btn.close">关闭</button>
         </div>
         <div class="market-toolbar">
           <input type="text" id="mcp-market-query" placeholder="搜服务名或用途（如 filesystem / github）" aria-label="搜索 MCP 服务" />
-          <button class="btn-soft" data-action="mcp-market-search">搜索</button>
-          <button class="btn-soft" data-action="mcp-market-featured" title="按常见用途取一批">推荐</button>
+          <button class="btn-soft" data-action="mcp-market-search" data-i18n="btn.search">搜索</button>
+          <button class="btn-soft" data-action="mcp-market-featured" title="按常见用途取一批" data-i18n="btn.recommend">推荐</button>
         </div>
         <div id="mcp-market-progress" class="market-lines"></div>
         <div id="mcp-market-results" class="market-results"></div>
@@ -3060,7 +3060,7 @@
     <!-- ===== 变更详情（Phase E：3 维度快照对比结果） ===== -->
     <section id="page-changes" class="hidden">
       <div class="page-head">
-        <div class="hd"><h2>变更详情</h2><div class="hint">快照对比（IDE/Agent / MCP / Skill）；点击「运行快照对比」刷新</div></div>
+        <div class="hd"><h2 data-i18n="page.changes.title">变更详情</h2><div class="hint">快照对比（IDE/Agent / MCP / Skill）；点击「运行快照对比」刷新</div></div>
         <div class="page-actions">
           <button class="btn-soft" data-action="run-snapshot">运行快照对比</button>
           <button class="btn-soft" data-action="refresh">刷新</button>
@@ -3072,10 +3072,10 @@
     <!-- ===== DSH 插件（v0.31.4：DeepSeek Harness 的 bundle 体系） ===== -->
     <section id="page-dsh" class="hidden">
       <div class="page-head">
-        <div class="hd"><h2>DSH 插件</h2><div class="hint">DeepSeek Harness 各 profile 的插件与启用状态（只读；patch 层 config 值不显示）</div></div>
+        <div class="hd"><h2 data-i18n="nav.dsh">DSH 插件</h2><div class="hint" data-i18n="page.dsh.hint">DeepSeek Harness 各 profile 的插件与启用状态（只读；patch 层 config 值不显示）</div></div>
         <div class="page-actions">
-          <button class="ghost" data-action="open-dsh-market" title="浏览 DSH 插件市场（33k+ 插件，按 star 排行）">插件市场</button>
-          <button class="btn-soft" data-action="refresh-dsh">重新读取</button>
+          <button class="ghost" data-action="open-dsh-market" title="浏览 DSH 插件市场（33k+ 插件，按 star 排行）" data-i18n="btn.plugins">插件市场</button>
+          <button class="btn-soft" data-action="refresh-dsh" data-i18n="btn.reload">重新读取</button>
         </div>
       </div>
       <div id="dsh-body"></div>
@@ -3090,13 +3090,13 @@
         <div class="insight-toolbar">
           <span class="insight-title">DSH 插件市场</span>
           <span class="insight-spacer"></span>
-          <button class="btn-soft" data-action="dsh-market-close">关闭</button>
+          <button class="btn-soft" data-action="dsh-market-close" data-i18n="btn.close">关闭</button>
         </div>
         <div class="market-toolbar">
           <input type="text" id="dsh-market-query" placeholder="搜插件名或描述" aria-label="搜索 DSH 插件" />
           <select id="dsh-market-profile" aria-label="目标 profile"></select>
-          <button class="btn-soft" data-action="dsh-market-search">搜索</button>
-          <button class="btn-soft" data-action="dsh-market-refresh" title="忽略 24 小时缓存重新拉目录">强制刷新</button>
+          <button class="btn-soft" data-action="dsh-market-search" data-i18n="btn.search">搜索</button>
+          <button class="btn-soft" data-action="dsh-market-refresh" title="忽略 24 小时缓存重新拉目录" data-i18n="btn.forceRefresh">强制刷新</button>
         </div>
         <div class="market-toolbar market-filters" id="dsh-market-cats"></div>
         <div id="dsh-market-progress" class="market-lines"></div>
@@ -3108,13 +3108,13 @@
     <!-- ===== 设置（通用：目录 / 端点库 / 自动发现 / 关于） ===== -->
     <section id="page-settings" class="hidden">
       <div class="page-head">
-        <div class="hd"><h2>设置</h2><div class="hint">通用配置集中管理；业务操作在对应菜单</div></div>
+        <div class="hd"><h2 data-i18n="nav.settings">设置</h2><div class="hint" data-i18n="page.settings.hint">通用配置集中管理；业务操作在对应菜单</div></div>
       </div>
       <div class="settings-tabs" id="settings-tabs" role="tablist" aria-label="设置子页">
         <button type="button" class="settings-tab active" data-stab="appearance" role="tab" aria-selected="true">通用</button>
         <button type="button" class="settings-tab" data-stab="general" role="tab" aria-selected="false">Skill</button>
-        <button type="button" class="settings-tab" data-stab="agents" role="tab" aria-selected="false">IDE / Agent</button>
-        <button type="button" class="settings-tab" data-stab="mcp" role="tab" aria-selected="false">MCP</button>
+        <button type="button" class="settings-tab" data-stab="agents" role="tab" aria-selected="false" data-i18n="nav.agents">IDE / Agent</button>
+        <button type="button" class="settings-tab" data-stab="mcp" role="tab" aria-selected="false" data-i18n="nav.mcp">MCP</button>
       </div>
       <div id="settings-body"></div>
     </section>
@@ -3132,7 +3132,7 @@
       <span class="busy-pct" id="busy-pct"></span>
     </div>
     <div class="busy-note" id="busy-note">长任务可以随时取消，取消会立刻终止正在运行的扫描</div>
-    <div class="busy-actions"><button type="button" class="btn-soft" id="busy-cancel">取消</button></div>
+    <div class="busy-actions"><button type="button" class="btn-soft" id="busy-cancel" data-i18n="btn.cancel">取消</button></div>
   </div>
 </dialog>
 <div id="toast-root" class="toast-root"></div>
@@ -3362,7 +3362,7 @@ const SMS = (() => {
         ${actionHtml}
         ${extra}
         <div class="actions">
-          <button class="cfm-btn-cancel" id="notice-ok">关闭</button>
+          <button class="cfm-btn-cancel" id="notice-ok" data-i18n="btn.close">关闭</button>
         </div>
       </div></div>`);
       const btn = $("notice-ok");
@@ -3393,7 +3393,7 @@ const SMS = (() => {
           <div class="cfm-title">${escapeHtml(title)}</div>
           <div class="cfm-msg">${escapeHtml(message)}</div>
           <div class="actions">
-            <button class="cfm-btn-cancel" id="cfm-no">取消</button>
+            <button class="cfm-btn-cancel" id="cfm-no" data-i18n="btn.cancel">取消</button>
             <button class="${danger ? "cfm-btn-danger" : "cfm-btn-primary"}" id="cfm-yes">${escapeHtml(yesText)}</button>
           </div>
         </div></div>`);
@@ -3579,7 +3579,7 @@ const SMS = (() => {
             + `<button type="button" class="pp-item" data-reveal="${escapeHtml(p)}" title="在访达中显示">${ICONS.reveal}<span>${escapeHtml(p)}</span></button>`
             + `<button type="button" class="pp-copy" data-copy="${escapeHtml(p)}" title="复制路径" aria-label="复制路径 ${escapeHtml(p)}">${ICONS.copy}</button>`
             + `</div>`).join("")
-        : '<div class="pp-empty">未检测到</div>';
+        : '<div class="pp-empty" data-i18n="empty.notDetected">未检测到</div>';
       const rect = btnEl.getBoundingClientRect();
       const left = Math.min(Math.max(12, rect.left), window.innerWidth - 332);
       const top = rect.bottom + 6;
@@ -3719,8 +3719,8 @@ const SMS = (() => {
           <div class="cfm-typed"><input id="cfm-typed-input" type="text" autocomplete="off" spellcheck="false"
             placeholder="输入 ${escapeHtml(keyName)} 以确认" aria-label="输入条目名以确认" /></div>
           <div class="actions">
-            <button class="cfm-btn-cancel" id="cfm-no">取消</button>
-            <button class="cfm-btn-danger" id="cfm-yes" disabled>删除</button>
+            <button class="cfm-btn-cancel" id="cfm-no" data-i18n="btn.cancel">取消</button>
+            <button class="cfm-btn-danger" id="cfm-yes" disabled data-i18n="btn.delete">删除</button>
           </div>
         </div></div>`);
         const input = $("cfm-typed-input");
@@ -3781,7 +3781,7 @@ const SMS = (() => {
         ? `<button class="pm-item" data-spm="upgrade" data-skill="${escapeHtml(skill)}">${ICONS.refresh}<span>升级到最新版</span></button>`
         : "";
       root.innerHTML = `<div class="pop-menu" style="left:${left}px;top:${top}px">
-        <button class="pm-item" data-spm="detail" data-skill="${escapeHtml(skill)}">${ICONS.info}<span>查看详情</span></button>
+        <button class="pm-item" data-spm="detail" data-skill="${escapeHtml(skill)}">${ICONS.info}<span data-i18n="btn.viewDetail">查看详情</span></button>
         ${upgradeItem}
         <button class="pm-item" data-spm="backup" data-skill="${escapeHtml(skill)}">${ICONS.box}<span>备份</span></button>
         <button class="pm-item" data-spm="rollback" data-skill="${escapeHtml(skill)}">${ICONS.refresh}<span>回滚到升级前</span></button>
@@ -3891,8 +3891,8 @@ const SMS = (() => {
         ${body}
         <div class="form-actions">
           <span class="note" style="margin-right:auto">写入 data/local_overrides.yaml</span>
-          <button class="btn-cancel" id="tp-cancel">取消</button>
-          <button class="btn-save" id="tp-save">保存</button>
+          <button class="btn-cancel" id="tp-cancel" data-i18n="btn.cancel">取消</button>
+          <button class="btn-save" id="tp-save" data-i18n="btn.save">保存</button>
         </div>
       </div></div>`);
       $("tp-cancel").onclick = closeModal;
@@ -4254,7 +4254,7 @@ const SMS = (() => {
       });
       const localText = localVer || (localTime ? fmt(localTime) : "未知");
       if (!upd) {
-        return `<span class="tag" title="还没有执行过更新检查：点工具栏「检查更新」后这里会显示版本或提交日期">未检查</span>`;
+        return `<span class="tag" title="还没有执行过更新检查：点工具栏「检查更新」后这里会显示版本或提交日期" data-i18n="state.unchecked">未检查</span>`;
       }
       const remoteText = upd.remote || (upd.remoteTime ? fmt(upd.remoteTime) : "未知");
       const what = upd.sourceForm === "repo" ? "上游仓库基准" : "上游该技能路径";
@@ -4286,7 +4286,7 @@ const SMS = (() => {
       if (upd.state === "current") {
         return `<span class="tag ok" title="${escapeHtml(tip)}">${escapeHtml(label)}</span>`;
       }
-      return `<span class="tag" title="${escapeHtml(tip)}">未知</span>`;
+      return `<span class="tag" title="${escapeHtml(tip)}" data-i18n="common.unknown">未知</span>`;
     }
 
     function renderSkillList() {
@@ -4409,10 +4409,10 @@ const SMS = (() => {
         lel.innerHTML = `<div class="table-scroll"><table class="skill-table">
             <thead><tr>
               <th class="st-name">名称</th>
-              <th class="st-cat">分类</th>
+              <th class="st-cat" data-i18n="filter.category">分类</th>
               <th class="st-sync" title="该技能与上游的同步关系（悬停每一行可看具体时间）">同步</th>
               <th class="st-usage">用途</th>
-              <th class="st-status">启用</th>
+              <th class="st-status" data-i18n="state.enabled">启用</th>
               <th class="st-ops">操作</th>
             </tr></thead>
             <tbody>` + pageItems.map((s) => {
@@ -4486,7 +4486,7 @@ const SMS = (() => {
       if (!el) return;
       const cats = deriveSkillCategories(list);
       const cur = skillCat();
-      el.innerHTML = `<button type="button" class="cat-chip ${cur === "all" ? "active" : ""}" data-cat="all">全部<span class="cat-n">${list.length}</span></button>` +
+      el.innerHTML = `<button type="button" class="cat-chip ${cur === "all" ? "active" : ""}" data-cat="all" data-i18n="filter.all">全部<span class="cat-n">${list.length}</span></button>` +
         cats.map((c) => `<button type="button" class="cat-chip ${cur === c.value ? "active" : ""}" data-cat="${escapeHtml(c.value)}">${escapeHtml(c.label)}<span class="cat-n">${c.count}</span></button>`).join("");
       el.querySelectorAll("[data-cat]").forEach((b) => {
         b.addEventListener("click", () => {
@@ -4624,7 +4624,7 @@ const SMS = (() => {
         mountModal(`<div class="modal-backdrop"><div class="modal cfm-card">
           <div class="cfm-title">无可回滚的备份</div>
           <div class="cfm-msg">${escapeHtml(name)} 没有升级前备份。备份只在升级时自动生成；若该技能从未升级过，或备份已清理，就没有可回滚的版本。</div>
-          <div class="actions"><button class="cfm-btn-cancel" id="rb-close">关闭</button></div>
+          <div class="actions"><button class="cfm-btn-cancel" id="rb-close" data-i18n="btn.close">关闭</button></div>
         </div></div>`);
         const c = $("rb-close");
         if (c) c.onclick = closeModal;
@@ -4639,7 +4639,7 @@ const SMS = (() => {
         <div class="cfm-msg">将把 ${escapeHtml(name)} 替换为备份版本（${escapeHtml(when)}${sizeText ? ` · ${sizeText}` : ""}）。
     当前版本会先另存为 ${escapeHtml(name)}.before-restore-&lt;时间戳&gt;，回滚本身也可撤销。</div>
         <div class="actions">
-          <button class="cfm-btn-cancel" id="rb-cancel">取消</button>
+          <button class="cfm-btn-cancel" id="rb-cancel" data-i18n="btn.cancel">取消</button>
           <button class="cfm-btn-danger" id="rb-ok">回滚</button>
         </div>
       </div></div>`);
@@ -4704,7 +4704,7 @@ const SMS = (() => {
             <div class="mt-path" title="${escapeHtml(paths)}">${escapeHtml(paths)}</div>
           </div>
           <label for="mt-${key}" class="chk-label${chkCls}">${label}</label>
-          <button class="ghost sm btn-mt-settings" data-name="${idSafe}">设置</button>
+          <button class="ghost sm btn-mt-settings" data-name="${idSafe}" data-i18n="nav.settings">设置</button>
         </div>`;
       };
 
@@ -4720,7 +4720,7 @@ const SMS = (() => {
       };
 
       mountModal(`<div class="modal-backdrop"><div class="modal modal-form modal-xl">
-        <div class="form-title">添加 IDE / API</div>
+        <div class="form-title" data-i18n="btn.addAgent">添加 IDE / API</div>
         <div class="form-hint">勾选 = 纳入管理（仅对已安装的客户端生效）；「未安装」的客户端本机未检测到，无法纳入。点「设置」可先改检测路径再纳入。</div>
         <div class="mt-toolbar">
           <input type="text" class="mt-search" id="mt-filter" placeholder="过滤主流（如 deepseek / cursor）" />
@@ -4782,7 +4782,7 @@ const SMS = (() => {
             </div>
           </div>
           <div class="form-actions">
-            <button class="btn-cancel" id="ac-cancel">取消</button>
+            <button class="btn-cancel" id="ac-cancel" data-i18n="btn.cancel">取消</button>
             <button id="ac-save" class="btn-save">添加</button>
           </div>
         </div>
@@ -4908,7 +4908,7 @@ const SMS = (() => {
               <div class="row"><span class="k">skills 目录</span><input type="text" data-f="skills" value="${escapeHtml(skills)}" placeholder="~/.x/skills" style="flex:1" /></div>
               <div class="row"><span class="k">MCP 配置路径</span><input type="text" data-f="mcpcfg" value="${escapeHtml(mt.config_path || "")}" placeholder="~/.x/mcp.json" style="flex:1" /></div>
               <div class="actions" style="margin-top:var(--sp-3)">
-                <button class="ghost" data-role="cancel">取消</button>
+                <button class="ghost" data-role="cancel" data-i18n="btn.cancel">取消</button>
                 <button class="primary" data-role="save">保存并纳入</button>
               </div>`;
             row.insertAdjacentElement("afterend", editor);
@@ -5046,7 +5046,7 @@ const SMS = (() => {
             <button type="button" class="btn-soft sm" data-action="skill-backup" data-skill="${escapeHtml(skill)}">${ICONS.box}<span>备份</span></button>
             <button type="button" class="btn-soft sm" data-action="skill-export" data-skill="${escapeHtml(skill)}">${ICONS.download}<span>导出</span></button>
             <button type="button" class="btn-soft sm" data-action="skill-rename" data-skill="${escapeHtml(skill)}">${ICONS.edit}<span>编辑名称</span></button>
-            <button type="button" class="btn-soft sm danger" data-action="skill-delete" data-skill="${escapeHtml(skill)}">${ICONS.cross}<span>删除</span></button>
+            <button type="button" class="btn-soft sm danger" data-action="skill-delete" data-skill="${escapeHtml(skill)}">${ICONS.cross}<span data-i18n="btn.delete">删除</span></button>
           </div>
           <div class="sheet-meta">
             <div class="row"><span class="k">源路径</span><span class="v mono" title="${escapeHtml(srcPath)}">${escapeHtml(srcPath)}</span></div>
@@ -5084,8 +5084,8 @@ const SMS = (() => {
           <textarea id="sk-rename-desc" class="input" rows="4" placeholder="一句话说明这个 skill 干什么">${escapeHtml(curDesc)}</textarea>
         </div>
         <div class="actions">
-          <button class="cfm-btn-cancel" id="sk-rn-cancel">取消</button>
-          <button class="cfm-btn-danger" id="sk-rn-ok" style="background:var(--accent);border-color:var(--accent)">保存</button>
+          <button class="cfm-btn-cancel" id="sk-rn-cancel" data-i18n="btn.cancel">取消</button>
+          <button class="cfm-btn-danger" id="sk-rn-ok" style="background:var(--accent);border-color:var(--accent)" data-i18n="btn.save">保存</button>
         </div>
       </div></div>`);
       $("sk-rn-cancel").onclick = closeModal;
@@ -5426,7 +5426,7 @@ const SMS = (() => {
         <div data-progress-replace="${kind}"></div>
         ${detailBlock}
         ${stepsHtml}
-        <div class="actions"><button class="cfm-btn-cancel" id="prog-ok">关闭</button></div>
+        <div class="actions"><button class="cfm-btn-cancel" id="prog-ok" data-i18n="btn.close">关闭</button></div>
       </div></div>`);
       const btn = $("prog-ok");
       if (btn) { btn.onclick = closeModal; try { btn.focus(); } catch (e) {} }
@@ -6014,7 +6014,7 @@ const SMS = (() => {
         <div class="ad-head"><div class="ad-head-top"><span class="ad-type">${escapeHtml(name)}</span></div>
           <div class="ad-name">配置备份（${backups.length}）</div></div>
         <div class="ad-body"><div class="ad-section"><div class="ad-entries">${rows || emptyNote}</div></div></div>
-        <div class="ad-foot"><button class="btn-cancel close-push" id="cfgbak-close">关闭</button></div>
+        <div class="ad-foot"><button class="btn-cancel close-push" id="cfgbak-close" data-i18n="btn.close">关闭</button></div>
         <div class="ad-foot-note">还原是整文件覆盖：该配置文件的全部后续改动都会被回退，不只是 MCP 段落。还原前会把当前文件另存为一份新备份。</div>
       </div></div>`);
       $("cfgbak-close").onclick = closeModal;
@@ -6039,7 +6039,7 @@ const SMS = (() => {
           ? `<button class="ad-clean" type="button" data-action="remove-mcp-entry"
                data-name="${escapeHtml(name)}" data-key="${escapeHtml(e.key)}"
                data-high="${e.high_risk ? "1" : "0"}"
-               data-reason="${escapeHtml(e.risk_reason || "")}">删除</button>`
+               data-reason="${escapeHtml(e.risk_reason || "")}" data-i18n="btn.delete">删除</button>`
           : "";
         return `<div class="ad-entry mcp-entry">
           <span class="ad-e-key">${escapeHtml(e.key)}</span>
@@ -6080,7 +6080,7 @@ const SMS = (() => {
         </div>
         <div class="ad-foot">
           ${fixable ? `<button class="btn-soft" type="button" data-action="show-config-backups" data-name="${escapeHtml(name)}">从备份恢复</button>` : ""}
-          <button class="btn-cancel close-push" id="mcpcls-close">关闭</button>
+          <button class="btn-cancel close-push" id="mcpcls-close" data-i18n="btn.close">关闭</button>
         </div>
         <div class="ad-foot-note">${escapeHtml(footNote)}</div>
       </div></div>`);
@@ -6147,7 +6147,7 @@ const SMS = (() => {
           <div class="ts-loading"><div class="ts-spinner"></div>正在初始化连接…</div>
         </div>
         <div class="form-actions">
-          <button class="btn-cancel" id="ts-close">关闭</button>
+          <button class="btn-cancel" id="ts-close" data-i18n="btn.close">关闭</button>
         </div>
       </div></div>`);
 
@@ -6203,8 +6203,8 @@ const SMS = (() => {
           ${hasDialog ? '<button type="button" id="ud-pick" class="btn-cancel" style="padding: var(--sp-3) var(--sp-6);font-size:var(--fs-sm);border-radius:var(--r-control)">选择文件夹</button>' : ''}
         </div>
         <div class="form-actions">
-          <button class="btn-cancel" id="ud-cancel">取消</button>
-          <button id="ud-save" class="btn-save">保存</button>
+          <button class="btn-cancel" id="ud-cancel" data-i18n="btn.cancel">取消</button>
+          <button id="ud-save" class="btn-save" data-i18n="btn.save">保存</button>
         </div>
       </div></div>`);
       $("ud-cancel").onclick = closeModal;
@@ -6416,8 +6416,8 @@ const SMS = (() => {
            <button class="pm-item danger" data-pm="cleanup-config" data-name="${escapeHtml(name)}">${ICONS.cross}<span>删除（含残留配置）</span></button>`
         : "";
       root.innerHTML = `<div class="pop-menu" style="left:${left}px;top:${top}px">
-        <button class="pm-item" data-pm="detail" data-name="${escapeHtml(name)}">${ICONS.info}<span>查看详情</span></button>
-        <button class="pm-item" data-pm="rescan" data-name="${escapeHtml(name)}">${ICONS.search}<span>重新扫描</span></button>
+        <button class="pm-item" data-pm="detail" data-name="${escapeHtml(name)}">${ICONS.info}<span data-i18n="btn.viewDetail">查看详情</span></button>
+        <button class="pm-item" data-pm="rescan" data-name="${escapeHtml(name)}">${ICONS.search}<span data-i18n="btn.rescan">重新扫描</span></button>
         ${fixItems}${cleanupItem}
         <div class="pm-sep"></div>
         <button class="pm-item danger" data-pm="remove" data-name="${escapeHtml(name)}">${ICONS.cross}<span>移出管理</span></button>
@@ -7147,7 +7147,7 @@ const SMS = (() => {
         + card(`${registered}/${mainstream.length}`, "主流已纳入", "", false)
         + "</div>" +
         '<div class="quickbox"><span class="quickbox-label">快捷操作</span>' +
-        '<button class="btn-soft" data-action="add-agent">添加 IDE / API</button>' +
+        '<button class="btn-soft" data-action="add-agent" data-i18n="btn.addAgent">添加 IDE / API</button>' +
         '<button class="btn-soft" data-action="merge">修复链接</button>' +
         '<button class="btn-soft" data-action="endpoint-check">全量检查</button>' +
         '<button class="btn-soft" data-goto="settings">管理 MCP 端点</button>' +
@@ -7369,7 +7369,7 @@ const SMS = (() => {
         <div class="settings-group" style="margin-top:0;padding-top:0;border-top:none">
           <h4>iCloud 备份 · 本机灾备（含密钥）</h4>
           <div class="rows" style="font-size:var(--fs-sm)">
-            <div class="row"><span class="k">状态</span><span class="v" id="icloud-backup-status-line" style="display:flex;align-items:center;gap:var(--gap-2);flex-wrap:wrap">加载中…</span></div>
+            <div class="row"><span class="k">状态</span><span class="v" id="icloud-backup-status-line" style="display:flex;align-items:center;gap:var(--gap-2);flex-wrap:wrap" data-i18n="empty.loading">加载中…</span></div>
           </div>
         </div>
         <div class="settings-group">
@@ -7432,8 +7432,8 @@ const SMS = (() => {
       </div>`;
 
       const marketSourcesCard = `<div class="settings-card" id="market-sources-card">
-        <h4>市场源</h4>
-        <div id="market-sources-body"><div class="empty">加载中…</div></div>
+        <h4 data-i18n="btn.marketSources">市场源</h4>
+        <div id="market-sources-body"><div class="empty" data-i18n="empty.loading">加载中…</div></div>
         <div class="note" style="margin-top:var(--sp-4)">默认源 skills.sh 可删可改，也支持添加 GitHub 仓库源。<span class="hint-q" role="img" tabindex="0" aria-label="关于市场源的说明" data-tip="更新检查按 latest release 比对版本。源配置存本机 data/market_sources.yaml。" title="更新检查按 latest release 比对版本。源配置存本机 data/market_sources.yaml。">?</span></div>
         <div class="settings-group">
           <h4>登记表维护</h4>
@@ -7450,7 +7450,7 @@ const SMS = (() => {
       const backupCard = `<div class="settings-card" id="skill-backups-card">
         <h4>技能备份</h4>
         <div class="rows" style="font-size:var(--fs-sm)">
-          <div class="row"><span class="k">备份总量</span><span class="v" id="backup-stats-line">加载中…</span></div>
+          <div class="row"><span class="k">备份总量</span><span class="v" id="backup-stats-line" data-i18n="empty.loading">加载中…</span></div>
         </div>
         <div class="form-actions" style="margin-top:var(--sp-4)">
           <button class="btn-soft" data-action="prune-skill-backups">清理备份</button>
@@ -7462,7 +7462,7 @@ const SMS = (() => {
       // 读写经 CLI（--get/set-github-token）；脱敏显示（前4后4）。
       const githubTokenCard = `<div class="settings-card" id="github-token-card">
         <h4>GitHub API Token</h4>
-        <div id="github-token-body"><div class="empty">加载中…</div></div>
+        <div id="github-token-body"><div class="empty" data-i18n="empty.loading">加载中…</div></div>
         <div class="note" style="margin-top:var(--sp-4)">更新检查走 GitHub API，未鉴权 60 次/小时，配置 token 后 5000 次/小时。<span class="hint-q" role="img" tabindex="0" aria-label="关于 GitHub API 配额" data-tip="技能包本体在 GitHub 仓库。token 存本机 data/github_token（不进 git）。" title="技能包本体在 GitHub 仓库。token 存本机 data/github_token（不进 git）。">?</span></div>
       </div>`;
 
@@ -7474,10 +7474,10 @@ const SMS = (() => {
         <div class="rows" style="font-size:var(--fs-sm)">
           <div class="row"><span class="k">统一技能目录</span><span class="v"><code class="mono" id="git-unified-dir">${escapeHtml(sk.unified_dir || "未设置")}</code></span></div>
         </div>
-        <div id="git-sources-body" style="margin-top:var(--sp-4)"><div class="empty">加载中…</div></div>
+        <div id="git-sources-body" style="margin-top:var(--sp-4)"><div class="empty" data-i18n="empty.loading">加载中…</div></div>
         <div class="form-actions" style="margin-top:var(--sp-4)">
           <button class="btn-soft" data-action="git-source-add">登记本地目录</button>
-          <button class="btn-soft" data-action="git-source-check">检查更新</button>
+          <button class="btn-soft" data-action="git-source-check" data-i18n="btn.checkUpdates">检查更新</button>
           <button class="btn-soft" data-action="git-source-pull">拉取</button>
           <button class="btn-soft" data-action="git-source-commit">提交改动</button>
           <button class="btn-soft" data-action="git-source-push">推送</button>
@@ -7492,7 +7492,7 @@ const SMS = (() => {
       // 界面只显示脱敏状态，不回显明文。
       const webdavCard = `<div class="settings-card" id="webdav-sync-card">
         <h4>远程同步（WebDAV）</h4>
-        <div id="webdav-body"><div class="empty">加载中…</div></div>
+        <div id="webdav-body"><div class="empty" data-i18n="empty.loading">加载中…</div></div>
         <div id="webdav-form" class="hidden">
           <div class="rows" style="font-size:var(--fs-sm);margin-top:var(--sp-4)">
             <div class="row"><span class="k"><label for="webdav-url">远端 URL</label></span>
@@ -7503,7 +7503,7 @@ const SMS = (() => {
                 placeholder="user:password" autocomplete="off"></span></div>
           </div>
           <div class="form-actions" style="margin-top:var(--sp-4)">
-            <button class="btn-soft" id="webdav-save">保存</button>
+            <button class="btn-soft" id="webdav-save" data-i18n="btn.save">保存</button>
             <button class="btn-soft" id="webdav-clear">清除配置</button>
           </div>
         </div>
@@ -7552,7 +7552,7 @@ const SMS = (() => {
         <div class="rows" style="font-size:var(--fs-sm)">
           <div class="row"><span class="k">状态</span><span class="v">
             <button type="button" class="seg-btn${_adEnabled ? " active" : ""}" data-ad-toggle="true">开启</button>
-            <button type="button" class="seg-btn${!_adEnabled ? " active" : ""}" data-ad-toggle="false">关闭</button>
+            <button type="button" class="seg-btn${!_adEnabled ? " active" : ""}" data-ad-toggle="false" data-i18n="btn.close">关闭</button>
           </span></div>
           <div class="row"><span class="k">扫描路径</span><span class="v" style="flex:1;min-width:0">${_adPathsHtml}</span></div>
         </div>
@@ -7566,7 +7566,7 @@ const SMS = (() => {
       // 不进快照；状态行只显示「模式 / 来源 / 是否存在」（脱敏）。
       const credCard = `<div class="settings-card" id="endpoint-cred-card">
         <h4>MCP 端点凭据</h4>
-        <div id="endpoint-cred-body"><div class="empty">加载中…</div></div>
+        <div id="endpoint-cred-body"><div class="empty" data-i18n="empty.loading">加载中…</div></div>
         <div class="note" style="margin-top:var(--sp-4)">凭据以「引用」形式生效，明文不落盘。<span class="hint-q" role="img" tabindex="0" aria-label="关于凭据引用的机制" data-tip="端点库只记录来源（环境变量名 / 钥匙串服务名 / 文件路径），客户端配置里写的也是引用。检测与存储经 CLI（--auth-secret-status / --set-auth-secret）。" title="端点库只记录来源（环境变量名 / 钥匙串服务名 / 文件路径），客户端配置里写的也是引用。检测与存储经 CLI（--auth-secret-status / --set-auth-secret）。">?</span></div>
       </div>`;
       const mcpCard = `${_activeProfileCard}${_autoDiscoverCard}<div class="settings-card">
@@ -7760,7 +7760,7 @@ const SMS = (() => {
       const typeCount = {};
       visible.forEach((a) => { const k = a.type || "其他"; typeCount[k] = (typeCount[k] || 0) + 1; });
       const typeOrder = ["AI Agent", "AI IDE", "IDE Plugin"];
-      const chips = [`<button type="button" class="agent-chip ${homeType()==="all"?"active":""}" data-htype="all">全部<span class="chip-count">${visible.length}</span></button>`]
+      const chips = [`<button type="button" class="agent-chip ${homeType()==="all"?"active":""}" data-htype="all" data-i18n="filter.all">全部<span class="chip-count">${visible.length}</span></button>`]
         .concat(typeOrder
           .filter((k) => typeCount[k])
           .map((k) => `<button type="button" class="agent-chip ${homeType()===k?"active":""}" data-htype="${escapeHtml(k)}">${escapeHtml(k)}<span class="chip-count">${typeCount[k]}</span></button>`))
@@ -7856,7 +7856,7 @@ const SMS = (() => {
         const rowCls = paths.length ? "" : " is-empty";
         let content;
         if (!paths.length) {
-          content = `<span class="ac-path-none">未检测到</span>`;
+          content = `<span class="ac-path-none" data-i18n="empty.notDetected">未检测到</span>`;
         } else {
           const all = paths.join(", ");
           const multi = paths.length > 1;
@@ -7983,8 +7983,8 @@ const SMS = (() => {
         if (unmN > 0) extraTags.push(`<button type="button" class="tag tag-btn" data-action="show-mcp-class" data-name="${escapeHtml(a.name)}" data-class="unmanaged" title="点击查看未纳管条目详情">${unmN} 未纳管</button>`);
         mcpHtml = `<span class="mcp-items">${mcpHtml}${foldDetails(extraTags)}</span>`;
         const statusChip = a.installed
-          ? '<span class="status ok"><span class="sdot"></span>已安装</span>'
-          : (isConfigOnly ? '<span class="status warn"><span class="sdot"></span>仅配置</span>' : '<span class="status"><span class="sdot"></span>未安装</span>');
+          ? '<span class="status ok"><span class="sdot"></span data-i18n="filter.installed">已安装</span>'
+          : (isConfigOnly ? '<span class="status warn"><span class="sdot"></span>仅配置</span>' : '<span class="status"><span class="sdot"></span data-i18n="filter.notInstalled">未安装</span>');
         const fixable = !!(a.installed && a.fix_supported);
         const linked = a.skills_enabled_count || 0;
         const totalSkills = a.skills_total || 0;
@@ -7994,7 +7994,7 @@ const SMS = (() => {
           ? `<div class="ac-fixbar">${needFixSkills ? `<button class="ac-fix" type="button" data-action="fix-skills" data-name="${escapeHtml(a.name)}">${ICONS.check}<span>修复 Skills</span></button>` : ""}${needFixMcp ? `<button class="ac-fix" type="button" data-action="fix-mcp" data-name="${escapeHtml(a.name)}">${ICONS.check}<span>修复 MCP</span></button>` : ""}</div>`
           : "";
         const cleanupHtml = isConfigOnly
-          ? `<div class="ac-fixbar"><button class="ac-fix danger" type="button" data-action="cleanup-config" data-name="${escapeHtml(a.name)}">${ICONS.cross}<span>删除</span></button></div>`
+          ? `<div class="ac-fixbar"><button class="ac-fix danger" type="button" data-action="cleanup-config" data-name="${escapeHtml(a.name)}">${ICONS.cross}<span data-i18n="btn.delete">删除</span></button></div>`
           : "";
         const hay = [a.name, a.type, ...(a.app_paths||[]), ...(a.cli_paths||[]), ...(a.config_paths||[])].join(" ").toLowerCase();
         return `<article class="agent-card home-card" data-search="${escapeHtml(hay)}"
@@ -8009,8 +8009,8 @@ const SMS = (() => {
             ${evRow("app", a.app_paths, a.app_versions)}${evRow("cli", a.cli_paths, a.cli_versions)}${evRow("config", a.config_paths)}
           </div>
           <div class="ac-meta">
-            <div class="ac-meta-row"><span class="k">Skills</span><span class="v">${skillsHtml}</span></div>
-            <div class="ac-meta-row"><span class="k">MCP</span><span class="v">${mcpHtml}</span></div>
+            <div class="ac-meta-row"><span class="k" data-i18n="nav.skills">Skills</span><span class="v">${skillsHtml}</span></div>
+            <div class="ac-meta-row"><span class="k" data-i18n="nav.mcp">MCP</span><span class="v">${mcpHtml}</span></div>
           </div>
           ${fixHtml}${cleanupHtml}
         </article>`;
@@ -8095,10 +8095,10 @@ const SMS = (() => {
       const type = a.type || "未分类";
       const isConfigOnly = a.install_state === "config_only";
       const stateChip = a.installed
-        ? '<span class="tag ok">已安装</span>'
-        : (isConfigOnly ? '<span class="tag warn">仅配置</span>' : '<span class="tag">未安装</span>');
+        ? '<span class="tag ok" data-i18n="filter.installed">已安装</span>'
+        : (isConfigOnly ? '<span class="tag warn">仅配置</span>' : '<span class="tag" data-i18n="filter.notInstalled">未安装</span>');
       const skillChip = !a.installed
-        ? '<span class="tag">未安装</span>'
+        ? '<span class="tag" data-i18n="filter.notInstalled">未安装</span>'
         : (a.skills_compliant
           ? `<span class="tag ok" title="已通过软链接/快捷方式链接到统一技能目录">链接统一目录</span>`
           : (a.skills_dir_found
@@ -8133,7 +8133,7 @@ const SMS = (() => {
           ? `<button class="ad-clean" type="button" data-action="remove-mcp-entry"
                data-name="${escapeHtml(name)}" data-key="${escapeHtml(e.key)}"
                data-high="${e.high_risk ? "1" : "0"}"
-               data-reason="${escapeHtml(e.risk_reason || "")}">删除</button>`
+               data-reason="${escapeHtml(e.risk_reason || "")}" data-i18n="btn.delete">删除</button>`
           : "";
         return `<div class="ad-entry"><span class="ad-e-key">${escapeHtml(e.key)}</span><span class="tag ${color}">${escapeHtml(label)}</span>${e.high_risk ? `<span class="tag warn" title="${escapeHtml(e.risk_reason || "")}">客户端自带?</span>` : ""}<span class="ad-e-loc" title="${escapeHtml(loc)}">${escapeHtml(loc)}</span>${delBtn}</div>`;
       }).join("") || '<div class="ad-none">无 MCP 条目</div>';
@@ -8152,7 +8152,7 @@ const SMS = (() => {
             ${kv("Config", pill(a.config_paths))}
           </div>
           <div class="ad-section">
-            <div class="ad-sec-label">Skills</div>
+            <div class="ad-sec-label" data-i18n="nav.skills">Skills</div>
             ${kv("链接形态", textVal(a.skill_link_form === "n/a" ? "无" : linkFormText(a.skill_link_form)))}
             ${kv("目录", pill(a.skills_paths))}
             ${kv("展开路径", pill(a.expanded_paths))}
@@ -8169,7 +8169,7 @@ const SMS = (() => {
           ? `<button class="btn-soft danger" id="ad-cleanup-config">清理配置</button>`
           : (a.fix_supported
             ? `<button class="btn-soft" id="ad-fix-skills">修复 Skills</button>${canFixMcp ? `<button class="btn-soft" id="ad-fix-mcp">修复 MCP</button>` : ""}`
-            : "")}<button class="btn-cancel close-push" id="ad-close">关闭</button></div>
+            : "")}<button class="btn-cancel close-push" id="ad-close" data-i18n="btn.close">关闭</button></div>
       </div></div>`);
       $("ad-close").onclick = closeModal;
       if ($("ad-edit-paths")) $("ad-edit-paths").onclick = () => openToolPathEditor(name);
@@ -8350,7 +8350,7 @@ const SMS = (() => {
       body.innerHTML = `<div class="agent-list-wrap">
           <div class="agent-list-count">共 ${list.length} 个（分类筛选：${homeType() === "all" ? "全部" : escapeHtml(homeType())}）</div>
           <div class="table-scroll"><table class="agent-list-table">
-            <thead><tr><th>名称</th><th>类型</th><th data-help="#check.ok:已安装;warn.warn:仅配置;cross.err:未安装">安装<span class="th-help" aria-hidden="true">${ICONS.help}</span></th><th>APP</th><th>CLI</th><th>CONFIG</th><th data-help="#link.ok:已指向统一技能目录;folder.warn:独立目录;cross.err:无目录;minus:不适用">技能目录<span class="th-help" aria-hidden="true">${ICONS.help}</span></th><th data-help="N / M = 已配置的约束文件数 / 该客户端的约束文件总数|#.ok:全部已配置;.warn:部分已配置;.na:未配置或无约定">约束<span class="th-help" aria-hidden="true">${ICONS.help}</span></th><th data-help="N / M = 已设置端点数 / 声明挂载的端点总数|#.ok:全部已设置;.warn:部分已设置;.err:未设置;.na:不支持 MCP 或无端点">MCP<span class="th-help" aria-hidden="true">${ICONS.help}</span></th><th class="al-op-cell">操作</th></tr></thead>
+            <thead><tr><th>名称</th><th>类型</th><th data-help="#check.ok:已安装;warn.warn:仅配置;cross.err:未安装" data-i18n="btn.install">安装<span class="th-help" aria-hidden="true">${ICONS.help}</span></th><th>APP</th><th>CLI</th><th>CONFIG</th><th data-help="#link.ok:已指向统一技能目录;folder.warn:独立目录;cross.err:无目录;minus:不适用">技能目录<span class="th-help" aria-hidden="true">${ICONS.help}</span></th><th data-help="N / M = 已配置的约束文件数 / 该客户端的约束文件总数|#.ok:全部已配置;.warn:部分已配置;.na:未配置或无约定">约束<span class="th-help" aria-hidden="true">${ICONS.help}</span></th><th data-help="N / M = 已设置端点数 / 声明挂载的端点总数|#.ok:全部已设置;.warn:部分已设置;.err:未设置;.na:不支持 MCP 或无端点" data-i18n="nav.mcp">MCP<span class="th-help" aria-hidden="true">${ICONS.help}</span></th><th class="al-op-cell">操作</th></tr></thead>
             <tbody>${rows || '<tr><td colspan="10" class="path-none">无匹配结果</td></tr>'}</tbody>
           </table></div>
         </div>`;
@@ -8531,8 +8531,8 @@ const SMS = (() => {
         </div>
 
         <div class="form-actions">
-          <button class="btn-cancel" id="as-cancel">取消</button>
-          <button class="btn-save" id="as-save">保存</button>
+          <button class="btn-cancel" id="as-cancel" data-i18n="btn.cancel">取消</button>
+          <button class="btn-save" id="as-save" data-i18n="btn.save">保存</button>
         </div>
       </div></div>`);
 
@@ -8720,8 +8720,8 @@ const SMS = (() => {
               <!-- 能力摘要（2026-10-12 用户要求）：详情里的内容要在**卡片上**直接可见，
                    不必点进弹窗。与主页卡片同构（.ac-meta / .ac-meta-row）。 -->
               <div class="ac-meta">
-                <div class="ac-meta-row"><span class="k">Skills</span><span class="v">${_agentSkillsSummary(t)}</span></div>
-                <div class="ac-meta-row"><span class="k">MCP</span><span class="v">${_agentMcpSummary(t)}</span></div>
+                <div class="ac-meta-row"><span class="k" data-i18n="nav.skills">Skills</span><span class="v">${_agentSkillsSummary(t)}</span></div>
+                <div class="ac-meta-row"><span class="k" data-i18n="nav.mcp">MCP</span><span class="v">${_agentMcpSummary(t)}</span></div>
 
               </div>
               <div class="ac-foot">
@@ -8766,7 +8766,7 @@ const SMS = (() => {
         const typeCount = {};
         tools.forEach((t) => { const k = t.type || "Other"; typeCount[k] = (typeCount[k] || 0) + 1; });
         const typeOrder = ["AI Agent", "AI IDE", "IDE Plugin"];
-        const chips = [`<button type="button" class="agent-chip ${_agentsTypeFilter==="all"?"active":""}" data-type-filter="all">全部<span class="chip-count">${tools.length}</span></button>`]
+        const chips = [`<button type="button" class="agent-chip ${_agentsTypeFilter==="all"?"active":""}" data-type-filter="all" data-i18n="filter.all">全部<span class="chip-count">${tools.length}</span></button>`]
           .concat(typeOrder
             .filter((k) => typeCount[k])
             .map((k) => `<button type="button" class="agent-chip ${_agentsTypeFilter===k?"active":""}" data-type-filter="${escapeHtml(k)}">${escapeHtml(k)}<span class="chip-count">${typeCount[k]}</span></button>`))
@@ -8962,7 +8962,7 @@ const SMS = (() => {
             <td>
               <button class="ghost sm" data-action="edit-endpoint" data-key="${escapeHtml(ep.key)}">编辑</button>
               <button class="ghost sm" data-action="test-endpoint" data-key="${escapeHtml(ep.key)}">测试</button>
-              <button class="danger sm" data-action="rm-endpoint" data-key="${escapeHtml(ep.key)}">删除</button>
+              <button class="danger sm" data-action="rm-endpoint" data-key="${escapeHtml(ep.key)}" data-i18n="btn.delete">删除</button>
             </td>
           </tr>`;
         }).join("") + "</tbody></table></div>";
@@ -8981,7 +8981,7 @@ const SMS = (() => {
         </div>
         <div class="card-link">
           <div class="grow note">这里只保存内容。写进各 Agent 需另行执行同步命令（只替换 shared-rules 标记块，你自己的规则不动；写前自动备份）。</div>
-          <button class="primary" data-action="shared-rules-save">保存</button>
+          <button class="primary" data-action="shared-rules-save" data-i18n="btn.save">保存</button>
         </div>
       </div>`;
     }
@@ -9271,7 +9271,7 @@ let _generalTabLoaded = false;   // general tab 的按需数据是否已拉过
         </div>
         <div class="note" id="cs-hint"></div>
         <div class="form-actions">
-          <button class="btn-cancel" id="cs-cancel">取消</button>
+          <button class="btn-cancel" id="cs-cancel" data-i18n="btn.cancel">取消</button>
           <button class="btn-test" id="cs-clear">从来源移除</button>
           <button id="cs-save" class="btn-save">存入</button>
         </div>
@@ -9365,7 +9365,7 @@ let _generalTabLoaded = false;   // general tab 的按需数据是否已拉过
         ${renderMergeChanges(data)}
 
         <div class="form-actions">
-          <button class="btn-cancel" id="mg-cancel">取消</button>
+          <button class="btn-cancel" id="mg-cancel" data-i18n="btn.cancel">取消</button>
           <button id="mg-apply" class="btn-save" ${needAction === 0 ? "disabled" : ""}>
             ${needAction === 0 ? "无需合并" : `确认实写（${needAction} 项）`}
           </button>
@@ -9434,7 +9434,7 @@ let _generalTabLoaded = false;   // general tab 的按需数据是否已拉过
         ${authModeBlock("ep", { auth_mode: "token" })}
         <div id="ep-test-panel" class="test-panel"></div>
         <div class="form-actions">
-          <button class="btn-cancel" id="ep-cancel">取消</button>
+          <button class="btn-cancel" id="ep-cancel" data-i18n="btn.cancel">取消</button>
           <button class="btn-test" id="ep-test">测试连接</button>
           <button id="ep-save" class="btn-save">添加</button>
         </div>
@@ -9533,9 +9533,9 @@ let _generalTabLoaded = false;   // general tab 的按需数据是否已拉过
         ${authModeBlock("ee", ep)}
         <div id="ee-test-panel" class="test-panel"></div>
         <div class="form-actions">
-          <button class="btn-cancel" id="ee-cancel">取消</button>
+          <button class="btn-cancel" id="ee-cancel" data-i18n="btn.cancel">取消</button>
           <button class="btn-test" id="ee-test">测试连接</button>
-          <button id="ee-save" class="btn-save">保存</button>
+          <button id="ee-save" class="btn-save" data-i18n="btn.save">保存</button>
         </div>
       </div></div>`);
 
@@ -11442,7 +11442,7 @@ let LOADING = false;
         <input type="text" id="gs-label" placeholder="留空则用目录名" autocomplete="off" /></div>
       <div id="gs-msg" class="note"></div>
       <div class="form-actions">
-        <button class="btn-cancel" id="gs-cancel">取消</button>
+        <button class="btn-cancel" id="gs-cancel" data-i18n="btn.cancel">取消</button>
         <button class="btn-soft" id="gs-preview">先扫描</button>
         <button id="gs-save" class="btn-save">登记</button>
       </div>
@@ -11529,9 +11529,9 @@ let LOADING = false;
       ${blocks}
       <div class="form-field"><label for="git-commit-msg">提交信息（留空则自动生成）</label>
         <input type="text" id="git-commit-msg" placeholder="chore: 同步技能改动" autocomplete="off" /></div>
-      <div class="upg-warn"><span class="w-ic">${ICONS.info}</span><span>提交会把<strong>全部</strong>改动一起记入（含删除）。若只是想丢弃某些改动，请先在终端处理。</span></div>
+      <div class="upg-warn"><span class="w-ic">${ICONS.info}</span><span>提交会把<strong data-i18n="filter.all">全部</strong>改动一起记入（含删除）。若只是想丢弃某些改动，请先在终端处理。</span></div>
       <div class="actions">
-        <button class="cfm-btn-cancel" id="git-commit-cancel">取消</button>
+        <button class="cfm-btn-cancel" id="git-commit-cancel" data-i18n="btn.cancel">取消</button>
         <button class="cfm-btn-cancel" id="git-commit-confirm">提交</button>
       </div>
     </div></div>`);
@@ -12040,8 +12040,8 @@ let LOADING = false;
           const label = (all.find((r) => r.category === k) || {}).category_label || k;
           return `<button class="seg-btn" data-action="dsh-market-cat" data-dsh-cat="${escapeHtml(k)}">${escapeHtml(label)} ${n}</button>`;
         }).join("");
-      catBox.innerHTML = `<span class="market-filter-label">分类</span>`
-        + `<button class="seg-btn" data-action="dsh-market-cat" data-dsh-cat="">全部</button>` + chips;
+      catBox.innerHTML = `<span class="market-filter-label" data-i18n="filter.category">分类</span>`
+        + `<button class="seg-btn" data-action="dsh-market-cat" data-dsh-cat="" data-i18n="filter.all">全部</button>` + chips;
       catBox.dataset.built = "1";
     }
     document.querySelectorAll("[data-action='dsh-market-cat']").forEach((b) => {
@@ -12831,7 +12831,7 @@ let LOADING = false;
         .join("");
       let actHtml = "";
       if (o.installed) {
-        actHtml = `<span class="mcard-done">${ICONS.check}<span>已安装</span></span>`;
+        actHtml = `<span class="mcard-done">${ICONS.check}<span data-i18n="filter.installed">已安装</span></span>`;
       } else if (o.action) {
         actHtml = `<button type="button" class="btn-soft" data-action="${escapeHtml(o.actName || "")}"`
           + ` data-name="${escapeHtml(o.actVal || "")}">${escapeHtml(o.action)}</button>`;
@@ -13107,7 +13107,7 @@ let LOADING = false;
       <div class="row"><span class="k">当前状态</span><span class="v">${state}</span></div>
       <div class="row"><span class="k">设置 Token</span><span class="v" style="display:flex;align-items:center;gap:var(--gap-2);flex-wrap:wrap">
         <input type="password" id="gt-input" placeholder="github_pat_… 或 ghp_…" aria-label="GitHub token" style="min-width:16rem">
-        <button type="button" class="ghost sm" data-gt-save="1">保存</button>
+        <button type="button" class="ghost sm" data-gt-save="1" data-i18n="btn.save">保存</button>
         <button type="button" class="ghost sm" data-gt-clear="1">清除</button>
       </span></div>`;
     const saveBtn = body.querySelector("[data-gt-save]");
@@ -13254,7 +13254,7 @@ let LOADING = false;
       ${body}
       <div class="form-actions">
         <span class="note" style="margin-right:auto">只读预览；需要修改请用编辑器打开该文件</span>
-        <button class="btn-cancel" id="rules-close">关闭</button>
+        <button class="btn-cancel" id="rules-close" data-i18n="btn.close">关闭</button>
       </div>
     </div></div>`);
     $("rules-close").onclick = closeModal;
@@ -13333,7 +13333,7 @@ let LOADING = false;
       return `<div class="row"><span class="k">${escapeHtml(s.label)}</span><span class="v" style="display:flex;align-items:center;gap:var(--gap-2);flex-wrap:wrap">
         <span class="tag">${escapeHtml(s.type)}</span><span class="muted">${state}</span>
         <button type="button" class="btn-soft" data-ms-toggle="${escapeHtml(s.id)}" data-ms-enabled="${s.enabled ? "true" : "false"}">${s.enabled ? "停用" : "启用"}</button>
-        <button type="button" class="btn-soft" data-ms-remove="${escapeHtml(s.id)}">删除</button>
+        <button type="button" class="btn-soft" data-ms-remove="${escapeHtml(s.id)}" data-i18n="btn.delete">删除</button>
         ${url}
       </span></div>`;
     }).join("");
@@ -13600,7 +13600,7 @@ let LOADING = false;
         <div id="upg-confirm-body">${renderConfirmTable()}</div>
         <div class="upg-warn"><span class="w-ic">${ICONS.info}</span><span>本地内容会被上游覆盖，每个升级前自动备份；上游仓库迁移时按建议自动重装。</span></div>
         <div class="actions">
-          <button class="cfm-btn-cancel close-push" id="upg-cancel">取消</button>
+          <button class="cfm-btn-cancel close-push" id="upg-cancel" data-i18n="btn.cancel">取消</button>
           <button class="cfm-btn-danger" id="upg-confirm">升级</button>
         </div>
       </div></div>`
@@ -13623,7 +13623,7 @@ let LOADING = false;
         </div>
         <div class="upg-warn"><span class="w-ic">${ICONS.info}</span><span>本地内容会被上游覆盖，升级前自动备份</span></div>
         <div class="actions">
-          <button class="cfm-btn-cancel close-push" id="upg-cancel">取消</button>
+          <button class="cfm-btn-cancel close-push" id="upg-cancel" data-i18n="btn.cancel">取消</button>
           <button class="cfm-btn-danger" id="upg-confirm">升级</button>
         </div>
       </div></div>`;
@@ -13739,7 +13739,7 @@ let LOADING = false;
             : ""}
         </div>`;
       }).join("")}</div>
-      <div class="actions"><button class="btn-cancel close-push" id="upg-close">关闭</button></div>
+      <div class="actions"><button class="btn-cancel close-push" id="upg-close" data-i18n="btn.close">关闭</button></div>
     </div></div>`);
     const closeBtn = $("upg-close");
     // 刷新技能清单 + 重查更新状态。
