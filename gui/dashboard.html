@@ -14365,6 +14365,29 @@ let LOADING = false;
         if (s.missing) stats.push({ label: "登记残留", value: s.missing, tone: "warn" });
         if (s.repo_outdated) stats.push({ label: "仓库待同步", value: s.repo_outdated, tone: "todo" });
 
+        /* 「未知」的具体原因（2026-12-04）。
+           ## 为什么不能只写「稍后可重试」
+           用户看到「1 个未知」会反复重试，但原因往往**重试也不会变**：
+           仓库形态的来源本地有未提交修改时，工具**刻意**不判定版本 ——
+           因为分不清「本地改动」与「上游更新」，猜错会导致升级覆盖用户的修改。
+           ## 现在
+           把后端 `note` 里的原因原样带上（它已经是人话），
+           再补一句怎么处理。 */
+        function unknownLead() {
+          const rows = Object.entries(SKILL_UPDATES || {})
+            .filter(([, v]) => v && v.state === "unknown");
+          if (!rows.length) return "部分技能未能判定版本，稍后可重试";
+          const first = rows[0][1];
+          const name = rows[0][0];
+          const note = String(first.note || "").trim();
+          const advice = /未提交修改|未提交/.test(note)
+            ? "（要先提交或还原这些改动，工具才能分清「本地修改」和「上游更新」）"
+            : "";
+          return note
+            ? `${name} 无法判定版本：${note}${advice}`
+            : `${name} 无法判定版本（${rows.length} 个），稍后可重试`;
+        }
+
         const action = s.outdated
           ? `点工具栏「一键升级」批量升级，或在技能行点「远端较新」`
           : "";
@@ -14376,7 +14399,7 @@ let LOADING = false;
           : needsAttention
             ? (s.missing
                 ? `有 ${s.missing} 个技能已卸载但登记残留（登记表还留着条目，技能目录已不在）`
-                : "部分技能未能判定版本，稍后可重试")
+                : unknownLead())
             : "";
 
         // 登记残留必须**就地**给可点入口：那批技能的目录已不存在，
