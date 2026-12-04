@@ -319,21 +319,38 @@ def classify(name: str, snap: Dict[str, Any]) -> Tuple[str, str, Optional[str]]:
         # 否则「与远端一致」会被当成确定事实。
         base_note += f"；⚠ 基准可能过期：{snap.get('stale_reason') or '未能更新远端'}"
 
+    # 本地有未提交修改**不改变版本结论**（2026-12-04 用户要求）。
+    #
+    # ## 原来的做法与问题
+    #
+    # 原来 dirty 直接判 `unknown`。用户看到「1 个未知」，反复点检查也不会变，
+    # 因为只要不提交那批改动，结论永远是 unknown —— 那不是「结论」，
+    # 是「拒绝回答」。
+    #
+    # 用户的要求：
+    #   > 如果是有修改的，就以修改后的为准。是否有修改，不作为无法判断版本的
+    #   > 原因，根据版本中的内容进行判断即可。
+    #
+    # ## 现在的判据
+    #
+    # `changed` 来自 `git diff --name-only origin/<branch> HEAD -- <skill>`
+    # （已提交内容 vs 上游基线）。本地未提交修改不影响这条 diff 的结果：
+    #   · changed 非空 → 上游有新提交，`repo_outdated`
+    #   · changed 为空 → 已提交内容与上游一致，`current`
+    # 本地是否有未提交改动只作为**附注**（提醒同步前要处理），不影响 state。
+    dirty_note = ""
     if name in (snap.get("dirty") or set()):
-        return (
-            "unknown",
-            "仓库形态来源：本地有未提交修改，同步前需先提交或还原",
-            base,
-        )
+        dirty_note = "；本地有未提交修改，同步前需先提交或还原（不影响版本结论）"
+
     if name in (snap.get("changed") or set()):
         return (
             REPO_OUTDATED,
             f"仓库形态来源（{branch}）：{upstream} 上该技能目录有新提交"
-            f"{base_note}；请在仓库里同步，不走市场升级",
+            f"{base_note}；请在仓库里同步，不走市场升级{dirty_note}",
             base,
         )
     return (
         "current",
-        f"仓库形态来源（{branch}）：与 {upstream} 基准一致{base_note}",
+        f"仓库形态来源（{branch}）：与 {upstream} 基准一致{base_note}{dirty_note}",
         base,
     )
