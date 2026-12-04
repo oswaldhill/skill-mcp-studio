@@ -424,6 +424,51 @@ def _installs_value(raw) -> float:
 _INSTALLS_RE = re.compile(r"^([\d.]+)\s*([KMB]?)\s*install", re.IGNORECASE)
 
 
+#: 推荐清单缓存（2026-12-04）。
+#
+# ## 为什么必须缓存
+#
+# `featured()` 要跑多个 `npx skills find`（每个拉起一个 npm 进程），
+# 实测 **11 秒**。用户每次打开技能市场都等 11 秒是不可接受的 ——
+# 而这个清单本来就变化很慢（安装量排名以天为量级）。
+#
+# ## TTL 取 6 小时
+#
+# 比 DSH catalog 的 24 小时短：技能市场的排名变化相对快一些。
+# 6 小时足以覆盖「一天内反复打开」，又不至于显示过时太久的榜单。
+_FEATURED_CACHE_RELPATH = os.path.join("data", "market_featured.json")
+_FEATURED_TTL = 6 * 3600
+
+
+def _featured_cache_path() -> str:
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
+                        _FEATURED_CACHE_RELPATH)
+
+
+def _load_featured_cache() -> Optional[Dict[str, Any]]:
+    try:
+        with open(_featured_cache_path(), "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    if (time.time() - float(data.get("_fetched_at") or 0)) > _FEATURED_TTL:
+        return None
+    return data
+
+
+def _save_featured_cache(payload: Dict[str, Any]) -> None:
+    try:
+        from file_atomic import atomic_write
+        out = dict(payload)
+        out["_fetched_at"] = time.time()
+        atomic_write(_featured_cache_path(),
+                     json.dumps(out, ensure_ascii=False), 0o644)
+    except (OSError, ImportError, ValueError):
+        pass
+
+
 def featured(limit: int = 40) -> Dict[str, Any]:
     """默认清单：多词搜索 → 按包名去重 → 按安装量降序。
 
@@ -437,6 +482,19 @@ def featured(limit: int = 40) -> Dict[str, Any]:
 
     返回结构与 `search()` 对齐（`results` + `reason`），前端可复用同一套渲染。
     """
+    # 缓存命中直接返回（实测冷启动 11 秒，命中 0.01 秒）
+    cached = _load_featured_cache()
+    if cached is not None:
+        rows = cached.get("results") or []
+        return {
+            "results": rows[:limit],
+            "reason": cached.get("reason") or "",
+            "queries": cached.get("queries") or list(FEATURED_QUERIES),
+            "unique": len(rows),
+            "failures": [],
+            "cache_hit": True,
+        }
+
     merged: Dict[str, Dict[str, Any]] = {}
     failures: List[str] = []
     for q in FEATURED_QUERIES:
@@ -464,13 +522,17 @@ def featured(limit: int = 40) -> Dict[str, Any]:
     # 头像（2026-12-02）：后端取图并转 data URI —— 前端 CSP 是
     # `img-src 'self' data:`，直连 GitHub 会被拦。
     rows = enrich_avatars(rows)
-    return {
+    payload = {
         "results": rows,
         "reason": "" if rows else ("；".join(failures[:3]) or "没有可用的精选结果"),
         "queries": list(FEATURED_QUERIES),
         "unique": len(merged),
         "failures": failures,
     }
+    # 只在拿到结果时缓存：全失败时缓存空列表会让用户 6 小时内都看不到东西
+    if rows:
+        _save_featured_cache(payload)
+    return payload
 
 
 #: 市场卡片头像（2026-12-02）。
