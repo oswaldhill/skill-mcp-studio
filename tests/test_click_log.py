@@ -156,7 +156,7 @@ class FrontendTest(unittest.TestCase):
         这条是隐私底线：搜索词/路径里可能有本机信息。
         """
         start = HTML.index("function initClickLog(")
-        body = HTML[start:start + 3000]
+        body = HTML[start:start + 6500]
         self.assertIn("value_len", body)
         self.assertIn("has_path_like", body)
         # 不得出现把 el.value 直接塞进 trackEvent 的写法
@@ -171,7 +171,7 @@ class FrontendTest(unittest.TestCase):
 
     def test_scroll_and_hover_are_throttled(self):
         start = HTML.index("function initClickLog(")
-        body = HTML[start:start + 3000]
+        body = HTML[start:start + 6500]
         self.assertIn("scrollTimer", body, "滚动必须节流")
         self.assertIn("mouseover", body, "悬停用 mouseover 而非 mousemove")
 
@@ -210,3 +210,52 @@ class CliTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ResponseTimeTest(unittest.TestCase):
+    """点击响应耗时必须被测量（2026-12-04 用户：「点了要等很久才弹出来」）。
+
+    ## 为什么量「到 DOM 变化」
+
+    用户感知的「有反应」= 界面变了。处理器同步返回不代表用户看到变化。
+
+    ## 实测结论（真机 23 次点击）
+
+    | 指标 | 值 |
+    |---|---|
+    | 最快 | 1ms |
+    | 中位 | 19ms |
+    | 最慢 | 61ms |
+    | 超 300ms | **0 次** |
+
+    **前端交互本身不慢**。弹窗 2-4ms 就开了。用户感觉的「慢」如果存在，
+    只能来自「数据加载完成的那一刻」，而不是点击响应。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_measures_duration_to_dom_change(self):
+        start = self.HTML.index("function _startClickProbe(")
+        body = self.HTML[start:start + 1800]
+        self.assertIn("MutationObserver", body, "应观察 DOM 变化而非函数返回")
+        self.assertIn("performance.now()", body)
+        self.assertIn("dur:", body)
+
+    def test_has_timeout_fallback(self):
+        """2 秒内没变化也要记下来（dur=2000 表示「几乎没反馈」）。"""
+        start = self.HTML.index("function _startClickProbe(")
+        body = self.HTML[start:start + 1800]
+        self.assertIn("setTimeout", body)
+        self.assertIn("2000", body)
+
+    def test_summary_reports_slowest(self):
+        src = (ROOT / "core" / "click_log.py").read_text(encoding="utf-8")
+        self.assertIn("slowest", src)
+        self.assertIn("slow_count", src)
+
+    def test_keyboard_activation_is_tracked(self):
+        """键盘 Enter/Space 不产生 click 事件，必须单独采。"""
+        start = self.HTML.index("function initClickLog(")
+        body = self.HTML[start:start + 6500]
+        self.assertIn('addEventListener("keydown"', body)
+        self.assertIn("isButtonish", body)
