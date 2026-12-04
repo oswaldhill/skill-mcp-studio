@@ -396,3 +396,45 @@ class FeaturedCacheTest(unittest.TestCase):
             self.skipTest("市场不可用")
         self.assertLess(elapsed, 3.0,
                         f"缓存命中应 <3 秒，实测 {elapsed:.2f}s")
+
+
+class ReopenShowsFullListTest(unittest.TestCase):
+    """重新打开市场必须回到全量视图（2026-12-04 实际点击验收发现）。
+
+    ## 现象
+
+    点「安装技能」打开市场，只显示 6 条、描述全是「（该来源未提供描述）」。
+    而缓存里明明是 17 条带描述的数据。
+
+    ## 根因
+
+    上次的搜索词留在 input 里（截图里是 `mcp`），而 `paintMarketResults`
+    按 input 的值过滤 —— 于是重开时看到的是上次的搜索结果。
+
+    用户视角：「去掉筛选内容后重新点击，却没有显示全部」。
+
+    ## 修法
+
+    三个市场打开时清空搜索框并重绘（数据已在内存，不必重新请求）。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_skill_market_clears_query_on_open(self):
+        start = self.HTML.index("function toggleMarketPanel(")
+        body = self.HTML[start:start + 1400]
+        self.assertIn('$("market-query")', body)
+        self.assertIn('qEl.value = ""', body)
+        self.assertIn("paintMarketResults()", body)
+
+    def test_mcp_market_clears_query_on_open(self):
+        start = self.HTML.index("function toggleMcpMarketPanel(")
+        body = self.HTML[start:start + 900]
+        self.assertIn('$("mcp-market-query")', body)
+
+    def test_dsh_market_clears_query_on_open(self):
+        start = self.HTML.index("function toggleDshMarketPanel(")
+        body = self.HTML[start:start + 1000]
+        self.assertIn('$("dsh-market-query")', body)
+        self.assertIn("DSH_MARKET.featured", body,
+                      "清空后应回到 featured 全量基准")

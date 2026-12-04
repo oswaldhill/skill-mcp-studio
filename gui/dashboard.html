@@ -11484,9 +11484,19 @@ let LOADING = false;
     if (open) openOverlay(el); else closeOverlay(el);
     if (open) {
       refreshMarketSources();
-      // 打开就给一份清单（2026-12-02 用户：「默认就应该有一个清单」）。
-      // 只在**首次打开**或结果为空时拉，避免每次开合都联网 ——
-      // 用户关掉再打开通常只是想看刚才的结果。
+      /* 打开即回到全量视图（2026-12-04 用户反馈：去掉筛选后没显示全部）。
+         ## 为什么要清搜索框
+         上次的搜索词会留在 input 里，而 `paintMarketResults` 会按它过滤 ——
+         于是重新打开市场看到的是上次的搜索结果（实测：残留 "mcp" 导致
+         只显示 6 条，用户以为「没有全部」）。
+         ## 为什么不重拉数据
+         结果已在 `MARKET_VIEW.rows` 里，只是被搜索词遮住了。清空 input
+         后重绘即可，不必再联网。 */
+      const qEl = $("market-query");
+      if (qEl && qEl.value) {
+        qEl.value = "";
+        if (MARKET_VIEW.rows.length) paintMarketResults();
+      }
       if (!MARKET_VIEW.rows.length && !MARKET_VIEW.loading) loadMarketFeatured();
     }
   }
@@ -12081,8 +12091,17 @@ let LOADING = false;
     const open = show === undefined ? el.classList.contains("hidden") : show;
     if (open) openOverlay(el); else closeOverlay(el);
     if (!open) return;
-    // 首次打开才拉目录（缓存 24h，命中时 0.3s）
+    // 打开即回全量（同上）：
+    const qEl = $("dsh-market-query");
+    if (qEl && qEl.value) qEl.value = "";
     if (!DSH_MARKET.loaded) loadDshMarket();
+    else if (DSH_MARKET.query) {
+      DSH_MARKET.query = "";
+      if (DSH_MARKET.featured && DSH_MARKET.featured.length) {
+        DSH_MARKET.rows = DSH_MARKET.featured;
+        paintDshMarket();
+      }
+    }
   }
 
   async function loadDshMarket(force) {
@@ -12434,7 +12453,13 @@ let LOADING = false;
     if (!el) return;
     const open = show === undefined ? el.classList.contains("hidden") : show;
     if (open) openOverlay(el); else closeOverlay(el);
-    if (open && !MCP_MARKET.loaded) loadMcpMarket("featured");
+    if (open) {
+      // 打开即回全量（同上）：
+      const qEl = $("mcp-market-query");
+      if (qEl && qEl.value) qEl.value = "";
+      if (!MCP_MARKET.loaded) loadMcpMarket("featured");
+      else if (MCP_MARKET.query) { MCP_MARKET.query = ""; paintMcpMarket(MCP_MARKET.lastData || {}); }
+    }
   }
 
   async function loadMcpMarket(mode) {
