@@ -690,6 +690,8 @@ async fn run_cli(args: Vec<String>) -> Result<String, String> {
         // package.json / cordis.patch.yml。不写任何 DSH 文件、不跑 pnpm，
         // patch 层的 config 值（含明文 apiKey）一律不回显。
         "--dsh-plugins",
+        "--click-log",
+        "--click-log-summary",
         "--list-languages",
         "--locale-template",
         "--locale-import",

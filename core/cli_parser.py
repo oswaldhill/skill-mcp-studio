@@ -610,6 +610,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="列出 DSH（DeepSeek Harness）各 profile 的插件与启用状态（只读；patch 层 config 值不输出）",
     )
     parser.add_argument(
+        "--click-log", type=str, default=None, metavar="JSON",
+        help="追加交互埋点（JSON 数组）。仅供 GUI 内部调用，正常使用无需手写",
+    )
+    parser.add_argument(
+        "--click-log-summary", action="store_true",
+        help="汇总交互埋点（计数 + 最常点击的动作），只读",
+    )
+    parser.add_argument(
         "--list-languages", action="store_true",
         help="列出可用界面语言（内置 + data/locales/ 下的自定义语言包）",
     )

@@ -1,0 +1,212 @@
+"""交互埋点（2026-12-04）。
+
+## 记录什么
+
+| 类型 | 内容 |
+|---|---|
+| `click` | 点击（元素 action / id / class / tag） |
+| `input` | 输入（**只记长度与「是否像路径」，不记内容**） |
+| `scroll` | 滚动（节流 200ms，记容器与百分比） |
+| `hover` | 悬停（只记进入一次，仅 action/id 元素） |
+| `nav` | 页面切换 |
+| `error` | 前端未捕获异常 |
+
+## 三条硬约束
+
+### ① 不记输入内容
+
+搜索词、仓库地址里可能含本机路径、私有仓库名甚至 token。
+埋点的用途是「分析哪里用得卡」，不是「看用户输入了什么」。
+`input` 事件只记 `value_len` 与 `has_path_like`。
+
+### ② 绝不影响界面表现
+
+批量上报（2 秒一批 / 40 条上限）、事件节流、**失败静默**。
+埋点坏了不该把用户的点击变成错误弹窗。
+
+### ③ 只落本地
+
+CSP 是 `connect-src 'none'`（webview 不直连外部域名）。本模块刻意
+**不提供任何上报能力**：数据只进 `data/click_events.log`，用户自行取用。
+
+## 白名单
+
+`ALLOWED_KINDS` + `_ALLOWED_FIELDS` 双重白名单：前端写错一个字段不该污染
+日志，也防住「把整个 DOM 内容塞进来」。
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "core"))
+
+import click_log  # noqa: E402
+
+HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+
+class CleanTest(unittest.TestCase):
+    def test_rejects_unknown_kind(self):
+        self.assertIsNone(click_log._clean({"kind": "unknown"}))
+        self.assertIsNone(click_log._clean({"kind": ""}))
+        self.assertIsNone(click_log._clean({}))
+
+    def test_accepts_all_allowed_kinds(self):
+        for kind in click_log.ALLOWED_KINDS:
+            with self.subTest(kind=kind):
+                self.assertIsNotNone(click_log._clean({"kind": kind}))
+
+    def test_drops_unknown_fields(self):
+        """未列入白名单的字段必须被丢弃（防止把 DOM 内容塞进来）。"""
+        out = click_log._clean({
+            "kind": "click", "action": "ok",
+            "secret_blob": "x" * 5000, "innerHTML": "<div>...</div>",
+        })
+        self.assertEqual(out["action"], "ok")
+        self.assertNotIn("secret_blob", out)
+        self.assertNotIn("innerHTML", out)
+
+    def test_truncates_long_strings(self):
+        out = click_log._clean({"kind": "click", "text": "x" * 500})
+        self.assertLessEqual(len(out["text"]), 200)
+
+    def test_drops_non_scalar_values(self):
+        out = click_log._clean({"kind": "click", "action": "a",
+                                "text": {"nested": 1}, "cls": [1, 2]})
+        self.assertNotIn("text", out)
+        self.assertNotIn("cls", out)
+
+
+class AppendTest(unittest.TestCase):
+    def test_appends_jsonl(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "click_events.log"
+            with mock.patch.object(click_log, "_log_path", return_value=str(path)):
+                click_log.append_events([
+                    {"kind": "click", "action": "a"},
+                    {"kind": "scroll", "target": "document"},
+                ])
+            lines = path.read_text(encoding="utf-8").strip().split("\n")
+        self.assertEqual(len(lines), 2)
+        for line in lines:
+            rec = json.loads(line)
+            self.assertIn("kind", rec)
+            self.assertIn("t", rec, "每条必须有时间戳")
+
+    def test_empty_batch_is_noop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "x.log"
+            with mock.patch.object(click_log, "_log_path", return_value=str(path)):
+                self.assertIsNone(click_log.append_events([]))
+            self.assertFalse(path.exists())
+
+    def test_all_invalid_batch_is_noop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "x.log"
+            with mock.patch.object(click_log, "_log_path", return_value=str(path)):
+                self.assertIsNone(click_log.append_events([{"kind": "bogus"}]))
+            self.assertFalse(path.exists())
+
+    def test_write_failure_is_silent(self):
+        """磁盘不可写时必须安静放弃，不能抛异常（埋点不能阻断主流程）。"""
+        with mock.patch.object(click_log, "_log_path",
+                               return_value="/dev/null/nope/x.log"):
+            self.assertIsNone(click_log.append_events([{"kind": "click"}]))
+
+    def test_rotates_when_oversized(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "click_events.log"
+            path.write_text("x" * (click_log._MAX_BYTES + 10), encoding="utf-8")
+            with mock.patch.object(click_log, "_log_path", return_value=str(path)):
+                click_log.append_events([{"kind": "click", "action": "after"}])
+            self.assertTrue(Path(str(path) + ".1").exists(), "超限应轮转")
+            self.assertIn("after", path.read_text(encoding="utf-8"))
+
+
+class SummaryTest(unittest.TestCase):
+    def test_counts_by_kind_and_action(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "click_events.log"
+            with mock.patch.object(click_log, "_log_path", return_value=str(path)):
+                click_log.append_events([
+                    {"kind": "click", "action": "a"},
+                    {"kind": "click", "action": "a"},
+                    {"kind": "click", "action": "b"},
+                    {"kind": "scroll", "target": "document"},
+                ])
+                data = click_log.summarize()
+        self.assertEqual(data["total"], 4)
+        self.assertEqual(data["kinds"]["click"], 3)
+        top = {r["action"]: r["count"] for r in data["actions"]}
+        self.assertEqual(top["a"], 2)
+        self.assertEqual(top["b"], 1)
+
+
+class FrontendTest(unittest.TestCase):
+    def test_does_not_record_input_content(self):
+        """前端不得把 input 的原文写进埋点。
+
+        这条是隐私底线：搜索词/路径里可能有本机信息。
+        """
+        start = HTML.index("function initClickLog(")
+        body = HTML[start:start + 3000]
+        self.assertIn("value_len", body)
+        self.assertIn("has_path_like", body)
+        # 不得出现把 el.value 直接塞进 trackEvent 的写法
+        self.assertNotIn("value: v", body)
+        self.assertNotIn("value: el.value", body)
+
+    def test_batches_not_per_event(self):
+        """必须批量上报（2 秒 / 40 条），不能每条一次 IPC。"""
+        self.assertIn("flushMs: 2000", HTML)
+        self.assertIn("maxBatch: 40", HTML)
+        self.assertIn("CLICKLOG.queue.push", HTML)
+
+    def test_scroll_and_hover_are_throttled(self):
+        start = HTML.index("function initClickLog(")
+        body = HTML[start:start + 3000]
+        self.assertIn("scrollTimer", body, "滚动必须节流")
+        self.assertIn("mouseover", body, "悬停用 mouseover 而非 mousemove")
+
+    def test_all_event_kinds_wired(self):
+        for kind in ("click", "input", "scroll", "hover", "nav", "error"):
+            with self.subTest(kind=kind):
+                self.assertIn(f'trackEvent("{kind}"', HTML)
+
+    def test_failure_is_silent(self):
+        """埋点失败不得影响界面。"""
+        start = HTML.index("function trackEvent(")
+        body = HTML[start:start + 900]
+        self.assertIn("catch", body)
+        self.assertIn("catch", HTML[HTML.index("function flushClickLog("):][:900])
+
+
+class CliTest(unittest.TestCase):
+    def test_flags_registered(self):
+        parser = (ROOT / "core" / "cli_parser.py").read_text(encoding="utf-8")
+        self.assertIn('"--click-log"', parser)
+        self.assertIn('"--click-log-summary"', parser)
+
+    def test_rust_allowlist(self):
+        rs = (ROOT / "src-tauri" / "src" / "lib.rs").read_text(encoding="utf-8")
+        for flag in ("--click-log", "--click-log-summary"):
+            with self.subTest(flag=flag):
+                self.assertIn(f'"{flag}"', rs)
+
+    def test_no_network_capability(self):
+        """埋点模块不得有任何上报能力（CSP 是 connect-src 'none'）。"""
+        src = (ROOT / "core" / "click_log.py").read_text(encoding="utf-8")
+        for forbidden in ("urllib", "requests", "http://", "https://", "socket"):
+            with self.subTest(forbidden=forbidden):
+                self.assertNotIn(forbidden, src)
+
+
+if __name__ == "__main__":
+    unittest.main()
