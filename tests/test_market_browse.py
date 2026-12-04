@@ -490,3 +490,54 @@ class OverlayCloseTest(unittest.TestCase):
                        "provenance-close", "insight-close"):
             with self.subTest(action=action):
                 self.assertIn(f'data-action="{action}"', self.HTML)
+
+
+class UnknownVersionReasonTest(unittest.TestCase):
+    """「未知」必须给出**具体原因**（2026-12-04 用户问「为什么还会有未知」）。
+
+    ## 实测那个未知是谁
+
+    `core` —— 仓库形态来源，本地有 **52 项未提交改动**（30 改 / 7 删 / 15 新增）。
+
+    后端 note 已经写清：
+
+    > 仓库形态来源：本地有未提交修改，同步前需先提交或还原
+
+    ## 为什么这是**正确**行为而非 bug
+
+    本地有未提交改动时，分不清「本地修改」与「上游更新」。强行判定会导致
+    升级时覆盖用户的修改 —— 所以工具刻意不判定。
+
+    ## 原来的问题
+
+    界面只写「部分技能未能判定版本，稍后可重试」。
+
+    「稍后可重试」是误导：如果不提交/还原那些改动，重试永远不会变。
+    用户会反复点检查、反复看到同样的 1 个未知。
+
+    ## 修法
+
+    把后端 `note` 原样带上，并按原因补一句怎么办。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_shows_concrete_reason_not_generic_retry(self):
+        self.assertIn("function unknownLead(", self.HTML)
+        start = self.HTML.index("function unknownLead(")
+        body = self.HTML[start:start + 1200]
+        self.assertIn("无法判定版本", body)
+        self.assertIn("note", body, "应带上后端的 note")
+
+    def test_advises_on_uncommitted_changes(self):
+        """"未提交"这类原因要给出「先提交或还原」的处理建议。"""
+        start = self.HTML.index("function unknownLead(")
+        body = self.HTML[start:start + 1200]
+        self.assertIn("未提交", body)
+        self.assertIn("提交或还原", body)
+
+    def test_generic_fallback_still_exists(self):
+        """note 为空时仍要有兜底文案，不能显示空白。"""
+        start = self.HTML.index("function unknownLead(")
+        body = self.HTML[start:start + 1200]
+        self.assertIn("稍后可重试", body)
