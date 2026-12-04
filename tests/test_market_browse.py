@@ -438,3 +438,55 @@ class ReopenShowsFullListTest(unittest.TestCase):
         self.assertIn('$("dsh-market-query")', body)
         self.assertIn("DSH_MARKET.featured", body,
                       "清空后应回到 featured 全量基准")
+
+
+class OverlayCloseTest(unittest.TestCase):
+    """浮层的三种关闭方式都要生效（2026-12-04 实际验收）。
+
+    ## 用户反馈
+
+    > 现在点击关闭好像也很慢，而且没有生效
+
+    ## 实测结论
+
+    **「关闭」按钮本身是好的**（0.3 秒生效）。我第一版判断错了 ——
+    用「安装技能」这个**页面常驻按钮**当标志，误以为弹窗没关。
+
+    但查证过程中发现一个**真 bug**：ESC 只调 `closeModal()`，
+    而它只管 `modal-root`；市场/来源/分析面板是**独立的 `<dialog>`**，
+    ESC 对它们无效。
+
+    ## 三个修复点
+
+    1. ESC 覆盖所有面板（先关最上层的）
+    2. `<dialog>` 原生 ESC 会触发 `cancel` 并直接关闭，绕过 `closeOverlay`
+       → `hidden` 类没加，下次打开状态错乱。统一在 `cancel` 里接管。
+    3. 关闭路径只有一个（`closeOverlay`），不再各写一套。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_escape_covers_all_panels(self):
+        start = self.HTML.index('if (e.key === "Escape")')
+        body = self.HTML[start:start + 1200]
+        for pid in ("dsh-market-panel", "mcp-market-panel", "market-panel",
+                    "provenance-panel", "insight-panel"):
+            with self.subTest(panel=pid):
+                self.assertIn(pid, body,
+                              f"ESC 应覆盖 {pid}")
+
+    def test_dialog_cancel_is_intercepted(self):
+        """`<dialog>` 的原生 ESC 必须被接管，否则 hidden 类漏加。"""
+        self.assertIn("_bindDialogCancel", self.HTML)
+        start = self.HTML.index("function _bindDialogCancel(")
+        body = self.HTML[start:start + 900]
+        self.assertIn('addEventListener("cancel"', body)
+        self.assertIn("e.preventDefault()", body)
+        self.assertIn("closeOverlay(el)", body)
+
+    def test_close_buttons_have_actions(self):
+        """每个面板的关闭按钮都要有对应 action。"""
+        for action in ("market-close", "mcp-market-close", "dsh-market-close",
+                       "provenance-close", "insight-close"):
+            with self.subTest(action=action):
+                self.assertIn(f'data-action="{action}"', self.HTML)
