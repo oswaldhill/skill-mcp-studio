@@ -424,5 +424,7 @@
   "dsh.currentCount": "当前 {n} 条",
   "busy.marketFeatured": "正在获取市场推荐清单（首次需联网，约 10 秒）…",
   "busy.dshCatalog": "正在获取 DSH 插件目录（npm registry，约 5 到 10 秒）…",
-  "busy.mcpRegistry": "正在查询 MCP 官方 registry（约 8 秒）…"
+  "busy.mcpRegistry": "正在查询 MCP 官方 registry（约 8 秒）…",
+  "dsh.catalogLoading": "正在获取插件目录（缓存命中约 0.3 秒；首次需下载约 4.5 秒）…",
+  "dsh.catalogRefreshing": "正在强制刷新插件目录（下载约 4.5 秒）…"
 }
