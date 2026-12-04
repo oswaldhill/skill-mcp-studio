@@ -424,5 +424,7 @@
   "dsh.currentCount": "{n} shown",
   "busy.marketFeatured": "Fetching the featured list (first run needs network, ~10s)…",
   "busy.dshCatalog": "Fetching the DSH plugin catalog (npm registry, ~5-10s)…",
-  "busy.mcpRegistry": "Querying the MCP registry (~8s)…"
+  "busy.mcpRegistry": "Querying the MCP registry (~8s)…",
+  "dsh.catalogLoading": "Fetching the plugin catalog (cached ~0.3s; first run downloads ~4.5s)…",
+  "dsh.catalogRefreshing": "Force-refreshing the plugin catalog (~4.5s download)…"
 }

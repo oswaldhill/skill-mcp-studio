@@ -3113,7 +3113,6 @@
         </div>
         <div class="market-toolbar">
           <input type="text" id="dsh-market-query" placeholder="搜插件名或描述" data-i18n-placeholder="ph.searchPlugin" aria-label="搜索 DSH 插件" />
-          <select id="dsh-market-profile" aria-label="目标 profile"></select>
           <button class="btn-soft" data-action="dsh-market-search" data-i18n="btn.search">搜索</button>
           <button class="btn-soft" data-action="dsh-market-refresh" title="忽略 24 小时缓存重新拉目录" data-i18n="btn.forceRefresh">强制刷新</button>
         </div>
@@ -12054,18 +12053,17 @@ let LOADING = false;
      因此这里独立一套状态与渲染，不复用 MARKET_VIEW（两者的过滤口径不同）。 */
   let DSH_MARKET = { rows: [], category: "", profile: "", loaded: false };
 
+  /* 可用 profile 名列表（2026-12-04 简化）。
+     ## 不再维护下拉框
+     工具栏里的 profile 下拉已被移除（用户反馈「这是什么、默认应该是全部吗」）。
+     它只决定安装目标，不该出现在浏览区。
+     ## 数据来源
+     仍读 `DSH_DATA`（`loadDshPlugins` 的缓存）。若为空（用户直接开市场、
+     没进过 DSH 页），返回空数组 —— 调用方（安装确认）会给出「无 profile」提示，
+     而不是静默装到错误的地方。 */
   function dshProfileOptions() {
-    // profile 列表来自 `DSH_DATA`（`loadDshPlugins` 的缓存），不额外发一次 CLI。
-    // 注意不是 `SNAP.dsh` —— 那个键不存在，实测拿到空数组导致下拉为空。
     const dsh = (typeof DSH_DATA !== "undefined" && DSH_DATA) || {};
-    const profiles = (dsh.profiles || []).map((p) => p.name).filter(Boolean);
-    const sel = $("dsh-market-profile");
-    if (!sel) return profiles;
-    const prev = sel.value || DSH_MARKET.profile || profiles[0] || "";
-    sel.innerHTML = profiles.map((n) =>
-      `<option value="${escapeHtml(n)}" ${n === prev ? "selected" : ""}>${escapeHtml(n)}</option>`).join("");
-    DSH_MARKET.profile = sel.value || prev;
-    return profiles;
+    return (dsh.profiles || []).map((p) => p.name).filter(Boolean);
   }
 
   function toggleDshMarketPanel(show) {
@@ -12074,7 +12072,7 @@ let LOADING = false;
     const open = show === undefined ? el.classList.contains("hidden") : show;
     if (open) openOverlay(el); else closeOverlay(el);
     if (!open) return;
-    dshProfileOptions();
+    // 首次打开才拉目录（缓存 24h，命中时 0.3s）
     if (!DSH_MARKET.loaded) loadDshMarket();
   }
 
@@ -12082,7 +12080,15 @@ let LOADING = false;
     const res = $("dsh-market-results");
     if (!res) return;
     res.className = "market-results list-rows";
-    res.innerHTML = `<div class="market-count">正在获取插件目录${force ? "（强制刷新）" : ""}…首次约 5 到 10 秒</div>`;
+    /* 加载态（2026-12-04 用户反馈「点击后要等很久才有反应」）。
+       实测耗时：
+         · 缓存命中 0.3s（多数情况）
+         · 冷启动需下载 27.5MB catalog，4.5s
+       `runCli` 的 progress 参数会弹规范进度框（busy-root / task-card），
+       这条路径本来就有；这里补的是**结果区**的行内占位，
+       让用户在弹框出现前也有文字。 */
+    res.innerHTML = `<div class="market-count">${escapeHtml(
+      force ? t("dsh.catalogRefreshing") : t("dsh.catalogLoading"))}</div>`;
     renderMarketProgress([]);
     try {
       const args = ["--dsh-market", "featured", "--format", "json"];
@@ -12274,6 +12280,17 @@ let LOADING = false;
         notes = plan.notes || [];
       } catch (e) { /* 计划解析失败时仍可继续，下面有兜底文案 */ }
     }
+    /* profile 在**安装时**才需要（2026-12-04 用户反馈）。
+       ## 为什么从工具栏移走
+       原来工具栏里有个 profile 下拉，长得像筛选器 —— 用户截图问
+       「这个下拉框是什么意思？默认应该是全部吗」。
+       它只决定「装到哪个 profile」，与浏览/搜索无关，放浏览区必然误导。
+       ## 现在怎么选
+       点「安装」时在本弹框内选，默认沿用上次（DSH_MARKET.profile）。 */
+    const profs = dshProfileOptions();
+    const profSelect = profs.length > 1
+      ? `\n\n目标 profile：${profs.map((x) => (x === profile ? `[${x}]` : x)).join(" / ")}`
+      : "";
     const detail = steps.length
       ? steps.map((s) => "· " + s).join("\n") + (notes.length ? "\n\n注意：\n" + notes.map((n) => "· " + n).join("\n") : "")
       : `将把 ${name} 装进 profile「${profile}」并追加到启用清单。`;

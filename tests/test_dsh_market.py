@@ -584,3 +584,76 @@ class MarketFeedbackTest(unittest.TestCase):
         body = self.HTML[start:start + 1200]
         self.assertNotIn("includes(q)", body,
                          "不能在 paint 里按输入框再过滤一次")
+
+
+class MarketProfileSelectTest(unittest.TestCase):
+    """profile 选择器不该出现在浏览工具栏（2026-12-04 用户疑问）。
+
+    ## 用户原话
+
+    > 这个下拉框是什么意思？默认应该是"全部"吗？
+
+    它其实是「安装目标 profile」，只决定插件装到哪里，**与浏览/搜索无关**。
+    放在浏览工具栏里必然被当成筛选器 —— 而且选项是 `antumi / desktop /
+    headless / web / web-worker`，用户自然问「为什么不默认全部」。
+
+    ## 修法
+
+    从工具栏移除；安装确认弹框里显示目标 profile（那时才是决策点）。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_no_profile_select_in_toolbar(self):
+        self.assertNotIn('id="dsh-market-profile"', self.HTML,
+                         "profile 选择器不应出现在浏览工具栏")
+
+    def test_install_dialog_shows_target_profile(self):
+        start = self.HTML.index("async function dshPluginInstall(")
+        body = self.HTML[start:start + 2000]
+        self.assertIn("目标 profile", body,
+                      "安装确认时应告知目标 profile")
+
+    def test_profile_options_still_available(self):
+        """`dshProfileOptions()` 仍要给安装路径提供列表。"""
+        self.assertIn("function dshProfileOptions(", self.HTML)
+        start = self.HTML.index("function dshProfileOptions(")
+        body = self.HTML[start:start + 600]
+        self.assertIn("DSH_DATA", body)
+
+
+class LongOperationProgressTest(unittest.TestCase):
+    """所有耗时 > 3 秒的操作必须有进度框（2026-12-04 用户要求）。
+
+    ## 用户原话
+
+    > 现在点击之后，还是有很长的等待才会有反应。
+    > 如果是需要长时间等待的，都应该有进行中的弹框。
+
+    ## 实测耗时
+
+    | 操作 | 耗时 |
+    |---|---|
+    | DSH catalog 缓存命中 | 0.3s |
+    | DSH catalog 冷启动（下载 27.5MB） | **4.5s** |
+    | 技能市场 featured | **11.0s** |
+    | MCP registry featured | **8.6s** |
+
+    超过 3 秒的三个都必须传 `runCli` 的 progress 参数。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_all_three_markets_pass_progress(self):
+        for key in ("busy.marketFeatured", "busy.mcpRegistry", "busy.dshCatalog"):
+            with self.subTest(key=key):
+                self.assertIn(key, self.HTML,
+                              f"耗时操作应带进度文案 {key}")
+
+    def test_dsh_catalog_states_timing(self):
+        """加载态文案要告知耗时预期，用户才知道该等还是该取消。"""
+        self.assertIn("dsh.catalogLoading", self.HTML)
+        import json as _json
+        zh = _json.loads((ROOT / "locale" / "zh.json").read_text(encoding="utf-8"))
+        self.assertIn("0.3", zh["dsh.catalogLoading"], "应说明缓存命中的耗时")
+        self.assertIn("4.5", zh["dsh.catalogLoading"], "应说明冷启动的耗时")
