@@ -2358,6 +2358,21 @@ DSH 插件表格的第 6 列（卸载入口，2026-12-03）。
 
 宽度由 `.dsh-table` 的 `table-layout: fixed` 统一分配。
 
+#### 2.6b6 市场加载骨架（`.market-skeleton` / `.mcard-skeleton` / `.sk-avatar`）
+
+三个市场的加载态（2026-12-04）。
+
+| 类 | 作用 |
+|---|---|
+| `.market-skeleton` | 骨架容器（与 `.market-cards` 同网格） |
+| `.mcard-skeleton` | 单张骨架卡，形状对齐 `.mcard` |
+| `.sk-avatar` | 头像占位方块（34px，与真实头像同尺寸） |
+| `.sk-line` | 文本行占位（复用既有脉冲动画） |
+
+**为什么用骨架而不是全局进度框**：`busy-root` 是 `<dialog>` + `showModal()`
+会进 top layer，**盖住市场弹窗**。实测点开市场时 busy 先弹出，用户以为
+「弹窗要等很久才出现」，实际弹窗早已打开、只是被遮住。
+
 #### 2.6c 页头精简与溢出菜单（`.page-more`）
 
 页面操作超过 5 个时，低频项收进「更多」弹层（`.page-more` 按钮 + `.pop-menu`）：

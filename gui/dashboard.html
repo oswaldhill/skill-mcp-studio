@@ -2369,6 +2369,11 @@
      注释里也不要出现该属性的字面写法，否则会被当成违规规则。 */
   .cfm-field-input:focus { outline: none; border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--accent-bg); }
 
+  /* 加载骨架（2026-12-04）：形状对齐 .mcard，避免数据到达时跳变 */
+  .mcard-skeleton { pointer-events: none; }
+  .sk-avatar { width: 34px; height: 34px; border-radius: var(--r-control); background: var(--panel-2); animation: skpulse 1.4s ease-in-out infinite; flex: 0 0 auto; }
+  .market-skeleton .sk-line { background: var(--panel-2); }
+
   .market-cards {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -11498,9 +11503,13 @@ let LOADING = false;
     if (!el || MARKET_VIEW.loading) return;
     MARKET_VIEW.loading = true;
     el.className = "market-results list-rows";
-    el.innerHTML = '<div class="market-count">正在获取推荐清单（首次需联网，约 3 秒）…</div>';
+    /* 加载态留在弹窗内（2026-12-04 统一三市场）。
+       `busy-root` 遮罩会盖住市场弹窗，所以这里不传 progress。 */
+    el.innerHTML = `<div class="market-count">${escapeHtml(t("market.loadingFeatured"))}</div>`;
+    el.className = "market-results";
+    el.appendChild(marketSkeleton(6));
     try {
-      const res = await runCli(["--market-featured", "--format", "json"], t("busy.marketFeatured"));
+      const res = await runCli(["--market-featured", "--format", "json"]);
       if (!res || res.code !== 0) {
         el.innerHTML = "";
         el.appendChild(marketEmpty("推荐清单获取失败",
@@ -12087,12 +12096,21 @@ let LOADING = false;
        `runCli` 的 progress 参数会弹规范进度框（busy-root / task-card），
        这条路径本来就有；这里补的是**结果区**的行内占位，
        让用户在弹框出现前也有文字。 */
+    /* 加载态留在弹窗内（2026-12-04 用户反馈）。
+       ## 原来的问题
+       `runCli(args, progress)` 会弹 `busy-root` —— 那是 `<dialog>` + showModal，
+       进 top layer **盖住市场弹窗**。实测时序：点开市场 0ms 时 busy 先弹出，
+       用户看到的是「等很久才出现弹框」，其实弹窗早就开了、被遮住了。
+       ## 现在
+       弹窗内先渲染骨架（形状对齐卡片），数据到了替换。不传 progress 参数，
+       因此不会弹全局遮罩。 */
     res.innerHTML = `<div class="market-count">${escapeHtml(
       force ? t("dsh.catalogRefreshing") : t("dsh.catalogLoading"))}</div>`;
+    res.appendChild(marketSkeleton(6));
     renderMarketProgress([]);
     try {
       const args = ["--dsh-market", "featured", "--format", "json"];
-      const out = await runCli(args, t("busy.dshCatalog"));
+      const out = await runCli(args);
       if (!out || out.code !== 0) {
         res.innerHTML = "";
         res.appendChild(marketEmpty("插件目录不可用",
@@ -12158,9 +12176,11 @@ let LOADING = false;
 
     res.className = "market-results list-rows";
     res.innerHTML = `<div class="market-count">${escapeHtml(t("dsh.searching"))}</div>`;
+    res.appendChild(marketSkeleton(3));
     try {
+      // 不传 progress：全局遮罩会盖住市场弹窗（与加载同理由）
       const out = await runCli(["--dsh-market", "search", "--market-query", q,
-                                "--format", "json"], t("dsh.searching"));
+                                "--format", "json"]);
       if (!out || out.code !== 0) {
         res.innerHTML = "";
         res.appendChild(marketEmpty(t("msg.failed"), cliErrDetail(out) || ""));
@@ -12431,12 +12451,14 @@ let LOADING = false;
       if (qEl) qEl.value = "";
     }
     res.className = "market-results list-rows";
-    res.innerHTML = `<div class="market-count">正在从 MCP registry 获取…（首次约 3 到 8 秒）</div>`;
+    /* 加载态留在弹窗内（同 DSH 的理由：busy 遮罩会盖住弹窗） */
+    res.innerHTML = `<div class="market-count">${escapeHtml(t("mcp.loading"))}</div>`;
+    res.appendChild(marketSkeleton(6));
     try {
       const args = mode === "search"
         ? ["--mcp-market", "search", "--market-query", q, "--format", "json"]
         : ["--mcp-market", "featured", "--format", "json"];
-      const out = await runCli(args, t("busy.mcpRegistry"));
+      const out = await runCli(args);   // 不传 progress：避免全局遮罩盖住弹窗
       if (!out || out.code !== 0) {
         res.innerHTML = "";
         res.appendChild(marketEmpty("市场不可用",
@@ -13068,6 +13090,38 @@ let LOADING = false;
 
   function setI18nCode(code) {
     I18N.code = String(code || "zh");
+  }
+
+  /* 市场加载骨架（2026-12-04）。
+     ## 为什么用骨架而不是转圈
+     骨架的形状与最终卡片一致，数据到达时不会整页跳变；转圈只告诉用户
+     「在转」，不告诉他「会出来什么」。
+     ## 为什么不用全局进度框
+     `busy-root` 是 `<dialog>` + `showModal()`，进 top layer 会**盖住市场弹窗**
+     （实测：点开市场后 busy 先弹出来挡住，用户以为弹窗「很久才出现」）。
+     市场自身有弹窗，加载态必须留在弹窗内部。 */
+  function marketSkeleton(n) {
+    const count = Math.max(3, Math.min(6, n || 6));
+    const cards = Array.from({ length: count }).map(() =>
+      `<div class="mcard mcard-skeleton" aria-hidden="true">
+         <div class="mcard-head">
+           <span class="sk-avatar"></span>
+           <div class="mcard-id" style="flex:1">
+             <div class="sk-line" style="width:62%;margin:0 0 var(--sp-2)"></div>
+             <div class="sk-line" style="width:38%;margin:0"></div>
+           </div>
+         </div>
+         <div class="sk-line" style="width:100%;margin:var(--sp-2) 0 0"></div>
+         <div class="sk-line" style="width:76%;margin:var(--sp-2) 0 0"></div>
+         <div class="mcard-foot">
+           <div class="mcard-stats"><div class="sk-line" style="width:64px;margin:0"></div></div>
+           <div class="mcard-act"><div class="sk-line" style="width:56px;height:22px;margin:0"></div></div>
+         </div>
+       </div>`).join("");
+    const el = document.createElement("div");
+    el.className = "market-cards market-skeleton";
+    el.innerHTML = cards;
+    return el;
   }
 
   /* ── 市场卡片（2026-12-02）─────────────────────────────
