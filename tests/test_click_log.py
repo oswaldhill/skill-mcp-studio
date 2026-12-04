@@ -242,11 +242,38 @@ class ResponseTimeTest(unittest.TestCase):
         self.assertIn("dur:", body)
 
     def test_has_timeout_fallback(self):
-        """2 秒内没变化也要记下来（dur=2000 表示「几乎没反馈」）。"""
+        """1 秒内没变化也要记下来（dur=1000 表示「几乎没反馈」）。
+
+        从 2 秒收到 1 秒：2 秒会让一次「完全没反应」的点击延迟整整 2 秒
+        才进日志，排查时容易误以为「这次没点到」。
+        """
         start = self.HTML.index("function _startClickProbe(")
-        body = self.HTML[start:start + 1800]
+        body = self.HTML[start:start + 2400]
         self.assertIn("setTimeout", body)
-        self.assertIn("2000", body)
+        self.assertIn("1000", body)
+
+    def test_rapid_clicks_are_not_lost(self):
+        """连点时前一次探针必须被结算，不能直接丢弃。
+
+        2026-12-04 实测：点 3 次只记 2 条 —— 因为新的 `_startClickProbe`
+        直接把上一次的 observer disconnect 掉，那次点击完全蒸发。
+        「丢失」比「记错」更糟：它把「点了没反应」掩盖成「没点到」。
+        """
+        start = self.HTML.index("function _startClickProbe(")
+        body = self.HTML[start:start + 2400]
+        self.assertIn("_clickProbePending", body)
+        self.assertIn("prev.t0", body)
+
+    def test_probe_ignores_none_layout_mutations(self):
+        """探针不能监听 characterData。
+
+        i18n 的 applyI18n 会在 60ms 后重写 textContent；若探针把它也算作
+        「有响应」，会把 9ms 的关闭记成 468ms（实测）。
+        """
+        start = self.HTML.index("function _startClickProbe(")
+        body = self.HTML[start:start + 2400]
+        self.assertNotIn("characterData: true", body)
+        self.assertIn("attributeFilter", body)
 
     def test_summary_reports_slowest(self):
         src = (ROOT / "core" / "click_log.py").read_text(encoding="utf-8")
