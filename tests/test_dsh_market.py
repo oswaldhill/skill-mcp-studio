@@ -548,29 +548,36 @@ class MarketFeedbackTest(unittest.TestCase):
         self.assertIn("dsh.hitsOf", body, "计数行必须显示搜索词与命中数")
         self.assertIn("DSH_MARKET.query", body)
 
-    def test_long_operations_show_busy(self):
-        """8-10 秒的网络操作必须传进度文案给 runCli。"""
-        for flag, key in (
-            ("--market-featured", "busy.marketFeatured"),
-            ("--mcp-market", "busy.mcpRegistry"),
-            ("--dsh-market", "busy.dshCatalog"),
-        ):
+    def test_markets_do_not_use_global_busy(self):
+        """市场加载**不得**传 progress（会弹全局遮罩盖住弹窗）。
+
+        ## 设计变更（2026-12-04）
+
+        上一版要求「传进度文案」，因为当时以为问题是「没有进行中提示」。
+        用户第二次反馈纠正了方向：
+
+        > 点击之后如果没有缓存，应该先打开，然后告诉用户正在加载
+
+        真正的问题是**全局遮罩盖住了弹窗**。现在改为弹窗内骨架，
+        所以市场相关的 runCli 调用**不能再带 progress 参数**。
+        """
+        for flag in ("--market-featured", "--mcp-market", "--dsh-market"):
             with self.subTest(flag=flag):
-                # 找到该调用并确认带第二个参数
-                # runCli 的第二个参数（进度文案）就在同一行或紧邻的下一行
                 idx = 0
-                found = False
                 while True:
                     idx = self.HTML.find(flag, idx)
                     if idx < 0:
                         break
-                    seg = self.HTML[max(0, idx - 200):idx + 600]
-                    if key in seg:
-                        found = True
+                    seg = self.HTML[idx:idx + 300]
+                    if "runCli(" in seg:
+                        line_end = seg.find("\n")
+                        line = seg[:line_end if line_end > 0 else 300]
+                        if "busy." in line:
+                            self.fail(
+                                f"{flag} 仍传了全局进度文案，会盖住弹窗："
+                                f"{line.strip()[:100]}")
                         break
                     idx += 1
-                self.assertTrue(found, f"{flag} 的调用应带进度文案 {key}")
-
     def test_busy_dialog_uses_standard_card(self):
         """进度框必须用规范的 task-card 结构（不是自造样式）。"""
         idx = self.HTML.index('id="busy-root"')
@@ -625,10 +632,17 @@ class MarketProfileSelectTest(unittest.TestCase):
 class LongOperationProgressTest(unittest.TestCase):
     """所有耗时 > 3 秒的操作必须有进度框（2026-12-04 用户要求）。
 
-    ## 用户原话
+    ## 用户原话（第一次）
 
     > 现在点击之后，还是有很长的等待才会有反应。
     > 如果是需要长时间等待的，都应该有进行中的弹框。
+
+    ## 用户原话（第二次，修正了方向）
+
+    > 第一次点开服务市场的时候，会等很久才会有弹框展示出来这个交互逻辑是不对的。
+    > 点击之后如果没有缓存，应该先打开，然后告诉用户正在加载
+
+    第二次才是对的：**弹窗先开，加载态在弹窗内**。全局进度框会盖住弹窗。
 
     ## 实测耗时
 
@@ -644,11 +658,23 @@ class LongOperationProgressTest(unittest.TestCase):
 
     HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
 
-    def test_all_three_markets_pass_progress(self):
-        for key in ("busy.marketFeatured", "busy.mcpRegistry", "busy.dshCatalog"):
-            with self.subTest(key=key):
-                self.assertIn(key, self.HTML,
-                              f"耗时操作应带进度文案 {key}")
+    def test_markets_use_inline_skeleton_not_global_busy(self):
+        """三个市场必须用**弹窗内骨架**，不能传 progress 触发全局遮罩。
+
+        ## 2026-12-04 用户反馈改变了这个设计
+
+        > 第一次点开服务市场的时候，会等很久才会有弹框展示出来
+        > 点击之后如果没有缓存，应该先打开，然后告诉用户正在加载
+
+        原实现用 `runCli(args, progress)` 弹 `busy-root`，而它是
+        `<dialog>` + `showModal()` → 进 top layer → **盖住市场弹窗**。
+        用户看到的是「弹框很久才出现」，其实弹窗 0ms 就开了、被遮住了。
+
+        现在：弹窗内渲染骨架，`runCli` 不传 progress。
+        """
+        # 三个市场都要有骨架
+        self.assertIn("marketSkeleton(", self.HTML)
+        self.assertIn("mcard-skeleton", self.HTML)
 
     def test_dsh_catalog_states_timing(self):
         """加载态文案要告知耗时预期，用户才知道该等还是该取消。"""

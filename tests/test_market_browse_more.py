@@ -159,8 +159,12 @@ class DefaultListingTest(unittest.TestCase):
 
         该请求约 3 到 5 秒，空骨架会让人以为卡住。
         """
+        # 2026-12-04 i18n：文案进字典（market.loadingFeatured）。
+        # 同时**必须有骨架** —— 光有文案没有占位会让布局在数据到达时跳变。
         fn = extract_function(self.src, "loadMarketFeatured")
-        self.assertIn("正在获取推荐清单", fn)
+        self.assertIn("market.loadingFeatured", fn)
+        self.assertIn("marketSkeleton(", fn,
+                      "加载态要有骨架占位，否则数据到达时整页跳变")
 
 
 class DescriptionEnrichmentTest(unittest.TestCase):
