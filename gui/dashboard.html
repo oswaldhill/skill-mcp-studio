@@ -795,9 +795,9 @@
     position: fixed; inset: 0; z-index: 50;
     display: flex; align-items: center; justify-content: center;
     padding: var(--sp-7);
-    background: rgba(0,0,0,.32);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
+
+    background: rgba(0,0,0,.5);   /* 2026-12-04 去全屏 blur，加深遮罩 */
+
     animation: modalBgIn .18s ease-out;
   }
   @keyframes modalBgIn { from { opacity: 0; } }
@@ -1049,8 +1049,8 @@
     padding: var(--sp-7);
   }
   dialog.busy-backdrop::backdrop {
-    background: rgba(0,0,0,.42);
-    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    background: rgba(0,0,0,.55);   /* 2026-12-04 去全屏 blur */
+
   }
   dialog.busy-backdrop:not([open]) { display: none; }
   .busy-time { font-family: var(--mono, monospace); font-size: var(--fs-sm); color: var(--muted); margin-top: var(--sp-4); }
@@ -2678,8 +2678,8 @@
     animation: modalBgIn .18s ease-out;
   }
   dialog.insight-backdrop::backdrop {
-    background: rgba(0,0,0,.42);
-    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    background: rgba(0,0,0,.55);   /* 2026-12-04 去全屏 blur，加深遮罩 */
+
   }
   /* <dialog> 未 open 时必须收起：上面的 display:flex 与 UA 的
      dialog:not([open]) 特异性相同，作者样式会赢，所以要显式覆盖。 */
