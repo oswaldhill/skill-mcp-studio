@@ -7631,7 +7631,8 @@ const SMS = (() => {
         <div id="settings-agents-table" style="margin-top:var(--sp-4)"></div>
       </div>`;
 
-      // 「MCP」：活动端点 + 自动发现 + 端点库 CRUD
+      // 「MCP」：活动端点 + 端点库 CRUD + 端点凭据
+      // （自动发现属于技能目录扫描，已移到 Skill 标签，见下方 panel 装配）
       // PRD §10 #1：此前仅有只读展示，缺少 --set-active-profile / --set-auto-discover
       // 后端写命令与 GUI 编辑。现补齐（2026-10-15）。
       const _eps = (SNAP && SNAP.settings && SNAP.settings.endpoints) || [];
@@ -7676,7 +7677,7 @@ const SMS = (() => {
         <div id="endpoint-cred-body"><div class="empty" data-i18n="empty.loading">加载中…</div></div>
         <div class="note" style="margin-top:var(--sp-4)" ><span data-i18n="set.credNote">凭据以「引用」形式生效，明文不落盘。</span><span class="hint-q" role="img" tabindex="0" aria-label="关于凭据引用的机制" data-tip="端点库只记录来源（环境变量名 / 钥匙串服务名 / 文件路径），客户端配置里写的也是引用。检测与存储经 CLI（--auth-secret-status / --set-auth-secret）。" title="端点库只记录来源（环境变量名 / 钥匙串服务名 / 文件路径），客户端配置里写的也是引用。检测与存储经 CLI（--auth-secret-status / --set-auth-secret）。">?</span></div>
       </div>`;
-      const mcpCard = `${_activeProfileCard}${_autoDiscoverCard}<div class="settings-card">
+      const mcpCard = `${_activeProfileCard}<div class="settings-card">
         <h4 data-i18n="set.mcpLib">MCP 端点库</h4>
         <div class="card-link"><div class="grow note" data-i18n="set.mcpLibNote">端点库为通用 MCP 配置，增删改在此集中进行。</div><button class="primary" data-action="add-endpoint" data-i18n="btn.addEndpoint">添加端点</button></div>
         <div id="settings-endpoints" style="margin-top:var(--sp-4)"></div>
@@ -7684,7 +7685,13 @@ const SMS = (() => {
 
       el.innerHTML =
         `<div class="settings-tab-panel" data-panel="appearance">${appearanceCard}${patrolCard}${languageCard}${configPortCard}${_aboutCard}</div>` +
-        `<div class="settings-tab-panel hidden" data-panel="general">${gitSourcesCard}${usageCard}${marketSourcesCard}${backupCard}${githubTokenCard}${webdavCard}</div>` +
+        // 「自动发现」放在 Skill 标签（2026-12-04 用户反馈）。
+        // 它原来被拼进 mcpCard —— 设置页「MCP」标签下出现了
+        // ~/.config/*/skills / ~/.*/skills 这些**技能目录**扫描路径，
+        // 用户一眼看出不对：「这些都是 skill 的目录，打开却是 MCP 设置」。
+        // 真实归属：config.yaml 的 auto_discover 段，被 run_scan 消费，
+        // 用途是「自动发现未登记的技能目录」，与 MCP 端点无关。
+        `<div class="settings-tab-panel hidden" data-panel="general">${gitSourcesCard}${_autoDiscoverCard}${usageCard}${marketSourcesCard}${backupCard}${githubTokenCard}${webdavCard}</div>` +
         `<div class="settings-tab-panel hidden" data-panel="agents">${sharedRulesCard()}${agentsCard}</div>` +
         `<div class="settings-tab-panel hidden" data-panel="mcp">${mcpCard}</div>`;
 
