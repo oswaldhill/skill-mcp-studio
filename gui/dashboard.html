@@ -5345,6 +5345,23 @@ const SMS = (() => {
       if (typeof el.close === "function" && el.open) el.close();
     }
 
+  /* `<dialog>` 的原生 ESC 会触发 `cancel` 事件并**直接关闭**，绕过我们的
+     `closeOverlay` —— 于是 `hidden` 类没加上，下次 `openOverlay` 判断
+     `!el.open` 为真会再 showModal 一次，状态错乱。
+     统一在 cancel 里 preventDefault 再走 closeOverlay（2026-12-04）。 */
+  function _bindDialogCancel() {
+    ["dsh-market-panel", "mcp-market-panel", "market-panel",
+     "provenance-panel", "insight-panel", "modal-root", "busy-root"].forEach((id) => {
+      const el = $(id);
+      if (!el || el.dataset.cancelBound) return;
+      el.dataset.cancelBound = "1";
+      el.addEventListener("cancel", (e) => {
+        e.preventDefault();   // 阻止原生关闭，统一走 closeOverlay
+        closeOverlay(el);
+      });
+    });
+  }
+
     function setupMenuA11y(root) {
       const menu = root.querySelector(".pop-menu");
       if (!menu) return;
@@ -10430,6 +10447,22 @@ document.addEventListener("keydown", (e) => {
   }
   if (e.key === "Escape") {
     if (PALETTE.open || ($("pop-root") && $("pop-root").innerHTML)) { closePop(); return; }
+    /* ESC 关闭所有浮层（2026-12-04）。
+       ## 原来的 bug
+       这里只 `closeModal()`，而它只管 `modal-root`。市场/来源/分析面板
+       是**独立的 `<dialog>`**，ESC 不生效 —— 用户只能去点那个「关闭」按钮。
+       ## 顺序：先关最上层的
+       面板类（市场/分析/来源）> 通用 modal。否则 ESC 会先关掉底下那个， 
+       而用户看到的是最上面那个没反应。 */
+    const overlayIds = ["dsh-market-panel", "mcp-market-panel", "market-panel",
+                        "provenance-panel", "insight-panel"];
+    for (const id of overlayIds) {
+      const el = $(id);
+      if (el && (el.hasAttribute("open") || !el.classList.contains("hidden"))) {
+        closeOverlay(el);
+        return;
+      }
+    }
     closeModal();
     return;
   }
@@ -14955,6 +14988,8 @@ window.addEventListener("unhandledrejection", (ev) => {
 // 晚一步加载会先闪一下中文再切成目标语言。
 // 语言代码来自快照的 settings.language —— 所以先 await 一次快照。
 (async () => {
+  // dialog 的 ESC 统一走 closeOverlay（必须在 IIFE 内调用）
+  try { _bindDialogCancel(); } catch (e) { /* 早期调用时 DOM 可能未就绪 */ }
   try {
     const res = await runCli(["--management", "--format", "json"]);
     if (res && res.code === 0) {
