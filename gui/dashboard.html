@@ -13078,13 +13078,31 @@ let LOADING = false;
     if (_i18nObserver || typeof MutationObserver === "undefined") return;
     const root = document.body;
     if (!root) return;
-    _i18nObserver = new MutationObserver(() => {
+    /* 只扫「新增节点所在的子树」，不扫整页（2026-12-04 性能修）。
+       ## 原来的问题
+       任何一次 DOM 变化（包括关弹窗）都会在 60ms 后触发**全页** applyI18n。
+       全页有 350+ 个 data-i18n 节点，四次 querySelectorAll + 逐节点改写，
+       在主线程上是一次明显的停顿 —— 用户点关闭后要等一下界面才响应。
+       ## 现在
+       收集 mutation 里新增的元素，只对它们跑 applyI18n。
+       关弹窗只产生「移除节点」，没有新增 → 跳过扫描，零开销。 */
+    _i18nObserver = new MutationObserver((records) => {
+      const roots = [];
+      for (const rec of records) {
+        for (const node of rec.addedNodes || []) {
+          if (node && node.nodeType === 1) roots.push(node);
+        }
+      }
+      // 没有新增元素（例如只是关闭/移除）= 无需翻译
+      if (!roots.length) return;
       if (_i18nTimer) clearTimeout(_i18nTimer);
       _i18nTimer = setTimeout(() => {
         _i18nTimer = null;
         // 重入保护：applyI18n 自己也改 DOM，会再触发 observer
         if (_i18nApplying) return;
-        try { applyI18n(); } catch (e) { /* 忽略 */ }
+        for (const el of roots) {
+          try { if (el.isConnected) applyI18n(el); } catch (e) { /* 忽略 */ }
+        }
       }, 60);
     });
     _i18nObserver.observe(root, { childList: true, subtree: true });
@@ -13233,10 +13251,24 @@ let LOADING = false;
        持续观察整棵树开销太大。每次点击新建一个、抓到第一次变化就断开。 */
     let _clickProbeTimer = null;
     let _clickProbeObserver = null;
+    let _clickProbePending = null;
 
     function _startClickProbe(d) {
       try {
-        if (_clickProbeObserver) _clickProbeObserver.disconnect();
+        /* 连点保护（2026-12-04 实测发现）：上一次探针还没 finish 就来了新点击时，
+           必须**先把上一次结算掉**（用当前已过的时长），否则那次点击完全丢失 ——
+           埋点显示「点 3 次只记 2 条」正是这个原因。
+           丢失比记错更糟：它会让「点了没反应」的真问题被掩盖成「没点到」。 */
+        if (_clickProbeObserver) {
+          try { _clickProbeObserver.disconnect(); } catch (err) {}
+          _clickProbeObserver = null;
+          if (_clickProbePending) {
+            const prev = _clickProbePending;
+            _clickProbePending = null;
+            const dur = Math.round(performance.now() - prev.t0);
+            trackEvent("click", Object.assign({}, prev.d, { dur }));
+          }
+        }
         if (_clickProbeTimer) { clearTimeout(_clickProbeTimer); _clickProbeTimer = null; }
         const t0 = performance.now();
         let done = false;
@@ -13245,16 +13277,27 @@ let LOADING = false;
           done = true;
           try { _clickProbeObserver.disconnect(); } catch (err) {}
           _clickProbeObserver = null;
+          _clickProbePending = null;
           if (_clickProbeTimer) { clearTimeout(_clickProbeTimer); _clickProbeTimer = null; }
           trackEvent("click", Object.assign({}, d, { dur: Math.round(dur) }));
           // 慢点击单独记一条，便于 --click-log-summary 直接看到
           if (dur >= 300) trackEvent("click", Object.assign({}, d, { dur: Math.round(dur), ok: false }));
         };
         if (typeof MutationObserver === "undefined") { finish(0); return; }
+        _clickProbePending = { t0, d };
         _clickProbeObserver = new MutationObserver(() => finish(performance.now() - t0));
-        _clickProbeObserver.observe(document.body, { childList: true, subtree: true });
-        // 兜底：2 秒内没变化也记下来（dur=2000 表示「几乎没反馈」）
-        _clickProbeTimer = setTimeout(() => finish(performance.now() - t0), 2000);
+        _clickProbeObserver.observe(document.body, {
+          // 只看「元素出现/消失」与「可见属性变化」。
+          // 不看 characterData：i18n 的 applyI18n 会重写 textContent，
+          // 它发生在 60ms 后，会把「关闭动画已结束」误算成「刚有响应」
+          // （实测把 9ms 的关闭记成 468ms）。
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["class", "open", "hidden", "style"],
+        });
+        // 兜底：1 秒内没变化也记下来（dur=1000 表示「几乎没反馈」）
+        _clickProbeTimer = setTimeout(() => finish(performance.now() - t0), 1000);
       } catch (err) {
         // 探针自身失败：退回普通记录，不能因此丢掉这次点击
         trackEvent("click", d);
