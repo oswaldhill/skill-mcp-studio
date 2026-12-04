@@ -7359,6 +7359,8 @@ const SMS = (() => {
       // 概览的「最近变更」进页即取：纯本地对比（读一份 yaml + 生成当前快照），
       // 不发网络请求。用户进概览就是为了看「现在什么情况」，卡片不该是空壳。
       if (page === "overview") runOverviewSnapshot();
+      // 埋点：页面切换（analyze「哪些页没人用」）
+      try { trackEvent("nav", { target: page }); } catch (e) {}
     }
 
     /* 级联第 1 轮（1 个）── */
@@ -13150,6 +13152,151 @@ let LOADING = false;
     I18N.code = String(code || "zh");
   }
 
+  /* ── 交互埋点（2026-12-04）──────────────────────────────
+     ## 记什么
+     点击 / 输入 / 滚动 / 悬停 / 换页 / 前端异常。
+
+     ## 三条硬约束
+
+     1. **不记输入内容**。搜索词、仓库地址里可能有本机路径或私有仓库名，
+        埋点是分析「哪里用得卡」，不是「看用户输什么」。所以 input 只记
+        长度 + 是否像路径。
+     2. **绝不影响界面表现**。批量上报（2 秒一批）、事件节流（滚动 200ms、
+        悬停只记进入）、失败静默。
+     3. **只落本地**。CSP 是 `connect-src 'none'`，本模块不提供任何上报能力。
+
+     ## 为什么批量
+     滚动+悬停每秒可达数十条。逐条走 IPC 光是通道开销就会拖慢界面 ——
+     而埋点绝不能拖慢被测对象本身。 */
+  const CLICKLOG = {
+    queue: [],
+    timer: null,
+    flushing: false,
+    flushMs: 2000,      // 攒 2 秒一批
+    maxBatch: 40,       // 或攒够 40 条立刻发
+    enabled: true,
+  };
+
+  function _clPage() {
+    try { return (typeof ACTIVE_PAGE === "string" && ACTIVE_PAGE) || ""; } catch (e) { return ""; }
+  }
+
+  /* 把点击目标压成一条可分析的记录。
+     只取「能定位控件」的最小信息：action > id > class > tag。
+     不取 innerText 全文 —— 里面可能是技能名、路径。 */
+  function _clDescribe(el) {
+    if (!el || el.nodeType !== 1) return null;
+    const action = el.dataset && el.dataset.action ? String(el.dataset.action) : "";
+    const cls = typeof el.className === "string" ? el.className : "";
+    return {
+      action: action || undefined,
+      id: el.id || undefined,
+      cls: cls ? cls.split(/\s+/).filter(Boolean).slice(0, 3).join(" ") : undefined,
+      tag: (el.tagName || "").toLowerCase() || undefined,
+      // 文本只留前 24 字，且仅当没有 action/id 时（帮助定位无名控件）
+      text: (!action && !el.id) ? String(el.textContent || "").trim().slice(0, 24) || undefined : undefined,
+    };
+  }
+
+  function trackEvent(kind, fields) {
+    if (!CLICKLOG.enabled) return;
+    try {
+      const rec = Object.assign({ kind, page: _clPage(), ms: Math.round(performance.now()) }, fields || {});
+      CLICKLOG.queue.push(rec);
+      if (CLICKLOG.queue.length >= CLICKLOG.maxBatch) flushClickLog();
+      else if (!CLICKLOG.timer) CLICKLOG.timer = setTimeout(flushClickLog, CLICKLOG.flushMs);
+    } catch (e) { /* 埋点自身异常绝不影响界面 */ }
+  }
+
+  function flushClickLog() {
+    if (CLICKLOG.timer) { clearTimeout(CLICKLOG.timer); CLICKLOG.timer = null; }
+    if (!CLICKLOG.queue.length || CLICKLOG.flushing) return;
+    const batch = CLICKLOG.queue.splice(0, CLICKLOG.queue.length);
+    CLICKLOG.flushing = true;
+    try {
+      // 不 await、不 catch 到界面：埋点失败静默
+      Promise.resolve(runCli(["--click-log", JSON.stringify(batch)])).catch(() => {}).finally(() => {
+        CLICKLOG.flushing = false;
+      });
+    } catch (e) { CLICKLOG.flushing = false; }
+  }
+
+  function initClickLog() {
+    // ① 点击（捕获阶段：先于业务处理器，能记到「点了」这件事本身）
+    document.addEventListener("click", (e) => {
+      const d = _clDescribe(e.target);
+      if (d) trackEvent("click", d);
+    }, true);
+
+    // ② 输入：只记长度与「是否像路径」，不记内容
+    document.addEventListener("input", (e) => {
+      const el = e.target;
+      if (!el || !("value" in el)) return;
+      const v = String(el.value || "");
+      trackEvent("input", {
+        id: el.id || undefined,
+        value_len: v.length,
+        has_path_like: /^(~|\/|[A-Za-z]:\\|https?:\/\/|git@)/.test(v) ? true : undefined,
+      });
+    }, true);
+
+    // ③ 滚动：节流 200ms，只记容器与百分比
+    let scrollTimer = null;
+    document.addEventListener("scroll", (e) => {
+      if (scrollTimer) return;
+      scrollTimer = setTimeout(() => { scrollTimer = null; }, 200);
+      const el = e.target;
+      const isDoc = el === document || el === document.documentElement || el === document.body;
+      let pct;
+      try {
+        if (isDoc) {
+          const h = document.documentElement.scrollHeight - window.innerHeight;
+          pct = h > 0 ? Math.round((window.scrollY / h) * 100) : 0;
+        } else {
+          const h = el.scrollHeight - el.clientHeight;
+          pct = h > 0 ? Math.round((el.scrollTop / h) * 100) : 0;
+        }
+      } catch (err) { pct = undefined; }
+      trackEvent("scroll", {
+        target: isDoc ? "document" : (el.id || el.className || "el").toString().slice(0, 40),
+        scroll_pct: pct,
+      });
+    }, true);
+
+    // ④ 悬停：只记「进入一次」，避免 mousemove 刷屏
+    document.addEventListener("mouseover", (e) => {
+      const d = _clDescribe(e.target);
+      if (!d) return;
+      // 只记有 action 或 id 的控件，否则任何文字节点都会记
+      if (!d.action && !d.id) return;
+      trackEvent("hover", d);
+    }, true);
+
+    // ⑤ 前端异常
+    window.addEventListener("error", (ev) => {
+      trackEvent("error", {
+        msg: String((ev.error && ev.error.message) || ev.message || "").slice(0, 200),
+        ok: false,
+      });
+    });
+    window.addEventListener("unhandledrejection", (ev) => {
+      const r = ev.reason;
+      trackEvent("error", {
+        msg: String((r && r.message) || r || "").slice(0, 200),
+        ok: false,
+      });
+    });
+
+    // ⑥ 关窗前冲刷（否则最后 2 秒的事件会丢）
+    window.addEventListener("beforeunload", () => {
+      if (!CLICKLOG.queue.length) return;
+      try {
+        // 同步路径不可用（runCli 是异步 IPC），退化为「尽力一批」
+        flushClickLog();
+      } catch (e) {}
+    });
+  }
+
   /* 市场加载骨架（2026-12-04）。
      ## 为什么用骨架而不是转圈
      骨架的形状与最终卡片一致，数据到达时不会整页跳变；转圈只告诉用户
@@ -14990,6 +15137,8 @@ window.addEventListener("unhandledrejection", (ev) => {
 (async () => {
   // dialog 的 ESC 统一走 closeOverlay（必须在 IIFE 内调用）
   try { _bindDialogCancel(); } catch (e) { /* 早期调用时 DOM 可能未就绪 */ }
+  // 交互埋点（只落本地，不联网）
+  try { initClickLog(); } catch (e) { /* 埋点失败绝不影响启动 */ }
   try {
     const res = await runCli(["--management", "--format", "json"]);
     if (res && res.code === 0) {

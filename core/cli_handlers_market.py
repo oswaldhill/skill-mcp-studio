@@ -1383,3 +1383,46 @@ def _run_locale(args, config, config_path) -> int:
 
     print("  ✗ 需要 --list-languages / --locale-bundle / --set-language 之一", file=sys.stderr)
     return 2
+
+
+def _run_click_log(args) -> int:
+    """交互埋点：追加事件 / 汇总。
+
+    ## 为什么不走 `--format json` 的通用出口
+
+    追加埋点是**高频、静默**的调用（每 2 秒一批）。它必须：
+      · 失败不打印任何东西（埋点坏了不该干扰用户）
+      · 成功也不打印（否则每批都在终端刷一行）
+
+    因此成功一律 `return 0` 且无输出；只有 `--click-log-summary`
+    这种**人工查看**的入口才输出。
+    """
+    from click_log import append_events, summarize
+
+    if getattr(args, "click_log", None):
+        raw = args.click_log
+        try:
+            payload = json.loads(raw)
+        except (ValueError, TypeError):
+            return 0          # 埋点解析失败：静默放弃，不打扰用户
+        if not isinstance(payload, list):
+            payload = [payload] if isinstance(payload, dict) else []
+        append_events(payload)
+        return 0              # 成功也不输出：这是高频调用
+
+    if getattr(args, "click_log_summary", False):
+        data = summarize()
+        if getattr(args, "format", None) == "json":
+            print(json.dumps(data, ensure_ascii=False, indent=2))
+            return 0
+        print(f"  交互埋点：{data['total']} 条（{data.get('size_mb', 0)} MB）")
+        if data.get("kinds"):
+            parts = "，".join(f"{k} {v}" for k, v in sorted(data["kinds"].items()))
+            print(f"    按类型：{parts}")
+        for row in (data.get("actions") or [])[:10]:
+            print(f"    {row['count']:>5}×  {row['action']}")
+        if data.get("path"):
+            print(f"    文件：{data['path']}")
+        return 0
+
+    return 2

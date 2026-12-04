@@ -118,6 +118,11 @@ MOCK_IPC = """<script>
         // `--set-language` 是**纯展示配置**（只写 config.yaml 的 settings.language，
         // 不碰任何客户端文件），因此允许在探针里「成功」——
         // 否则语言下拉永远走失败分支，测不出切换是否生效（真机 bug 被掩盖）。
+        // `--click-log` 是本地埋点（只写 data/click_events.log，不联网、
+        // 不改任何客户端配置），探针里必须放行 —— 否则测不出埋点是否工作。
+        if (flag === "--click-log") {
+          return Promise.resolve(JSON.stringify({ code: 0, stdout: "", stderr: "" }));
+        }
         if (flag === "--set-language") {
           return Promise.resolve(JSON.stringify({
             code: 0, stdout: JSON.stringify({ language: args[1] }), stderr: ""
