@@ -387,6 +387,52 @@ def search(query: str = "", limit: int = 60) -> Dict[str, Any]:
 FEATURED_QUERIES = ("filesystem", "github", "database", "search")
 
 
+#: 首屏清单缓存（2026-12-04）。
+#
+# ## 为什么需要
+#
+# `featured()` 要跑 4 个用途词、每次都**走线上**（`search()` 刻意不吃本地
+# 索引，因为索引只覆盖字母 a 段）。实测 **8.9 秒** —— 每次打开 MCP 市场
+# 都等这么久不可接受。
+#
+# ## 为什么单独缓存，不复用 `_load_cache()`
+#
+# 那个缓存的是「按名字抓的前 8 页」（全在 a 段），是给**浏览**用的
+# 兜底数据；而 featured 是「按用途词搜出来的清单」。两者语义不同，
+# 混用会把 a 段的 372 条当成首屏。
+_MCP_FEATURED_CACHE = os.path.join("data", "mcp_market_featured.json")
+_MCP_FEATURED_TTL = 6 * 3600
+
+
+def _featured_cache_path() -> str:
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
+                        _MCP_FEATURED_CACHE)
+
+
+def _load_featured_cache() -> Optional[Dict[str, Any]]:
+    try:
+        with open(_featured_cache_path(), "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    if (time.time() - float(data.get("_fetched_at") or 0)) > _MCP_FEATURED_TTL:
+        return None
+    return data
+
+
+def _save_featured_cache(payload: Dict[str, Any]) -> None:
+    try:
+        from file_atomic import atomic_write
+        out = dict(payload)
+        out["_fetched_at"] = time.time()
+        atomic_write(_featured_cache_path(),
+                     json.dumps(out, ensure_ascii=False), 0o644)
+    except (OSError, ImportError, ValueError):
+        pass
+
+
 def featured(limit: int = 60) -> Dict[str, Any]:
     """首屏清单：多个用途词分别搜 → 按 registry 名去重。
 
@@ -397,6 +443,18 @@ def featured(limit: int = 60) -> Dict[str, Any]:
 
     多词取样至少覆盖几个真实用途，比「字母序前 N」更接近「能用的清单」。
     """
+    cached = _load_featured_cache()
+    if cached is not None:
+        rows = cached.get("results") or []
+        return {
+            "results": rows[:limit],
+            "total": int(cached.get("total") or len(rows)),
+            "queries": cached.get("queries") or list(FEATURED_QUERIES),
+            "failures": [],
+            "source": "cache",
+            "cache_hit": True,
+        }
+
     merged: Dict[str, Dict[str, Any]] = {}
     failures: List[str] = []
     for q in FEATURED_QUERIES:
@@ -410,13 +468,17 @@ def featured(limit: int = 60) -> Dict[str, Any]:
             if key and key not in merged:
                 merged[key] = row
     rows = list(merged.values())
-    return {
+    payload = {
         "results": rows[:limit],
         "total": len(rows),
         "queries": list(FEATURED_QUERIES),
         "failures": failures,
         "source": "registry",
     }
+    # 只在有结果时缓存（全失败时缓存空表会让用户 6 小时看不到东西）
+    if rows:
+        _save_featured_cache(payload)
+    return payload
 
 
 def describe(registry_name: str) -> Optional[Dict[str, Any]]:

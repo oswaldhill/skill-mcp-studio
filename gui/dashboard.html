@@ -12051,7 +12051,7 @@ let LOADING = false;
      · 数据来自 npm 包 `dsh-plugin-shop-catalog`（33633 插件，SHA-256 校验）
      · 安装要改 profile 的 package.json 两处（dependencies + dsh.profile.bundles）
      因此这里独立一套状态与渲染，不复用 MARKET_VIEW（两者的过滤口径不同）。 */
-  let DSH_MARKET = { rows: [], category: "", profile: "", loaded: false };
+  let DSH_MARKET = { rows: [], category: "", profile: "", loaded: false, featured: [] };
 
   /* 可用 profile 名列表（2026-12-04 简化）。
      ## 不再维护下拉框
@@ -12107,6 +12107,10 @@ let LOADING = false;
         return;
       }
       DSH_MARKET.rows = data.results || [];
+      /* 保存全量基准（2026-12-04）：清空搜索时要能回到它。
+         不重存会让「清空搜索」还得再拉一次 27MB catalog。 */
+      DSH_MARKET.featured = DSH_MARKET.rows;
+      DSH_MARKET.query = "";
       DSH_MARKET.loaded = true;
       DSH_MARKET.meta = { version: data.catalog_version, count: data.catalog_count };
       paintDshMarket();
@@ -12129,7 +12133,28 @@ let LOADING = false;
     const res = $("dsh-market-results");
     if (!res) return;
     const q = (($("dsh-market-query") || {}).value || "").trim();
-    if (!q) { paintDshMarket(); return; }
+    if (!q) {
+      /* 清空搜索 → 恢复全量（2026-12-04 用户反馈）。
+         ## 原来的 bug
+         这里只 `paintDshMarket()`，但它用的是：
+           · `DSH_MARKET.query`（还是上一次的搜索词）
+           · `DSH_MARKET.rows`（已被上次搜索结果**覆盖**）
+         于是清空后界面仍显示「搜索「dsh-go」命中 60 条」，
+         用户以为「去掉筛选却没恢复全部」。
+         ## 正确做法
+         清空 query 标记 + 回到 featured 全量。数据已在
+         `DSH_MARKET.featured`（首次加载时存下），不必重新请求。 */
+      DSH_MARKET.query = "";
+      if (DSH_MARKET.featured && DSH_MARKET.featured.length) {
+        DSH_MARKET.rows = DSH_MARKET.featured;
+        paintDshMarket();
+      } else {
+        // 没存过 featured（极端情况）：重新拉一次
+        DSH_MARKET.loaded = false;
+        await loadDshMarket();
+      }
+      return;
+    }
 
     res.className = "market-results list-rows";
     res.innerHTML = `<div class="market-count">${escapeHtml(t("dsh.searching"))}</div>`;
@@ -12396,9 +12421,14 @@ let LOADING = false;
     const res = $("mcp-market-results");
     if (!res) return;
     const q = (($("mcp-market-query") || {}).value || "").trim();
+    /* 空输入不再报错（2026-12-04 统一三市场行为）。
+       原来点「搜索」但输入框空着会弹「请输入搜索词」——
+       但用户的意图往往是「清掉筛选、看全部」，报错等于死路
+       （只能想起来点「推荐」）。现在空 = 回首屏清单。 */
     if (mode === "search" && !q) {
-      modalNotice("warn", "请输入搜索词", "例如 filesystem / github / database");
-      return;
+      mode = "featured";
+      const qEl = $("mcp-market-query");
+      if (qEl) qEl.value = "";
     }
     res.className = "market-results list-rows";
     res.innerHTML = `<div class="market-count">正在从 MCP registry 获取…（首次约 3 到 8 秒）</div>`;
@@ -12532,7 +12562,13 @@ let LOADING = false;
   async function runMarketSearch(btn) {
     const input = $("market-query");
     const q = ((input && input.value) || "").trim();
-    if (!q) { modalNotice("err", "操作失败", "请输入搜索词或 GitHub 地址"); return; }
+    /* 空输入 → 回推荐清单（2026-12-04 统一三市场）。
+       原来报错「请输入搜索词」，用户的意图常是「清掉筛选看全部」。 */
+    if (!q) {
+      // 清空后点搜索 = 恢复推荐清单（与 DSH / MCP 一致）
+      await loadMarketFeatured();
+      return;
+    }
       // GitHub 地址走仓库预览分支（2026-11-14）：仓库常含多个技能，
       // 必须先列出来让用户选，不能直接丢给 add。
       if (/^(https?:\/\/|git@|ssh:\/\/git@)/i.test(q)) {

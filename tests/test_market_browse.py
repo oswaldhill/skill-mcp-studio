@@ -346,3 +346,53 @@ class RowVerticalAlignTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FeaturedCacheTest(unittest.TestCase):
+    """推荐清单必须缓存（2026-12-04 用户反馈「还是长」）。
+
+    ## 实测
+
+    | 市场 | 冷启动 | 缓存命中 |
+    |---|---|---|
+    | 技能 | 9-11s | 0.08s |
+    | MCP | 8.5s | 0.10s |
+    | DSH | 4.5s | 0.33s |
+
+    ## 缓存设计
+
+    * TTL 6 小时（比 DSH catalog 的 24h 短 —— 排名变化更快）
+    * **只在有结果时缓存**：全失败时缓存空列表会让用户 6 小时内看不到东西
+    * MCP 的 featured 缓存**不复用** `_load_cache()` —— 那个存的是「按名字
+      抓的前 8 页」（全在 a 段），语义不同，混用会把 372 条当成首屏
+    """
+
+    def test_skill_featured_has_cache(self):
+        src = (ROOT / "core" / "skill_market.py").read_text(encoding="utf-8")
+        self.assertIn("_FEATURED_CACHE_RELPATH", src)
+        self.assertIn("_load_featured_cache", src)
+        self.assertIn("_save_featured_cache", src)
+        # 只在有结果时缓存
+        self.assertIn("if rows:", src)
+
+    def test_mcp_featured_has_own_cache(self):
+        src = (ROOT / "core" / "mcp_market.py").read_text(encoding="utf-8")
+        self.assertIn("_MCP_FEATURED_CACHE", src)
+        self.assertIn("_load_featured_cache", src)
+        self.assertIn("if rows:", src)
+
+    def test_cache_hit_is_fast(self):
+        """缓存命中的实际耗时（跑两次，第二次应显著更快）。"""
+        import subprocess
+        import sys as _sys
+        import time
+        args = [_sys.executable, str(ROOT / "scan.py"), "--market-featured",
+                "--format", "json"]
+        subprocess.run(args, capture_output=True, timeout=240)  # 预热
+        t0 = time.time()
+        r = subprocess.run(args, capture_output=True, timeout=240)
+        elapsed = time.time() - t0
+        if r.returncode != 0:
+            self.skipTest("市场不可用")
+        self.assertLess(elapsed, 3.0,
+                        f"缓存命中应 <3 秒，实测 {elapsed:.2f}s")

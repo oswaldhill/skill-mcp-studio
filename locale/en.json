@@ -426,5 +426,6 @@
   "busy.dshCatalog": "Fetching the DSH plugin catalog (npm registry, ~5-10s)…",
   "busy.mcpRegistry": "Querying the MCP registry (~8s)…",
   "dsh.catalogLoading": "Fetching the plugin catalog (cached ~0.3s; first run downloads ~4.5s)…",
-  "dsh.catalogRefreshing": "Force-refreshing the plugin catalog (~4.5s download)…"
+  "dsh.catalogRefreshing": "Force-refreshing the plugin catalog (~4.5s download)…",
+  "market.emptyQueryHint": "Clear the box and hit Search to see everything, or click “Recommended”"
 }
