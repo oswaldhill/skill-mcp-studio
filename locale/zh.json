@@ -430,5 +430,9 @@
   "market.emptyQueryHint": "清空搜索后点「搜索」即可恢复全部；也可直接点「推荐」",
   "mcp.loading": "正在从 MCP registry 获取（首次约 3 到 8 秒）…",
   "market.loadingFeatured": "正在获取推荐清单（首次需联网，约 10 秒；之后走缓存）…",
-  "mcp.needForce": "{n} 条需强确认"
+  "mcp.needForce": "{n} 条需强确认",
+  "mcp.dupTag": "可能有重复（{n}）",
+  "mcp.dupWith": "与 {b} 同 URL",
+  "mcp.dupTip": "「{a}」与「{b}」指向同一个地址 {url}。它们不是两条独立挂载，而是同一服务的两个键名。删掉其中一个后另一个仍会显示。",
+  "mcp.dupShort": "重复"
 }

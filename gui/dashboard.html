@@ -586,6 +586,10 @@
      窗口变窄时先横向滚出，覆盖矩阵本身始终可见。 */
   /* MCP 表基础规则（v0.47.7）：此前只依赖全局 th/td，没有自己的
      border-collapse 与单元格定位，补竖线后 ::after 会相对错误祖先定位。 */
+  /* 重复端点徽标（2026-12-04）：条目按钮上的小标记 */
+  .tag.is-dup { border-color: var(--warn-border); }
+  .tag-mini { font-size: var(--fs-2xs); padding: 0 var(--sp-1); border-radius: var(--r-pill); background: var(--warn-bg); color: var(--warn); margin-left: var(--sp-1); }
+
   .mcp-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); }
   /* 行高统一（v0.47.8）：有胶囊的行被撑到 38px、无胶囊的只有 34px，
      用户看到「行高还是不一样」。固定最小行高 40px 后两类一致。 */
@@ -5955,8 +5959,20 @@ const SMS = (() => {
           if (e.url) bits.push(e.url);
           if (e.command) bits.push(e.command);
           if (e.high_risk) bits.push(e.risk_reason || "疑似客户端自带");
+          /* 重复端点（2026-12-04）：同一 URL 被两个键名写入配置时，
+             用户在「已挂载」列（端点名）与这一列（配置键名）各看到一次，
+             以为「删了又出现」。这里把「与 X 同 URL」摆在按钮上，
+             两个键名的关系一眼可见。 */
+          const dupOf = e.duplicate_of || [];
+          if (dupOf.length) {
+            bits.push(t("mcp.dupTip", {
+              a: e.key, b: dupOf.join(", "), url: e.duplicate_url || "",
+            }));
+          }
           const tip = bits.join(" · ");
-          return `<button type="button" class="tag tag-btn ${color}" data-action="show-mcp-class" data-name="${escapeHtml(c.name)}" data-class="${escapeHtml(cls)}" title="${escapeHtml(tip)}">${risk}${escapeHtml(e.key)} · ${escapeHtml(label)}</button>`;
+          const dupBadge = dupOf.length
+            ? `<span class="tag-mini" aria-hidden="true">${escapeHtml(t("mcp.dupShort"))}</span>` : "";
+          return `<button type="button" class="tag tag-btn ${color}${dupOf.length ? " is-dup" : ""}" data-action="show-mcp-class" data-name="${escapeHtml(c.name)}" data-class="${escapeHtml(cls)}" title="${escapeHtml(tip)}">${risk}${escapeHtml(e.key)} · ${escapeHtml(label)}${dupBadge}</button>`;
         }).join(" ") || '<span class="ok-na" data-i18n="state.none">无</span>';
 
         const rowCls = unsupported ? ' class="is-unsupported"' : (missing.size ? ' class="is-anomaly"' : "");
@@ -6086,6 +6102,10 @@ const SMS = (() => {
         const locDetail = e.url ? escapeHtml(e.url) : (e.command ? escapeHtml(e.command) : "");
         const risk = e.high_risk
           ? `<span class="tag warn" title="${escapeHtml(e.risk_reason || "")}">疑似客户端自带</span>` : "";
+        // 重复端点：同一 URL 的其它键名（2026-12-04）
+        const dup = (e.duplicate_of || []).length
+          ? `<span class="tag warn" title="${escapeHtml(t("mcp.dupTip", {
+              a: e.key, b: (e.duplicate_of || []).join(", "), url: e.duplicate_url || "" }))}">${escapeHtml(t("mcp.dupWith", { b: (e.duplicate_of || []).join(", ") }))}</span>` : "";
         const del = fixable
           ? `<button class="ad-clean" type="button" data-action="remove-mcp-entry"
                data-name="${escapeHtml(name)}" data-key="${escapeHtml(e.key)}"
@@ -6096,6 +6116,7 @@ const SMS = (() => {
           <span class="ad-e-key">${escapeHtml(e.key)}</span>
           <span class="tag ${cls === "legacy" ? "warn" : ""}">${escapeHtml(CLASS_TRANSLATE[cls] || title)}</span>
           ${risk}
+          ${dup}
           <span class="ad-e-loc" title="${locDetail}">${locType ? `<span class="mcp-loc-type">${locType}</span> ${locDetail}` : `<span class="ad-none">无地址</span>`}</span>
           ${del}
         </div>`;
@@ -8080,6 +8101,17 @@ const SMS = (() => {
         // 旧通道 / 未纳管：只用以计数收敛，不再逐枚铺满（它们本来就是「明细」）。
         const extraTags = [];
         if (legN > 0) extraTags.push(`<button type="button" class="tag warn tag-btn" data-action="show-mcp-class" data-name="${escapeHtml(a.name)}" data-class="legacy" title="点击查看旧通道详情">${legN} 旧通道</button>`);
+        /* 重复端点提示（2026-12-04）。
+           同一 URL 被两个键名写入配置时，用户在「已挂载」列（端点名）
+           与「MCP 条目」列（配置键名）各看到一次，以为「删了又出现」。
+           这里直接标出「与 X 重复」，把两个键名的关系摆明。 */
+        const dupRow = inv.find((e) => (e.duplicate_of || []).length);
+        if (dupRow) {
+          const others = (dupRow.duplicate_of || []).join(", ");
+          extraTags.push(`<button type="button" class="tag warn tag-btn"
+            data-action="show-mcp-class" data-name="${escapeHtml(a.name)}" data-class="${escapeHtml(dupRow.classification || "unmanaged")}"
+            title="${escapeHtml(t("mcp.dupTip", { a: dupRow.key, b: others, url: dupRow.duplicate_url || "" }))}">${escapeHtml(t("mcp.dupTag", { n: (dupRow.duplicate_of || []).length }))}</button>`);
+        }
         if (unmN > 0) {
           /* 未纳管标签（2026-12-04 用户反馈「删了几次又出现」）。
              ## 真相

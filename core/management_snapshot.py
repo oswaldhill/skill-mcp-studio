@@ -256,6 +256,35 @@ def _mcp_inventory_payload(entries: List[Any], tool: Dict[str, Any]) -> List[Dic
                 "risk_reason": reason,
             }
         )
+
+    # 重复端点检测（2026-12-04 用户反馈）。
+    #
+    # ## 为什么需要
+    #
+    # 同一个 MCP 服务可能被以两个键名写进同一份配置（`hermes` 与
+    # `hermes-unified` 都指向 `https://hermes-mcp.example.com/mcp`）。界面上
+    # 「已挂载」列（按端点名）与「MCP 条目」列（按配置键名）会各显示一次,
+    # 用户以为「删掉了怎么又出现」，实际是两条不同 key 指同一个 URL。
+    #
+    # ## 判据
+    #
+    # 只比 **URL 完全相同**的条目（去尾部斜杠）。不比 command：
+    # 同一个可执行文件带不同参数是合法的多实例用法。
+    #
+    # 命中的每个条目都标 `duplicate_of`（同组其它 key），供前端提示。
+    by_url: Dict[str, List[int]] = {}
+    for idx, row in enumerate(payload):
+        url = str(row.get("url") or "").strip().rstrip("/")
+        if url:
+            by_url.setdefault(url, []).append(idx)
+    for url, idxs in by_url.items():
+        if len(idxs) < 2:
+            continue
+        keys = [payload[i]["key"] for i in idxs]
+        for i in idxs:
+            others = [k for k in keys if k != payload[i]["key"]]
+            payload[i]["duplicate_of"] = others
+            payload[i]["duplicate_url"] = url
     return payload
 
 
