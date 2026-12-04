@@ -259,3 +259,38 @@ class ResponseTimeTest(unittest.TestCase):
         body = self.HTML[start:start + 6500]
         self.assertIn('addEventListener("keydown"', body)
         self.assertIn("isButtonish", body)
+
+
+class BlurPerformanceTest(unittest.TestCase):
+    """弹窗遮罩不得使用全屏 `backdrop-filter: blur()`（2026-12-04）。
+
+    ## 为什么
+
+    Retina 窗口 2560x1720 实际是 **5120x3440 像素**。`::backdrop` 上的
+    `blur(6px)` 意味着每帧都要对整屏做高斯模糊再合成 —— 弹窗首帧明显卡顿。
+
+    用户体感「点了要等一会才弹出来」，而埋点显示点击响应只有 1-6ms。
+    **慢的不是 JS，是这一帧的 GPU 合成。**
+
+    ## 现在怎么办
+
+    加深遮罩透明度（.42 → .55）保持层次，不做模糊。
+    层次感靠明度差表达，不靠模糊。
+
+    ## 为什么这条要写成测试
+
+    `backdrop-filter` 看起来「更精致」，很容易被后来者加回来。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_no_backdrop_filter_anywhere(self):
+        self.assertEqual(
+            self.HTML.count("backdrop-filter"), 0,
+            "不得使用 backdrop-filter：全屏模糊会拖慢弹窗首帧")
+
+    def test_mask_keeps_depth_with_opacity(self):
+        """去掉模糊后必须加深遮罩，否则弹窗和背景糊在一起。"""
+        for pattern in ("rgba(0,0,0,.5)", "rgba(0,0,0,.55)"):
+            with self.subTest(pattern=pattern):
+                self.assertIn(pattern, self.HTML)
