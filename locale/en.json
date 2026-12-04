@@ -429,5 +429,6 @@
   "dsh.catalogRefreshing": "Force-refreshing the plugin catalog (~4.5s download)…",
   "market.emptyQueryHint": "Clear the box and hit Search to see everything, or click “Recommended”",
   "mcp.loading": "Fetching from the MCP registry (first run ~3-8s)…",
-  "market.loadingFeatured": "Fetching the featured list (first run ~10s, cached afterwards)…"
+  "market.loadingFeatured": "Fetching the featured list (first run ~10s, cached afterwards)…",
+  "mcp.needForce": "{n} need force"
 }

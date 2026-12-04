@@ -8080,7 +8080,22 @@ const SMS = (() => {
         // 旧通道 / 未纳管：只用以计数收敛，不再逐枚铺满（它们本来就是「明细」）。
         const extraTags = [];
         if (legN > 0) extraTags.push(`<button type="button" class="tag warn tag-btn" data-action="show-mcp-class" data-name="${escapeHtml(a.name)}" data-class="legacy" title="点击查看旧通道详情">${legN} 旧通道</button>`);
-        if (unmN > 0) extraTags.push(`<button type="button" class="tag tag-btn" data-action="show-mcp-class" data-name="${escapeHtml(a.name)}" data-class="unmanaged" title="${escapeHtml(t("mcp.unmanagedTip"))}">${escapeHtml(t("mcp.nUnmanaged", { n: unmN }))}</button>`);
+        if (unmN > 0) {
+          /* 未纳管标签（2026-12-04 用户反馈「删了几次又出现」）。
+             ## 真相
+             `node_repl` 这类条目的命令在 `ChatGPT.app` 应用包内，被判定为
+             **高风险**，`--remove-mcp-entry` 默认**拒绝**删除（需
+             `--force-high-risk`）。用户点「清理」看不到效果，以为删不掉。
+             ## 现在
+             标签上直接标出「含 N 条需强确认」，点开详情能看到具体原因，
+             不必先盲点一次清理再猜。 */
+          const highUnm = inv.filter((e) => (e.classification || "unmanaged") === "unmanaged"
+            && e.high_risk).length;
+          const label = highUnm > 0
+            ? `${t("mcp.nUnmanaged", { n: unmN })} · ${t("mcp.needForce", { n: highUnm })}`
+            : t("mcp.nUnmanaged", { n: unmN });
+          extraTags.push(`<button type="button" class="tag tag-btn${highUnm > 0 ? " warn" : ""}" data-action="show-mcp-class" data-name="${escapeHtml(a.name)}" data-class="unmanaged" title="${escapeHtml(t("mcp.unmanagedTip"))}">${escapeHtml(label)}</button>`);
+        }
         mcpHtml = `<span class="mcp-items">${mcpHtml}${foldDetails(extraTags)}</span>`;
         const statusChip = a.installed
           ? `<span class="status ok"><span class="sdot"></span>${escapeHtml(t("filter.installed"))}</span>`
