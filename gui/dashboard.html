@@ -14373,19 +14373,25 @@ let LOADING = false;
            ## 现在
            把后端 `note` 里的原因原样带上（它已经是人话），
            再补一句怎么处理。 */
+        /* 把每个 unknown 的具体原因都摆出来（2026-12-04 用户要求）。
+           ## 用户原话
+           > 如果是有明确的原因的，就直接显示原因，不要显示未知
+           ## 为什么逐个列
+           不同 unknown 的处理方式完全不同：
+             · 配额用尽 → 设 GITHUB_TOKEN
+             · 上游无提交记录 → 无从比对，可忽略
+             · 本地无版本信息 → 补 version 字段或等来源登记
+           归成一句「稍后可重试」等于让人去猜。 */
         function unknownLead() {
           const rows = Object.entries(SKILL_UPDATES || {})
             .filter(([, v]) => v && v.state === "unknown");
-          if (!rows.length) return "部分技能未能判定版本，稍后可重试";
-          const first = rows[0][1];
-          const name = rows[0][0];
-          const note = String(first.note || "").trim();
-          const advice = /未提交修改|未提交/.test(note)
-            ? "（要先提交或还原这些改动，工具才能分清「本地修改」和「上游更新」）"
-            : "";
-          return note
-            ? `${name} 无法判定版本：${note}${advice}`
-            : `${name} 无法判定版本（${rows.length} 个），稍后可重试`;
+          if (!rows.length) return "";
+          const lines = rows.slice(0, 4).map(([name, v]) => {
+            const note = String(v.note || "").trim() || "原因未知";
+            return `${name}：${note}`;
+          });
+          const more = rows.length > 4 ? `；另有 ${rows.length - 4} 个同类` : "";
+          return lines.join("；") + more;
         }
 
         const action = s.outdated

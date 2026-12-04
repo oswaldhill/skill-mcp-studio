@@ -493,51 +493,60 @@ class OverlayCloseTest(unittest.TestCase):
 
 
 class UnknownVersionReasonTest(unittest.TestCase):
-    """「未知」必须给出**具体原因**（2026-12-04 用户问「为什么还会有未知」）。
+    """「未知」必须给出具体原因（2026-12-04 用户要求）。
 
-    ## 实测那个未知是谁
+    ## 用户原话
 
-    `core` —— 仓库形态来源，本地有 **52 项未提交改动**（30 改 / 7 删 / 15 新增）。
+    > 第一个，如果是有明确的原因的，就直接显示原因，不要显示未知。
+    > 如果是有修改的，就以修改后的为准。
 
-    后端 note 已经写清：
+    ## 两次迭代
 
-    > 仓库形态来源：本地有未提交修改，同步前需先提交或还原
+    **第一版**（已作废）：以为是 `dirty` 导致，就把 note 原样带进弹框。
+    **第二版**（当前）：
 
-    ## 为什么这是**正确**行为而非 bug
+    1. `dirty`（本地未提交修改）**不再产生 unknown** —— 按已提交内容
+       与上游基线比对（见 `test_repo_source_dirty.py`）
+    2. 剩余 unknown 各有明确原因，弹框**逐个列出**
 
-    本地有未提交改动时，分不清「本地修改」与「上游更新」。强行判定会导致
-    升级时覆盖用户的修改 —— 所以工具刻意不判定。
+    ## 剩下的 unknown 只有三类（都是真实无法判定）
 
-    ## 原来的问题
+    | 原因 | 处理 |
+    |---|---|
+    | GitHub 配额用尽 | 设 GITHUB_TOKEN |
+    | 上游无提交记录 | 无从比对，可忽略 |
+    | 本地无版本且无安装信息 | 补 version 字段 |
 
-    界面只写「部分技能未能判定版本，稍后可重试」。
-
-    「稍后可重试」是误导：如果不提交/还原那些改动，重试永远不会变。
-    用户会反复点检查、反复看到同样的 1 个未知。
-
-    ## 修法
-
-    把后端 `note` 原样带上，并按原因补一句怎么办。
+    实测：修完后 `core` 从 unknown 变 current，171 个技能**零 unknown**。
     """
 
     HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
 
-    def test_shows_concrete_reason_not_generic_retry(self):
-        self.assertIn("function unknownLead(", self.HTML)
+    def test_lists_each_unknown_reason(self):
+        """弹框要逐个列出原因，不是只给第一个或一句通用话。"""
         start = self.HTML.index("function unknownLead(")
-        body = self.HTML[start:start + 1200]
-        self.assertIn("无法判定版本", body)
-        self.assertIn("note", body, "应带上后端的 note")
+        body = self.HTML[start:start + 1400]
+        self.assertIn("rows.slice(0, 4)", body, "应列出多个")
+        self.assertIn("v.note", body, "应带后端的 note")
 
-    def test_advises_on_uncommitted_changes(self):
-        """"未提交"这类原因要给出「先提交或还原」的处理建议。"""
+    def test_no_generic_retry_only(self):
+        """不能只写「稍后可重试」——那是让人去猜。"""
         start = self.HTML.index("function unknownLead(")
-        body = self.HTML[start:start + 1200]
-        self.assertIn("未提交", body)
-        self.assertIn("提交或还原", body)
+        body = self.HTML[start:start + 1400]
+        # 兜底文案允许存在，但不能是唯一输出
+        self.assertIn("原因未知", body)
 
-    def test_generic_fallback_still_exists(self):
-        """note 为空时仍要有兜底文案，不能显示空白。"""
-        start = self.HTML.index("function unknownLead(")
-        body = self.HTML[start:start + 1200]
-        self.assertIn("稍后可重试", body)
+    def test_dirty_no_longer_causes_unknown(self):
+        """本地未提交修改不得产生 unknown（核心要求）。"""
+        src = (ROOT / "core" / "skill_repo_source.py").read_text(encoding="utf-8")
+        # 老代码：dirty → unknown
+        # 只看 classify 函数体，不匹配注释/文档字符串里的说明文字
+        from tests._js_fn import extract_function  # noqa: F401  (同级工具)
+        body_start = src.index("def classify(")
+        body = src[body_start:]
+        self.assertNotIn('return (\n            "unknown",\n            "仓库形态来源：本地有未提交修改',
+                         body,
+                         "dirty 不应再直接判 unknown")
+        self.assertIn("dirty_note", body, "脏改动应降级为附注")
+        self.assertIn("不影响版本结论", src,
+                      "脏改动应作为附注而非阻断理由")

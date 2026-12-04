@@ -99,14 +99,45 @@ class SnapshotTest(unittest.TestCase):
         state_b, _n, _t = repo.classify("beta", snap)
         self.assertEqual(state_b, "current")
 
-    def test_dirty_skill_is_unknown_not_current(self):
-        # 本地改了 alpha 但没提交：同步会冲突，只能报 unknown
+    def test_dirty_skill_is_current_with_note(self):
+        """本地改了 alpha 但没提交：**按已提交内容判定版本**，脏改动只作附注。
+
+        ## 2026-12-04 用户要求改变了这条契约
+
+        原断言是 `unknown`（「同步会冲突，只能报 unknown」）。
+        用户的要求：
+
+        > 如果是有修改的，就以修改后的为准。是否有修改，不作为无法判断
+        > 版本的原因，根据版本中的内容进行判断即可。
+
+        理由：`changed` 来自 `git diff HEAD origin/<branch>`，比对的是
+        **已提交内容**；本地未提交改动根本不影响这条 diff。用 dirty 判
+        unknown 等于拒绝回答，用户反复重试也不会变。
+
+        实测 aftermath：`core` 有 52 项未提交改动，永远 unknown →
+        改为 current（与基准一致），171 个技能零 unknown。
+        """
         self.repo.set_upstream_to_head()
         (Path(self.repo.path) / "alpha" / "SKILL.md").write_text("# alpha local\n", encoding="utf-8")
         snap = repo.snapshot(self.repo.path, {"alpha", "beta"})
         self.assertTrue(snap["ok"], snap["error"])
         state, note, _t = repo.classify("alpha", snap)
-        self.assertEqual(state, "unknown")
+        self.assertEqual(state, "current", "脏改动不应阻断版本判定")
+        self.assertIn("未提交", note, "但要作为附注提醒")
+        self.assertIn("不影响版本结论", note)
+
+    def test_dirty_and_upstream_changed_is_outdated(self):
+        """本地有改动 + 上游也有新提交 → 仍然必须报 repo_outdated。
+
+        脏改动不影响判定，不等于把所有脏技能都当 current。
+        """
+        # 先造「上游改了 alpha」的基准，再在本地改 alpha（不提交）
+        self.repo.upstream_changes(("alpha",))
+        (Path(self.repo.path) / "alpha" / "SKILL.md").write_text("# alpha local\n", encoding="utf-8")
+        snap = repo.snapshot(self.repo.path, {"alpha", "beta"})
+        self.assertTrue(snap["ok"], snap["error"])
+        state, note, _t = repo.classify("alpha", snap)
+        self.assertEqual(state, repo.REPO_OUTDATED)
         self.assertIn("未提交", note)
 
     def test_missing_upstream_ref_is_not_success(self):
