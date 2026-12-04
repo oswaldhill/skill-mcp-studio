@@ -1421,6 +1421,12 @@ def _run_click_log(args) -> int:
             print(f"    按类型：{parts}")
         for row in (data.get("actions") or [])[:10]:
             print(f"    {row['count']:>5}×  {row['action']}")
+        # 慢操作（2026-12-04）：用户要的是「哪里点了没立刻反应」
+        if data.get("slowest"):
+            print(f"  响应最慢的点击（共 {data.get('click_count', 0)} 次，"
+                  f"{data.get('slow_count', 0)} 次超 300ms）：")
+            for row in data["slowest"][:8]:
+                print(f"    {row['dur']:>5}ms  {row['action']:<28} {row['page']}")
         if data.get("path"):
             print(f"    文件：{data['path']}")
         return 0

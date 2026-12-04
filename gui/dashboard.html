@@ -13222,10 +13222,48 @@ let LOADING = false;
   }
 
   function initClickLog() {
-    // ① 点击（捕获阶段：先于业务处理器，能记到「点了」这件事本身）
+    /* ① 点击 + **响应耗时**（2026-12-04 用户反馈「点了要等很久才弹出来」）。
+       ## 为什么量「到 DOM 变化」而不是「到函数返回」
+       用户感知的「有反应」= 界面变了。处理器同步返回不代表用户看到变化，
+       真正要量的是「点击 → 下一帧 DOM 真的改了」。
+       ## 实现
+       点击时记下时间戳，用 MutationObserver 抓**第一次** DOM 变化，
+       把差值作为 `dur` 写进这条 click 记录。超过 300ms 的标 `slow`。
+       ## 为什么用一次性 observer
+       持续观察整棵树开销太大。每次点击新建一个、抓到第一次变化就断开。 */
+    let _clickProbeTimer = null;
+    let _clickProbeObserver = null;
+
+    function _startClickProbe(d) {
+      try {
+        if (_clickProbeObserver) _clickProbeObserver.disconnect();
+        if (_clickProbeTimer) { clearTimeout(_clickProbeTimer); _clickProbeTimer = null; }
+        const t0 = performance.now();
+        let done = false;
+        const finish = (dur) => {
+          if (done) return;
+          done = true;
+          try { _clickProbeObserver.disconnect(); } catch (err) {}
+          _clickProbeObserver = null;
+          if (_clickProbeTimer) { clearTimeout(_clickProbeTimer); _clickProbeTimer = null; }
+          trackEvent("click", Object.assign({}, d, { dur: Math.round(dur) }));
+          // 慢点击单独记一条，便于 --click-log-summary 直接看到
+          if (dur >= 300) trackEvent("click", Object.assign({}, d, { dur: Math.round(dur), ok: false }));
+        };
+        if (typeof MutationObserver === "undefined") { finish(0); return; }
+        _clickProbeObserver = new MutationObserver(() => finish(performance.now() - t0));
+        _clickProbeObserver.observe(document.body, { childList: true, subtree: true });
+        // 兜底：2 秒内没变化也记下来（dur=2000 表示「几乎没反馈」）
+        _clickProbeTimer = setTimeout(() => finish(performance.now() - t0), 2000);
+      } catch (err) {
+        // 探针自身失败：退回普通记录，不能因此丢掉这次点击
+        trackEvent("click", d);
+      }
+    }
+
     document.addEventListener("click", (e) => {
       const d = _clDescribe(e.target);
-      if (d) trackEvent("click", d);
+      if (d) _startClickProbe(d);
     }, true);
 
     // ② 输入：只记长度与「是否像路径」，不记内容
@@ -13272,7 +13310,25 @@ let LOADING = false;
       trackEvent("hover", d);
     }, true);
 
-    // ⑤ 前端异常
+    /* ⑤ 键盘激活（Enter / Space）
+       用键盘操作 `role="button"` 的元素时**不产生 click 事件**（除非元素是
+       原生 <button>）。C 端埋点的常规要求是「所有可点击操作都要记」，
+       所以这里补一条 —— 否则键盘用户的点击完全采不到。 */
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const el = e.target;
+      if (!el || el.nodeType !== 1) return;
+      // 只记「像按钮」的元素：有 data-action、role=button、或原生按钮
+      const role = el.getAttribute && el.getAttribute("role");
+      const tag = (el.tagName || "").toLowerCase();
+      const isButtonish = (el.dataset && el.dataset.action) || role === "button"
+        || tag === "button" || (el.hasAttribute && el.hasAttribute("data-goto"));
+      if (!isButtonish) return;
+      const d = _clDescribe(el);
+      if (d) trackEvent("click", Object.assign({}, d, { text: (d.text || undefined), ok: true }));
+    }, true);
+
+    // ⑥ 前端异常
     window.addEventListener("error", (ev) => {
       trackEvent("error", {
         msg: String((ev.error && ev.error.message) || ev.message || "").slice(0, 200),
@@ -13287,7 +13343,7 @@ let LOADING = false;
       });
     });
 
-    // ⑥ 关窗前冲刷（否则最后 2 秒的事件会丢）
+    // ⑦ 关窗前冲刷（否则最后 2 秒的事件会丢）
     window.addEventListener("beforeunload", () => {
       if (!CLICKLOG.queue.length) return;
       try {

@@ -174,12 +174,33 @@ def summarize(*, limit: int = 5000) -> Dict[str, Any]:
         if p:
             pages[p] = pages.get(p, 0) + 1
 
+    # 响应耗时统计（2026-12-04）：用户反馈「点了要等很久」，
+    # 汇总必须直接给「哪些动作慢」，否则还得手工翻日志。
+    slow: list = []
+    durs: list = []
+    for line in lines:
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(rec, dict) or rec.get("kind") != "click":
+            continue
+        dur = rec.get("dur")
+        if isinstance(dur, (int, float)):
+            durs.append({"action": str(rec.get("action") or rec.get("id") or rec.get("text") or "?"),
+                         "dur": int(dur), "page": str(rec.get("page") or "")})
+    durs.sort(key=lambda x: -x["dur"])
+    slow = durs[:10]
+
     top = sorted(actions.items(), key=lambda kv: -kv[1])[:20]
     return {
         "total": total,
         "kinds": kinds,
         "actions": [{"action": a, "count": n} for a, n in top],
         "pages": pages,
+        "slowest": slow,
+        "slow_count": sum(1 for d in durs if d["dur"] >= 300),
+        "click_count": len(durs),
         "path": path,
         "size_mb": round(os.path.getsize(path) / 1024 / 1024, 2) if os.path.isfile(path) else 0,
     }
