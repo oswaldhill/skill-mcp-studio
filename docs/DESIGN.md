@@ -2400,6 +2400,13 @@ DSH 插件页的表格与 profile 摘要（2026-12-05 自适应重做）。
 | `.dsh-c-profile` | PROFILE 列（min-width 12rem，允许换行） |
 | `.dsh-prof-chip` | profile 摘要芯片：名字 + 插件数 |
 | `.dsh-prof-n` | 芯片内的数量（mono 字重较弱） |
+| `.dsh-profile-note` | PROFILE 列语义说明（「与当前运行哪个 profile 无关」）|
+
+**为什么不做「当前 profile」高亮**（2026-12-05 查证后放弃）：
+`dsh` CLI 必须显式 `--profile`（`--dump-config` 报 `--profile <name> is required`，
+无默认值），该参数不落盘；DSH 桌面 App 进程命令行无 `--profile`、也不加载
+`~/.dsh/profiles/*`（该目录最后修改停在 12-02）。
+**没有可靠数据源，就不标状态**，只把「PROFILE 列是横向归属」这个语义说清楚。
 
 **为什么弃用 `nth-child` 固定列号**：列会按内容动态隐藏（版本全空不渲染、
 类型只有一种并入插件名、操作全不可用则隐藏）。列号一变，`nth-child(4) = 版本`

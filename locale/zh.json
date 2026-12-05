@@ -673,5 +673,6 @@
   "auto.8ffca68e": "配置无变更",
   "auto.02d376fd": "首次快照，已保存基线（data/last_snapshot.yaml）",
   "auto.765fa93f": "已建立基线快照。下次对比起，这里会显示具体变化。",
-  "dsh.profCount": "{n} 个"
+  "dsh.profCount": "{n} 个",
+  "dsh.profileNote": "PROFILE 列表示「这个包被哪些 profile 装了」，与当前运行哪个 profile 无关。"
 }
