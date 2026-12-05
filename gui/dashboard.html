@@ -3387,7 +3387,7 @@ const SMS = (() => {
         ${actionHtml}
         ${extra}
         <div class="actions">
-          <button class="cfm-btn-cancel" id="notice-ok" data-i18n="btn.close">关闭</button>
+          <button class="cfm-btn-cancel" id="notice-ok" data-i18n="btn.close">${t("btn.close")}</button>
         </div>
       </div></div>`);
       const btn = $("notice-ok");
@@ -3418,7 +3418,7 @@ const SMS = (() => {
           <div class="cfm-title">${escapeHtml(title)}</div>
           <div class="cfm-msg">${escapeHtml(message)}</div>
           <div class="actions">
-            <button class="cfm-btn-cancel" id="cfm-no" data-i18n="btn.cancel">取消</button>
+            <button class="cfm-btn-cancel" id="cfm-no" data-i18n="btn.cancel">${t("btn.cancel")}</button>
             <button class="${danger ? "cfm-btn-danger" : "cfm-btn-primary"}" id="cfm-yes">${escapeHtml(yesText)}</button>
           </div>
         </div></div>`);
@@ -3744,8 +3744,8 @@ const SMS = (() => {
           <div class="cfm-typed"><input id="cfm-typed-input" type="text" autocomplete="off" spellcheck="false"
             placeholder="输入 ${escapeHtml(keyName)} 以确认" aria-label="输入条目名以确认" /></div>
           <div class="actions">
-            <button class="cfm-btn-cancel" id="cfm-no" data-i18n="btn.cancel">取消</button>
-            <button class="cfm-btn-danger" id="cfm-yes" disabled data-i18n="btn.delete">删除</button>
+            <button class="cfm-btn-cancel" id="cfm-no" data-i18n="btn.cancel">${t("btn.cancel")}</button>
+            <button class="cfm-btn-danger" id="cfm-yes" disabled data-i18n="btn.delete">${t("btn.delete")}</button>
           </div>
         </div></div>`);
         const input = $("cfm-typed-input");
@@ -3803,22 +3803,22 @@ const SMS = (() => {
       // 更新列的可点击 tag——用户反馈「升级按钮融合到扩展按钮中」）
       const upgradable = SKILL_UPDATES && (SKILL_UPDATES[skill] || {}).state === "outdated";
       const upgradeItem = upgradable
-        ? `<button class="pm-item" data-spm="upgrade" data-skill="${escapeHtml(skill)}">${ICONS.refresh}<span>升级到最新版</span></button>`
+        ? `<button class="pm-item" data-spm="upgrade" data-skill="${escapeHtml(skill)}">${ICONS.refresh}<span>${t("auto.b1b448ac")}</span></button>`
         : "";
       root.innerHTML = `<div class="pop-menu" style="left:${left}px;top:${top}px">
-        <button class="pm-item" data-spm="detail" data-skill="${escapeHtml(skill)}">${ICONS.info}<span data-i18n="btn.viewDetail">查看详情</span></button>
+        <button class="pm-item" data-spm="detail" data-skill="${escapeHtml(skill)}">${ICONS.info}<span data-i18n="btn.viewDetail">${t("btn.viewDetail")}</span></button>
         ${upgradeItem}
-        <button class="pm-item" data-spm="backup" data-skill="${escapeHtml(skill)}">${ICONS.box}<span>备份</span></button>
-        <button class="pm-item" data-spm="rollback" data-skill="${escapeHtml(skill)}">${ICONS.refresh}<span>回滚到升级前</span></button>
-        <button class="pm-item" data-spm="export" data-skill="${escapeHtml(skill)}">${ICONS.download}<span>导出 zip</span></button>
-        <button class="pm-item" data-spm="rename" data-skill="${escapeHtml(skill)}">${ICONS.edit}<span>编辑名称 / 描述</span></button>
+        <button class="pm-item" data-spm="backup" data-skill="${escapeHtml(skill)}">${ICONS.box}<span>${t("auto.2aadd3e0")}</span></button>
+        <button class="pm-item" data-spm="rollback" data-skill="${escapeHtml(skill)}">${ICONS.refresh}<span>${t("auto.6eda2df2")}</span></button>
+        <button class="pm-item" data-spm="export" data-skill="${escapeHtml(skill)}">${ICONS.download}<span>${t("auto.f26cf335")}</span></button>
+        <button class="pm-item" data-spm="rename" data-skill="${escapeHtml(skill)}">${ICONS.edit}<span>${t("auto.b10699ad")}</span></button>
         <div class="pm-sep"></div>
-        <button class="pm-item danger" data-spm="delete" data-skill="${escapeHtml(skill)}">${ICONS.cross}<span>删除（软删除）</span></button>
+        <button class="pm-item danger" data-spm="delete" data-skill="${escapeHtml(skill)}">${ICONS.cross}<span>${t("auto.d70ab127")}</span></button>
         <!-- 「卸载」与「删除」并列但语义不同（2026-12-01）：
              · 删除 = 软删除，目录移入 _trash/，可找回，npx 的安装记录不动
              · 卸载 = 调 npx skills remove，撤掉各客户端链接并删目录
              两者风险等级不同，必须让用户明确区分，不能合并成一个按钮。 -->
-        <button class="pm-item danger" data-spm="uninstall" data-skill="${escapeHtml(skill)}">${ICONS.cross}<span>卸载（撤链接）</span></button>
+        <button class="pm-item danger" data-spm="uninstall" data-skill="${escapeHtml(skill)}">${ICONS.cross}<span>${t("auto.bb3fb352")}</span></button>
       </div>`;
       setupMenuA11y(root);
     }
@@ -3912,12 +3912,12 @@ const SMS = (() => {
         </div>`).join("");
       mountModal(`<div class="modal-backdrop"><div class="modal modal-form">
         <div class="form-title">${escapeHtml(name)} · 路径</div>
-        <div class="form-sub">每行一个值；清空表示恢复内置默认值。保存后立即生效。</div>
+        <div class="form-sub">${t("auto.9f386a9c")}</div>
         ${body}
         <div class="form-actions">
-          <span class="note" style="margin-right:auto">写入 data/local_overrides.yaml</span>
-          <button class="btn-cancel" id="tp-cancel" data-i18n="btn.cancel">取消</button>
-          <button class="btn-save" id="tp-save" data-i18n="btn.save">保存</button>
+          <span class="note" style="margin-right:auto">${t("auto.349d37eb")}</span>
+          <button class="btn-cancel" id="tp-cancel" data-i18n="btn.cancel">${t("btn.cancel")}</button>
+          <button class="btn-save" id="tp-save" data-i18n="btn.save">${t("btn.save")}</button>
         </div>
       </div></div>`);
       $("tp-cancel").onclick = closeModal;
@@ -4284,7 +4284,7 @@ const SMS = (() => {
       });
       const localText = localVer || (localTime ? fmt(localTime) : "未知");
       if (!upd) {
-        return `<span class="tag" title="还没有执行过更新检查：点工具栏「检查更新」后这里会显示版本或提交日期" data-i18n="state.unchecked">未检查</span>`;
+        return `<span class="tag" title="还没有执行过更新检查：点工具栏「检查更新」后这里会显示版本或提交日期" data-i18n="state.unchecked">${t("state.unchecked")}</span>`;
       }
       const remoteText = upd.remote || (upd.remoteTime ? fmt(upd.remoteTime) : "未知");
       const what = upd.sourceForm === "repo" ? "上游仓库基准" : "上游该技能路径";
@@ -4316,7 +4316,7 @@ const SMS = (() => {
       if (upd.state === "current") {
         return `<span class="tag ok" title="${escapeHtml(tip)}">${escapeHtml(label)}</span>`;
       }
-      return `<span class="tag" title="${escapeHtml(tip)}" data-i18n="common.unknown">未知</span>`;
+      return `<span class="tag" title="${escapeHtml(tip)}" data-i18n="common.unknown">${t("common.unknown")}</span>`;
     }
 
     function renderSkillList() {
@@ -4438,12 +4438,12 @@ const SMS = (() => {
         lel.className = "skill-list";
         lel.innerHTML = `<div class="table-scroll"><table class="skill-table">
             <thead><tr>
-              <th class="st-name" data-i18n="skill.colName">名称</th>
-              <th class="st-cat" data-i18n="filter.category">分类</th>
-              <th class="st-sync" data-i18n-title="skill.colSyncTip" data-i18n="skill.colSync">同步</th>
-              <th class="st-usage" data-i18n="skill.colUsage">用途</th>
-              <th class="st-status" data-i18n="state.enabled">启用</th>
-              <th class="st-ops" data-i18n="skill.colOps">操作</th>
+              <th class="st-name" data-i18n="skill.colName">${t("skill.colName")}</th>
+              <th class="st-cat" data-i18n="filter.category">${t("filter.category")}</th>
+              <th class="st-sync" data-i18n-title="skill.colSyncTip" data-i18n="skill.colSync">${t("skill.colSync")}</th>
+              <th class="st-usage" data-i18n="skill.colUsage">${t("skill.colUsage")}</th>
+              <th class="st-status" data-i18n="state.enabled">${t("state.enabled")}</th>
+              <th class="st-ops" data-i18n="skill.colOps">${t("skill.colOps")}</th>
             </tr></thead>
             <tbody>` + pageItems.map((s) => {
           const r = renderRow(s);
@@ -4516,7 +4516,7 @@ const SMS = (() => {
       if (!el) return;
       const cats = deriveSkillCategories(list);
       const cur = skillCat();
-      el.innerHTML = `<button type="button" class="cat-chip ${cur === "all" ? "active" : ""}" data-cat="all"><span data-i18n="filter.all">全部</span><span class="cat-n">${list.length}</span></button>` +
+      el.innerHTML = `<button type="button" class="cat-chip ${cur === "all" ? "active" : ""}" data-cat="all"><span data-i18n="filter.all">${t("filter.all")}</span><span class="cat-n">${list.length}</span></button>` +
         cats.map((c) => `<button type="button" class="cat-chip ${cur === c.value ? "active" : ""}" data-cat="${escapeHtml(c.value)}">${escapeHtml(t(c.label))}<span class="cat-n">${c.count}</span></button>`).join("");
       el.querySelectorAll("[data-cat]").forEach((b) => {
         b.addEventListener("click", () => {
@@ -4653,9 +4653,9 @@ const SMS = (() => {
       }
       if (!backups.length) {
         mountModal(`<div class="modal-backdrop"><div class="modal cfm-card">
-          <div class="cfm-title">无可回滚的备份</div>
+          <div class="cfm-title">${t("auto.10ad06f9")}</div>
           <div class="cfm-msg">${escapeHtml(name)} 没有升级前备份。备份只在升级时自动生成；若该技能从未升级过，或备份已清理，就没有可回滚的版本。</div>
-          <div class="actions"><button class="cfm-btn-cancel" id="rb-close" data-i18n="btn.close">关闭</button></div>
+          <div class="actions"><button class="cfm-btn-cancel" id="rb-close" data-i18n="btn.close">${t("btn.close")}</button></div>
         </div></div>`);
         const c = $("rb-close");
         if (c) c.onclick = closeModal;
@@ -4666,12 +4666,12 @@ const SMS = (() => {
       const when = latest.mtime_text || latest.name || "最近一次";
       const sizeText = latest.size ? `${Math.max(1, Math.round(latest.size / 1024))} KB` : "";
       mountModal(`<div class="modal-backdrop"><div class="modal cfm-card">
-        <div class="cfm-title">回滚到升级前？</div>
+        <div class="cfm-title">${t("auto.43e82395")}</div>
         <div class="cfm-msg">将把 ${escapeHtml(name)} 替换为备份版本（${escapeHtml(when)}${sizeText ? ` · ${sizeText}` : ""}）。
     当前版本会先另存为 ${escapeHtml(name)}.before-restore-&lt;时间戳&gt;，回滚本身也可撤销。</div>
         <div class="actions">
-          <button class="cfm-btn-cancel" id="rb-cancel" data-i18n="btn.cancel">取消</button>
-          <button class="cfm-btn-danger" id="rb-ok">回滚</button>
+          <button class="cfm-btn-cancel" id="rb-cancel" data-i18n="btn.cancel">${t("btn.cancel")}</button>
+          <button class="cfm-btn-danger" id="rb-ok">${t("auto.8a2c437b")}</button>
         </div>
       </div></div>`);
 
@@ -4716,12 +4716,12 @@ const SMS = (() => {
       const shown = q ? tools.filter((t) => (t.name || "").toLowerCase().includes(q) || (t.aliases || []).some((a) => String(a).toLowerCase().includes(q))) : tools;
 
       const present = (t) => (t.install_state || "none") !== "none";
-      const item = (t) => {
-        const key = (t.name || "").replace(/[^a-zA-Z0-9_-]/g, "_");
-        const paths = [...(t.app_bundles || []), ...(t.commands || []), ...(t.config_paths || [])].join(" · ") || "无检测路径";
-        const idSafe = escapeHtml(t.name);
-        const isPresent = present(t);
-        const managed = t.registered && isPresent;
+      const item = (tool) => {
+        const key = (tool.name || "").replace(/[^a-zA-Z0-9_-]/g, "_");
+        const paths = [...(tool.app_bundles || []), ...(tool.commands || []), ...(tool.config_paths || [])].join(" · ") || "无检测路径";
+        const idSafe = escapeHtml(tool.name);
+        const isPresent = present(tool);
+        const managed = tool.registered && isPresent;
         const checked = managed ? "checked" : "";
         const onCls = managed ? " on" : "";
         const disabled = isPresent ? "" : "disabled";
@@ -4729,13 +4729,13 @@ const SMS = (() => {
         const label = !isPresent ? "未安装" : (managed ? "已纳入" : "未纳入");
         const chkCls = !isPresent ? " off ghost" : (managed ? "" : " off");
         return `<div class="mainstream-item${onCls}${isPresent ? "" : " dim"}" data-mt="${idSafe}">
-          <input type="checkbox" id="mt-${key}" ${checked} ${disabled} data-name="${idSafe}" data-registered="${t.registered ? "1" : "0"}" data-present="${isPresent ? "1" : "0"}" aria-label="纳入管理 ${idSafe}" />
+          <input type="checkbox" id="mt-${key}" ${checked} ${disabled} data-name="${idSafe}" data-registered="${tool.registered ? "1" : "0"}" data-present="${isPresent ? "1" : "0"}" aria-label="纳入管理 ${idSafe}" />
           <div class="mt-info">
             <div><span class="mt-title">${idSafe}</span><span class="mt-type">${escapeHtml(t.type || "")}</span></div>
             <div class="mt-path" title="${escapeHtml(paths)}">${escapeHtml(paths)}</div>
           </div>
           <label for="mt-${key}" class="chk-label${chkCls}">${label}</label>
-          <button class="ghost sm btn-mt-settings" data-name="${idSafe}" data-i18n="nav.settings">设置</button>
+          <button class="ghost sm btn-mt-settings" data-name="${idSafe}" data-i18n="nav.settings">${t("nav.settings")}</button>
         </div>`;
       };
 
@@ -4751,31 +4751,31 @@ const SMS = (() => {
       };
 
       mountModal(`<div class="modal-backdrop"><div class="modal modal-form modal-xl">
-        <div class="form-title" data-i18n="btn.addAgent">添加 IDE / API</div>
-        <div class="form-hint">勾选 = 纳入管理（仅对已安装的客户端生效）；「未安装」的客户端本机未检测到，无法纳入。点「设置」可先改检测路径再纳入。</div>
+        <div class="form-title" data-i18n="btn.addAgent">${t("btn.addAgent")}</div>
+        <div class="form-hint">${t("auto.97a62ff2")}</div>
         <div class="mt-toolbar">
           <input type="text" class="mt-search" id="mt-filter" placeholder="过滤主流（如 deepseek / cursor）" data-i18n-placeholder="ph.filterMainstream" />
           <span class="mt-sum" id="mt-sum"></span>
           <span class="mt-spacer"></span>
-          <button type="button" class="ghost sm" id="mt-all">全选</button>
-          <button type="button" class="ghost sm" id="mt-none">清空</button>
+          <button type="button" class="ghost sm" id="mt-all">${t("auto.3e44b2a9")}</button>
+          <button type="button" class="ghost sm" id="mt-none">${t("auto.84fcd70d")}</button>
         </div>
         <div id="mt-list" class="mainstream-list">${renderMtList(shown, !q)}</div>
 
         <div class="modal-section">
-          <h4>自定义添加</h4>
+          <h4>${t("auto.9d3c2b7e")}</h4>
           <div class="rows">
-            <div class="row"><span class="k" style="flex:0 0 110px">名称 *</span><input type="text" id="ac-name" placeholder="FooAgent" style="flex:1" /></div>
-            <div class="row"><span class="k" style="flex:0 0 110px">类型</span>
+            <div class="row"><span class="k" style="flex:0 0 110px">${t("auto.bc655caa")}</span><input type="text" id="ac-name" placeholder="FooAgent" style="flex:1" /></div>
+            <div class="row"><span class="k" style="flex:0 0 110px">${t("dsh.colType")}</span>
               <select id="ac-type" style="flex:1">
-                <option value="">自动推断（默认）</option>
+                <option value="">${t("auto.31826e77")}</option>
                 <option value="AI IDE">AI IDE</option>
                 <option value="IDE Plugin">IDE Plugin</option>
                 <option value="AI Agent">AI Agent</option>
               </select></div>
             <div class="row"><span class="k" style="flex:0 0 110px">skills 目录</span><input type="text" id="ac-path" placeholder="~/.foo/skills（可选）" data-i18n-placeholder="ph.scanPath" style="flex:1" /></div>
           </div>
-          <div class="note" style="margin:var(--sp-6) 0 var(--sp-3);color:var(--accent)">安装检测（可选）</div>
+          <div class="note" style="margin:var(--sp-6) 0 var(--sp-3);color:var(--accent)">${t("auto.f603c73f")}</div>
           <div class="rows">
             <div class="row"><span class="k" style="flex:0 0 110px">App Bundle</span><input type="text" id="ac-app" placeholder="/Applications/Foo.app" style="flex:1" /></div>
             <div class="row"><span class="k" style="flex:0 0 110px">CLI 命令</span><input type="text" id="ac-cli" placeholder="foo" style="flex:1" /></div>
@@ -4784,7 +4784,7 @@ const SMS = (() => {
           <div class="note" style="margin:var(--sp-6) 0 var(--sp-3);color:var(--accent)">MCP 配置（可选，留空 = 仅 Skills 客户端）</div>
           <div class="rows">
             <div class="row"><span class="k" style="flex:0 0 110px">MCP 配置路径</span><input type="text" id="ac-cfg" placeholder="~/.foo/mcp.json" style="flex:1" /></div>
-            <div class="row"><span class="k" style="flex:0 0 110px">配置格式</span>
+            <div class="row"><span class="k" style="flex:0 0 110px">${t("auto.c63fb982")}</span>
               <select id="ac-fmt" style="flex:1">
                 <option value="json" selected>json（默认）</option>
                 <option value="jsonc">jsonc</option>
@@ -4803,18 +4803,18 @@ const SMS = (() => {
               </select></div>
           </div>
           <div class="row" style="margin-top:var(--sp-6);align-items:flex-start;font-size:var(--fs-sm)">
-            <span class="k" style="flex:0 0 110px;padding-top:var(--sp-3)">挂载端点</span>
+            <span class="k" style="flex:0 0 110px;padding-top:var(--sp-3)">${t("auto.e78457f6")}</span>
             <div class="attach-pick" id="ac-attach" style="flex:1">
               ${eps.length ? eps.map((e) => `<label class="attach-opt"><input type="checkbox" data-ep="${escapeHtml(e.key)}" /><span class="mono">${escapeHtml(e.key)}</span></label>`).join("")
                 : '<span class="muted" style="font-size:var(--fs-xs)">（无可用端点）</span>'}
-              <div style="margin-top:var(--sp-1)"><button type="button" class="ghost sm" data-attach-all>全选</button>
-              <button type="button" class="ghost sm" data-attach-none>清空</button>
-              <span class="muted" style="font-size:var(--fs-2xs)">留空 = 挂载全部端点</span></div>
+              <div style="margin-top:var(--sp-1)"><button type="button" class="ghost sm" data-attach-all>${t("auto.3e44b2a9")}</button>
+              <button type="button" class="ghost sm" data-attach-none>${t("auto.84fcd70d")}</button>
+              <span class="muted" style="font-size:var(--fs-2xs)">${t("auto.e0bed269")}</span></div>
             </div>
           </div>
           <div class="form-actions">
-            <button class="btn-cancel" id="ac-cancel" data-i18n="btn.cancel">取消</button>
-            <button id="ac-save" class="btn-save">添加</button>
+            <button class="btn-cancel" id="ac-cancel" data-i18n="btn.cancel">${t("btn.cancel")}</button>
+            <button id="ac-save" class="btn-save">${t("auto.94191ce2")}</button>
           </div>
         </div>
       </div></div>`);
@@ -4939,8 +4939,8 @@ const SMS = (() => {
               <div class="row"><span class="k">skills 目录</span><input type="text" data-f="skills" value="${escapeHtml(skills)}" placeholder="~/.x/skills" style="flex:1" /></div>
               <div class="row"><span class="k">MCP 配置路径</span><input type="text" data-f="mcpcfg" value="${escapeHtml(mt.config_path || "")}" placeholder="~/.x/mcp.json" style="flex:1" /></div>
               <div class="actions" style="margin-top:var(--sp-3)">
-                <button class="ghost" data-role="cancel" data-i18n="btn.cancel">取消</button>
-                <button class="primary" data-role="save">保存并纳入</button>
+                <button class="ghost" data-role="cancel" data-i18n="btn.cancel">${t("btn.cancel")}</button>
+                <button class="primary" data-role="save">${t("auto.c73a0bc5")}</button>
               </div>`;
             row.insertAdjacentElement("afterend", editor);
             editor.querySelector('[data-role="cancel"]').onclick = () => editor.remove();
@@ -5074,16 +5074,16 @@ const SMS = (() => {
         </div>
         <div class="sheet-body">
           <div class="sheet-actions">
-            <button type="button" class="btn-soft sm" data-action="skill-backup" data-skill="${escapeHtml(skill)}">${ICONS.box}<span>备份</span></button>
-            <button type="button" class="btn-soft sm" data-action="skill-export" data-skill="${escapeHtml(skill)}">${ICONS.download}<span data-i18n="btn.export">导出</span></button>
-            <button type="button" class="btn-soft sm" data-action="skill-rename" data-skill="${escapeHtml(skill)}">${ICONS.edit}<span>编辑名称</span></button>
-            <button type="button" class="btn-soft sm danger" data-action="skill-delete" data-skill="${escapeHtml(skill)}">${ICONS.cross}<span data-i18n="btn.delete">删除</span></button>
+            <button type="button" class="btn-soft sm" data-action="skill-backup" data-skill="${escapeHtml(skill)}">${ICONS.box}<span>${t("auto.2aadd3e0")}</span></button>
+            <button type="button" class="btn-soft sm" data-action="skill-export" data-skill="${escapeHtml(skill)}">${ICONS.download}<span data-i18n="btn.export">${t("btn.export")}</span></button>
+            <button type="button" class="btn-soft sm" data-action="skill-rename" data-skill="${escapeHtml(skill)}">${ICONS.edit}<span>${t("auto.b8036203")}</span></button>
+            <button type="button" class="btn-soft sm danger" data-action="skill-delete" data-skill="${escapeHtml(skill)}">${ICONS.cross}<span data-i18n="btn.delete">${t("btn.delete")}</span></button>
           </div>
           <div class="sheet-meta">
-            <div class="row"><span class="k">源路径</span><span class="v mono" title="${escapeHtml(srcPath)}">${escapeHtml(srcPath)}</span></div>
+            <div class="row"><span class="k">${t("auto.696a053c")}</span><span class="v mono" title="${escapeHtml(srcPath)}">${escapeHtml(srcPath)}</span></div>
           </div>
           ${nestHtml}
-          <h4 class="sheet-section-title">每客户端启用状态</h4>
+          <h4 class="sheet-section-title">${t("auto.f027c1d7")}</h4>
           <div id="sk-clients">${rows}</div>
         </div>
       </div></div>`);
@@ -5105,18 +5105,18 @@ const SMS = (() => {
       const curDesc = d.description || "";
       mountModal(`<div class="modal-backdrop"><div class="modal cfm-card">
         <div class="cfm-title">编辑 ${escapeHtml(skill)} 的名称与描述</div>
-        <div class="cfm-msg" style="white-space:normal">仅改写 SKILL.md 里的显示名与用途描述，不动目录名与挂载。</div>
+        <div class="cfm-msg" style="white-space:normal">${t("auto.97616b91")}</div>
         <div class="form-field" style="margin-top:var(--sp-6)">
-          <label class="ff-label" for="sk-rename-name">显示名</label>
+          <label class="ff-label" for="sk-rename-name">${t("ph.displayName")}</label>
           <input id="sk-rename-name" class="input" value="${escapeHtml(curName)}" placeholder="显示名" data-i18n-placeholder="ph.displayName">
         </div>
         <div class="form-field">
-          <label class="ff-label" for="sk-rename-desc">用途描述</label>
+          <label class="ff-label" for="sk-rename-desc">${t("auto.9531a8ae")}</label>
           <textarea id="sk-rename-desc" class="input" rows="4" placeholder="一句话说明这个 skill 干什么" data-i18n-placeholder="ph.skillDesc">${escapeHtml(curDesc)}</textarea>
         </div>
         <div class="actions">
-          <button class="cfm-btn-cancel" id="sk-rn-cancel" data-i18n="btn.cancel">取消</button>
-          <button class="cfm-btn-danger" id="sk-rn-ok" style="background:var(--accent);border-color:var(--accent)" data-i18n="btn.save">保存</button>
+          <button class="cfm-btn-cancel" id="sk-rn-cancel" data-i18n="btn.cancel">${t("btn.cancel")}</button>
+          <button class="cfm-btn-danger" id="sk-rn-ok" style="background:var(--accent);border-color:var(--accent)" data-i18n="btn.save">${t("btn.save")}</button>
         </div>
       </div></div>`);
       $("sk-rn-cancel").onclick = closeModal;
@@ -5443,7 +5443,7 @@ const SMS = (() => {
         <div class="prog-spinner" aria-hidden="true"></div>
         <div class="cfm-title">${escapeHtml(title)}</div>
         <div class="prog-body" id="prog-body">${_progressInner()}</div>
-        <div class="cfm-msg prog-count" id="prog-count">正在进行…</div>
+        <div class="cfm-msg prog-count" id="prog-count">${t("auto.1a030d14")}</div>
       </div></div>`);
     }
 
@@ -5474,7 +5474,7 @@ const SMS = (() => {
         <div data-progress-replace="${kind}"></div>
         ${detailBlock}
         ${stepsHtml}
-        <div class="actions"><button class="cfm-btn-cancel" id="prog-ok" data-i18n="btn.close">关闭</button></div>
+        <div class="actions"><button class="cfm-btn-cancel" id="prog-ok" data-i18n="btn.close">${t("btn.close")}</button></div>
       </div></div>`);
       const btn = $("prog-ok");
       if (btn) { btn.onclick = closeModal; try { btn.focus(); } catch (e) {} }
@@ -5698,10 +5698,10 @@ const SMS = (() => {
       // 菜单项直接用 `data-action`，与页面其他按钮走**同一个**分发契约 ——
       // 这样不需要中间层，也不会漏掉 `delegation_contract` 要求的可识别按钮。
       root.innerHTML = `<div class="pop-menu" style="left:${left}px;top:${top}px" role="menu">
-        <button class="pm-item" role="menuitem" data-action="open-provenance">${ICONS.info}<span>来源视图</span></button>
-        <button class="pm-item" role="menuitem" data-action="open-insight">${ICONS.info}<span>使用分析</span></button>
+        <button class="pm-item" role="menuitem" data-action="open-provenance">${ICONS.info}<span>${t("btn.provenance")}</span></button>
+        <button class="pm-item" role="menuitem" data-action="open-insight">${ICONS.info}<span>${t("auto.dc5374e0")}</span></button>
         <div class="pm-sep"></div>
-        <button class="pm-item" role="menuitem" data-action="merge">${ICONS.refresh}<span data-i18n="btn.fixLinks">修复链接</span></button>
+        <button class="pm-item" role="menuitem" data-action="merge">${ICONS.refresh}<span data-i18n="btn.fixLinks">${t("btn.fixLinks")}</span></button>
       </div>`;
       setupMenuA11y(root);
     }
@@ -5768,20 +5768,20 @@ const SMS = (() => {
         : mode === "keychain" ? (ep.auth_keychain || "")
         : mode === "file" ? (ep.auth_file || "") : "";
       return `<div class="form-field">
-          <label id="${prefix}-auth-mode-label">认证方式</label>
+          <label id="${prefix}-auth-mode-label">${t("auto.e9492d44")}</label>
           <div class="auth-mode-row" role="radiogroup" aria-labelledby="${prefix}-auth-mode-label">${opts}</div>
           <div class="note" id="${prefix}-auth-hint" style="margin-top:var(--sp-2)">${escapeHtml(AUTH_MODES[mode].hint)}</div>
         </div>
         <div id="${prefix}-auth-source" class="form-field" style="display:none">
-          <label id="${prefix}-auth-source-label" for="${prefix}-auth-source-input">来源</label>
+          <label id="${prefix}-auth-source-label" for="${prefix}-auth-source-input">${t("auto.c63f79e6")}</label>
           <div class="cred-source-row"><input type="text" id="${prefix}-auth-source-input" placeholder="" /></div>
           <div class="cred-source-actions" id="${prefix}-auth-source-actions"></div>
         </div>
         <div class="form-field" id="${prefix}-token-field">
-          <label for="${prefix}-token">认证 Token（可选）</label>
+          <label for="${prefix}-token">${t("auto.f52de9df")}</label>
           <div class="token-row">
             <input type="password" id="${prefix}-token" placeholder="Bearer token 或 API key" data-i18n-placeholder="ph.token" autocomplete="off" />
-            <button type="button" class="token-toggle" id="${prefix}-token-toggle" aria-label="显示或隐藏 Token">显示</button>
+            <button type="button" class="token-toggle" id="${prefix}-token-toggle" aria-label="显示或隐藏 Token">${t("auto.71b6771b")}</button>
           </div>
         </div>`;
     }
@@ -5916,9 +5916,9 @@ const SMS = (() => {
           ? `<span class="mcp-src manual" title="${escapeHtml(t("mcp.manualFixTip", { hint: c.manual_hint || t("mcp.manualAddInApp") }))}">${escapeHtml(t("mcp.needsManual"))}</span>`
           : (lost.length
             ? (drift.suspected
-                ? `<span class="mcp-src drift" title="疑似被外部工具改写：本工具曾成功写入（最近备份 ${escapeHtml(drift.last_backup_at)}，共 ${drift.backup_count} 份），其后 ${escapeHtml(lost.join("、"))} 被移除。常见来源：CC Switch 切换通道、客户端自身升级重写配置。">被外部改写</span>`
-                : `<span class="mcp-src auto" title="尚未应用：期望挂载 ${escapeHtml(lost.join("、"))}，该配置文件里还没有">未应用</span>`) +
-              `<button type="button" class="mcp-fix" data-action="fix-mcp" data-name="${escapeHtml(c.name)}" title="按端点库把 ${escapeHtml(lost.join("、"))} 写回该客户端（写入前自动备份）">回流</button>`
+                ? `<span class="mcp-src drift" title="疑似被外部工具改写：本工具曾成功写入（最近备份 ${escapeHtml(drift.last_backup_at)}，共 ${drift.backup_count} 份），其后 ${escapeHtml(lost.join("、"))} 被移除。常见来源：CC Switch 切换通道、客户端自身升级重写配置。">${t("auto.6f9fbb1e")}</span>`
+                : `<span class="mcp-src auto" title="尚未应用：期望挂载 ${escapeHtml(lost.join("、"))}，该配置文件里还没有">${t("auto.6cad6a68")}</span>`) +
+              `<button type="button" class="mcp-fix" data-action="fix-mcp" data-name="${escapeHtml(c.name)}" title="按端点库把 ${escapeHtml(lost.join("、"))} 写回该客户端（写入前自动备份）">${t("auto.1816af9e")}</button>`
             : `<span class="mcp-src${c.has_explicit_attach ? "" : " auto"}" title="${escapeHtml(c.has_explicit_attach ? "来源：在 config.yaml 中显式声明了 mcp_attach" : "来源：未显式声明 mcp_attach，按端点库全集期望（自动）")}">` +
               `${c.has_explicit_attach ? escapeHtml(t("mcp.manual")) : escapeHtml(t("mcp.auto"))}</span>`);
 
@@ -6068,7 +6068,7 @@ const SMS = (() => {
           <span class="ad-e-loc" title="${escapeHtml(b.path)}">${escapeHtml(b.suffix || b.path)}</span>
           <span class="ad-e-loc">${b.size} B</span>
           <button class="ad-clean" type="button" data-action="restore-config-backup"
-            data-name="${escapeHtml(name)}" data-path="${escapeHtml(b.path)}">还原到此版本</button>
+            data-name="${escapeHtml(name)}" data-path="${escapeHtml(b.path)}">${t("auto.a0c6ec36")}</button>
         </div>`).join("");
       const emptyNote = (res && payload)
         ? '<div class="ad-none">无备份</div>'
@@ -6077,8 +6077,8 @@ const SMS = (() => {
         <div class="ad-head"><div class="ad-head-top"><span class="ad-type">${escapeHtml(name)}</span></div>
           <div class="ad-name">配置备份（${backups.length}）</div></div>
         <div class="ad-body"><div class="ad-section"><div class="ad-entries">${rows || emptyNote}</div></div></div>
-        <div class="ad-foot"><button class="btn-cancel close-push" id="cfgbak-close" data-i18n="btn.close">关闭</button></div>
-        <div class="ad-foot-note">还原是整文件覆盖：该配置文件的全部后续改动都会被回退，不只是 MCP 段落。还原前会把当前文件另存为一份新备份。</div>
+        <div class="ad-foot"><button class="btn-cancel close-push" id="cfgbak-close" data-i18n="btn.close">${t("btn.close")}</button></div>
+        <div class="ad-foot-note">${t("auto.9a329874")}</div>
       </div></div>`);
       $("cfgbak-close").onclick = closeModal;
     }
@@ -6097,7 +6097,7 @@ const SMS = (() => {
         const locType = e.url ? "URL" : (e.command ? "命令" : "");
         const locDetail = e.url ? escapeHtml(e.url) : (e.command ? escapeHtml(e.command) : "");
         const risk = e.high_risk
-          ? `<span class="tag warn" title="${escapeHtml(e.risk_reason || "")}">疑似客户端自带</span>` : "";
+          ? `<span class="tag warn" title="${escapeHtml(e.risk_reason || "")}">${t("auto.1ddd565b")}</span>` : "";
         // 重复端点：同一 URL 的其它键名（2026-12-04）
         const dup = (e.duplicate_of || []).length
           ? `<span class="tag warn" title="${escapeHtml(t("mcp.dupTip", {
@@ -6106,14 +6106,14 @@ const SMS = (() => {
           ? `<button class="ad-clean" type="button" data-action="remove-mcp-entry"
                data-name="${escapeHtml(name)}" data-key="${escapeHtml(e.key)}"
                data-high="${e.high_risk ? "1" : "0"}"
-               data-reason="${escapeHtml(e.risk_reason || "")}" data-i18n="btn.delete">删除</button>`
+               data-reason="${escapeHtml(e.risk_reason || "")}" data-i18n="btn.delete">${t("btn.delete")}</button>`
           : "";
         return `<div class="ad-entry mcp-entry">
           <span class="ad-e-key">${escapeHtml(e.key)}</span>
           <span class="tag ${cls === "legacy" ? "warn" : ""}">${escapeHtml(CLASS_TRANSLATE[cls] || title)}</span>
           ${risk}
           ${dup}
-          <span class="ad-e-loc" title="${locDetail}">${locType ? `<span class="mcp-loc-type">${locType}</span> ${locDetail}` : `<span class="ad-none">无地址</span>`}</span>
+          <span class="ad-e-loc" title="${locDetail}">${locType ? `<span class="mcp-loc-type">${locType}</span> ${locDetail}` : `<span class="ad-none">${t("auto.2de77227")}</span>`}</span>
           ${del}
         </div>`;
       }).join("");
@@ -6147,8 +6147,8 @@ const SMS = (() => {
           </div>
         </div>
         <div class="ad-foot">
-          ${fixable ? `<button class="btn-soft" type="button" data-action="show-config-backups" data-name="${escapeHtml(name)}">从备份恢复</button>` : ""}
-          <button class="btn-cancel close-push" id="mcpcls-close" data-i18n="btn.close">关闭</button>
+          ${fixable ? `<button class="btn-soft" type="button" data-action="show-config-backups" data-name="${escapeHtml(name)}">${t("auto.89694108")}</button>` : ""}
+          <button class="btn-cancel close-push" id="mcpcls-close" data-i18n="btn.close">${t("btn.close")}</button>
         </div>
         <div class="ad-foot-note">${escapeHtml(footNote)}</div>
       </div></div>`);
@@ -6193,11 +6193,11 @@ const SMS = (() => {
             ${tools ? '<div class="tp-tools">'+tools+'</div>' : ''}`;
         } else {
           panel.className = "test-panel show err";
-          panel.innerHTML = `<div class="tp-head">探测失败</div><div class="tp-err">${escapeHtml(data.error || "未知错误")}</div>`;
+          panel.innerHTML = `<div class="tp-head">${t("auto.1e2b42cb")}</div><div class="tp-err">${escapeHtml(data.error || "未知错误")}</div>`;
         }
       } catch (e) {
         panel.className = "test-panel show err";
-        panel.innerHTML = `<div class="tp-head">探测异常</div><div class="tp-err">${escapeHtml(e.message || String(e))}</div>`;
+        panel.innerHTML = `<div class="tp-head">${t("auto.9aa5289e")}</div><div class="tp-err">${escapeHtml(e.message || String(e))}</div>`;
       }
     }
 
@@ -6210,12 +6210,12 @@ const SMS = (() => {
 
       mountModal(`<div class="modal-backdrop"><div class="modal modal-form test-modal">
         <div class="form-title">测试连接 - ${escapeHtml(key)}</div>
-        <div class="form-sub">正在探测 MCP 端点，请稍候…</div>
+        <div class="form-sub">${t("auto.be109170")}</div>
         <div class="ts-body" id="ts-body">
-          <div class="ts-loading"><div class="ts-spinner"></div>正在初始化连接…</div>
+          <div class="ts-loading"><div class="ts-spinner"></div>${t("auto.ddf1a7d0")}</div>
         </div>
         <div class="form-actions">
-          <button class="btn-cancel" id="ts-close" data-i18n="btn.close">关闭</button>
+          <button class="btn-cancel" id="ts-close" data-i18n="btn.close">${t("btn.close")}</button>
         </div>
       </div></div>`);
 
@@ -6227,15 +6227,15 @@ const SMS = (() => {
         const data = JSON.parse(res.stdout || "{}");
         const body = $("ts-body");
         const summary = `<div class="ts-summary">
-            <span class="k">端点</span><span class="v">${escapeHtml(key)}</span>
-            <span class="k">名称</span><span class="v">${escapeHtml(ep.name || "-")}</span>
-            <span class="k">传输</span><span class="v">${escapeHtml(data.transport || ep.transport || "streamable-http")}</span>
-            <span class="k">地址</span><span class="v">${escapeHtml(address)}</span>
+            <span class="k">${t("auto.2a1cad5f")}</span><span class="v">${escapeHtml(key)}</span>
+            <span class="k">${t("skill.colName")}</span><span class="v">${escapeHtml(ep.name || "-")}</span>
+            <span class="k">${t("auto.14b6b3a2")}</span><span class="v">${escapeHtml(data.transport || ep.transport || "streamable-http")}</span>
+            <span class="k">${t("auto.67d2d797")}</span><span class="v">${escapeHtml(address)}</span>
           </div>`;
         if (data.ok) {
           const tools = data.tool_names || [];
           body.innerHTML = `<div class="ts-result ok">
-              <div class="ts-badge">连接成功</div>
+              <div class="ts-badge">${t("auto.eb066358")}</div>
               ${summary}
               <div class="ts-tools-label">发现 ${tools.length} 个工具</div>
               ${tools.length
@@ -6244,14 +6244,14 @@ const SMS = (() => {
             </div>`;
         } else {
           body.innerHTML = `<div class="ts-result err">
-              <div class="ts-badge">连接失败</div>
+              <div class="ts-badge">${t("auto.2c056f18")}</div>
               ${summary}
               <div class="ts-error">${escapeHtml(data.error || "未知错误")}</div>
             </div>`;
         }
       } catch (e) {
         $("ts-body").innerHTML = `<div class="ts-result err">
-            <div class="ts-badge">探测异常</div>
+            <div class="ts-badge">${t("auto.9aa5289e")}</div>
             <div class="ts-error">${escapeHtml(e.message || String(e))}</div>
           </div>`;
       }
@@ -6262,8 +6262,8 @@ const SMS = (() => {
       const hasDialog = !!(window.__TAURI_PLUGIN_DIALOG__ && window.__TAURI_PLUGIN_DIALOG__.open);
 
       mountModal(`<div class="modal-backdrop"><div class="modal modal-form">
-        <div class="form-title">设置统一技能目录</div>
-        <div class="form-sub">所有客户端将统一指向此目录下的技能。</div>
+        <div class="form-title">${t("auto.45f23c04")}</div>
+        <div class="form-sub">${t("auto.b2fde568")}</div>
         <div class="form-row">
           <div class="form-field" style="flex:1">
             <input type="text" id="ud-path" placeholder="~/.skills-manager/skills" value="${escapeHtml(current)}" />
@@ -6271,8 +6271,8 @@ const SMS = (() => {
           ${hasDialog ? '<button type="button" id="ud-pick" class="btn-cancel" style="padding: var(--sp-3) var(--sp-6);font-size:var(--fs-sm);border-radius:var(--r-control)">选择文件夹</button>' : ''}
         </div>
         <div class="form-actions">
-          <button class="btn-cancel" id="ud-cancel" data-i18n="btn.cancel">取消</button>
-          <button id="ud-save" class="btn-save" data-i18n="btn.save">保存</button>
+          <button class="btn-cancel" id="ud-cancel" data-i18n="btn.cancel">${t("btn.cancel")}</button>
+          <button id="ud-save" class="btn-save" data-i18n="btn.save">${t("btn.save")}</button>
         </div>
       </div></div>`);
       $("ud-cancel").onclick = closeModal;
@@ -6436,7 +6436,7 @@ const SMS = (() => {
         const res = await runCli(["--dsh-plugins", "--format", "json"], "读取 DSH 插件清单（只读）");
         if (!res || res.code !== 0) {
           setDshNavCount(null);
-          el.innerHTML = `<div class="empty"><b>读取失败</b>${escapeHtml(((res && cliErrDetail(res)) || "未知错误"))}</div>`;
+          el.innerHTML = `<div class="empty"><b>${t("auto.d9f607a2")}</b>${escapeHtml(((res && cliErrDetail(res)) || "未知错误"))}</div>`;
           return;
         }
         DSH_DATA = JSON.parse(res.stdout || "{}");
@@ -6445,7 +6445,7 @@ const SMS = (() => {
         renderDshPlugins();
       } catch (e) {
         setDshNavCount(null);
-        el.innerHTML = `<div class="empty"><b>返回无法解析</b>${escapeHtml(String(e))}</div>`;
+        el.innerHTML = `<div class="empty"><b>${t("auto.451752ed")}</b>${escapeHtml(String(e))}</div>`;
       }
     }
 
@@ -6475,20 +6475,20 @@ const SMS = (() => {
       const needRules = needFixRulesFor(a);
       const fixItems = (needSkills || needMcp || needRules)
         ? `<div class="pm-sep"></div>
-           ${needSkills ? `<button class="pm-item" data-pm="fix-skills" data-name="${escapeHtml(name)}">${ICONS.check}<span>修复 Skills</span></button>` : ""}
-           ${needMcp ? `<button class="pm-item" data-pm="fix-mcp" data-name="${escapeHtml(name)}">${ICONS.check}<span>修复 MCP</span></button>` : ""}
-           ${needRules ? `<button class="pm-item" data-pm="fix-rules" data-name="${escapeHtml(name)}">${ICONS.check}<span>写入共享约束</span></button>` : ""}`
+           ${needSkills ? `<button class="pm-item" data-pm="fix-skills" data-name="${escapeHtml(name)}">${ICONS.check}<span>${t("auto.30554db4")}</span></button>` : ""}
+           ${needMcp ? `<button class="pm-item" data-pm="fix-mcp" data-name="${escapeHtml(name)}">${ICONS.check}<span>${t("auto.b0b64f58")}</span></button>` : ""}
+           ${needRules ? `<button class="pm-item" data-pm="fix-rules" data-name="${escapeHtml(name)}">${ICONS.check}<span>${t("auto.636ab7fe")}</span></button>` : ""}`
         : "";
       const cleanupItem = isConfigOnly
         ? `<div class="pm-sep"></div>
-           <button class="pm-item danger" data-pm="cleanup-config" data-name="${escapeHtml(name)}">${ICONS.cross}<span>删除（含残留配置）</span></button>`
+           <button class="pm-item danger" data-pm="cleanup-config" data-name="${escapeHtml(name)}">${ICONS.cross}<span>${t("auto.b50e3ce3")}</span></button>`
         : "";
       root.innerHTML = `<div class="pop-menu" style="left:${left}px;top:${top}px">
-        <button class="pm-item" data-pm="detail" data-name="${escapeHtml(name)}">${ICONS.info}<span data-i18n="btn.viewDetail">查看详情</span></button>
-        <button class="pm-item" data-pm="rescan" data-name="${escapeHtml(name)}">${ICONS.search}<span data-i18n="btn.rescan">重新扫描</span></button>
+        <button class="pm-item" data-pm="detail" data-name="${escapeHtml(name)}">${ICONS.info}<span data-i18n="btn.viewDetail">${t("btn.viewDetail")}</span></button>
+        <button class="pm-item" data-pm="rescan" data-name="${escapeHtml(name)}">${ICONS.search}<span data-i18n="btn.rescan">${t("btn.rescan")}</span></button>
         ${fixItems}${cleanupItem}
         <div class="pm-sep"></div>
-        <button class="pm-item danger" data-pm="remove" data-name="${escapeHtml(name)}">${ICONS.cross}<span>移出管理</span></button>
+        <button class="pm-item danger" data-pm="remove" data-name="${escapeHtml(name)}">${ICONS.cross}<span>${t("auto.36955e9f")}</span></button>
       </div>`;
       setupMenuA11y(root);
       // 自检（v0.44.2）：判定依据落到控制台，出现「格子黄但菜单没有修复项」时可直接核对。
