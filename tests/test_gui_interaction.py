@@ -87,7 +87,7 @@ class SettingsTabTest(unittest.TestCase):
     def test_all_tabs_switch(self):
         result = run_probe("""(api) => {
           api.click('[data-page="settings"]');
-          const tabs = ['appearance', 'general', 'agents', 'mcp'];
+          const tabs = ['general', 'skill', 'agents', 'mcp'];
           const out = {};
           for (const t of tabs) {
             const r = api.click('[data-stab="' + t + '"]');

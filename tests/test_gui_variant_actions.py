@@ -396,7 +396,7 @@ class IcloudBackupActionsTest(unittest.TestCase):
           window.addEventListener('unhandledrejection',
             (e) => errors.push('rejection: ' + String(e.reason)));
           api.click('[data-page="settings"]');
-          api.click('[data-stab="general"]');
+          api.click('[data-stab="skill"]');
           await api.settle(900);
 
           const want = ['icloud-backup', 'restore-icloud-backup', 'prune-icloud-backups'];
@@ -455,7 +455,7 @@ class GitSourceActionsTest(unittest.TestCase):
           window.addEventListener('unhandledrejection',
             (e) => errors.push('rejection: ' + String(e.reason)));
           api.click('[data-page="settings"]');
-          api.click('[data-stab="general"]');
+          api.click('[data-stab="skill"]');
           await api.settle(900);
 
           const want = ['git-source-remove', 'git-source-set-primary'];
@@ -709,7 +709,7 @@ class FullVariantCoverageTest(unittest.TestCase):
             api.click('[data-page="'+p+'"]');
             await api.settle(350);
             grab();
-            for (const seg of ['general','mcp','agents','appearance']) {
+            for (const seg of ['general','skill','agents','mcp']) {
               const tb = document.querySelector('[data-stab="'+seg+'"]');
               if (tb) { tb.click(); await api.settle(300); grab(); }
             }

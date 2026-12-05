@@ -135,9 +135,9 @@ class GuiTest(unittest.TestCase):
         """语言卡片必须在**默认可见**的面板里。
 
         2026-12-03 用户反馈「设置里没有切换语言」—— 卡片原本放在
-        `general` 面板（第二个标签页），默认看不到。
+        `skill` 面板（第二个标签页），默认看不到。
         """
-        start = HTML.index('data-panel="appearance"')
+        start = HTML.index('data-panel="general"')
         seg = HTML[start:start + 400]
         self.assertIn("languageCard", seg, "语言卡片应在 appearance 面板")
 

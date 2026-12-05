@@ -77,7 +77,7 @@ class AutoDiscoverBelongsToMcpTabTest(unittest.TestCase):
                       "自动发现应装配进 mcpCard（DESIGN.md §2.10）")
 
     def test_auto_discover_not_in_skill_tab(self):
-        start = self.HTML.index('data-panel="general">')
+        start = self.HTML.index('data-panel="skill">')
         body = self.HTML[start:start + 400]
         self.assertNotIn("_autoDiscoverCard", body,
                          "自动发现不应出现在 Skill 标签")
