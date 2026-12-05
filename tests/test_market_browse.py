@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from tests._js_fn import extract_function  # noqa: E402
+from tests._i18n_assert import assert_has_text
 
 
 class MarketPackageParseTest(unittest.TestCase):
@@ -230,7 +231,7 @@ class MarketFilterStateTest(unittest.TestCase):
         # 卡片渲染函数里：已装走「已安装」而不是按钮
         card = extract_function(src, "marketCard")
         self.assertIn("mcard-done", card, "已装应显示状态词而非按钮")
-        self.assertIn("已安装", card)
+        assert_has_text(self, card, "已安装")
 
 
 class NameCellLayoutTest(unittest.TestCase):
@@ -534,7 +535,7 @@ class UnknownVersionReasonTest(unittest.TestCase):
         start = self.HTML.index("function unknownLead(")
         body = self.HTML[start:start + 1400]
         # 兜底文案允许存在，但不能是唯一输出
-        self.assertIn("原因未知", body)
+        assert_has_text(self, body, "原因未知")
 
     def test_dirty_no_longer_causes_unknown(self):
         """本地未提交修改不得产生 unknown（核心要求）。"""

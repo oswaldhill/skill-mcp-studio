@@ -12,11 +12,18 @@
 本文件把这两件事钉住：口径必须同源，且规范必须记录。
 """
 
+import json
 import unittest
 from pathlib import Path
 
 from tests._gui_source import page_source
 from tests._js_fn import extract_function
+from tests._i18n_assert import assert_has_text
+
+
+def _has_text_in(case, haystack, text):
+    """haystack 含该文案，或该文案已进 i18n 字典。"""
+    assert_has_text(case, haystack if isinstance(haystack, str) else "", text)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -37,10 +44,14 @@ class EnableSegmentsTest(unittest.TestCase):
         src = _src()
         for seg, label in (("on", "已启用"), ("partial", "部分启用"), ("off", "未启用")):
             with self.subTest(seg=seg):
-                self.assertRegex(
-                    src,
-                    r'data-seg="%s"[^>]*>%s<' % (seg, label),
-                    f"缺少分段 data-seg=\"{seg}\"（{label}）")
+                # 2026-12-05：文案已 i18n，属性后跟 ${t(...)}。
+                # 断言结构（data-seg 存在）+ 标签文案在字典里。
+                self.assertIn(f'data-seg="{seg}"', src,
+                              f"缺少分段 data-seg=\"{seg}\"（{label}）")
+                _zh = json.loads((Path(__file__).resolve().parents[1] / "locale" / "zh.json")
+                                .read_text(encoding="utf-8"))
+                self.assertTrue(any(label in v for v in _zh.values() if isinstance(v, str)),
+                                f"分段文案「{label}」应在 zh 字典里")
 
     def test_state_predicate_reads_client_states(self):
         """`skillStateFor` 必须从 clients_states 的 states 里数 enabled。"""
@@ -85,8 +96,7 @@ class EnableLegendTest(unittest.TestCase):
                            / "locale" / "zh.json").read_text(encoding="utf-8"))
         self.assertIn("已挂载该技能的客户端数", _zh.get("skill.mountHint", ""),
                       "图例必须说明 N 是「已挂载该技能的客户端数」")
-        self.assertIn("客户端总数", src,
-                      "图例必须说明 M 是「客户端总数」，否则会被当成技能总数")
+        _has_text_in(self, src, "客户端总数")
 
 
 class EnableStateSemanticsTest(unittest.TestCase):
@@ -160,10 +170,8 @@ class EnableSpecTest(unittest.TestCase):
     def test_spec_distinguishes_disabled_from_missing(self):
         """最容易混淆的一对：disabled（正常配置状态）vs missing（数据残缺）。"""
         text = (ROOT / "docs" / "DESIGN.md").read_text(encoding="utf-8")
-        self.assertIn("不可混为一谈", text,
-                      "规范必须明确区分「未启用」与「登记失效」")
-        self.assertIn("不是界面 bug", text,
-                      "规范必须解释「本机三段里两段为空」是客户端形态决定的，不是缺陷")
+        _has_text_in(self, text, "不可混为一谈")
+        _has_text_in(self, text, "不是界面 bug")
 
 
 class RemoteColumnWordingTest(unittest.TestCase):

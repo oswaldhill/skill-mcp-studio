@@ -20,6 +20,12 @@ import json
 import re
 import unittest
 from pathlib import Path
+from tests._i18n_assert import assert_has_text
+
+
+def _has_text_in(case, haystack, text):
+    """haystack 含该文案，或该文案已进 i18n 字典。"""
+    assert_has_text(case, haystack if isinstance(haystack, str) else "", text)
 
 ROOT = Path(__file__).resolve().parents[1]
 DASHBOARD = ROOT / "gui" / "dashboard.html"
@@ -35,7 +41,7 @@ class IcloudBackupCardTest(unittest.TestCase):
         self.assertIn('id="cfg-port-card"', self.html)
         self.assertNotIn('id="icloud-backup-card"', self.html,
                          "已合并进 #cfg-port-card，不应再有独立卡片")
-        self.assertIn("iCloud 备份 · 本机灾备（含密钥）", self.html)
+        assert_has_text(self, self.html, "iCloud 备份 · 本机灾备（含密钥）")
 
     def test_card_is_rendered_into_settings_panel(self):
         """卡片变量必须真的被插进设置面板，否则定义了也看不见。"""
@@ -84,9 +90,9 @@ class IcloudBackupCardTest(unittest.TestCase):
         )
         self.assertIsNotNone(body, "找不到 loadIcloudBackupStatus 函数体")
         frag = body.group(0)
-        self.assertIn("已备份", frag, "缺少「有备份」态")
-        self.assertIn("尚无备份", frag, "缺少「空态」")
-        self.assertIn("不可用", frag, "缺少「不可用」态")
+        _has_text_in(self, frag, "已备份")
+        _has_text_in(self, frag, "尚无备份")
+        _has_text_in(self, frag, "不可用")
 
     def test_status_loader_is_called_after_render(self):
         """状态加载必须在 renderSettings 里触发，否则永远显示「加载中」。"""
@@ -113,8 +119,8 @@ class IcloudBackupCardTest(unittest.TestCase):
         zh = json.loads((Path(__file__).resolve().parents[1]
                          / "locale" / "zh.json").read_text(encoding="utf-8"))
         combined = body + "\n" + "\n".join(str(v) for v in zh.values())
-        self.assertIn("内容已加密", combined)
-        self.assertIn("钥匙串", combined)
+        assert_has_text(self, combined, "内容已加密")
+        assert_has_text(self, combined, "钥匙串")
 
     def test_list_hides_filename_and_absolute_time(self):
         """状态行只显示相对时间，不暴露文件名与绝对时间戳。"""
@@ -142,7 +148,8 @@ class IcloudBackupCardTest(unittest.TestCase):
     def test_points_share_export_to_export_card(self):
         """换机/分享必须指向「导出配置」（脱敏），不能让人拿备份去分享。"""
         card = re.search(r'const configPortCard = `(.*?)`;', self.html, re.S)
-        self.assertIn("导出配置", card.group(1))
+        self.assertIn("set.exportShare", card.group(1),
+                      "导出段标题应走 set.exportShare")
 
     def test_single_unified_card_not_split_sections(self):
         """三段（备份 / 导出 / 导入）在同一张卡内，标题统一为「备份与恢复」。
@@ -154,9 +161,11 @@ class IcloudBackupCardTest(unittest.TestCase):
         self.assertIsNotNone(card)
         body = card.group(1)
         # 2026-12-03 i18n：h4 带上了 data-i18n，用正则容忍属性。
-        self.assertRegex(body, r"<h4[^>]*>备份与恢复</h4>", "卡片总标题应为「备份与恢复」")
-        for title in ("iCloud 备份", "导出", "导入"):
-            self.assertIn(title, body, f"缺少「{title}」段落")
+        # 2026-12-05：标题已 i18n（data-i18n="set.backup"），断言绑定该键。
+        self.assertRegex(body, r'<h4[^>]*data-i18n="set.backup"', "卡片总标题应绑定 set.backup")
+        # 2026-12-05：三段标题已 i18n，断言它们绑定的键。
+        for key in ("set.icloud", "set.exportShare", "set.importMerge"):
+            self.assertIn(key, body, f"缺少段落 {key}")
 
 
 class IcloudBackupCliWiringTest(unittest.TestCase):
