@@ -545,6 +545,11 @@ def _full_variant() -> tuple:
             {"key": "demo-endpoint", "name": "demo", "label": "demo",
              "url": "https://example.invalid/mcp", "transport": "streamable-http"},
         ]
+    # DSH 插件来自 `--dsh-plugins` CLI（不经过快照）。
+    # 卸载按钮的条件是 `kind !== "builtin"`：本机若只装了 @deepseek-ai/*
+    # （随 DSH 本体分发，正确判为 builtin），卸载按钮不渲染，
+    # `dsh-plugin-uninstall` 就不可达 —— 测试假失败。
+    # 兼容办法见 `_variant_reads()`：给 --dsh-plugins 注入一个 registry 项。
     if not ((snap.get("mcp") or {}).get("clients") or []):
         snap["mcp"]["clients"] = [
             {"name": a.get("name"), "mcp_attach": ["demo-endpoint"],
@@ -692,6 +697,21 @@ class FullVariantCoverageTest(unittest.TestCase):
             encoding="utf-8")
         all_actions = sorted(set(re.findall(r'data-action="([\w-]+)"', src)))
         snap, reads = _full_variant()
+
+        # DSH 插件清单来自 `--dsh-plugins`（独立 CLI，不走快照）。
+        # 本机若只装了 @deepseek-ai/*（正确判为 builtin，不渲染卸载按钮），
+        # `dsh-plugin-uninstall` 就不可达 —— 这是数据驱动的假失败。
+        # 注入一个 registry 类型条目，让卸载路径恒可测。
+        import json as _json
+        _dsh = _json.loads(reads.get("--dsh-plugins") or "{}")
+        _profs = _dsh.get("profiles") or [{"name": "demo"}]
+        _profs[0].setdefault("plugins", []).append({
+            "name": "demo-registry-plugin", "kind": "registry",
+            "state": "enabled", "version": "1.0.0",
+            "states": [{"profile": _profs[0].get("name", "demo"), "state": "enabled"}],
+        })
+        _dsh["profiles"] = _profs
+        reads["--dsh-plugins"] = _json.dumps(_dsh)
 
         js = """async (api) => {
           const names = """ + repr(all_actions) + """;
