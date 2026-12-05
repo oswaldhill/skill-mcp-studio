@@ -34,71 +34,77 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-class AutoDiscoverBelongsToMcpTabTest(unittest.TestCase):
-    """「自动发现」归属 MCP 标签（按 docs/DESIGN.md §2.10 规范）。
+class AutoDiscoverBelongsToAgentsTabTest(unittest.TestCase):
+    """「自动发现新工具」归属 IDE / Agent 标签（2026-12-05 定案）。
 
-    ## 我犯过的错（记录在此，避免后人重犯）
+    ## 这张卡放错过两次
 
-    用户问：
+    1. **MCP tab** —— 原 `docs/DESIGN.md` §2.10 就这么写
+    2. **Skill tab** —— 我按「它扫描的是技能目录」推断
+    3. **IDE / Agent tab** —— 现在的结论
 
-    > 这里自动发现的目录都是 skill 的目录，但是打开的却是 MCP 的设置，
-    > 这个是放错位置了 还是实际上就弄错了？
+    两次都错的共同原因：**判据找错了**。
+    目录长相、规范写法都不是判据，**产物最终被哪个界面消费**才是。
 
-    我当时按「它扫描的是技能目录」判断归属，把它移到了 Skill 标签。
-    **这是错的** —— DESIGN.md §2.10 明确列在 MCP tab：
+    ## 证据链
 
-    > | MCP `mcp` | 活动端点、**自动发现**（开关 + 扫描路径只读）、
-    >   MCP 端点库、MCP 端点凭据 |
+    | 环节 | 事实 |
+    |---|---|
+    | 发现依据 | `~/.config/*/skills` 等技能目录 |
+    | 发现产物 | `{name, type, skills_paths}`，`auto_discovered: True` |
+    | 数据流向 | `scan_for_new_tools` → `new_tools` → `discovered_candidates` |
+    | **界面消费** | **`renderAgents()`** |
+    | 与 MCP 的关系 | 零 |
 
-    用户随后纠正：
+    `renderAgents()` 里那段：
 
-    > 这个你需要按照规范和实际内容检查一下，给我一个确认之后再进行修改，
-    > 而不是随便修改
+    > 自动发现 N 个新客户端（尚未纳入注册表），点右上角「添加 IDE / API」纳入
 
-    ## 它实际在发现什么
+    ## 规范自身的一致性
 
-    `core/scanner.py:scan_for_new_tools` 的产物是
-    `discovered_tools.yaml` 里的**新工具（IDE / Agent）**，`auto_discovered: True`。
-    扫描路径是「各工具存放技能的目录」= 发现的**线索**，不是 MCP 配置。
-
-    ## 结论
-
-    位置按规范留在 MCP；**问题出在措辞**让用户以为这是技能设置。
-    所以改措辞（标题「自动发现新工具」、路径行「技能目录线索」、
-    说明里点明「这些是发现的线索，不是 MCP 配置」），不改位置。
+    `docs/DESIGN.md:1119` 早就写着「唯一保留的页面内常驻提示块是
+    `.agent-notice`（如「自动发现 N 个新客户端」）」—— 规范正文把它归在
+    agents 相关处，是 §2.10 那张表写错了。
     """
 
     HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
 
-    def test_auto_discover_in_mcp_card(self):
-        start = self.HTML.index("const mcpCard =")
+    def test_auto_discover_in_agents_panel(self):
+        start = self.HTML.index('data-panel="agents">')
         body = self.HTML[start:start + 300]
         self.assertIn("_autoDiscoverCard", body,
-                      "自动发现应装配进 mcpCard（DESIGN.md §2.10）")
+                      "自动发现应装配进 IDE / Agent 面板")
+
+    def test_auto_discover_not_in_mcp_card(self):
+        start = self.HTML.index("const mcpCard =")
+        body = self.HTML[start:start + 200]
+        self.assertNotIn("_autoDiscoverCard", body,
+                         "自动发现不应出现在 MCP 卡片")
 
     def test_auto_discover_not_in_skill_tab(self):
         start = self.HTML.index('data-panel="skill">')
-        body = self.HTML[start:start + 400]
+        # 只取到该行结束，否则会读到下一个 panel 行
+        line_end = self.HTML.index("\n", start)
+        body = self.HTML[start:line_end]
         self.assertNotIn("_autoDiscoverCard", body,
                          "自动发现不应出现在 Skill 标签")
 
+    def test_design_doc_lists_it_under_agents(self):
+        """规范文档必须与代码一致，且归在 IDE / Agent 行。"""
+        doc = (ROOT / "docs" / "DESIGN.md").read_text(encoding="utf-8")
+        start = doc.index("### 2.10 设置页")
+        seg = doc[start:start + 2200]
+        for line in seg.splitlines():
+            if "自动发现" in line and line.startswith("|") and "`" in line:
+                self.assertIn("agents", line, "自动发现应在 IDE / Agent 行")
+                break
+        else:
+            self.fail("规范表格里找不到自动发现那一行")
+
     def test_wording_explains_what_it_discovers(self):
-        """措辞必须说清「在发现工具」而非「在管理技能」。"""
         import json as _json
         zh = _json.loads((ROOT / "locale" / "zh.json").read_text(encoding="utf-8"))
         self.assertIn("工具", zh.get("set.autoDiscover", ""))
         note = zh.get("set.autoDiscoverNote", "")
-        self.assertIn("IDE / Agent", note, "说明里要点明发现的是工具")
-        self.assertIn("不是 MCP 配置", note, "要主动澄清这些路径不是 MCP 配置")
-
-    def test_design_doc_still_says_mcp(self):
-        """规范文档必须与代码一致（这条防止只改代码不改规范）。"""
-        doc = (ROOT / "docs" / "DESIGN.md").read_text(encoding="utf-8")
-        start = doc.index("### 2.10 设置页")
-        seg = doc[start:start + 1500]
-        self.assertIn("自动发现", seg)
-        # 该行必须在 MCP 那一行
-        for line in seg.splitlines():
-            if "自动发现" in line and "|" in line:
-                self.assertIn("mcp", line, "自动发现应在 MCP 行")
-                break
+        self.assertIn("IDE / Agent", note)
+        self.assertIn("不是 MCP 配置", note)

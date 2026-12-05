@@ -2529,8 +2529,8 @@ toast 反馈成功/失败。
 | 通用 `general` | 外观（主题 / 缩放）、**后台巡检（定时检查）**、Skills 统一目录、界面语言、**配置导入 / 导出**（v0.30.0）、关于 |
 | Skill `skill` | 技能使用统计（自动统计间隔）、**市场源**（默认 skills.sh 可删改 + 自定义远端源，v0.31.0：`#market-sources-card`，源行 + 添加表单 + **登记残留清理**（v0.37.1，`data-action="prune-skill-lock"`），读写经 CLI）、**GitHub API Token**（v0.31.0：`#github-token-card`，状态行脱敏 + password 输入 + 保存/清除，读写经 CLI）、**技能备份**（v0.37.6：`#skill-backups-card`，只读统计 + 清理按钮，读写经 CLI） |
 | Skill `skill`（WebDAV，v0.31.1） | **远程同步**（`#webdav-sync-card`，规划中）：远端 URL + 凭据状态行（脱敏）、推/拉按钮（写操作需确认）、同步范围说明。同步范围固定为个人配置层（`local_overrides` / `market_sources` / `discovered_tools` / `skill_versions`），**凭据与技能包本体永不同步** |
-| IDE / Agent `agents` | IDE / Agent 默认路径；**卡片/列表上的能力摘要**（Skills / MCP 两行，无需点开详情） |
-| MCP `mcp` | **活动端点**（下拉切换）、**自动发现**（开关 + 扫描路径只读）、MCP 端点库、**MCP 端点凭据**（v0.31.4 之后：`#endpoint-cred-card`，模式 / 来源 / 状态表 + 检测 / 存入，读写经 CLI） |
+| IDE / Agent `agents` | **自动发现新工具**（开关 + 扫描路径只读）、IDE / Agent 默认路径；**卡片/列表上的能力摘要**（Skills / MCP 两行，无需点开详情） |
+| MCP `mcp` | **活动端点**（下拉切换）、MCP 端点库、**MCP 端点凭据**（v0.31.4 之后：`#endpoint-cred-card`，模式 / 来源 / 状态表 + 检测 / 存入，读写经 CLI） |
 
 **后台巡检（定时检查）**：开关 + 间隔（5 / 15 / 30 / 60 / 120 分钟）。
 取值**不在 localStorage**，而是写进 `config.yaml` 的 `settings` 段
@@ -2539,19 +2539,35 @@ toast 反馈成功/失败。
 读写一律经 CLI `--get-setting` / `--set-setting`（后者带备份 → 原子写 → 校验 → 回滚），
 GUI 不直接改配置文件。间隔由 CLI 钳到 ≥5 分钟，界面需回读落盘值而不是假定已生效。
 
+**自动发现新工具归属 IDE / Agent（`agents`）**：这张卡有过两次放错（2026-12-05 定案）。
+
+判据只能是**产物最终被哪个界面消费**，不是扫描路径长什么样：
+
+| 环节 | 事实 |
+|---|---|
+| 发现依据 | `~/.config/*/skills` 等**技能目录** |
+| 发现产物 | `{name, type, skills_paths}`，`auto_discovered: True` |
+| 数据流向 | `scan_for_new_tools` → `scan_result.new_tools` → `discovered_candidates` |
+| **界面消费** | **`renderAgents()`**：「自动发现 N 个新客户端（尚未纳入注册表），点右上角『添加 IDE / API』纳入」 |
+| 与 MCP 的关系 | 零 |
+
+先后被误放在 MCP tab（原规范）与 Skill tab（按「扫描技能目录」推断），
+两处都错。现归 IDE / Agent，与它的消费端同屏。
+
+卡片形态：开关（`.seg-btn`）+ 扫描路径只读展示（`<code class="mono">` 每行一条）。
+切换后经 CLI `--set-auto-discover enabled=<true|false>` 写 overlay。
+扫描路径与排除清单在 `config.yaml` 的 `auto_discover` 段，不经 GUI 编辑。
+
 **MCP tab（`mcp`）**：三张卡片（2026-10-15 补齐 PRD §10 #1）。
 
 1. **活动端点**：`<select>` 下拉，列出 `settings.endpoints` 全部 key。
    切换后弹确认框（影响所有客户端），确认后经 CLI `--set-active-profile <key>` 写 overlay。
    空值 = 清除活动端点。
-2. **自动发现**：开关（`.seg-btn`）+ 扫描路径只读展示（`<code class="mono">` 每行一条）。
-   切换后经 CLI `--set-auto-discover enabled=<true|false>` 写 overlay。
-   扫描路径与排除清单在 `config.yaml` 的 `auto_discover` 段，不经 GUI 编辑。
-3. **MCP 端点库**：端点 CRUD（增删改）。表格列为
+2. **MCP 端点库**：端点 CRUD（增删改）。表格列为
    「端点 key / name / 地址·命令 / transport / **认证** / 操作」。
    「认证」列只显示**来源元信息**（`token` / `env:VAR` / `keychain:服务名` / `file:路径`，
    未配置时追加 `· 未配置`），**不回显任何凭据值**；编辑按钮只携带 `data-key`。
-4. **MCP 端点凭据**（`#endpoint-cred-card`，v0.31.4 之后）：见 §2.5g。
+3. **MCP 端点凭据**（`#endpoint-cred-card`，v0.31.4 之后）：见 §2.5g。
 
 > 为什么活动端点排在端点库之前："选哪个端点活动"是比"管理端点库"更上层的操作。
 > 两条新 CLI 命令走 overlay 路径（与 `--set-setting` 同模式），早返回不跑审计，

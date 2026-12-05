@@ -7659,6 +7659,25 @@ const SMS = (() => {
       const _adPathsHtml = _adPaths.length
         ? _adPaths.map(p => `<code class="mono" style="display:block;padding:var(--sp-0a) 0">${escapeHtml(p)}</code>`).join("")
         : '<span class="muted" data-i18n="state.unconfigured">未配置</span>';
+      // 「自动发现新工具」归属 IDE / Agent 标签（2026-12-05 定案）。
+      //
+      // ## 证据链（代码事实，不是猜测）
+      //   发现依据: ~/.config/*/skills 等技能目录
+      //   发现产物: {name, type, skills_paths}, auto_discovered: True
+      //   数据流向: scan_for_new_tools -> scan_result.new_tools
+      //             -> management_snapshot.discovered_candidates
+      //   界面消费: renderAgents()（IDE/Agent 页）
+      //             「自动发现 N 个新客户端（尚未纳入注册表），
+      //              点右上角『添加 IDE / API』纳入」
+      //   与 MCP 的关系: 零
+      //
+      // ## 为什么要记录这段
+      // 这张卡先后被放在 MCP tab（规范原文）和 Skill tab（按目录名猜），两次都错。
+      // 判据只能是「产物最终被哪个界面消费」，不是目录长什么样，也不是规范怎么写。
+      // 规范已同步修正。
+      //
+      // ## 为什么放在 agentsCard 之前
+      // 先「发现」再「管理清单」，阅读顺序与操作顺序一致。
       const _autoDiscoverCard = `<div class="settings-card">
         <h4 data-i18n="set.autoDiscover">自动发现</h4>
         <div class="rows" style="font-size:var(--fs-sm)">
@@ -7681,11 +7700,7 @@ const SMS = (() => {
         <div id="endpoint-cred-body"><div class="empty" data-i18n="empty.loading">加载中…</div></div>
         <div class="note" style="margin-top:var(--sp-4)" ><span data-i18n="set.credNote">凭据以「引用」形式生效，明文不落盘。</span><span class="hint-q" role="img" tabindex="0" aria-label="关于凭据引用的机制" data-tip="端点库只记录来源（环境变量名 / 钥匙串服务名 / 文件路径），客户端配置里写的也是引用。检测与存储经 CLI（--auth-secret-status / --set-auth-secret）。" title="端点库只记录来源（环境变量名 / 钥匙串服务名 / 文件路径），客户端配置里写的也是引用。检测与存储经 CLI（--auth-secret-status / --set-auth-secret）。">?</span></div>
       </div>`;
-      // 自动发现回到 MCP 标签（按 docs/DESIGN.md §2.10 规范）。
-      // 上一版把它移到 Skill 标签是错的：我按「扫描的是技能目录」判断归属，
-      // 但规范明确把它列在 MCP tab。归属判断要以规范为准，不是以猜测。
-      // 措辞另行改善（见 set.autoDiscoverNote），让用户看得懂它在发现什么。
-      const mcpCard = `${_activeProfileCard}${_autoDiscoverCard}<div class="settings-card">
+      const mcpCard = `${_activeProfileCard}<div class="settings-card">
         <h4 data-i18n="set.mcpLib">MCP 端点库</h4>
         <div class="card-link"><div class="grow note" data-i18n="set.mcpLibNote">端点库为通用 MCP 配置，增删改在此集中进行。</div><button class="primary" data-action="add-endpoint" data-i18n="btn.addEndpoint">添加端点</button></div>
         <div id="settings-endpoints" style="margin-top:var(--sp-4)"></div>
@@ -7694,7 +7709,7 @@ const SMS = (() => {
       el.innerHTML =
         `<div class="settings-tab-panel" data-panel="general">${appearanceCard}${patrolCard}${languageCard}${configPortCard}${_aboutCard}</div>` +
         `<div class="settings-tab-panel hidden" data-panel="skill">${gitSourcesCard}${usageCard}${marketSourcesCard}${backupCard}${githubTokenCard}${webdavCard}</div>` +
-        `<div class="settings-tab-panel hidden" data-panel="agents">${sharedRulesCard()}${agentsCard}</div>` +
+        `<div class="settings-tab-panel hidden" data-panel="agents">${sharedRulesCard()}${_autoDiscoverCard}${agentsCard}</div>` +
         `<div class="settings-tab-panel hidden" data-panel="mcp">${mcpCard}</div>`;
 
       el.querySelectorAll("[data-theme-btn]").forEach((b) => {
