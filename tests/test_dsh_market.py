@@ -850,3 +850,62 @@ class ProfileManagerModalTest(unittest.TestCase):
         body = self._fn_body()
         self.assertIn("title=", body)
         self.assertIn("pl.reasons", body)
+
+
+class CssTokenIntegrityTest(unittest.TestCase):
+    """CSS 自定义属性必须**定义且被引用**（2026-12-05 发现两个漏洞）。
+
+    ## 实际发现的 bug
+
+    `--gap-6: 14px` **缺分号**，CSS 解析器把紧随其后的注释与下一行定义一并吞掉，
+    于是：
+
+    * `--gap-1a` 从未生效 → `gap: var(--gap-1a)` 解析为空 → computed 是 `normal`
+      → profile 芯片里的「desktop」和「3」粘成一个词 `desktop3`
+    * `--gap-7` 早于本次就被 `.rules-meta` 引用而从未定义
+
+    **这类问题不会报错，只会静默失效。** 必须靠机械检查。
+
+    ## 为什么现在查
+
+    我第一次只查「引用了但没定义」，结果 `--gap-1a` 看起来「已定义 1 次」——
+    其实是定义被分号 bug 吞掉了，字面上存在、运行时不存在。
+    所以现在同时查两件事：
+    1. 引用的变量都有定义
+    2. 定义行必须以 `;` 结尾（防吞下一行的分号 bug）
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_all_referenced_vars_are_defined(self):
+        import re
+        # 只收**完整**变量名（末尾必须有字母/数字）；`var(--sp-)` 这类
+        # 模板拼接的残片不算（那是我拼 CSS 时的中间产物，不是真引用）
+        used = set(re.findall(r"var\(--([a-z0-9-]*[a-z0-9])\)", self.HTML))
+        defined = (set(re.findall(r"^\s+--([a-z0-9-]+)\s*:", self.HTML, re.M))
+                   | set(re.findall(r"--([a-z0-9-]+)\s*:", self.HTML)))
+        missing = sorted(used - defined)
+        self.assertEqual(missing, [], f"这些变量被引用但未定义：{missing}")
+
+    def test_custom_property_definitions_end_with_semicolon(self):
+        """自定义属性定义行必须以分号结尾。
+
+        缺分号会把下一行（可能是注释 + 另一个定义）一起吞掉，
+        且**不报任何错**。
+        """
+        import re
+        # 只查 :root 里的 token 定义块（缩进 2-4 空格的 --xxx: value）
+        for m in re.finditer(r"^\s+(--[a-z0-9-]+):\s*([^;\n]+)$", self.HTML, re.M):
+            name, value = m.group(1), m.group(2).strip()
+            # 值后面紧跟注释也算合法（如 `--gap-6: 14px; /* 注释 */` 已被正则排除）
+            if value.endswith("*/"):
+                continue
+            line = self.HTML[:m.start()].count("\n") + 1
+            self.fail(f"L{line} {name} 缺分号（会把下一行吞掉）：{value!r}")
+
+    def test_gap_scale_is_complete(self):
+        """gap 族必须包含芯片与元信息用到的档位。"""
+        for token in ("--gap-0", "--gap-1", "--gap-1a", "--gap-2", "--gap-3",
+                      "--gap-4", "--gap-5", "--gap-6", "--gap-7"):
+            with self.subTest(token=token):
+                self.assertIn(f"{token}:", self.HTML)

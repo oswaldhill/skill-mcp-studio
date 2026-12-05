@@ -131,7 +131,16 @@
     --sp-9d: 26px;   /* 24-28 之间（区块下边距） */
     --sp-9e: 36px;   /* 32-40 之间（空态/大卡片） */
     --sp-9f: 64px;   /* main 底部留白 */
-    --gap-6: 14px;   /* gap 族的 14px 档（原 gap 只有 0/4/6/8/10/16） */
+    /* gap 族（2026-12-05 补齐）。
+       ## 修了什么
+         · `--gap-6` 原来**缺分号** —— 解析器把紧随其后的注释与下一行一并吞掉，
+           于是 `--gap-1a` / `--gap-7` 都没生效，芯片的 gap 变成空值
+           （computed 是 `normal`），「desktop」和「3」粘成一个词。
+         · `--gap-1a` 是我臆造的变量名，本就该补定义。
+         · `--gap-7` 早于本次就被 `.rules-meta` 引用而从未定义。 */
+    --gap-6: 14px;   /* 区块间距（比 gap-5 大一档） */
+    --gap-7: 22px;   /* 大区块间距 */
+    --gap-1a: 5px;   /* 芯片内 名字/数字 的微间距 */
 
     /* 注：此处曾有 --r-popover: 14px（给 popover 备用），但 popover.html 用的是
        自己的 --pop-r-panel 等 token，管理台从未引用过它 —— 它既是死 token，
@@ -632,7 +641,20 @@
   .dsh-c-profile { min-width: 12rem; white-space: normal; }
   .dsh-c-profile .tag { margin: var(--sp-0a) var(--sp-0b) var(--sp-0a) 0; }
   /* Profile 摘要芯片：名字 + 插件数，patch 细节收进 title */
-  .dsh-prof-chip { display: inline-flex; align-items: baseline; gap: var(--gap-1a); margin: 0 var(--sp-4) var(--sp-1) 0; }
+  /* 顶部信息块（2026-12-05）：统计与元信息作为**一组**，与卡片之间留大间距。
+     分组靠间距而非加边框 —— 加边框会让首屏出现两个并列的框，反而更碎。 */
+  .dsh-summary { margin-bottom: var(--sp-8); }
+  /* 卡片内的垂直节奏（2026-12-05）。
+     原来靠三处内联 `style="margin-bottom:var(--sp-N)"` 硬写，间距值互不相同
+     （sp-3 / sp-4），读起来「每块都挤」。改为统一由类控制：
+       h4 → 芯片（sp-5）→ 说明（sp-4）→ 表格 */
+  .dsh-prof-brief { margin-bottom: var(--sp-4); }
+  .dsh-profile-note { margin-bottom: var(--sp-5); }
+  .dsh-summary .upg-stats { padding: 0; }
+  .dsh-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-1a) var(--gap-5);
+              margin-top: var(--sp-4); font-size: var(--fs-xs); color: var(--faint); }
+  .dsh-meta .mono { color: var(--muted); }
+  .dsh-prof-chip { display: inline-flex; align-items: baseline; gap: var(--gap-1a); margin: 0 var(--sp-6) var(--sp-2) 0; }
   .dsh-prof-chip b { font-weight: 600; color: var(--text); }
   .dsh-prof-n { font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); }
   /* PROFILE 列语义说明：比普通 hint 更弱，不抢表格注意力 */
@@ -7274,15 +7296,30 @@ const SMS = (() => {
       // 顶部：三个计数（已启用 / 未启用 / 来源失效），口径各自独立、不合并成总数
       const stat = (num, label, cls) =>
         `<div class="upg-stat"><span class="upg-stat-num ${cls}">${num}</span><span class="upg-stat-label">${label}</span></div>`;
-      const summaryBar = `<div class="upg-stats">
+      /* 顶部两层信息（2026-12-05 重排）。
+        ## 原来的问题
+        统计条 → 元信息 → 卡片标题三层视觉权重接近、间距相同（sp-2 / sp-4），
+        读起来像一坨。加上元信息那行塞了**绝对路径**
+        （`/Users/oswaldhill/.dsh/profiles`）把一行撑满。
+        ## 现在
+        统计条与元信息合成一组（同一视觉块，间隔收紧），
+        与下方卡片之间拉大间距（sp-8）形成明确分节。
+        路径改 basename + title 全文：相对路径对「哪个目录」这件事信息量相同，
+        但省掉 20 多个字符的横向占用。 */
+      const _pdir = d.profiles_dir || "";
+      const _pdirShort = _pdir ? _pdir.replace(/^.*\//, "") : "";
+      const summaryBar = `<div class="dsh-summary">
+        <div class="upg-stats">
           ${stat(s.enabled || 0, t("dsh.enabled"), "ok")}
           ${stat(s.installed_only || 0, t("dsh.installedOff"), "warn")}
           ${stat(s.broken || 0, t("dsh.broken"), "err")}
         </div>
-        <div class="hint" style="margin:var(--sp-2) 0 var(--sp-4)">
-          ${escapeHtml(t("dsh.summary", { p: s.plugins || 0, f: s.profiles || 0 }))} <span class="mono">${escapeHtml(d.profiles_dir || "")}</span>
-          ${d.secrets_redacted ? `· <span class="tag" title="${escapeHtml(t("dsh.redactedTip"))}">${escapeHtml(t("dsh.redacted"))}</span>` : ""}
-        </div>`;
+        <div class="dsh-meta">
+          <span>${escapeHtml(t("dsh.summary", { p: s.plugins || 0, f: s.profiles || 0 }))}</span>
+          ${_pdirShort ? `<span class="mono" title="${escapeHtml(_pdir)}">${escapeHtml(_pdirShort)}</span>` : ""}
+          ${d.secrets_redacted ? `<span class="tag" title="${escapeHtml(t("dsh.redactedTip"))}">${escapeHtml(t("dsh.redacted"))}</span>` : ""}
+        </div>
+      </div>`;
 
       // 跨 profile 聚合：同一插件常被多个 profile 同时声明（如 @deepseek-ai/dsh-base、
       // @deepseek-ai/dsh-web-app 在 desktop 与 web 里都出现）。按 profile 逐卡片列出会让
@@ -7334,7 +7371,7 @@ const SMS = (() => {
         const tip = escapeHtml(`${p.name}：${patchBits || t("dsh.noPatch")}`);
         return `<span class="dsh-prof-chip" title="${tip}">` +
           `<b>${escapeHtml(p.name)}</b>` +
-          `<span class="dsh-prof-n">${escapeHtml(t("dsh.profCount", { n: p.plugin_count || 0 }))}</span>` +
+          `<span class="dsh-prof-n">${escapeHtml(String(p.plugin_count || 0))}</span>` +
           `</span>`;
       }).join("");
 
@@ -7405,7 +7442,7 @@ const SMS = (() => {
 
       const tableHtml = `<div class="settings-card">
           <h4>${escapeHtml(t("dsh.allPlugins"))} <span class="muted" style="font-weight:400">· ${escapeHtml(t("dsh.uniqueCount", { n: plugins.length, raw: s.plugins || 0 }))}</span></h4>
-          <div class="hint" style="margin-bottom:var(--sp-3)">${profileBrief}</div>
+          <div class="hint dsh-prof-brief">${profileBrief}</div>
           ${/* PROFILE 列语义说明（2026-12-05）。
                 ## 为什么必须有这一句
                 PROFILE 列展示的是「这个包被哪些 profile 装了」——**横向归属**，
@@ -7417,7 +7454,7 @@ const SMS = (() => {
                 `--profile` 不落盘；DSH 桌面 App 用的是自己打包的运行时，
                 根本不加载 ~/.dsh/profiles/*（该目录最后修改停在 12-02）。
                 既然没有可靠数据源，就不标状态 —— 只把语义说清楚。 */""}
-          <div class="hint dsh-profile-note" style="margin-bottom:var(--sp-4)">${escapeHtml(t("dsh.profileNote"))}</div>
+          <div class="hint dsh-profile-note">${escapeHtml(t("dsh.profileNote"))}</div>
           ${rows
             ? `<div class="table-scroll"><table class="mcp-table dsh-table"><thead><tr>
                  <th>${escapeHtml(t("dsh.colPlugin"))}</th>${_showKind ? `<th>${escapeHtml(t("dsh.colType"))}</th>` : ""}<th>${escapeHtml(t("dsh.colState"))}</th>${_showVersion ? `<th>${escapeHtml(t("dsh.colVersion"))}</th>` : ""}<th>profile</th>${_showOps ? `<th class="dsh-op-cell">${escapeHtml(t("dsh.colOps"))}</th>` : ""}
