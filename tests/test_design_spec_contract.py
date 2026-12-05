@@ -2680,7 +2680,15 @@ class SkillVersionUiContractTest(unittest.TestCase):
                       "「有更新」tag 应可点击（tag-upgradable + data-skill-upgrade）")
         # 入口二：kebab 菜单项（outdated 时）
         self.assertIn('data-spm="upgrade"', src, "kebab 菜单缺「升级」项")
-        self.assertIn('升级到最新版', src)
+        # 文案走 i18n（2026-12-05）：断言键名或字典值都算通过。
+        # 直接断言字面中文会在打标后失败（文案已改成 t("auto.xxx")）。
+        import json as _json
+        from pathlib import Path as _P
+        _zh = _json.loads((_P(__file__).resolve().parents[1] / "locale" / "zh.json")
+                          .read_text(encoding="utf-8"))
+        self.assertTrue(
+            "升级到最新版" in src or "升级到最新版" in _zh.values(),
+            "「升级到最新版」既不在代码也不在字典里")
         # 不得有独立升级按钮（用户明确反馈去掉）
         self.assertNotIn('class="ghost sm" data-skill-upgrade=', src,
                          "不得有独立升级按钮（tag 即入口，用户定案）")

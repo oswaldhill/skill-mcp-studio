@@ -196,7 +196,9 @@ class LegacyButtonRenameTest(unittest.TestCase):
         from tests._js_fn import extract_function
         menu = extract_function(_src(), "toggleSkillsMoreMenu")
         self.assertIn('data-action="merge"', menu, "merge 动作被删掉了")
-        self.assertIn("修复链接", menu, "按钮未改成准确文案")
+        # 文案走 i18n（2026-12-05）：断言键名而非字面中文 ——
+        # 字面文本会随语言切换，键名才是稳定契约。
+        self.assertIn("btn.fixLinks", menu, "按钮未绑定「修复链接」的 i18n 键")
 
     def test_tooltip_states_what_it_actually_does(self):
         """合并入口必须有 title 说明「只重建链接」。
@@ -209,7 +211,8 @@ class LegacyButtonRenameTest(unittest.TestCase):
         m = re.search(r'data-action="merge"[^>]*title="([^"]+)"', menu)
         # 弹层里没写 title 时，退而检查静态区的说明性文案
         if m is None:
-            self.assertIn("修复链接", menu)
+            # 同上：断言键名，不绑定具体语言的字面文本
+            self.assertIn("btn.fixLinks", menu)
             self.assertTrue(
                 "链接" in menu or "--fix-skills" in _src(),
                 "缺少说明「修复链接」真实作用的文案")
