@@ -705,6 +705,9 @@ async fn run_cli(args: Vec<String>) -> Result<String, String> {
         "--dsh-market",
         "--dsh-plugin-install",
         "--dsh-plugin-uninstall",
+        "--dsh-profile-delete",
+        "--dsh-profile-delete-preview",
+        "--confirm-name",
         "--dsh-profile",
         // iCloud 完整备份（2026-11-16，macOS 专属）：写 iCloud Drive 下的备份
         // 目录，不改变引擎的 config 指向；恢复会写 config.yaml 与 data/ 下的

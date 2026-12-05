@@ -724,3 +724,80 @@ class ProfileNoteTest(unittest.TestCase):
         note = zh.get("dsh.profileNote", "")
         self.assertIn("无关", note, "必须说明与当前运行无关")
         self.assertIn("PROFILE", note, "必须点名是哪一列")
+
+
+class ProfileDeleteTest(unittest.TestCase):
+    """DSH profile 删除（2026-12-05 用户要求「App 中也应允许删除多余配置」）。
+
+    ## 为什么这个功能比「卸载插件」危险
+
+    profile 目录实测 18MB / 1027 个文件，含 `cordis.patch.yml`（用户的**全部**
+    覆盖配置，如模型清单）、`package.json`（bundles）、`node_modules`。
+
+    **删了不可恢复**：`dsh --from-default-profile` 只能重建模板，patch 层全丢。
+
+    ## 三条纪律
+
+    1. **先备份再删** —— 打包后校验 patch 层在包里，才执行删除
+    2. **首版只删空 profile** —— 非空的引导先卸载插件（避免 DSH 起不来）
+    3. **手打名字确认** —— `confirmTypedKeyModal`，不用普通确认框
+    """
+
+    def setUp(self):
+        import sys as _sys
+        _sys.path.insert(0, str(ROOT / "core"))
+        import dsh_plugins
+        self.dp = dsh_plugins
+
+    def test_rejects_missing_profile(self):
+        plan = self.dp.plan_profile_delete("no-such-profile-xyz")
+        self.assertFalse(plan["ok"])
+        self.assertIn("不存在", " ".join(plan["reasons"]))
+
+    def test_protects_desktop(self):
+        """`desktop` 是 DSH 桌面应用惯用名，不允许删。"""
+        self.assertIn("desktop", self.dp._PROTECTED_PROFILES)
+
+    def test_confirm_name_must_match(self):
+        """二次确认不匹配时拒绝，且不产生备份。"""
+        result = self.dp.delete_profile("web-x", "wrong")
+        self.assertFalse(result["ok"])
+        self.assertIn("不匹配", result["reason"])
+        self.assertEqual(result["backup"], "")
+
+    def test_key_files_include_patch_layer(self):
+        """备份校验必须要求 cordis.patch.yml —— 那是用户配置的全部。"""
+        self.assertIn("cordis.patch.yml", self.dp._PROFILE_KEY_FILES)
+
+    def test_backup_dir_is_fixed(self):
+        """备份路径固定，不接受调用方指定（防写到任意位置）。"""
+        self.assertIn("dsh_profile_backups", self.dp._PROFILE_BACKUP_RELPATH)
+
+
+class ProfileDeleteCliTest(unittest.TestCase):
+    """CLI 层：预检只读、删除要二次确认。"""
+
+    def test_cli_flags_registered(self):
+        parser = (ROOT / "core" / "cli_parser.py").read_text(encoding="utf-8")
+        for flag in ("--dsh-profile-delete", "--dsh-profile-delete-preview",
+                     "--confirm-name"):
+            with self.subTest(flag=flag):
+                self.assertIn(f'"{flag}"', parser)
+
+    def test_rust_allowlist(self):
+        rs = (ROOT / "src-tauri" / "src" / "lib.rs").read_text(encoding="utf-8")
+        for flag in ("--dsh-profile-delete", "--dsh-profile-delete-preview",
+                     "--confirm-name"):
+            with self.subTest(flag=flag):
+                self.assertIn(f'"{flag}"', rs)
+
+    def test_preview_is_readonly(self):
+        """预检函数不得有写操作（不打包、不删除）。"""
+        import inspect
+        import sys as _sys
+        _sys.path.insert(0, str(ROOT / "core"))
+        import dsh_plugins
+        src = inspect.getsource(dsh_plugins.plan_profile_delete)
+        for forbidden in ("shutil.rmtree", "tarfile.open", "os.remove"):
+            with self.subTest(forbidden=forbidden):
+                self.assertNotIn(forbidden, src, "预检不得有写操作")

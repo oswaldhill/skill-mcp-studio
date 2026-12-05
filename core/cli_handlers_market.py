@@ -1432,3 +1432,41 @@ def _run_click_log(args) -> int:
         return 0
 
     return 2
+
+
+def _run_dsh_profile_delete(args) -> int:
+    """删除 DSH profile（先备份再删）/ 只读预检。"""
+    from dsh_plugins import delete_profile, plan_profile_delete
+
+    want_json = getattr(args, "format", None) == "json"
+    preview = getattr(args, "dsh_profile_delete_preview", None)
+    target = getattr(args, "dsh_profile_delete", None)
+    home = getattr(args, "dsh_home", None)
+
+    if preview:
+        plan = plan_profile_delete(preview, home)
+        if want_json:
+            print(json.dumps(plan, ensure_ascii=False, indent=2))
+        else:
+            mark = "可删除" if plan.get("ok") else "不可删除"
+            print(f"  {preview}：{mark}")
+            print(f"    插件 {plan.get('plugin_count')} 个 · "
+                  f"{plan.get('size_bytes', 0) / 1024 / 1024:.1f} MB")
+            for r in plan.get("reasons") or []:
+                print(f"    ! {r}")
+        return 0
+
+    if not target:
+        return 2
+
+    result = delete_profile(target, getattr(args, "confirm_name", "") or "", home)
+    if want_json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        if result.get("ok"):
+            print(f"  ✓ {result.get('message')}")
+        else:
+            print(f"  ✗ {result.get('reason')}", file=sys.stderr)
+            if result.get("backup"):
+                print(f"    备份仍在：{result['backup']}", file=sys.stderr)
+    return 0 if result.get("ok") else 2

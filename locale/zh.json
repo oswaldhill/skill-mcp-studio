@@ -674,5 +674,17 @@
   "auto.02d376fd": "首次快照，已保存基线（data/last_snapshot.yaml）",
   "auto.765fa93f": "已建立基线快照。下次对比起，这里会显示具体变化。",
   "dsh.profCount": "{n} 个",
-  "dsh.profileNote": "PROFILE 列表示「这个包被哪些 profile 装了」，与当前运行哪个 profile 无关。"
+  "dsh.profileNote": "PROFILE 列表示「这个包被哪些 profile 装了」，与当前运行哪个 profile 无关。",
+  "btn.manageProfiles": "管理 profile",
+  "dsh.profilesTitle": "DSH profile",
+  "dsh.profilesIntro": "一个 profile 是一整套 DSH 配置（bundle 声明 + 补丁层 + 依赖），删掉不可恢复。删除前会自动打包备份。",
+  "dsh.colProfile": "profile",
+  "dsh.colSize": "大小",
+  "dsh.colWhy": "说明",
+  "dsh.profileLocked": "不可删",
+  "dsh.profileDeleted": "已删除 profile「{name}」",
+  "dsh.backupAt": "备份：{path}",
+  "dsh.deleteProfileTitle": "删除 profile",
+  "dsh.deleteProfileBody": "将删除 profile「{name}」及其全部配置与依赖。\n删除前会自动打包备份到 data/dsh_profile_backups/，可用 tar 还原。\n\n确认请输入 profile 名：",
+  "dsh.deleteProfileTask": "删除 {name}"
 }
