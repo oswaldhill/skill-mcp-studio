@@ -635,6 +635,8 @@
   .dsh-prof-chip { display: inline-flex; align-items: baseline; gap: var(--gap-1a); margin: 0 var(--sp-4) var(--sp-1) 0; }
   .dsh-prof-chip b { font-weight: 600; color: var(--text); }
   .dsh-prof-n { font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); }
+  /* PROFILE 列语义说明：比普通 hint 更弱，不抢表格注意力 */
+  .dsh-profile-note { font-size: var(--fs-xs); color: var(--faint); }
   .dsh-table td:nth-child(2) { overflow: hidden; }
   .dsh-table .dsh-src {
     display: inline-block;
@@ -7392,6 +7394,18 @@ const SMS = (() => {
       const tableHtml = `<div class="settings-card">
           <h4>${escapeHtml(t("dsh.allPlugins"))} <span class="muted" style="font-weight:400">· ${escapeHtml(t("dsh.uniqueCount", { n: plugins.length, raw: s.plugins || 0 }))}</span></h4>
           <div class="hint" style="margin-bottom:var(--sp-3)">${profileBrief}</div>
+          ${/* PROFILE 列语义说明（2026-12-05）。
+                ## 为什么必须有这一句
+                PROFILE 列展示的是「这个包被哪些 profile 装了」——**横向归属**，
+                不是「你当前在用哪个」。实测 4 个 profile 都装了 dsh-base，
+                于是每一行都出现 4 个 profile 标签。用户在用 desktop 时看到
+                antumi 会困惑「为什么会有它」。
+                ## 为什么不做「当前 profile」高亮
+                查证后做不到：`dsh` CLI 必须显式 --profile（无默认值），
+                `--profile` 不落盘；DSH 桌面 App 用的是自己打包的运行时，
+                根本不加载 ~/.dsh/profiles/*（该目录最后修改停在 12-02）。
+                既然没有可靠数据源，就不标状态 —— 只把语义说清楚。 */""}
+          <div class="hint dsh-profile-note" style="margin-bottom:var(--sp-4)">${escapeHtml(t("dsh.profileNote"))}</div>
           ${rows
             ? `<div class="table-scroll"><table class="mcp-table dsh-table"><thead><tr>
                  <th>${escapeHtml(t("dsh.colPlugin"))}</th>${_showKind ? `<th>${escapeHtml(t("dsh.colType"))}</th>` : ""}<th>${escapeHtml(t("dsh.colState"))}</th>${_showVersion ? `<th>${escapeHtml(t("dsh.colVersion"))}</th>` : ""}<th>profile</th>${_showOps ? `<th class="dsh-op-cell">${escapeHtml(t("dsh.colOps"))}</th>` : ""}

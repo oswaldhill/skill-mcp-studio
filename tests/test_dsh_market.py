@@ -683,3 +683,44 @@ class LongOperationProgressTest(unittest.TestCase):
         zh = _json.loads((ROOT / "locale" / "zh.json").read_text(encoding="utf-8"))
         self.assertIn("0.3", zh["dsh.catalogLoading"], "应说明缓存命中的耗时")
         self.assertIn("4.5", zh["dsh.catalogLoading"], "应说明冷启动的耗时")
+
+
+class ProfileNoteTest(unittest.TestCase):
+    """PROFILE 列必须有语义说明（2026-12-05 用户困惑「我在用 desktop 为什么有 antumi」）。
+
+    ## 困惑的根源
+
+    PROFILE 列展示的是「这个包被哪些 profile 装了」——**横向归属**，
+    不是「你当前在用哪个」。实测 4 个 profile 都装了 `dsh-base`，
+    所以每一行都出现 4 个 profile 标签。
+
+    ## 为什么不做「当前 profile」高亮（查证结果）
+
+    | 数据源 | 结论 |
+    |---|---|
+    | `dsh --dump-config` | 报 `--profile <name> is required`，**无默认值** |
+    | 进程命令行 | 无 `--profile` 参数 |
+    | `launch-state.json` / `desktop/settings.json` | 无 profile 字段 |
+    | `~/.dsh/profiles/*` 访问 | 桌面 App 不加载（目录最后修改停在 12-02）|
+
+    **没有可靠数据源，就不标状态**，改为把语义说清楚。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_note_element_exists(self):
+        self.assertIn("dsh-profile-note", self.HTML, "缺少 PROFILE 列语义说明")
+
+    def test_note_uses_i18n(self):
+        self.assertIn("dsh.profileNote", self.HTML, "说明应走 i18n")
+
+    def test_note_text_states_independence(self):
+        """说明必须点明「与当前运行哪个无关」。
+
+        只说「被哪些 profile 装了」不够 —— 用户仍会问「那我在用哪个」。
+        """
+        import json as _json
+        zh = _json.loads((ROOT / "locale" / "zh.json").read_text(encoding="utf-8"))
+        note = zh.get("dsh.profileNote", "")
+        self.assertIn("无关", note, "必须说明与当前运行无关")
+        self.assertIn("PROFILE", note, "必须点名是哪一列")
