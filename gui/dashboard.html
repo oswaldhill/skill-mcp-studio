@@ -1882,14 +1882,6 @@
   .settings-card .rows .row:last-child { border-bottom: none; }
   .settings-card .row .k { flex: 0 0 150px; font-weight: 500; color: var(--text); }
   .settings-card .row .v { color: var(--muted); flex: 1; min-width: 0; }
-  /* 共享约束的状态行：名称定宽 → 状态自然跟随 → 「写入」贴最右，竖着扫是一条线 */
-  #shared-rules-status .row .k { flex: 0 0 150px; }
-  #shared-rules-status .row .v { flex: 1 1 auto; }
-  #shared-rules-status .row > button { margin-left: auto; flex: 0 0 auto; }
-  /* 关闭同步的行弱化（v0.40.2）：只降不透明度，不引入新颜色 */
-  #shared-rules-status .row.is-off .k { color: var(--muted); }
-  #shared-rules-status .row .switch { margin-left: auto; }
-  #shared-rules-status .row .switch + button { margin-left: var(--gap-3); }
   .card-link { margin-top: var(--sp-5); display: flex; align-items: center; gap: var(--gap-4); }
   .card-link .grow { flex: 1; }
   .about-card { background: var(--bg-elev); }
@@ -2856,7 +2848,7 @@
             <button type="button" class="ghost" data-action="change-detail" data-i18n="btn.viewDetail">查看详情</button>
           </div>
         </div>
-        <div id="overview-changes"><div class="hint">尚未运行对比：点「立即对比」查看自上次以来的变化</div></div>
+        <div id="overview-changes"><div class="hint"><span data-i18n="auto.4f390fce">尚未运行对比：点「立即对比」查看自上次以来的变化</span></div></div>
       </div>
 
       <!-- ===== 端点状态（独立于配置审计）=====
@@ -2989,9 +2981,9 @@
         <dialog id="provenance-panel" class="insight-backdrop hidden" aria-label="技能来源视图" data-i18n-aria="aria.provenance">
           <div class="insight-dialog">
           <div class="insight-toolbar">
-            <span class="insight-title">技能来源</span>
+            <span class="insight-title"><span data-i18n="auto.72a71ba7">技能来源</span></span>
             <span class="insight-spacer"></span>
-            <button class="btn-soft" data-action="provenance-refresh">刷新</button>
+            <button class="btn-soft" data-action="provenance-refresh"><span data-i18n="auto.38108eaa">刷新</span></button>
             <button class="btn-soft" data-action="provenance-close" data-i18n="btn.close">关闭</button>
           </div>
           <div id="provenance-summary" class="market-lines"></div>
@@ -3004,18 +2996,18 @@
         <div class="insight-toolbar">
           <span class="insight-title" data-i18n="btn.insight">技能使用分析</span>
           <span class="segmented" id="insight-tab" role="group" aria-label="分析视图" data-i18n-aria="aria.analysisView">
-            <button type="button" class="seg-btn" data-action="insight-tab" data-insight-tab="usage">使用统计</button>
-            <button type="button" class="seg-btn" data-action="insight-tab" data-insight-tab="advice">整理建议</button>
+            <button type="button" class="seg-btn" data-action="insight-tab" data-insight-tab="usage"><span data-i18n="auto.65a834ad">使用统计</span></button>
+            <button type="button" class="seg-btn" data-action="insight-tab" data-insight-tab="advice"><span data-i18n="auto.7b16363d">整理建议</span></button>
           </span>
           <span class="segmented" id="insight-seg" role="group" aria-label="统计窗口" data-i18n-aria="aria.statWindow">
             <button type="button" class="seg-btn" data-action="insight-window" data-win="7" data-i18n="time.d7">7 天</button>
             <button type="button" class="seg-btn" data-action="insight-window" data-win="30">30 天</button>
             <button type="button" class="seg-btn" data-action="insight-window" data-win="90">90 天</button>
-            <button type="button" class="seg-btn" data-action="insight-window" data-win="0">全部时间</button>
+            <button type="button" class="seg-btn" data-action="insight-window" data-win="0"><span data-i18n="auto.2d258780">全部时间</span></button>
           </span>
           <span class="insight-spacer"></span>
           <span id="insight-age" class="insight-age"></span>
-          <button class="btn-soft" data-action="insight-force">强制重新统计</button>
+          <button class="btn-soft" data-action="insight-force"><span data-i18n="auto.75319674">强制重新统计</span></button>
           <button class="btn-soft" data-action="insight-close" data-i18n="btn.close">关闭</button>
         </div>
         <div id="insight-status" class="market-lines"></div>
@@ -3088,10 +3080,10 @@
     <!-- ===== 变更详情（Phase E：3 维度快照对比结果） ===== -->
     <section id="page-changes" class="hidden">
       <div class="page-head">
-        <div class="hd"><h2 data-i18n="page.changes.title">变更详情</h2><div class="hint">快照对比（IDE/Agent / MCP / Skill）；点击「运行快照对比」刷新</div></div>
+        <div class="hd"><h2 data-i18n="page.changes.title">变更详情</h2><div class="hint"><span data-i18n="auto.84f3a0eb">快照对比（IDE/Agent / MCP / Skill）；点击「运行快照对比」刷新</span></div></div>
         <div class="page-actions">
-          <button class="btn-soft" data-action="run-snapshot">运行快照对比</button>
-          <button class="btn-soft" data-action="refresh">刷新</button>
+          <button class="btn-soft" data-action="run-snapshot"><span data-i18n="auto.64c30904">运行快照对比</span></button>
+          <button class="btn-soft" data-action="refresh"><span data-i18n="auto.38108eaa">刷新</span></button>
         </div>
       </div>
       <div id="changes-result"></div>
@@ -3156,13 +3148,13 @@
 <dialog id="busy-root" class="busy-backdrop hidden" aria-label="任务进行中">
   <div class="modal cfm-card task-card">
     <div class="task-spinner"></div>
-    <div class="cfm-title" id="busy-label">执行中…</div>
-    <div class="busy-time" id="busy-time">已用 0 秒</div>
+    <div class="cfm-title" id="busy-label"><span data-i18n="auto.666b4aff">执行中…</span></div>
+    <div class="busy-time" id="busy-time"><span data-i18n="auto.2910b8e3">已用 0 秒</span></div>
     <div class="busy-progress hidden" id="busy-progress">
       <div class="busy-bar"><i id="busy-bar-fill"></i></div>
       <span class="busy-pct" id="busy-pct"></span>
     </div>
-    <div class="busy-note" id="busy-note">长任务可以随时取消，取消会立刻终止正在运行的扫描</div>
+    <div class="busy-note" id="busy-note"><span data-i18n="auto.202f76d4">长任务可以随时取消，取消会立刻终止正在运行的扫描</span></div>
     <div class="busy-actions"><button type="button" class="btn-soft" id="busy-cancel" data-i18n="btn.cancel">取消</button></div>
   </div>
 </dialog>
