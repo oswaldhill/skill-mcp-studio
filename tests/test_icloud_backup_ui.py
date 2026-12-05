@@ -41,7 +41,7 @@ class IcloudBackupCardTest(unittest.TestCase):
         """卡片变量必须真的被插进设置面板，否则定义了也看不见。"""
         self.assertIn("${configPortCard}", self.html)
         panel = re.search(
-            r'data-panel="appearance">(.*?)</div>`', self.html, re.S
+            r'data-panel="general">(.*?)</div>`', self.html, re.S
         )
         self.assertIsNotNone(panel)
         self.assertIn("${configPortCard}", panel.group(1))

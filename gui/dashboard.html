@@ -3138,8 +3138,12 @@
         <div class="hd"><h2 data-i18n="nav.settings">设置</h2><div class="hint" data-i18n="page.settings.hint">通用配置集中管理；业务操作在对应菜单</div></div>
       </div>
       <div class="settings-tabs" id="settings-tabs" role="tablist" aria-label="设置子页">
-        <button type="button" class="settings-tab active" data-stab="appearance" role="tab" aria-selected="true" data-i18n="tab.general">通用</button>
-        <button type="button" class="settings-tab" data-stab="general" role="tab" aria-selected="false">Skill</button>
+        <!-- tab 标识符按语义命名（2026-12-05 修正）。
+             原来「通用」用 appearance（外观）、「Skill」用 general（通用），
+             文字与标识符语义相反，改代码时极易搞错。
+             现在：通用=general / Skill=skill / IDE-Agent=agents / MCP=mcp。 -->
+        <button type="button" class="settings-tab active" data-stab="general" role="tab" aria-selected="true" data-i18n="tab.general">通用</button>
+        <button type="button" class="settings-tab" data-stab="skill" role="tab" aria-selected="false">Skill</button>
         <button type="button" class="settings-tab" data-stab="agents" role="tab" aria-selected="false" data-i18n="nav.agents">IDE / Agent</button>
         <button type="button" class="settings-tab" data-stab="mcp" role="tab" aria-selected="false" data-i18n="nav.mcp">MCP</button>
       </div>
@@ -7688,8 +7692,8 @@ const SMS = (() => {
       </div>${credCard}`;
 
       el.innerHTML =
-        `<div class="settings-tab-panel" data-panel="appearance">${appearanceCard}${patrolCard}${languageCard}${configPortCard}${_aboutCard}</div>` +
-        `<div class="settings-tab-panel hidden" data-panel="general">${gitSourcesCard}${usageCard}${marketSourcesCard}${backupCard}${githubTokenCard}${webdavCard}</div>` +
+        `<div class="settings-tab-panel" data-panel="general">${appearanceCard}${patrolCard}${languageCard}${configPortCard}${_aboutCard}</div>` +
+        `<div class="settings-tab-panel hidden" data-panel="skill">${gitSourcesCard}${usageCard}${marketSourcesCard}${backupCard}${githubTokenCard}${webdavCard}</div>` +
         `<div class="settings-tab-panel hidden" data-panel="agents">${sharedRulesCard()}${agentsCard}</div>` +
         `<div class="settings-tab-panel hidden" data-panel="mcp">${mcpCard}</div>`;
 
@@ -9140,7 +9144,7 @@ const SMS = (() => {
       </div>`;
     }
 
-let _generalTabLoaded = false;   // general tab 的按需数据是否已拉过
+let _skillTabLoaded = false;     // Skill tab 的按需数据是否已拉过（2026-12-05 改名）
 
     function switchSettingsTab(tab) {
       if (tab) _settingsTab = tab;
@@ -9155,7 +9159,7 @@ let _generalTabLoaded = false;   // general tab 的按需数据是否已拉过
       document.querySelectorAll(".settings-tab-panel").forEach((p) => {
         p.classList.toggle("hidden", p.dataset.panel !== _settingsTab);
       });
-      // 切到 general tab 时的按需加载（评审「轻微」项）。
+      // 切到 Skill tab 时的按需加载（评审「轻微」项）。
       //
       // 原实现每次切 tab 都无条件重跑 5 个 CLI（每个都是一次子进程），
       // 且全部 fire-and-forget 无 catch —— 任一个失败会冒到全局
@@ -9164,8 +9168,8 @@ let _generalTabLoaded = false;   // general tab 的按需数据是否已拉过
       // 两处改进：
       //  1. 只在本会话首次进入时拉一次（这些数据不会因切 tab 而变）
       //  2. 逐个 catch，失败只影响自己那一行，不炸整个页面
-      if (_settingsTab === "general" && !_generalTabLoaded) {
-        _generalTabLoaded = true;
+      if (_settingsTab === "skill" && !_skillTabLoaded) {
+        _skillTabLoaded = true;
         for (const [label, fn] of [
           ["市场源", loadMarketSources],
           ["技能备份统计", loadSkillBackupStats],
@@ -10820,7 +10824,7 @@ let DSH_NAV_LOADED = false;
 
 
 // 设置页子页切换
-let _settingsTab = "appearance";
+let _settingsTab = "general";   // 默认「通用」标签（2026-12-05 语义对齐）
 
 
 // ---------------- page switching ----------------

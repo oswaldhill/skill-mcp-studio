@@ -124,8 +124,8 @@ class SettingsIntervalTest(unittest.TestCase):
         self.assertIn("自动统计间隔", s)
         self.assertIn('id="usage-auto-seg"', s)
         self.assertIn("data-usage-auto=", s)
-        # 落在「Skill」子页（data-panel="general"）
-        m = re.search(r'data-panel="general">([^`]*)`', s)
+        # 落在「Skill」子页（data-panel="skill"）
+        m = re.search(r'data-panel="skill">([^`]*)`', s)
         self.assertIsNotNone(m)
         self.assertIn("usageCard", m.group(1), "统计设置项应在 general 子页")
 
