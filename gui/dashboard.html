@@ -609,20 +609,32 @@
      但表格是 `table-layout: fixed`，内联 max-width 不能约束 <td> 的实际
      最小宽度 —— 长路径把该列撑开，与最后一列一起超出容器。
      修法：给该表加专用类，用 CSS 按列定宽并让路径真正省略（title 保留全文）。 */
-  .dsh-table { table-layout: fixed; }
-  /* 操作列（2026-12-03）：卸载按钮列。固定窄宽度，按钮右对齐 ——
-     与行内其它单元格的左对齐区分开，避免误点相邻单元格。 */
-  .dsh-op-cell { width: 88px; text-align: right; white-space: nowrap; }
-  .dsh-table th:nth-child(1),  .dsh-table td:nth-child(1)  { width: 26%; }  /* 插件 */
-  .dsh-table th:nth-child(2),  .dsh-table td:nth-child(2)  { width: 28%; }  /* 类型 */
-  .dsh-table th:nth-child(3),  .dsh-table td:nth-child(3)  { width: 13%; }  /* 状态 */
-  .dsh-table th:nth-child(4),  .dsh-table td:nth-child(4)  { width: 13%; }  /* 版本 */
-  /* PROFILE 列可能渲染**多个** profile 标签（一个插件可被多个 profile 引用，
-     实测 dsh-base 同时属于 desktop 与 headless），固定窄宽会把标签挤出可视区。
-     改为允许换行 + 加宽，既不再撑破表格，也不会截断标签文字。 */
-  .dsh-table th:nth-child(5),  .dsh-table td:nth-child(5)  { width: 20%; }
-  .dsh-table td:nth-child(5) { white-space: normal; }
-  .dsh-table td:nth-child(5) .tag { margin: var(--sp-0a) var(--sp-0b) var(--sp-0a) 0; }
+  /* DSH 表格（2026-12-05 自适应重做）。
+     ## 为什么弃用 nth-child 固定列号
+     列现在会按内容动态隐藏（版本全空就不渲染、类型只有一种就并入插件名、
+     操作全不可用就隐藏）。列号一变，`nth-child(4) = 版本` 这类规则就错位，
+     会把宽度套到错误的列上。
+     ## 现在
+     用内容类（`.dsh-c-plugin` 等）+ `table-layout: auto`，让浏览器按内容分配；
+     只给少数列设 min/max 兜底。 */
+  .dsh-table { table-layout: auto; }
+  /* 操作列：按钮右对齐，与其它列的左对齐区分开，避免误点相邻单元格 */
+  .dsh-op-cell { text-align: right; white-space: nowrap; }
+  .dsh-table th, .dsh-table td { vertical-align: middle; }
+  /* 插件名：最长的一列，给足宽度但允许省略 */
+  .dsh-c-plugin { min-width: 15rem; }
+  .dsh-c-plugin .dsh-kind-inline { margin-left: var(--sp-2); font-weight: 400; }
+  /* 类型 / 状态 / 版本：短内容，禁换行 */
+  .dsh-c-kind, .dsh-c-state, .dsh-c-ver { white-space: nowrap; }
+  /* PROFILE 列可能渲染**多个**标签（一个插件可被多个 profile 引用，
+     实测 dsh-base 同时属于 desktop 与 headless），允许换行并给最小宽度，
+     避免被压缩成一条竖线。 */
+  .dsh-c-profile { min-width: 12rem; white-space: normal; }
+  .dsh-c-profile .tag { margin: var(--sp-0a) var(--sp-0b) var(--sp-0a) 0; }
+  /* Profile 摘要芯片：名字 + 插件数，patch 细节收进 title */
+  .dsh-prof-chip { display: inline-flex; align-items: baseline; gap: var(--gap-1a); margin: 0 var(--sp-4) var(--sp-1) 0; }
+  .dsh-prof-chip b { font-weight: 600; color: var(--text); }
+  .dsh-prof-n { font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); }
   .dsh-table td:nth-child(2) { overflow: hidden; }
   .dsh-table .dsh-src {
     display: inline-block;
@@ -7288,19 +7300,49 @@ const SMS = (() => {
       const plugins = Array.from(byName.values());
 
       // profile 摘要：原卡片头部的「N 个插件 / 启用 M」与 patch 结构在这里保留
-      const profileBrief = (d.profiles || []).map((p) => {
+      /* Profile 摘要（2026-12-05 重做）。
+       ## 原来的问题
+       5 行纯文本堆叠，每行 `antumi · 1 个插件 / 启用 1 · patch 条目 1`：
+         · 与下方表格的 PROFILE 列**重复**（那列已逐个插件标出所属 profile）
+         · `patch 条目 N` 不可理解（用户不知道 patch 是什么）
+         · `web · 0 个插件 / 启用 0 · patch 条目 4` 这类**零插件**行也占一行
+       ## 现在
+       只列**有插件**的 profile，用「名字 + 数量」两段式，patch 收进 title 悬停。
+       一个 profile 都没插件时整块不渲染（不显示空壳）。 */
+      const _activeProfs = (d.profiles || []).filter((p) => (p.plugin_count || 0) > 0);
+      const profileBrief = _activeProfs.map((p) => {
         const patch = p.patch || {};
-        const bits = [
-          `<b>${escapeHtml(p.name)}</b> · ${escapeHtml(t("dsh.profileLine", { n: p.plugin_count || 0, e: p.enabled_count || 0 }))}`,
+        const patchBits = [
           patch.exists ? t("dsh.patchEntries", { n: patch.entries || 0 }) : t("dsh.noPatch"),
           patch.disables ? t("dsh.patchDisables", { n: patch.disables }) : "",
           patch.inserts ? t("dsh.patchInserts", { n: patch.inserts }) : "",
         ].filter(Boolean).join(" · ");
-        return `<div>${bits}</div>`;
+        const tip = escapeHtml(`${p.name}：${patchBits || t("dsh.noPatch")}`);
+        return `<span class="dsh-prof-chip" title="${tip}">` +
+          `<b>${escapeHtml(p.name)}</b>` +
+          `<span class="dsh-prof-n">${escapeHtml(t("dsh.profCount", { n: p.plugin_count || 0 }))}</span>` +
+          `</span>`;
       }).join("");
 
       // 「来源」列此前恒为空（16 个插件都没 source_path），却固定占一列宽度 ——
       // 改为并入「类型」列：有值时跟在类型标签后面，无值时不占位，表格因此更紧凑。
+      /* 列可见性（2026-12-05 自适应布局）。
+        ## 为什么
+        实测本机 4 个插件**全是 builtin、版本全为空**，于是：
+          · 「类型」列永远只有「内置」→ 零信息
+          · 「版本」列完全空白 → 浪费 13% 宽度
+          · 「操作」列永远只有「不适用」→ 零信息
+        三列合计占了近一半宽度，把「插件」「PROFILE」挤窄了。
+        ## 判据
+          · 版本：有任一插件带版本才显示
+          · 类型：种类多于 1 种才显示（全是同一类没有比较价值）
+          · 操作：有任一插件可卸载才显示
+        隐藏后表格自动摊开，剩下的列获得更多空间（table-layout: auto）。 */
+      const _showVersion = plugins.some((r) => !!r.version);
+      const _kinds = new Set(plugins.map((r) => r.kind || ""));
+      const _showKind = _kinds.size > 1;
+      const _showOps = plugins.some((r) => r.kind !== "builtin");
+
       const rows = plugins.map((r) => {
         const uniq = [...new Set(r.states.map((x) => x.state))];
         const worst = uniq.reduce((a, b) => (SEVERITY[b] > SEVERITY[a] ? b : a), uniq[0]);
@@ -7338,12 +7380,12 @@ const SMS = (() => {
                title="${escapeHtml(t("dsh.uninstallTip"))}">${escapeHtml(r.kind === "local" ? t("dsh.unlink") : t("btn.uninstall"))}</button>`
           : `<span class="muted">${escapeHtml(t("state.na"))}</span>`;
         return `<tr>
-            <td class="mono">${escapeHtml(r.name)}</td>
-            <td>${kindCell}</td>
-            <td>${stateCell}</td>
-            <td>${ver}</td>
-            <td>${profCell}</td>
-            <td class="dsh-op-cell">${opsCell}</td>
+            <td class="mono dsh-c-plugin">${escapeHtml(r.name)}${_showKind ? "" : ` <span class="tag dsh-kind-inline">${escapeHtml(DSH_KIND_LABEL[r.kind] || r.kind)}</span>`}</td>
+            ${_showKind ? `<td class="dsh-c-kind">${kindCell}</td>` : ""}
+            <td class="dsh-c-state">${stateCell}</td>
+            ${_showVersion ? `<td class="dsh-c-ver">${ver}</td>` : ""}
+            <td class="dsh-c-profile">${profCell}</td>
+            ${_showOps ? `<td class="dsh-op-cell">${opsCell}</td>` : ""}
           </tr>`;
       }).join("");
 
@@ -7352,7 +7394,7 @@ const SMS = (() => {
           <div class="hint" style="margin-bottom:var(--sp-3)">${profileBrief}</div>
           ${rows
             ? `<div class="table-scroll"><table class="mcp-table dsh-table"><thead><tr>
-                 <th>${escapeHtml(t("dsh.colPlugin"))}</th><th>${escapeHtml(t("dsh.colType"))}</th><th>${escapeHtml(t("dsh.colState"))}</th><th>${escapeHtml(t("dsh.colVersion"))}</th><th>profile</th><th class="dsh-op-cell">${escapeHtml(t("dsh.colOps"))}</th>
+                 <th>${escapeHtml(t("dsh.colPlugin"))}</th>${_showKind ? `<th>${escapeHtml(t("dsh.colType"))}</th>` : ""}<th>${escapeHtml(t("dsh.colState"))}</th>${_showVersion ? `<th>${escapeHtml(t("dsh.colVersion"))}</th>` : ""}<th>profile</th>${_showOps ? `<th class="dsh-op-cell">${escapeHtml(t("dsh.colOps"))}</th>` : ""}
                </tr></thead><tbody>${rows}</tbody></table></div>`
             : `<div class="hint">${escapeHtml(t("dsh.noneDeclared"))}</div>`}
         </div>`;

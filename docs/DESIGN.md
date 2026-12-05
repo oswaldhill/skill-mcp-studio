@@ -2387,6 +2387,29 @@ DSH 插件表格的第 6 列（卸载入口，2026-12-03）。
 「MCP 条目」列按**配置键名**。用户看到同一服务出现两次，误以为
 「删掉了又出现」，实际是删了一个键名、另一个还在。
 
+#### 2.6b8 DSH 插件表（`.dsh-c-*` / `.dsh-prof-chip`）
+
+DSH 插件页的表格与 profile 摘要（2026-12-05 自适应重做）。
+
+| 类 | 作用 |
+|---|---|
+| `.dsh-c-plugin` | 插件名列（min-width 15rem，最宽） |
+| `.dsh-c-kind` | 类型列（仅当种类 > 1 时渲染） |
+| `.dsh-c-state` | 状态列（禁换行） |
+| `.dsh-c-ver` | 版本列（**仅当有插件带版本时**渲染） |
+| `.dsh-c-profile` | PROFILE 列（min-width 12rem，允许换行） |
+| `.dsh-prof-chip` | profile 摘要芯片：名字 + 插件数 |
+| `.dsh-prof-n` | 芯片内的数量（mono 字重较弱） |
+
+**为什么弃用 `nth-child` 固定列号**：列会按内容动态隐藏（版本全空不渲染、
+类型只有一种并入插件名、操作全不可用则隐藏）。列号一变，`nth-child(4) = 版本`
+就错位到别的列上。改用内容类 + `table-layout: auto` 让浏览器按内容分配。
+
+**判据**（实测本机 4 个插件全是 builtin、版本全空）：
+- 版本列：`plugins.some(r => r.version)` 为真才渲染
+- 类型列：`new Set(kinds).size > 1` 才渲染
+- 操作列：有任一 `kind !== "builtin"` 才渲染
+
 #### 2.6c 页头精简与溢出菜单（`.page-more`）
 
 页面操作超过 5 个时，低频项收进「更多」弹层（`.page-more` 按钮 + `.pop-menu`）：
