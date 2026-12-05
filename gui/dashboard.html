@@ -637,9 +637,17 @@
   .dsh-prof-n { font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); }
   /* PROFILE 列语义说明：比普通 hint 更弱，不抢表格注意力 */
   .dsh-profile-note { font-size: var(--fs-xs); color: var(--faint); }
-  /* profile 管理弹框：比默认 cfm-card 宽，因为要放 5 列小表 */
-  .prof-mgr { width: min(720px, 92vw); }
-  .prof-mgr .dsh-prof-reason { font-size: var(--fs-xs); color: var(--muted); max-width: 22rem; }
+  /* profile 管理弹框（2026-12-05）。
+     ## 为什么不用 5 列
+     第一版放「profile / 插件 / 大小 / 说明 / 操作」五列，实测两个问题：
+       · 「说明」列的文字很长（「受保护的 profile 名…」），把表撑出横向滚动条
+       · 弹框 720px 装不下，用户得左右拖才能看到「操作」
+     ## 现在
+     合成 3 列：「profile」+「规模」（插件数 · 大小）+「状态/操作」。
+     不可删的原因收进 title 悬停 + 状态文字，不再单独占一列。 */
+  .prof-mgr { width: min(560px, 92vw); }
+  .prof-mgr .dsh-table { table-layout: auto; }
+  .prof-mgr .dsh-prof-scale { font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
   .dsh-table td:nth-child(2) { overflow: hidden; }
   .dsh-table .dsh-src {
     display: inline-block;
@@ -12583,11 +12591,12 @@ let LOADING = false;
              data-action="dsh-profile-delete" data-name="${escapeHtml(r.name)}"
              data-i18n="btn.delete">删除</button>`
         : `<span class="muted" title="${escapeHtml((pl.reasons || []).join('；'))}">${escapeHtml(t("dsh.profileLocked"))}</span>`;
-      return `<tr>
+      // 3 列：名字 / 规模（插件数 · 大小）/ 状态或操作。
+      // 不可删的原因收进 title，不再单独占一列（会把弹框撑出横向滚动条）。
+      const why = (pl.reasons || []).join("；");
+      return `<tr${why ? ` title="${escapeHtml(why)}"` : ""}>
           <td class="mono">${escapeHtml(r.name)}</td>
-          <td>${pl.plugin_count ?? "-"}</td>
-          <td class="mono muted">${escapeHtml(size)}</td>
-          <td class="dsh-prof-reason">${escapeHtml(reason)}</td>
+          <td class="dsh-prof-scale">${pl.plugin_count ?? "-"} 个 · ${escapeHtml(size)}</td>
           <td class="dsh-op-cell">${btn}</td>
         </tr>`;
     }).join("");
@@ -12600,16 +12609,20 @@ let LOADING = false;
         <div class="table-scroll"><table class="mcp-table dsh-table">
           <thead><tr>
             <th>${escapeHtml(t("dsh.colProfile"))}</th>
-            <th>${escapeHtml(t("dsh.colPlugin"))}</th>
-            <th>${escapeHtml(t("dsh.colSize"))}</th>
-            <th>${escapeHtml(t("dsh.colWhy"))}</th>
+            <th>${escapeHtml(t("dsh.colScale"))}</th>
             <th class="dsh-op-cell">${escapeHtml(t("dsh.colOps"))}</th>
           </tr></thead>
           <tbody>${listHtml}</tbody></table></div>
         <div class="actions">
-          <button class="btn-cancel close-push" data-i18n="btn.close">${escapeHtml(t("btn.close"))}</button>
+          <button class="btn-cancel close-push" id="prof-mgr-close" data-i18n="btn.close">${escapeHtml(t("btn.close"))}</button>
         </div>
       </div></div>`);
+    /* 关闭按钮必须手动绑定（2026-12-05 用户实测「无法关闭」）。
+       本项目**没有**关闭按钮的全局委托 —— 每个弹框自己写
+       `$("xxx-close").onclick = closeModal`，与 cfgbak-close / mcpcls-close /
+       ad-close 一致。我第一版漏了这行，于是弹框只能点遮罩或按 ESC 关。 */
+    const _pmc = $("prof-mgr-close");
+    if (_pmc) _pmc.onclick = closeModal;
   }
 
   async function deleteDshProfile(name) {

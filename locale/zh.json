@@ -686,5 +686,6 @@
   "dsh.backupAt": "备份：{path}",
   "dsh.deleteProfileTitle": "删除 profile",
   "dsh.deleteProfileBody": "将删除 profile「{name}」及其全部配置与依赖。\n删除前会自动打包备份到 data/dsh_profile_backups/，可用 tar 还原。\n\n确认请输入 profile 名：",
-  "dsh.deleteProfileTask": "删除 {name}"
+  "dsh.deleteProfileTask": "删除 {name}",
+  "dsh.colScale": "规模"
 }
