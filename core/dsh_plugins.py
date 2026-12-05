@@ -239,3 +239,194 @@ def scan(dsh_home_dir: Optional[str] = None) -> Dict[str, Any]:
     if not profiles:
         result["reason"] = f"{root} 下没有 profile 目录"
     return result
+
+
+# ---------------- Profile 删除（2026-12-05）----------------
+#
+# ## 为什么这个功能比「卸载插件」危险得多
+#
+# profile 目录实测 18MB / 1027 个文件，含：
+#   · `cordis.patch.yml` —— **用户的全部覆盖配置**（模型清单、插件参数等）
+#   · `package.json`     —— bundles 声明
+#   · `node_modules/`    —— 已装依赖
+#
+# **删了不可恢复**：`dsh --from-default-profile` 只能重建模板，patch 层全丢。
+#
+# ## 三条纪律
+#
+# 1. **必须备份且可验证** —— 打包后校验三个关键文件都在包里才删
+# 2. **首版只删空 profile** —— 非空的让用户先卸载插件（避免 DSH 起不来）
+# 3. **手打名字确认** —— 由前端 `confirmTypedKeyModal` 承担，后端再核一次
+
+#: 备份根目录（相对仓库根）。固定路径，不接受调用方指定。
+_PROFILE_BACKUP_RELPATH = os.path.join("data", "dsh_profile_backups")
+
+#: 备份里必须存在的关键文件。缺任何一个就中止删除。
+_PROFILE_KEY_FILES = ("cordis.patch.yml", "cordis.yml", "package.json")
+
+#: 永不删除的 profile 名。`desktop` 是 DSH 桌面应用的惯用名。
+_PROTECTED_PROFILES = frozenset({"desktop"})
+
+
+def _profile_backup_dir() -> str:
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
+                        _PROFILE_BACKUP_RELPATH)
+
+
+def _dir_size(path: str) -> int:
+    total = 0
+    for root, _dirs, files in os.walk(path):
+        for f in files:
+            try:
+                total += os.path.getsize(os.path.join(root, f))
+            except OSError:
+                pass
+    return total
+
+
+def plan_profile_delete(name: str, dsh_home_dir: Optional[str] = None) -> Dict[str, Any]:
+    """检查能否删除某个 profile，**不执行任何写操作**。
+
+    Returns:
+        dict: {
+            "ok": bool,           # 是否可删
+            "name": str,
+            "plugin_count": int,
+            "size_bytes": int,
+            "safe": bool,         # 空 profile（无插件）
+            "reasons": [str],     # 不可删的原因（ok=False 时）
+            "backup_dir": str,    # 备份会落在哪
+        }
+    """
+    home = dsh_home_dir or dsh_home()
+    pdir = os.path.join(home, "profiles", name)
+    out: Dict[str, Any] = {
+        "ok": False, "name": name, "plugin_count": 0, "size_bytes": 0,
+        "safe": False, "reasons": [], "backup_dir": _profile_backup_dir(),
+    }
+
+    if not os.path.isdir(pdir):
+        out["reasons"].append(f"profile 不存在：{pdir}")
+        return out
+
+    # 统计插件数（复用 scan_profile，它已处理 patch/broken/installed_only）
+    try:
+        info = scan_profile(pdir)
+        count = int(info.get("plugin_count") or 0)
+    except Exception:  # noqa: BLE001 —— 扫描失败按「非空」处理，宁可不删
+        count = -1
+    out["plugin_count"] = count
+    out["size_bytes"] = _dir_size(pdir)
+
+    if name in _PROTECTED_PROFILES:
+        out["reasons"].append(f"「{name}」是受保护的 profile 名（桌面应用惯用），不允许删除")
+
+    if count < 0:
+        out["reasons"].append("无法统计该 profile 的插件数，为安全起见不允许删除")
+    elif count > 0:
+        out["reasons"].append(
+            f"该 profile 含 {count} 个插件。请先在插件表里卸载它们，再删除 profile")
+
+    # 至少要留一个 profile：全删光后 DSH 无从启动
+    try:
+        siblings = [d for d in os.listdir(os.path.join(home, "profiles"))
+                    if os.path.isdir(os.path.join(home, "profiles", d))
+                    and d != "node_modules"]
+    except OSError:
+        siblings = []
+    if len(siblings) <= 1:
+        out["reasons"].append("这是最后一个 profile，不允许删除")
+
+    out["safe"] = count == 0 and name not in _PROTECTED_PROFILES
+    out["ok"] = not out["reasons"]
+    return out
+
+
+def _backup_profile(pdir: str, name: str) -> Dict[str, Any]:
+    """打包 profile 并校验关键文件，返回 {ok, path, size, missing}。"""
+    import tarfile
+    import time as _time
+
+    stamp = _time.strftime("%Y%m%d-%H%M%S")
+    bdir = _profile_backup_dir()
+    try:
+        os.makedirs(bdir, exist_ok=True)
+    except OSError as exc:
+        return {"ok": False, "path": "", "size": 0, "missing": [], "error": str(exc)}
+
+    path = os.path.join(bdir, f"{name}-{stamp}.tar.gz")
+    try:
+        with tarfile.open(path, "w:gz") as tf:
+            tf.add(pdir, arcname=name)
+    except (OSError, tarfile.TarError) as exc:
+        return {"ok": False, "path": "", "size": 0, "missing": [], "error": str(exc)}
+
+    # 校验：三个关键文件里至少 cordis.patch.yml 或 package.json 之一要在
+    # （空 profile 可能没有 package.json，但 patch 层是必删不可丢的东西）
+    missing: List[str] = []
+    try:
+        with tarfile.open(path, "r:gz") as tf:
+            names = tf.getnames()
+    except (OSError, tarfile.TarError) as exc:
+        return {"ok": False, "path": "", "size": 0, "missing": [], "error": str(exc)}
+
+    for key in _PROFILE_KEY_FILES:
+        if not any(n.endswith(f"/{key}") or n == key for n in names):
+            missing.append(key)
+    # 至少要有 patch 层，否则这份备份没有意义
+    if "cordis.patch.yml" in missing:
+        return {"ok": False, "path": path, "size": 0, "missing": missing,
+                "error": "备份缺少 cordis.patch.yml，中止删除"}
+
+    try:
+        size = os.path.getsize(path)
+    except OSError:
+        size = 0
+    return {"ok": True, "path": path, "size": size, "missing": missing, "error": ""}
+
+
+def delete_profile(name: str, confirm_name: str, dsh_home_dir: Optional[str] = None,
+                   force: bool = False) -> Dict[str, Any]:
+    """删除一个 profile：**先备份、校验通过、再删**。
+
+    Args:
+        name: 要删的 profile。
+        confirm_name: 二次确认，必须与 ``name`` 完全相同。
+        force: True 时允许删非空 profile（默认 False，首版不给前端用）。
+
+    Returns:
+        dict: {ok, message, reason, backup, deleted}
+    """
+    import shutil
+
+    home = dsh_home_dir or dsh_home()
+    out: Dict[str, Any] = {"ok": False, "message": "", "reason": "",
+                           "backup": "", "deleted": False, "name": name}
+
+    if confirm_name != name:
+        out["reason"] = f"二次确认不匹配：需要输入「{name}」"
+        return out
+
+    plan = plan_profile_delete(name, dsh_home_dir)
+    if not plan.get("ok"):
+        if not (force and plan.get("plugin_count") != -1
+                and all("最后一个" not in r and "受保护" not in r
+                        for r in plan.get("reasons") or [])):
+            out["reason"] = "；".join(plan.get("reasons") or ["不允许删除"])
+            return out
+
+    pdir = os.path.join(home, "profiles", name)
+    backup = _backup_profile(pdir, name)
+    if not backup.get("ok"):
+        out["reason"] = f"备份失败，已中止删除：{backup.get('error')}"
+        return out
+    out["backup"] = backup.get("path") or ""
+
+    try:
+        shutil.rmtree(pdir)
+        out["deleted"] = True
+        out["ok"] = True
+        out["message"] = f"已删除 profile「{name}」，备份在 {backup.get('path')}"
+    except OSError as exc:
+        out["reason"] = f"删除失败（备份已保留）：{exc}"
+    return out

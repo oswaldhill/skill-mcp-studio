@@ -83,6 +83,7 @@ from cli_handlers_market import (
     _run_list_skill_states,
     _run_dsh_market,
     _run_click_log,
+    _run_dsh_profile_delete,
     _run_locale,
     _run_mcp_market,
     _run_mcp_market_install,
@@ -2461,6 +2462,11 @@ def _dispatch_early(args, config, config_path):
     # DSH 插件市场（2026-12-02）：数据源是 npm 上的 dsh-plugin-shop-catalog，
     # 与技能市场（npx skills find）完全不同，故独立出口。
     # MCP 服务市场（2026-12-02）：数据源是官方 registry（分页 API）。
+    # DSH profile 删除（2026-12-05）：破坏性操作，先备份再删。
+    if (getattr(args, "dsh_profile_delete", None)
+            or getattr(args, "dsh_profile_delete_preview", None)):
+        return _run_dsh_profile_delete(args)
+
     # 交互埋点（2026-12-04）：高频静默调用，失败不打扰用户。
     if getattr(args, "click_log", None) or getattr(args, "click_log_summary", False):
         return _run_click_log(args)

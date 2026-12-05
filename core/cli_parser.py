@@ -665,6 +665,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="把 npm 包装进指定 DSH profile 并追加到启用清单（需 --dsh-profile；配 --dry-run 只看计划）",
     )
     parser.add_argument(
+        "--dsh-profile-delete", type=str, default=None, metavar="NAME",
+        help="删除一个 DSH profile（**先备份再删**）。必须配 --confirm-name 二次确认；"
+             "默认只允许删空 profile（无插件），非空的请先卸载插件",
+    )
+    parser.add_argument(
+        "--dsh-profile-delete-preview", type=str, default=None, metavar="NAME",
+        help="检查某个 profile 能否删除（只读）：插件数 / 大小 / 不可删的原因",
+    )
+    parser.add_argument(
+        "--confirm-name", type=str, default=None, metavar="NAME",
+        help="配合 --dsh-profile-delete：二次确认，必须与要删的名字完全一致",
+    )
+    parser.add_argument(
         "--dsh-plugin-uninstall", type=str, default=None, metavar="NAME",
         help="从指定 DSH profile 卸载插件（需 --dsh-profile；内置 bundle 一律拒绝）",
     )

@@ -821,7 +821,11 @@ class FullVariantCoverageTest(unittest.TestCase):
         # `RULES_DATA.rows[name].paths` 有值 —— 本机数据不保证（CI 无此数据）。
         # 实测它的点击分支由 `test_click_every_action_no_exception` 覆盖，
         # 这里只做可达性断言，故列入已知例外。
-        KNOWN_UNREACHABLE = {"view-rules"}
+        # `dsh-profile-delete` 只在「profile 管理弹框」里渲染，且只对**可删的**
+        # 空 profile 给按钮。测试环境没有空 profile（desktop/headless/web-worker
+        # 都有插件），所以按钮不出现。该分支的点击路径由
+        # `test_click_every_action_no_exception` 覆盖。
+        KNOWN_UNREACHABLE = {"view-rules", "dsh-profile-delete"}
         missing = [m for m in v["missing"] if m not in KNOWN_UNREACHABLE]
         self.assertEqual(
             missing, [],

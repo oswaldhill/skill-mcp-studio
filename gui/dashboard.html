@@ -637,6 +637,9 @@
   .dsh-prof-n { font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); }
   /* PROFILE 列语义说明：比普通 hint 更弱，不抢表格注意力 */
   .dsh-profile-note { font-size: var(--fs-xs); color: var(--faint); }
+  /* profile 管理弹框：比默认 cfm-card 宽，因为要放 5 列小表 */
+  .prof-mgr { width: min(720px, 92vw); }
+  .prof-mgr .dsh-prof-reason { font-size: var(--fs-xs); color: var(--muted); max-width: 22rem; }
   .dsh-table td:nth-child(2) { overflow: hidden; }
   .dsh-table .dsh-src {
     display: inline-block;
@@ -3109,6 +3112,7 @@
         <div class="hd"><h2 data-i18n="nav.dsh">DSH 插件</h2><div class="hint" data-i18n="page.dsh.hint">DeepSeek Harness 各 profile 的插件与启用状态（只读；patch 层 config 值不显示）</div></div>
         <div class="page-actions">
           <button class="ghost" data-action="open-dsh-market" title="浏览 DSH 插件市场（33k+ 插件，按 star 排行）" data-i18n="btn.plugins">插件市场</button>
+          <button class="ghost" data-action="dsh-manage-profiles" title="查看/删除多余的 profile（会先备份）" data-i18n="btn.manageProfiles">管理 profile</button>
           <button class="btn-soft" data-action="refresh-dsh" data-i18n="btn.reload">重新读取</button>
         </div>
       </div>
@@ -12543,6 +12547,95 @@ let LOADING = false;
      ## 为什么先跑 --dry-run
      后端会在计划阶段拒绝内置 bundle 与「profile 里没有该插件」，
      提前跑一次能把这两种情况变成人话提示，而不是让用户确认完才失败。 */
+  /* ── DSH profile 管理（2026-12-05）─────────────────────────
+     ## 为什么单独做这个弹框
+     profile 是「一整套 DSH 配置」（bundle 声明 + patch 覆盖层 + 依赖），
+     实测一个 18MB / 1027 个文件。删掉不可恢复 —— `dsh --from-default-profile`
+     只能重建模板，patch 层（用户的模型清单等）全丢。
+     ## 三条纪律（与后端一致）
+     1. **先备份再删** —— 后端 `delete_profile` 打包 + 校验 patch 层存在才删
+     2. **首版只删空 profile** —— 非空的引导先卸载插件，避免 DSH 起不来
+     3. **手打名字确认** —— 用 confirmTypedKeyModal，不用普通确认框 */
+  async function openDshProfileManager() {
+    const profs = (DSH_DATA && DSH_DATA.profiles) || [];
+    if (!profs.length) {
+      modalNotice("info", "提示", "还没有读取到 profile，请先点「重新读取」");
+      return;
+    }
+    // 逐 profile 预检（只读），拿到插件数 / 大小 / 能否删
+    const rows = [];
+    for (const p of profs) {
+      let plan = null;
+      try {
+        const res = await runCli(["--dsh-profile-delete-preview", p.name, "--format", "json"]);
+        if (res && res.code === 0) plan = JSON.parse(res.stdout || "{}");
+      } catch (e) { plan = null; }
+      rows.push({ name: p.name, plan });
+    }
+
+    const listHtml = rows.map((r) => {
+      const pl = r.plan || {};
+      const can = !!pl.ok;
+      const size = pl.size_bytes ? (pl.size_bytes / 1024 / 1024).toFixed(1) + " MB" : "-";
+      const reason = (pl.reasons || [])[0] || "";
+      const btn = can
+        ? `<button class="btn-soft sm list-act-danger" type="button"
+             data-action="dsh-profile-delete" data-name="${escapeHtml(r.name)}"
+             data-i18n="btn.delete">删除</button>`
+        : `<span class="muted" title="${escapeHtml((pl.reasons || []).join('；'))}">${escapeHtml(t("dsh.profileLocked"))}</span>`;
+      return `<tr>
+          <td class="mono">${escapeHtml(r.name)}</td>
+          <td>${pl.plugin_count ?? "-"}</td>
+          <td class="mono muted">${escapeHtml(size)}</td>
+          <td class="dsh-prof-reason">${escapeHtml(reason)}</td>
+          <td class="dsh-op-cell">${btn}</td>
+        </tr>`;
+    }).join("");
+
+    // 用 mountModal 而不是 modalNotice：modalNotice 只支持「结论 + 动作」，
+    // 承载不了表格；这里需要一张完整的 profile 清单（含每行的删除入口）。
+    mountModal(`<div class="modal-backdrop"><div class="modal cfm-card prof-mgr">
+        <div class="cfm-title">${escapeHtml(t("dsh.profilesTitle"))}</div>
+        <div class="hint" style="margin-bottom:var(--sp-4)">${escapeHtml(t("dsh.profilesIntro"))}</div>
+        <div class="table-scroll"><table class="mcp-table dsh-table">
+          <thead><tr>
+            <th>${escapeHtml(t("dsh.colProfile"))}</th>
+            <th>${escapeHtml(t("dsh.colPlugin"))}</th>
+            <th>${escapeHtml(t("dsh.colSize"))}</th>
+            <th>${escapeHtml(t("dsh.colWhy"))}</th>
+            <th class="dsh-op-cell">${escapeHtml(t("dsh.colOps"))}</th>
+          </tr></thead>
+          <tbody>${listHtml}</tbody></table></div>
+        <div class="actions">
+          <button class="btn-cancel close-push" data-i18n="btn.close">${escapeHtml(t("btn.close"))}</button>
+        </div>
+      </div></div>`);
+  }
+
+  async function deleteDshProfile(name) {
+    if (!name) return;
+    /* 手打名字确认：破坏性操作不能只点「确定」。
+       备份由后端做（打包 + 校验 patch 层存在才删）。 */
+    const ok = await confirmTypedKeyModal(
+      t("dsh.deleteProfileTitle"),
+      t("dsh.deleteProfileBody", { name }),
+      name);
+    if (!ok) return;
+    await runTaskModal(t("dsh.deleteProfileTask", { name }), async () => {
+      const res = await runCli(["--dsh-profile-delete", name,
+                                "--confirm-name", name, "--format", "json"]);
+      if (!res) return { ok: false, message: t("msg.failed"), detail: "run_cli 无返回" };
+      let payload = null;
+      try { payload = JSON.parse(stripAnsi(res.stdout || "")); } catch (e) { payload = null; }
+      if (payload && payload.ok) {
+        return { ok: true, message: payload.message || t("dsh.profileDeleted", { name }),
+                 detail: payload.backup ? t("dsh.backupAt", { path: payload.backup }) : "" };
+      }
+      return { ok: false, message: (payload && payload.reason) || t("msg.failed"),
+               detail: payload && payload.backup ? t("dsh.backupAt", { path: payload.backup }) : "" };
+    }, () => { DSH_DATA = null; loadDshPlugins(); });
+  }
+
   async function dshPluginUninstall(name, profileArg) {
     const profile = profileArg || DSH_MARKET.profile || (dshProfileOptions()[0] || "");
     if (!profile) { modalNotice("err", t("msg.failed"), t("dsh.noProfile")); return; }
@@ -15203,6 +15296,8 @@ document.addEventListener("click", (e) => {
     else if (a === "overview-snapshot") runOverviewSnapshot();
     else if (a === "change-detail") switchPage("changes");
     else if (a === "refresh-dsh") loadDshPlugins();
+    else if (a === "dsh-manage-profiles") openDshProfileManager();
+    else if (a === "dsh-profile-delete") deleteDshProfile(act.dataset.name);
     // DSH 插件市场（2026-12-02）
     else if (a === "open-dsh-market") toggleDshMarketPanel();
     else if (a === "dsh-market-close") toggleDshMarketPanel(false);

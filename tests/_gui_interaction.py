@@ -295,6 +295,15 @@ _READ_COMMANDS = {
     "--list-languages": ["--list-languages", "--format", "json"],
     "--locale-template": ["--locale-template", "ja", "--format", "json"],
     "--dsh-market": ["--dsh-market", "featured", "--format", "json"],
+    # DSH profile 删除预检（2026-12-05）：每个 profile 一项，供管理弹框取插件数/大小
+    "--dsh-profile-delete-preview desktop": [
+        "--dsh-profile-delete-preview", "desktop", "--format", "json"],
+    "--dsh-profile-delete-preview headless": [
+        "--dsh-profile-delete-preview", "headless", "--format", "json"],
+    "--dsh-profile-delete-preview web-worker": [
+        "--dsh-profile-delete-preview", "web-worker", "--format", "json"],
+    "--dsh-profile-delete-preview antumi": [
+        "--dsh-profile-delete-preview", "antumi", "--format", "json"],
     # 全量搜索（catalog 有 3 万多个，首屏只加载 60 条 —— 搜索必须走后端）
     "--dsh-market search": ["--dsh-market", "search", "--market-query", "dsh-go",
                             "--format", "json"],
