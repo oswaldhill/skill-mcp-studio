@@ -434,5 +434,17 @@
   "mcp.dupTag": "Possible duplicate ({n})",
   "mcp.dupWith": "Same URL as {b}",
   "mcp.dupTip": "“{a}” and “{b}” point to the same URL {url}. They are not two separate mounts but two keys for the same service.",
-  "mcp.dupShort": "dup"
+  "mcp.dupShort": "dup",
+  "auto.202f76d4": "长任务可以随时取消，取消会立刻终止正在运行的扫描",
+  "auto.2910b8e3": "已用 0 秒",
+  "auto.666b4aff": "执行中…",
+  "auto.38108eaa": "刷新",
+  "auto.64c30904": "运行快照对比",
+  "auto.84f3a0eb": "快照对比（IDE/Agent / MCP / Skill）；点击「运行快照对比」刷新",
+  "auto.75319674": "强制重新统计",
+  "auto.2d258780": "全部时间",
+  "auto.7b16363d": "整理建议",
+  "auto.65a834ad": "使用统计",
+  "auto.72a71ba7": "技能来源",
+  "auto.4f390fce": "尚未运行对比：点「立即对比」查看自上次以来的变化"
 }
