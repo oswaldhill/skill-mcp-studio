@@ -801,3 +801,52 @@ class ProfileDeleteCliTest(unittest.TestCase):
         for forbidden in ("shutil.rmtree", "tarfile.open", "os.remove"):
             with self.subTest(forbidden=forbidden):
                 self.assertNotIn(forbidden, src, "预检不得有写操作")
+
+
+class ProfileManagerModalTest(unittest.TestCase):
+    """profile 管理弹框的两个实测缺陷（2026-12-05 用户截图反馈）。
+
+    ## 缺陷一：无法关闭
+
+    本项目**没有**关闭按钮的全局委托 —— 每个 `mountModal` 弹框必须自己写
+    `$("xxx-close").onclick = closeModal`（与 `cfgbak-close` / `mcpcls-close` /
+    `ad-close` 一致）。第一版漏了这行，弹框只能点遮罩或按 ESC 关。
+
+    ## 缺陷二：表格横向溢出
+
+    第一版放 5 列（profile / 插件 / 大小 / 说明 / 操作）。「说明」列文字很长
+    （如「受保护的 profile 名（桌面应用惯用），不允许删除」），把 720px 的弹框
+    撑出横向滚动条，用户得左右拖才能看到「操作」。
+
+    改为 3 列：「profile」+「规模」（插件数 · 大小）+「操作」，
+    不可删的原因收进行 `title`。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def _fn_body(self):
+        start = self.HTML.index("async function openDshProfileManager(")
+        end = self.HTML.index("async function deleteDshProfile(", start)
+        return self.HTML[start:end]
+
+    def test_close_button_is_bound(self):
+        """关闭按钮必须显式绑 closeModal —— 本项目无全局委托。"""
+        body = self._fn_body()
+        self.assertIn('id="prof-mgr-close"', body, "关闭按钮需要 id")
+        self.assertIn('$("prof-mgr-close")', body, "必须取到该按钮")
+        self.assertIn(".onclick = closeModal", body, "必须绑定关闭")
+
+    def test_table_has_three_columns(self):
+        """3 列：profile / 规模 / 操作。"""
+        body = self._fn_body()
+        for key in ("dsh.colProfile", "dsh.colScale", "dsh.colOps"):
+            with self.subTest(key=key):
+                self.assertIn(key, body)
+        # 不该再有独立的「说明」列
+        self.assertNotIn("dsh.colWhy", body, "「说明」列已并入 title")
+
+    def test_reason_goes_to_title(self):
+        """不可删的原因收进行 title，不再占一列。"""
+        body = self._fn_body()
+        self.assertIn("title=", body)
+        self.assertIn("pl.reasons", body)

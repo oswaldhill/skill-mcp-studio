@@ -686,5 +686,6 @@
   "dsh.backupAt": "Backup: {path}",
   "dsh.deleteProfileTitle": "Delete profile",
   "dsh.deleteProfileBody": "This deletes profile \"{name}\" with all its config and dependencies.\nA tarball backup is written to data/dsh_profile_backups/ first and can be restored with tar.\n\nType the profile name to confirm:",
-  "dsh.deleteProfileTask": "Deleting {name}"
+  "dsh.deleteProfileTask": "Deleting {name}",
+  "dsh.colScale": "Scale"
 }
