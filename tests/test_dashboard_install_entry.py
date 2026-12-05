@@ -87,7 +87,13 @@ class InstallEntryTest(unittest.TestCase):
         head = _skills_head()
         m = re.search(r'data-action="open-market"[^>]*>([^<]+)<', head)
         self.assertIsNotNone(m)
-        self.assertIn("安装", m.group(1), "按钮文案应直接说明是「安装」")
+        # 2026-12-05：按钮文案已 i18n，标签会是 ${t("btn.installSkill")}。
+        # 「说明是安装」的语义由键名体现（installSkill）。
+        # 静态 HTML 的文案在 2026-12-05 已还原为中文（由 data-i18n 翻译），
+        # 而 JS 模板里的仍是 ${t("btn.installSkill")} —— 两种形态都接受。
+        _label = m.group(1)
+        self.assertTrue("安装" in _label or "installSkill" in _label,
+                        f"按钮文案应说明是「安装」，实际是 {_label!r}")
 
         title_m = re.search(r'data-action="open-market"[^>]*title="([^"]+)"', head)
         self.assertIsNotNone(title_m, "安装入口必须有 title 说明两种输入")

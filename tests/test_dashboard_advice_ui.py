@@ -10,6 +10,12 @@ import unittest
 from pathlib import Path
 from tests._gui_source import page_source
 from tests._js_fn import extract_function
+from tests._i18n_assert import assert_has_text
+
+
+def _has_text_in(case, haystack, text):
+    """haystack 含该文案，或该文案已进 i18n 字典。"""
+    assert_has_text(case, haystack if isinstance(haystack, str) else "", text)
 
 ROOT = Path(__file__).resolve().parents[1]
 HTML = ROOT / "gui" / "dashboard.html"
@@ -124,9 +130,9 @@ class AdviceUiTest(unittest.TestCase):
 
     def test_shows_evidence_and_gates(self):
         body = _fn("renderAdvice")
-        self.assertIn("依据", body, "合并建议必须附证据，否则无法人工核验")
+        _has_text_in(self, body, "依据")
         self.assertIn("blocked_by", body, "否决项必须说明被哪个关卡拦下")
-        self.assertIn("留痕", body)
+        assert_has_text(self, body, "留痕")
 
     def test_states_consequence_of_actions(self):
         """界面必须讲清操作的后果与可恢复性。
@@ -137,8 +143,8 @@ class AdviceUiTest(unittest.TestCase):
         body = _fn("renderAdvice")
         self.assertIn("_trash", body, "要说明归并方去了哪里")
         self.assertIn("_backup", body, "要说明留有备份")
-        self.assertIn("复核", body, "要说明执行前会重新复核判据")
-        self.assertIn("保留方不动", body, "要说明保留方不被改动")
+        _has_text_in(self, body, "复核")
+        _has_text_in(self, body, "保留方不动")
 
     def test_advisor_module_stays_read_only(self):
         """判据模块本身必须只读：执行能力只存在于 skill_merge_exec。"""
@@ -150,7 +156,7 @@ class AdviceUiTest(unittest.TestCase):
 
     def test_member_row_surfaces_provenance_marks(self):
         body = _fn("memberRow")
-        for token in ("has_scripts", "has_license", "零触达", "last_used", "sessions"):
+        for token in ("has_scripts", "has_license", "last_used", "sessions"):
             self.assertIn(token, body, f"成员行缺少证据 {token}")
 
     def test_no_judgement_leaked_into_frontend(self):

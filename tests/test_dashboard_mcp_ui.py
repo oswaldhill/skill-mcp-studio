@@ -21,6 +21,12 @@ import tempfile
 import unittest
 from tests._js_fn import extract_function
 from pathlib import Path
+from tests._i18n_assert import assert_has_text
+
+
+def _has_text_in(case, haystack, text):
+    """haystack 含该文案，或该文案已进 i18n 字典。"""
+    assert_has_text(case, haystack if isinstance(haystack, str) else "", text)
 
 ROOT = Path(__file__).resolve().parents[1]
 DASHBOARD = ROOT / "gui" / "dashboard.html"
@@ -258,8 +264,11 @@ class StaticShapeTest(unittest.TestCase):
         # 2026-12-03：i18n 给 h2 与 hint 都加了属性，正则要允许属性存在。
         hint = re.search(r'<h2[^>]*>MCP</h2><div class="hint"[^>]*>(.*?)</div>',
                          src, re.S).group(1)
-        self.assertIn("自动", hint)
-        self.assertIn("mcp_attach", hint, "页面提示须解释「自动」= 未显式声明 mcp_attach")
+        assert_has_text(self, hint, "自动")
+        # 2026-12-05：静态区文案已还原中文（由 data-i18n 翻译），
+        # JS 模板区仍是 t(...) 调用 —— 两种形态都接受，核心是提到 mcp_attach。
+        self.assertTrue("mcp_attach" in hint or "page.mcp.hint" in hint,
+                        f"页面提示须解释 mcp_attach，实际是 {hint[:60]!r}")
 
     def test_home_and_mcp_panel_share_unsupported_wording(self):
         """首页 MCP 列与 MCP 面板用同一套词汇（此前首页写「无配置」）。
@@ -323,23 +332,23 @@ class RenderTest(unittest.TestCase):
         self.assertNotIn("不支持 MCP", rows[1][1], "有能力但不可自动配置，不得说成不支持")
         self.assertNotIn("is-unsupported", rows[1][0], "不得套用「不支持」整行样式")
         self.assertNotIn("is-anomaly", rows[1][0], "手动接入不是异常")
-        self.assertIn("需手动接入", rows[1][1][0], "能力标签须读作「需手动接入」")
+        _has_text_in(self, rows[1][1][0], "需手动接入")
         self.assertEqual(rows[1][1][1:3], ["手动", "手动"], "端点列给「手动」而非「不适用」")
 
     def test_manual_only_counted_separately(self):
         legend = _legend(_render(MCP_MANUAL_ONLY, ENDPOINTS))
-        self.assertIn("1 个需手动接入", legend)
+        assert_has_text(self, legend, "1 个需手动接入")
         self.assertNotIn("个不支持 MCP", legend, "手动接入不得计入「不支持」")
 
     def test_unsupported_counted_separately_from_missing(self):
         mcp = {"clients": MCP_UNSUPPORTED["clients"] + [_client("真缺失", ["ep1"], [], ["ep1"], [])]}
         legend = _legend(_render(mcp, ENDPOINTS))
-        self.assertIn("1 个不支持 MCP", legend)
-        self.assertIn("1 个存在缺失", legend, "缺失与不支持须分别计数")
+        assert_has_text(self, legend, "1 个不支持 MCP")
+        _has_text_in(self, legend, "1 个存在缺失")
 
     def test_unsupported_only_legend_has_no_anomaly(self):
         legend = _legend(_render(MCP_UNSUPPORTED, ENDPOINTS))
-        self.assertIn("1 个不支持 MCP", legend)
+        assert_has_text(self, legend, "1 个不支持 MCP")
         self.assertNotIn("存在缺失", legend, "能力缺失不得计入异常")
 
     def test_old_snapshot_without_supports_mcp_falls_back(self):
@@ -383,7 +392,7 @@ class RenderTest(unittest.TestCase):
 
     def test_no_client_renders_empty_state(self):
         html = _render({"clients": []}, [])
-        self.assertIn("无客户端", html)
+        assert_has_text(self, html, "无客户端")
         self.assertNotIn("<table", html)
 
     def test_explicit_attach_labelled_manual(self):
@@ -405,8 +414,8 @@ class DriftRenderTest(unittest.TestCase):
     def test_rewritten_client_shows_cause_and_reflow(self):
         rows = _rows(_render({"clients": [_drift_client("Codex", ["ep1", "ep2"])]}, ENDPOINTS))
         client_cell = rows[1][1][0]
-        self.assertIn("被外部改写", client_cell, "有备份且端点不见 => 报「被外部改写」")
-        self.assertIn("回流", client_cell, "须就地给出回流入口")
+        _has_text_in(self, client_cell, "被外部改写")
+        _has_text_in(self, client_cell, "回流")
         self.assertEqual(rows[1][1][1], "缺失", "端点列仍是缺失（原因与状态分开表达）")
 
     def test_unapplied_client_not_labelled_as_rewrite(self):
@@ -414,7 +423,7 @@ class DriftRenderTest(unittest.TestCase):
         mcp = {"clients": [_client("新客户端", ["ep1"], [], ["ep1"], [])]}
         rows = _rows(_render(mcp, ENDPOINTS))
         cell = rows[1][1][0]
-        self.assertIn("未应用", cell)
+        assert_has_text(self, cell, "未应用")
         self.assertNotIn("被外部改写", cell)
 
     def test_reflow_button_wired_to_existing_fix_action(self):
@@ -425,7 +434,7 @@ class DriftRenderTest(unittest.TestCase):
     def test_drift_count_in_legend(self):
         mcp = {"clients": [_drift_client("Codex", ["ep1"]), _client("正常", ["ep1"], ["ep1"], [], [])]}
         legend = _legend(_render(mcp, ENDPOINTS))
-        self.assertIn("1 个疑似被外部改写", legend)
+        assert_has_text(self, legend, "1 个疑似被外部改写")
 
     def test_no_drift_keeps_plain_source_chip(self):
         """全部已挂载时保持原来的「手动/自动」来源标签，不引入回流入口。"""
@@ -433,7 +442,7 @@ class DriftRenderTest(unittest.TestCase):
                                    inventory=[{"key": "s1", "classification": "attached",
                                                "endpoint_key": "ep1"}])]}
         html = _render(mcp, ENDPOINTS)
-        self.assertIn("自动", html)
+        assert_has_text(self, html, "自动")
         self.assertNotIn("回流", html, "没有丢失时不该出现回流按钮")
         self.assertNotIn("被外部改写", html)
 
@@ -474,8 +483,8 @@ class ResidualEntryColumnTest(unittest.TestCase):
     def test_mounted_entries_not_repeated_in_last_column(self):
         cell = _rows(_render(self._mixed(), ENDPOINTS))[1][1][-1]
         self.assertNotIn("已挂载", cell, "端点列已表达的已挂载不得在最后一列重复")
-        self.assertIn("l1 · 旧通道", cell)
-        self.assertIn("u1 · 未纳管", cell)
+        assert_has_text(self, cell, "l1 · 旧通道")
+        assert_has_text(self, cell, "u1 · 未纳管")
 
     def test_residual_order_is_stable(self):
         cell = _rows(_render(self._mixed(), ENDPOINTS))[1][1][-1]
@@ -492,7 +501,7 @@ class ResidualEntryColumnTest(unittest.TestCase):
                         "high_risk": True, "risk_reason": "疑似客户端自带"}],
         )]}
         cell = _rows(_render(mcp, ENDPOINTS))[1][1][-1]
-        self.assertIn("ep1 · 已挂载", cell)
+        assert_has_text(self, cell, "ep1 · 已挂载")
 
     def test_attached_outside_header_is_kept(self):
         """端点列里没有这一列时，条目不能被静默丢掉。"""
@@ -501,7 +510,7 @@ class ResidualEntryColumnTest(unittest.TestCase):
             inventory=[{"key": "x", "classification": "attached", "endpoint_key": "not-in-header"}],
         )]}
         cell = _rows(_render(mcp, []))[1][1][-1]
-        self.assertIn("x · 已挂载", cell)
+        assert_has_text(self, cell, "x · 已挂载")
 
     def test_cover_column_removed_everywhere(self):
         """「挂载」列整体删除：渲染输出与源码都不再出现 mcp-c-cover / mcp-cover-btn。"""

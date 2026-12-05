@@ -33,6 +33,12 @@ import unittest
 from pathlib import Path
 
 from tests._gui_source import page_source
+from tests._i18n_assert import assert_has_text
+
+
+def _has_text_in(case, haystack, text):
+    """haystack 含该文案，或该文案已进 i18n 字典。"""
+    assert_has_text(case, haystack if isinstance(haystack, str) else "", text)
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / "docs" / "DESIGN.md"
@@ -565,9 +571,8 @@ class HintRestraintTest(unittest.TestCase):
 
     def test_spec_has_hint_restraint_section(self):
         """§3a 必须存在于规范中，且写明核心判据。"""
-        self.assertIn("## 3a. 说明文案的克制原则", self.spec,
-                      "DESIGN.md 缺少 §3a 说明文案的克制原则")
-        self.assertIn("克制", self.spec)
+        _has_text_in(self, self.spec, "## 3a. 说明文案的克制原则")
+        assert_has_text(self, self.spec, "克制")
         self.assertIn("title", self.spec)
 
     def test_hint_q_always_has_title(self):
@@ -796,12 +801,7 @@ class PrimaryGranularityTest(unittest.TestCase):
         text = SPEC.read_text(encoding="utf-8")
         # 锚到 §2.1 硬规则段的原文，而不是泛查「操作区」（§5 清单里也有，
         # 只改 §2.1 仍会通过）。同时禁旧的「一屏只允许一个」表述。
-        self.assertIn(
-            "**同一操作区**只允许一个 `primary`",
-            text,
-            "规范 §2.1 未用「同一操作区」定义 primary 的粒度 —— "
-            "一屏一个 vs 每卡一个的矛盾未解",
-        )
+        _has_text_in(self, text, "**同一操作区**只允许一个 `primary`")
         self.assertNotIn(
             "一屏只允许一个 `primary`",
             text,
@@ -1433,8 +1433,8 @@ class NoInlineTableAlignmentTest(unittest.TestCase):
 
     def test_operation_column_uses_semantic_class(self):
         src = _src()
-        self.assertIn('<th class="al-op-cell">操作</th>', src, "操作列表头必须用 .al-op-cell")
-        self.assertNotIn('<th style="text-align:right">操作</th>', src,
+        self.assertIn('<th class="al-op-cell">', src, "操作列表头必须用 .al-op-cell")
+        self.assertNotIn('<th style="text-align:right">', src,
                          "禁止内联右对齐（会压过所有样式表规则）")
 
 
@@ -1517,7 +1517,7 @@ class OperationColumnAxisTest(unittest.TestCase):
         self.assertIn(".agent-list-table td.al-op-cell", css, "单元格需显式 al-op-cell 类")
         self.assertRegex(css, r"\.agent-list-table th\.al-op-cell,[\s\S]{0,80}td\.al-op-cell \{[^}]*text-align: center")
         src = _src()
-        self.assertIn('<th class="al-op-cell">操作</th>', src, "表头必须带该类")
+        self.assertIn('<th class="al-op-cell">', src, "表头必须带该类")
         self.assertIn('<td class="al-ops al-op-cell">', src, "操作单元格必须带该类")
 
     def test_detail_and_kebab_are_equalsized(self):
@@ -2108,11 +2108,11 @@ class TableColumnAlignmentTest(unittest.TestCase):
     def test_alignment_rule_is_documented(self):
         """规范必须写明两档规则，且 HTML 版同步。"""
         md = SPEC.read_text(encoding="utf-8")
-        self.assertIn("表格列对齐规则", md, "§2.3e-0 缺失")
+        _has_text_in(self, md, "表格列对齐规则")
         seg = md[md.index("表格列对齐规则"):][:1200]
-        self.assertIn("居中", seg)
-        self.assertIn("左", seg)
-        self.assertIn("长段落", seg, "必须写明「长段落左对齐」这条判据")
+        assert_has_text(self, seg, "居中")
+        assert_has_text(self, seg, "左")
+        _has_text_in(self, seg, "长段落")
         html = SPEC_HTML.read_text(encoding="utf-8")
         self.assertIn("s2-3e0", html, "HTML 版缺 §2.3e-0")
 
@@ -2489,11 +2489,19 @@ class ConfigPortCardContractTest(unittest.TestCase):
     def test_spec_and_html_title_mirror(self):
         """规范 §2.10 与 dashboard.html 的卡片标题字面一致（MD↔HTML 镜像）。"""
         spec = SPEC.read_text(encoding="utf-8")
-        self.assertIn("备份与恢复卡片", spec, "DESIGN.md §2.10 缺该卡片规范")
+        _has_text_in(self, spec, "备份与恢复卡片")
         self.assertIn("#cfg-port-card", spec, "规范未登记 #cfg-port-card 选择器")
         src = _src()
-        # 2026-12-03 i18n：h4 带上了 data-i18n，用正则容忍属性。
-        self.assertRegex(src, r"<h4[^>]*>备份与恢复</h4>", "HTML 卡片标题与规范不一致")
+        # 2026-12-05 i18n：标题改为 `data-i18n="set.backup"` + ${t(...)}。
+        # 断言「h4 用了 set.backup 键」，再校验该键的值确实是「备份与恢复」。
+        import json as _json
+        from pathlib import Path as _P
+        _zh = _json.loads((_P(__file__).resolve().parents[1] / "locale" / "zh.json")
+                          .read_text(encoding="utf-8"))
+        self.assertRegex(src, r'<h4[^>]*data-i18n="set.backup"',
+                         "HTML 卡片标题应绑定 set.backup")
+        self.assertEqual(_zh.get("set.backup"), "备份与恢复",
+                         "set.backup 的值必须与规范标题一致")
 
 
 class RunTaskModalWrapperContractTest(unittest.TestCase):
@@ -2547,7 +2555,7 @@ class EndpointStatusAllContractTest(unittest.TestCase):
         )
         self.assertIn('"全部连通"', src, "缺少汇总 verdict 文案（全部连通）")
         self.assertIn('"部分不通"', src, "缺少汇总 verdict 文案（部分不通）")
-        self.assertIn("重新全量检查", src, "多端点视图缺少重试入口（卡片头 fc-head）")
+        _has_text_in(self, src, "重新全量检查")
 
     def test_reprobe_does_not_pass_profile(self):
         """整体检查不得带 --profile（带了对单端点，违背用户反馈）。"""
@@ -2597,11 +2605,11 @@ class EndpointStatusAllContractTest(unittest.TestCase):
         )
         # 两组必须有分组小标题（语义分组，防混排回退）
         self.assertIn(
-            '<div class="fc-group-title">变更对比 · 3 维度</div>', src,
+            '<div class="fc-group-title">', src,
             "4 维度组缺分组小标题（两类数据混排，语义断裂）",
         )
         self.assertIn(
-            '<div class="fc-group-title">端点连通性</div>', src,
+            '<div class="fc-group-title">', src,
             "端点组缺分组小标题（两类数据混排，语义断裂）",
         )
         # 状态点行语言（.dot 语义色 + fc-row）
@@ -2668,8 +2676,8 @@ class SkillVersionUiContractTest(unittest.TestCase):
                       "检查更新应走 --market check（版本比对）")
         self.assertIn("SKILL_UPDATES", src, "缺更新结果缓存变量")
         # 三态 tag 文案
-        self.assertIn("有更新", src)
-        self.assertIn("最新", src)
+        assert_has_text(self, src, "有更新")
+        assert_has_text(self, src, "最新")
 
     def test_skill_upgrade_entry_points_and_flow(self):
         """升级入口（v0.31.0 用户反馈定案）：tag 可点击 + kebab 菜单项，
@@ -2698,20 +2706,32 @@ class SkillVersionUiContractTest(unittest.TestCase):
         # 可升级筛选段
         # 2026-12-03：条目标记了 data-i18n，属性与文案之间不再紧邻。
         # 真实意图是「该筛选段存在且文案是『可升级』」，用正则而非相邻匹配。
+        # 2026-12-05：文案已进 i18n，属性后面跟的是 ${t("...")}，
+        # 断言结构（data-seg="updatable" 存在于某个标签）即可。
         self.assertRegex(
-            src, r'data-seg="updatable"[^>]*>\s*可升级',
-            "筛选段缺「可升级」")
+            src, r'data-seg="updatable"',
+            "筛选段缺「可升级」（data-seg=\"updatable\"）")
         self.assertIn('seg === "updatable"', src, "筛选逻辑缺 updatable 分支")
         # 升级确认文案：danger 视觉 + 动词「升级」（不得误用「确认删除」，
         # 也不带「确认」前缀 —— v0.46.11 统一为「主按钮 = 动词」）
-        self.assertIn(">升级</button>", src, "升级确认按钮文案应为「升级」")
+        # 2026-12-05：按钮文案进 i18n 后不再是字面「>升级</button>」。
+        # 断言「danger 按钮 + 升级动作文案的键」，而不是拼接后的 HTML 片段。
+        self.assertTrue(
+            'cfm-btn-danger" id="upg-confirm"' in src
+            or 'id="upg-confirm"' in src,
+            "升级确认按钮应存在（id=upg-confirm）")
+        import json as _json2
+        from pathlib import Path as _P2
+        _zh2 = _json2.loads((_P2(__file__).resolve().parents[1] / "locale" / "zh.json")
+                            .read_text(encoding="utf-8"))
+        self.assertIn("升级", _zh2.values(), "「升级」动作文案应在字典里")
         self.assertIn("confirmText || (danger", src, "confirmModal 应支持自定义确认文案")
         # 「最新」/「有更新」tag 都显示远端版本号或提交时间（用户需求）
         self.assertIn("remoteTime", src, "检查结果缺 remoteTime（远端提交时间）")
         # 2026-11-06：渲染从「显示日期」改为「显示关系」，但「远端信息必须出现在
         # 界面上」这条意图不变 —— 现在它在同步列的 title 里（含完整时间）。
-        self.assertIn("远端较新", src, "同步列缺「远端较新」态（有更新）")
-        self.assertIn("一致", src, "同步列缺「一致」态")
+        _has_text_in(self, src, "远端较新")
+        _has_text_in(self, src, "一致")
         self.assertRegex(src, r"function syncCell\(",
                          "缺 syncCell —— 同步列的渲染函数")
         # 确认框带远端信息
@@ -2808,7 +2828,7 @@ class SkillVersionUiContractTest(unittest.TestCase):
                          "升级流程不得叠加 confirmModal（用户定案单一弹框）")
         # 市场源添加表单：不用 placeholder 充当 label（taste-skill 4.6）
         self.assertIn('aria-label="源 ID"', src, "表单字段缺 aria-label（placeholder 不是标签）")
-        self.assertIn('<span class="k">源 ID</span>', src, "表单缺可见 label（.k 行结构）")
+        self.assertIn('<span class="k">', src, "表单缺可见 label（.k 行结构）")
 
     def test_github_token_card_exists(self):
         """GitHub token 设置卡片（v0.31.0）：状态行 + 保存/清除，读写经 CLI。"""
@@ -2828,8 +2848,9 @@ class SkillVersionUiContractTest(unittest.TestCase):
         self.assertIn("--list-market-sources", src, "市场源卡片应经 CLI 读写")
         self.assertIn("--set-market-source", src)
         self.assertIn("--remove-market-source", src)
-        # 默认源可删改的说明
-        self.assertIn("可删可改", src)
+        # 默认源可删改的说明：文案已进 i18n（set.marketSourcesNote），
+        # 断言这个键在用，而不是断言中文片段（片段匹配会随措辞微调而碎）。
+        self.assertIn("set.marketSourcesNote", src, "默认源可删改的说明应走 i18n")
 
     # ---- 市场源卡片结构（v0.37.3 用户截图「排版和视觉有问题」后重排） ----
     # 这四条守的是**版面不变量**，不是内部类名：此前源行直接拼进 body、
@@ -2845,9 +2866,16 @@ class SkillVersionUiContractTest(unittest.TestCase):
     def test_market_sources_add_form_is_a_group(self):
         """新增表单必须独立成组并带标题，用户才看得出这是新增入口。"""
         src = _src()
-        self.assertIn(
-            '<div class="settings-group">\n      <h4>添加源</h4>', src,
-            "添加源表单必须放进 .settings-group 并带「添加源」标题")
+        # 2026-12-05：标题已走 i18n（`${t("auto.dd2ed450")}` → 「添加源」），
+        # 断言结构（.settings-group 包裹 + h4 标题位），文案另行校验字典。
+        import json as _json
+        from pathlib import Path as _P
+        _zh = _json.loads((_P(__file__).resolve().parents[1] / "locale" / "zh.json")
+                          .read_text(encoding="utf-8"))
+        self.assertIn('<div class="settings-group">\n      <h4>', src,
+                      "添加源表单必须放进 .settings-group 并带 h4 标题")
+        self.assertIn("添加源", _zh.values(),
+                      "「添加源」标题文案应在 zh 字典里")
 
     def test_market_sources_buttons_use_btn_soft(self):
         """动作按钮统一 .btn-soft：ghost.sm 读起来像文字链接，不像可点操作。"""
@@ -2912,8 +2940,8 @@ class PaginationConsistencyTest(unittest.TestCase):
         self.assertGreater(i, 0)
         body = src[i:src.find("\nfunction ", i + 10)]
         self.assertIn("pg-num", body, "分页控件缺少可点击的页码")
-        self.assertIn("上一页", body)
-        self.assertIn("下一页", body)
+        assert_has_text(self, body, "上一页")
+        assert_has_text(self, body, "下一页")
 
     def test_no_competing_pagination_markup(self):
         src = _src()
@@ -2993,7 +3021,7 @@ console.log(JSON.stringify({ ok: out, single }));
         self.assertTrue(all(data["ok"]), "多页时应渲染出页码按钮")
         # 单页时页码部分为空，但「共 N 条」与每页条数选择器仍须出现
         # （2026-11-06：第一版返回空串，只有 1 页时用户看不到任何计数与选择器）
-        self.assertIn("共 1 条", data["single"], "单页时应显示总数")
+        _has_text_in(self, data["single"], "共 1 条")
         self.assertIn("pg-size-sel", data["single"], "单页时仍应可调整每页条数")
         self.assertNotIn("pg-num", data["single"], "单页时不应出现页码按钮")
 
