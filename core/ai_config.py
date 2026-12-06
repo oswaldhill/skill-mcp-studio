@@ -80,8 +80,21 @@ def save_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
         clean["base_url"] = DEFAULT_BASE_URL
     if not clean.get("model"):
         clean["model"] = DEFAULT_MODEL
-    clean.setdefault("enabled", False)
-    clean.setdefault("max_tokens", 4096)
+    # 填了 key 就默认启用 —— 但**不得覆盖显式停用**。
+    #
+    # 为什么要自动启用：2026-12-06 用户实测卡在这里 —— key/model 都填了，
+    # 但 `enabled` 仍是 False，界面显示「未就绪」，测试连接报「配置不完整」。
+    # 用户不知道还要再点一次「启用」。
+    #
+    # 为什么不能无条件覆盖：用户停用后若再保存（key 还在配置里），
+    # 无条件自动启用会把「停用」这个明确意图吃掉 —— 表现为「点了停用，下次保存又变启用」。
+    # 判据是「调用方有没有显式给 enabled」：给了就尊重，没给才自动。
+    if "enabled" not in clean:
+        clean["enabled"] = bool(clean.get("api_key"))
+    # 8192 而非 4096（2026-12-06 实测）：推理模型做「160 技能冗余分析」
+    # 这类复杂任务时，reasoning_tokens 实测可达 4830 —— 4096 会全被思考吃光，
+    # 正文一个 token 都不剩，表现为「AI 返回空文本」。
+    clean.setdefault("max_tokens", 8192)
     clean.setdefault("temperature", 0.3)
 
     path = _config_path()
@@ -172,7 +185,7 @@ def chat(messages: List[Dict[str, str]],
     payload = {
         "model": cfg.get("model") or DEFAULT_MODEL,
         "messages": messages,
-        "max_tokens": int(max_tokens or cfg.get("max_tokens") or 4096),
+        "max_tokens": int(max_tokens or cfg.get("max_tokens") or 8192),
         "temperature": float(temperature if temperature is not None
                              else cfg.get("temperature", 0.3)),
     }
@@ -193,15 +206,89 @@ def chat(messages: List[Dict[str, str]],
     return {"ok": True, "text": text, "usage": data.get("usage") or {}}
 
 
+def list_models() -> Dict[str, Any]:
+    """拉取端点支持的模型列表（`GET {base}/models`）。
+
+    ## 为什么必须有
+    用户不知道端点上有哪些模型名，手填 `deepseek-chat` 这类**旧名**会直接
+    失败（端点实际只有 `deepseek-v4.1-flash-1017` 等新名）。让用户从真实
+    列表里选，比让他猜一个名字可靠得多。
+
+    ## 失败时返回空列表而非报错
+    不是所有 OpenAI 兼容端点都实现 `/models`。拿不到就让用户手填，
+    不该因此阻断配置。
+    """
+    cfg = load_config()
+    api_key = str(cfg.get("api_key") or "").strip()
+    if not api_key:
+        return {"ok": False, "reason": "请先填写 API Key", "models": []}
+
+    base = str(cfg.get("base_url") or DEFAULT_BASE_URL).rstrip("/")
+    url = f"{base}/models"
+    cmd = [
+        "curl", "-sS", url,
+        "-H", f"Authorization: Bearer {api_key}",
+        "--max-time", "30",
+    ]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=40)
+    except (subprocess.SubprocessError, OSError) as exc:
+        return {"ok": False, "reason": f"请求失败：{exc}", "models": []}
+
+    text = (proc.stdout or "").strip()
+    if proc.returncode != 0:
+        return {"ok": False,
+                "reason": f"curl 退出 {proc.returncode}：{(proc.stderr or '')[:150]}",
+                "models": []}
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        return {"ok": False, "reason": f"返回非 JSON：{text[:150]}", "models": []}
+
+    if isinstance(data, dict) and data.get("error"):
+        err = data["error"]
+        msg = err.get("message") if isinstance(err, dict) else str(err)
+        return {"ok": False, "reason": f"上游报错：{msg}", "models": []}
+
+    items = data.get("data") if isinstance(data, dict) else None
+    if not isinstance(items, list):
+        return {"ok": False, "reason": "响应里没有 data 数组", "models": []}
+
+    models = []
+    for it in items:
+        mid = it.get("id") if isinstance(it, dict) else None
+        if mid:
+            models.append(str(mid))
+    models.sort()
+    return {"ok": True, "models": models, "count": len(models)}
+
+
 def test_connection() -> Dict[str, Any]:
-    """连通性自检：发一条最小请求，验证 key 与 base_url 可用。"""
+    """连通性自检：发一条最小请求，验证 key / base_url / model 三者可用。
+
+    ## 为什么不能只看「有没有拿到文本」
+    推理模型（deepseek-v4.1-flash-1017 等）会先消耗 reasoning tokens。
+    实测 max_tokens=16 时 16 个 token **全用在 reasoning**，`content` 是空串 ——
+    但请求其实成功了（usage 正常返回）。若把空文本判成失败，用户会看到
+    「测试失败」而实际上配置完全正确。
+
+    ## 判定依据
+    只要拿到 choices[0].message 就说明端点、鉴权、模型三者都对；
+    `content` 为空则补一条说明，不判失败。
+    """
     if not is_ready():
         return {"ok": False, "reason": "配置不完整（需要 api_key + model + 启用）"}
-    res = chat([{"role": "user", "content": "回复 OK 两个字"}], max_tokens=16)
-    if res.get("ok"):
-        return {"ok": True, "reply": str(res.get("text") or "")[:100],
-                "usage": res.get("usage") or {}}
-    return res
+    # 给足 token：推理模型要先花一批 token 思考，16 太小会只剩空 content
+    res = chat([{"role": "user", "content": "回复 OK 两个字"}], max_tokens=200)
+    if not res.get("ok"):
+        return res
+    text = str(res.get("text") or "").strip()
+    usage = res.get("usage") or {}
+    reasoning = (usage.get("completion_tokens_details") or {}).get("reasoning_tokens") or 0
+    reply = text[:100] if text else (
+        f"（模型已响应，但输出为空；reasoning_tokens={reasoning}）" if reasoning
+        else "（模型已响应，但输出为空）")
+    return {"ok": True, "reply": reply, "usage": usage}
 
 
 def describe() -> Dict[str, Any]:

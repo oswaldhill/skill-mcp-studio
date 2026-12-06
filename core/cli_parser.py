@@ -697,6 +697,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="配合 --ai-set：停用 AI（保留配置）",
     )
     parser.add_argument(
+        "--ai-models", action="store_true",
+        help="拉取端点支持的模型列表（GET /models），供设置页做下拉选择",
+    )
+    parser.add_argument(
         "--ai-test", action="store_true",
         help="AI 连通性自检：发一条最小请求验证 key 与端点",
     )

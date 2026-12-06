@@ -712,6 +712,7 @@ async fn run_cli(args: Vec<String>) -> Result<String, String> {
         "--ai-model",
         "--ai-enable",
         "--ai-disable",
+        "--ai-models",
         "--ai-test",
         "--ai-advise",
         "--ai-organize",

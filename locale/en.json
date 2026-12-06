@@ -702,5 +702,10 @@
   "set.aiTestOk": "Connected. Model replied: {reply}",
   "set.aiTestFail": "Test failed: {reason}",
   "set.aiLoadFail": "Failed to read configuration",
-  "set.aiSaveFail": "Save failed, please check your input"
+  "set.aiSaveFail": "Save failed, please check your input",
+  "set.aiModelPlaceholder": "(select or type)",
+  "set.aiLoadModels": "Fetch",
+  "set.aiLoadingModels": "Fetching model list…",
+  "set.aiModelsOk": "Fetched {n} models, pick from the list",
+  "set.aiModelsFail": "Fetch failed: {reason} (you can type the model name)"
 }

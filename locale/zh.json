@@ -702,5 +702,10 @@
   "set.aiTestOk": "连通成功，模型回复：{reply}",
   "set.aiTestFail": "测试失败：{reason}",
   "set.aiLoadFail": "读取配置失败",
-  "set.aiSaveFail": "保存失败，请检查输入"
+  "set.aiSaveFail": "保存失败，请检查输入",
+  "set.aiModelPlaceholder": "（选择或手填）",
+  "set.aiLoadModels": "拉取",
+  "set.aiLoadingModels": "正在拉取模型列表…",
+  "set.aiModelsOk": "已拉取 {n} 个模型，可从下拉选择",
+  "set.aiModelsFail": "拉取失败：{reason}（可手填模型名）"
 }
