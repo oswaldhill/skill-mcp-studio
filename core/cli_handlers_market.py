@@ -1548,6 +1548,21 @@ def _run_ai(args) -> int:
             print(f"  可用:   {'是' if d['ready'] else '否'}")
         return 0
 
+    # ---- 拉模型列表 ----
+    if getattr(args, "ai_models", False):
+        from ai_config import list_models
+        r = list_models()
+        if want_json:
+            emit({"ok": bool(r.get("ok")), **r})
+        else:
+            if r.get("ok"):
+                print(f"  共 {r.get('count')} 个模型：")
+                for m in (r.get("models") or []):
+                    print(f"    {m}")
+            else:
+                print(f"  ✗ {r.get('reason')}", file=sys.stderr)
+        return 0 if r.get("ok") else 2
+
     # ---- 自检 ----
     if getattr(args, "ai_test", False):
         r = test_connection()

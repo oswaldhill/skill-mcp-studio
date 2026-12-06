@@ -159,3 +159,105 @@ class AdvisorFallbackTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AutoEnableTest(unittest.TestCase):
+    """填了 key 就自动启用（2026-12-06 用户实测卡住）。
+
+    ## 实际故障
+
+    用户填了 base_url + api_key + model，但界面仍显示「未就绪」，
+    测试连接报「配置不完整（需要 api_key + model + 启用）」。
+    根因：`enabled` 仍是 False —— 保存时没有「填了 key 就该启用」的语义，
+    用户还得再点一次「启用」按钮，但他不知道这一步。
+
+    ## 修法
+
+    `save_config` 里：`if clean.get("api_key"): clean["enabled"] = True`
+    """
+
+    def setUp(self):
+        import ai_config
+        self.m = ai_config
+        self.tmp = tempfile.TemporaryDirectory()
+        self._orig = self.m.CONFIG_RELPATH
+        self.m._config_path = lambda: Path(self.tmp.name) / "ai_config.json"
+
+    def tearDown(self):
+        self.m.CONFIG_RELPATH = self._orig
+        self.tmp.cleanup()
+
+    def test_key_implies_enabled(self):
+        self.m.save_config({"api_key": "FAKE-KEY-FOR-TEST-ONLY"})
+        self.assertTrue(self.m.load_config()["enabled"])
+
+    def test_explicit_disable_wins(self):
+        """显式停用时不得被「填了 key」覆盖。"""
+        self.m.save_config({"api_key": "FAKE-KEY-FOR-TEST-ONLY", "enabled": False})
+        self.assertFalse(self.m.load_config()["enabled"])
+
+
+class ListModelsTest(unittest.TestCase):
+    """`/models` 拉取（用户要求「可以通过点击自动获取」）。"""
+
+    def test_no_key_returns_reason_not_crash(self):
+        import ai_config
+        orig = ai_config.load_config
+        ai_config.load_config = lambda: {"api_key": "", "base_url": "http://x"}
+        try:
+            r = ai_config.list_models()
+            self.assertFalse(r["ok"])
+            self.assertIn("API Key", r["reason"])
+            self.assertEqual(r["models"], [])
+        finally:
+            ai_config.load_config = orig
+
+    def test_cli_flag_registered(self):
+        parser = (ROOT / "core" / "cli_parser.py").read_text(encoding="utf-8")
+        self.assertIn('"--ai-models"', parser)
+        rs = (ROOT / "src-tauri" / "src" / "lib.rs").read_text(encoding="utf-8")
+        self.assertIn('"--ai-models"', rs)
+
+
+class ReasoningModelBudgetTest(unittest.TestCase):
+    """推理模型的 token 预算（2026-12-06 实测）。
+
+    ## 实测事实
+
+    端点 `api.example.com` 上的 `deepseek-v4.1-flash-1017` 是推理模型：
+
+    | max_tokens | reasoning | 正文 |
+    |---|---|---|
+    | 4096（原默认）| 4096 | **0（空文本）** |
+    | 8000 | 4830 | 6288 字符 |
+
+    `max_tokens` 是 **reasoning + 正文的总和**。4096 会被思考吃光，
+    表现为「AI 返回空文本」，极易误判成配置错误。
+
+    ## 因此
+
+    默认必须是 8192，且提示词要明确「直接给结论，不要长篇推理」。
+    """
+
+    def test_default_max_tokens_is_8192(self):
+        src = (ROOT / "core" / "ai_config.py").read_text(encoding="utf-8")
+        self.assertIn("clean.setdefault(\"max_tokens\", 8192)", src)
+
+    def test_advisor_requests_full_budget(self):
+        src = (ROOT / "core" / "ai_advisor.py").read_text(encoding="utf-8")
+        self.assertGreaterEqual(src.count("max_tokens=8192"), 2,
+                                "advise / organize 都要显式给足预算")
+
+    def test_system_prompt_asks_for_brevity(self):
+        src = (ROOT / "core" / "ai_advisor.py").read_text(encoding="utf-8")
+        self.assertIn("不要长篇推理", src)
+
+
+class EmptyReplyNotFailureTest(unittest.TestCase):
+    """推理模型输出空 content 时不能判测试失败。"""
+
+    def test_empty_text_with_reasoning_is_ok(self):
+        src = (ROOT / "core" / "ai_config.py").read_text(encoding="utf-8")
+        # test_connection 必须处理「有 usage 但 content 为空」
+        self.assertIn("reasoning_tokens", src)
+        self.assertIn("模型已响应，但输出为空", src)

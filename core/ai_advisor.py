@@ -227,7 +227,12 @@ _SYSTEM = """你是 AI Agent 能力配置顾问。用户在用一套「技能 + 
 1. 只推荐数据里出现过的技能包；不要凭记忆造包名。
 2. 每条建议必须能追溯到具体证据（哪个技能冗余、哪个领域空缺）。
 3. 承认不确定：「不确定」比编造好。
-4. 输出**严格 JSON**，不要 markdown 代码块，不要前后解释文字。"""
+4. 输出**严格 JSON**，不要 markdown 代码块，不要前后解释文字。
+5. **直接给结论，不要长篇推理**。每个 why 字段不超过 40 字。"""
+
+# 注：第 5 条不是风格要求，是性能要求 —— 实测推理模型在「160 技能冗余分析」
+# 上 reasoning_tokens 可达 4830，而 max_tokens 是 reasoning + 正文的**总和**。
+# 让模型少绕弯子，才能把预算留给正文。
 
 
 def _inventory_prompt(inv: Dict[str, Any]) -> str:
@@ -284,7 +289,7 @@ def advise(inv: Optional[Dict[str, Any]] = None,
 {{"summary":"一句话总评","recommendations":[{{"domain":"领域","package":"包名或（无需新增）","why":"依据","priority":"high|mid|low"}}],"gaps":["仍存在的能力空缺"]}}"""
 
     res = chat([{"role": "system", "content": _SYSTEM},
-                {"role": "user", "content": prompt}])
+                {"role": "user", "content": prompt}], max_tokens=8192)
     if not res.get("ok"):
         return {"ok": True, "source": "rules",
                 "reason": f"AI 调用失败（{res.get('reason')}），已降级为规则版",
@@ -325,7 +330,7 @@ def organize(inv: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
 {"summary":"一句话总评","findings":[{"type":"redundant|outdated|overlap","skills":["名字"],"action":"建议动作","risk":"low|mid|high","why":"依据"}],"healthy":["健康的部分"]}"""
 
     res = chat([{"role": "system", "content": _SYSTEM},
-                {"role": "user", "content": prompt}])
+                {"role": "user", "content": prompt}], max_tokens=8192)
     if not res.get("ok"):
         return {"ok": True, "source": "rules",
                 "reason": f"AI 调用失败（{res.get('reason')}），已降级为规则版",

@@ -2466,7 +2466,7 @@ def _dispatch_early(args, config, config_path):
     # AI 接入（2026-12-06）：配置 / 自检 / 推荐 / 整理。
     if any(getattr(args, k, None) is not None and getattr(args, k, None) is not False
            for k in ("ai_set", "ai_base_url", "ai_api_key", "ai_model"))             or any(getattr(args, k, False) for k in
-                   ("ai_status", "ai_test", "ai_advise", "ai_organize",
+                   ("ai_status", "ai_test", "ai_models", "ai_advise", "ai_organize",
                     "ai_inventory", "ai_enable", "ai_disable")):
         return _run_ai(args)
 
