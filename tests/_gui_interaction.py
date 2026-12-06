@@ -295,6 +295,8 @@ _READ_COMMANDS = {
     "--list-languages": ["--list-languages", "--format", "json"],
     "--locale-template": ["--locale-template", "ja", "--format", "json"],
     "--dsh-market": ["--dsh-market", "featured", "--format", "json"],
+    # AI 接入（2026-12-06）：设置页读它渲染配置卡片
+    "--ai-status": ["--ai-status", "--format", "json"],
     # DSH profile 删除预检（2026-12-05）：每个 profile 一项，供管理弹框取插件数/大小
     "--dsh-profile-delete-preview desktop": [
         "--dsh-profile-delete-preview", "desktop", "--format", "json"],

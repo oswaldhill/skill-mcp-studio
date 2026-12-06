@@ -667,6 +667,22 @@
      ## 现在
      合成 3 列：「profile」+「规模」（插件数 · 大小）+「状态/操作」。
      不可删的原因收进 title 悬停 + 状态文字，不再单独占一列。 */
+  /* AI 接入卡片（2026-12-06）：三项并排的表单 + 按钮行。
+     用 grid 而不是 flex —— 三项等宽，窄屏自动折行。 */
+  .ai-status-line { display: flex; align-items: center; gap: var(--gap-3);
+                    margin-bottom: var(--sp-5); font-size: var(--fs-xs); flex-wrap: wrap; }
+  .ai-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+             gap: var(--gap-5); margin-bottom: var(--sp-5); }
+  .ai-field { display: flex; flex-direction: column; gap: var(--gap-2); }
+  .ai-field > span { font-size: var(--fs-xs); color: var(--muted); }
+  .ai-field input { padding: var(--sp-2) var(--sp-3); border-radius: var(--r-control);
+                    border: 1px solid var(--line); background: var(--bg);
+                    color: var(--text); font-size: var(--fs-sm); }
+  .ai-field input:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-bg); border-color: var(--accent); }
+  .ai-actions { display: flex; gap: var(--gap-3); flex-wrap: wrap; }
+  /* 测试结果提示：成功绿 / 失败红。复用既有语义色，不引入新色值。 */
+  .ai-ok { color: var(--ok); }
+  .ai-err { color: var(--err); }
   .prof-mgr { width: min(560px, 92vw); }
   .prof-mgr .dsh-table { table-layout: auto; }
   .prof-mgr .dsh-prof-scale { font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
@@ -7674,6 +7690,23 @@ const SMS = (() => {
         <div class="note" style="margin-top:var(--sp-4)" ><span data-i18n="set.githubNote">${t("set.githubNote")}</span><span class="hint-q" role="img" tabindex="0" aria-label="关于 GitHub API 配额" data-tip="技能包本体在 GitHub 仓库。token 存本机 data/github_token（不进 git）。" title="技能包本体在 GitHub 仓库。token 存本机 data/github_token（不进 git）。">?</span></div>
       </div>`;
 
+      /* 「AI 接入」（2026-12-06）。
+         ## 为什么配置必须在后端
+         CSP 是 `connect-src 'none'`，前端**发不出任何 HTTP 请求**，
+         所以 AI 调用链是：前端 runCli(["--ai-advise"]) → 后端 HTTP 客户端 → LLM。
+         好处：api_key 只存在 data/ai_config.json（0600），前端连它都看不到，
+         这里显示的永远是脱敏后的尾 4 位。
+
+         ## 实现要点
+         · 端点用**分项输入**（baseURL / apiKey / model），不塞一个 JSON 框
+           —— 普通用户看不懂 JSON
+         · 提供「测试连接」按钮：配置对不对必须能当场验证，否则用户只能猜 */
+      const aiCard = `<div class="settings-card" id="ai-card">
+        <h4 data-i18n="set.aiTitle">AI 接入</h4>
+        <div class="hint" data-i18n="set.aiIntro">配置后可用「AI 推荐」与「AI 整理」分析当前安装。支持所有 OpenAI 兼容端点（DeepSeek / 智谱 / Kimi / Ollama / one-api 等）。密钥只存本机，不随备份同步。</div>
+        <div id="ai-body"><div class="empty" data-i18n="empty.loading">${t("empty.loading")}</div></div>
+      </div>`;
+
       // 「Skill」：Git 技能源（2026-11-07）——把「一个 Git 目录」当技能来源。
       // 目录既可以从远端 clone，也可以是本地已存在的仓库，登记后是同一类对象。
       // 读写一律经 CLI（--list/add/remove/check/pull/push-git-sources）；异步加载渲染。
@@ -7804,11 +7837,12 @@ const SMS = (() => {
       </div>${credCard}`;
 
       el.innerHTML =
-        `<div class="settings-tab-panel" data-panel="general">${appearanceCard}${patrolCard}${languageCard}${configPortCard}${_aboutCard}</div>` +
+        `<div class="settings-tab-panel" data-panel="general">${appearanceCard}${aiCard}${patrolCard}${languageCard}${configPortCard}${_aboutCard}</div>` +
         `<div class="settings-tab-panel hidden" data-panel="skill">${gitSourcesCard}${usageCard}${marketSourcesCard}${backupCard}${githubTokenCard}${webdavCard}</div>` +
         `<div class="settings-tab-panel hidden" data-panel="agents">${sharedRulesCard()}${_autoDiscoverCard}${agentsCard}</div>` +
         `<div class="settings-tab-panel hidden" data-panel="mcp">${mcpCard}</div>`;
 
+      loadAiStatus();
       el.querySelectorAll("[data-theme-btn]").forEach((b) => {
         b.addEventListener("click", () => applyTheme(b.dataset.themeBtn, true));
       });
@@ -14026,6 +14060,120 @@ let LOADING = false;
     }, word);
   }
 
+  /* ── AI 接入（2026-12-06）──────────────────────────────
+     ## 为什么配置字段是分项输入而不是一个 JSON 框
+     设置页面向的是「想用推荐功能的人」，不是开发者。让用户手写
+     `{"base_url":"...","api_key":"..."}` 是把实现细节暴露给用户。
+     ## 为什么有「测试连接」
+     配置对不对（key 有效、端点可达、模型名正确）**必须能当场验证**，
+     否则用户只能靠「点了推荐没反应」来猜。
+     ## 安全
+     api_key 显示恒为脱敏尾 4 位 —— 后端 `describe()` 已经只返回脱敏值，
+     前端拿不到完整 key，即使截图外泄也不泄漏。 */
+  async function loadAiStatus() {
+    const box = $("ai-body");
+    if (!box) return;
+    let d = null;
+    try {
+      const res = await runCli(["--ai-status", "--format", "json"]);
+      if (res && res.code === 0) d = JSON.parse(stripAnsi(res.stdout || "{}"));
+    } catch (e) { d = null; }
+    if (!d) {
+      box.innerHTML = `<div class="hint" data-i18n="set.aiLoadFail">读取配置失败</div>`;
+      try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
+      return;
+    }
+    const ready = !!d.ready;
+    const pill = ready
+      ? `<span class="tag ok" data-i18n="set.aiReady">已就绪</span>`
+      : `<span class="tag" data-i18n="set.aiNotReady">未就绪</span>`;
+    box.innerHTML = `
+      <div class="ai-status-line">${pill}
+        <span class="mono muted">${escapeHtml(d.model || "")}</span>
+        <span class="muted">·</span>
+        <span class="mono muted">${escapeHtml(d.base_url || "")}</span>
+      </div>
+      <div class="ai-form">
+        <label class="ai-field">
+          <span data-i18n="set.aiBaseUrl">端点地址</span>
+          <input id="ai-base-url" type="text" class="mono" spellcheck="false"
+                 value="${escapeHtml(d.base_url || "")}"
+                 placeholder="${escapeHtml(d.default_base_url || "")}">
+        </label>
+        <label class="ai-field">
+          <span data-i18n="set.aiApiKey">API Key</span>
+          <input id="ai-api-key" type="password" class="mono" spellcheck="false"
+                 autocomplete="off" value=""
+                 placeholder="${escapeHtml(d.api_key_set ? d.api_key : "sk-...")}">
+        </label>
+        <label class="ai-field">
+          <span data-i18n="set.aiModel">模型</span>
+          <input id="ai-model" type="text" class="mono" spellcheck="false"
+                 value="${escapeHtml(d.model || "")}"
+                 placeholder="${escapeHtml(d.default_model || "")}">
+        </label>
+      </div>
+      <div class="ai-actions">
+        <button class="btn-soft sm" data-action="ai-save" data-i18n="btn.save">保存</button>
+        <button class="ghost sm" data-action="ai-test" data-i18n="set.aiTest">测试连接</button>
+        <button class="ghost sm" data-action="ai-toggle" data-enabled="${d.enabled ? "1" : "0"}"
+                data-i18n="${d.enabled ? "set.aiDisable" : "set.aiEnable"}">${d.enabled ? "停用" : "启用"}</button>
+      </div>
+      <div id="ai-test-result" class="hint" style="margin-top:var(--sp-3)"></div>`;
+    try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
+  }
+
+  async function aiSaveConfig(reload) {
+    const base = ($("ai-base-url") || {}).value || "";
+    const key = ($("ai-api-key") || {}).value || "";
+    const model = ($("ai-model") || {}).value || "";
+    const args = ["--ai-set", "{}", "--format", "json"];
+    if (base.trim()) args.push("--ai-base-url", base.trim());
+    /* 只在新填了 key 时才写 —— 留空表示「保持原 key 不变」。
+       否则用户改个 model 就把 key 清空了。 */
+    if (key.trim()) args.push("--ai-api-key", key.trim());
+    if (model.trim()) args.push("--ai-model", model.trim());
+    const res = await runCli(args);
+    const ok = res && res.code === 0;
+    if (reload !== false) await loadAiStatus();
+    return ok;
+  }
+
+  async function aiTestConnection() {
+    const out = $("ai-test-result");
+    if (!out) return;
+    out.className = "hint";
+    out.textContent = t("set.aiTesting");
+    /* 先保存再测：用户改了输入框却没点保存就点测试，测的应该是新值 */
+    const saved = await aiSaveConfig(false);
+    if (!saved) {
+      out.className = "hint ai-err";
+      out.textContent = t("set.aiSaveFail");
+      return;
+    }
+    const res = await runCli(["--ai-test", "--format", "json"]);
+    let payload = null;
+    try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+    if (payload && payload.ok) {
+      out.className = "hint ai-ok";
+      out.textContent = t("set.aiTestOk", { reply: (payload.reply || "").slice(0, 40) });
+    } else {
+      out.className = "hint ai-err";
+      out.textContent = t("set.aiTestFail", {
+        reason: (payload && payload.reason) || t("msg.failed"),
+      });
+    }
+  }
+
+  async function aiToggleEnabled(enabled) {
+    /* --ai-disable / --ai-enable 必须配 --ai-set 才会进写入分支，
+       传 "{}" 让后端走「读现状 + 改一个字段 + 写回」。 */
+    const args = ["--ai-set", "{}", "--format", "json",
+                  enabled ? "--ai-disable" : "--ai-enable"];
+    await runCli(args);
+    await loadAiStatus();
+  }
+
   async function loadGithubTokenStatus() {
     const body = $("github-token-body");
     if (!body) return;
@@ -15347,6 +15495,9 @@ document.addEventListener("click", (e) => {
     else if (a === "change-detail") switchPage("changes");
     else if (a === "refresh-dsh") loadDshPlugins();
     else if (a === "dsh-manage-profiles") openDshProfileManager();
+    else if (a === "ai-save") aiSaveConfig(true);
+    else if (a === "ai-test") aiTestConnection();
+    else if (a === "ai-toggle") aiToggleEnabled(act.dataset.enabled !== "1");
     else if (a === "dsh-profile-delete") deleteDshProfile(act.dataset.name);
     // DSH 插件市场（2026-12-02）
     else if (a === "open-dsh-market") toggleDshMarketPanel();

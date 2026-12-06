@@ -2417,6 +2417,25 @@ DSH 插件页的表格与 profile 摘要（2026-12-05 自适应重做）。
 - 类型列：`new Set(kinds).size > 1` 才渲染
 - 操作列：有任一 `kind !== "builtin"` 才渲染
 
+#### 2.6b9 AI 接入卡片（`.ai-*`）
+
+设置页「AI 接入」配置（2026-12-06）。
+
+| 类 | 作用 |
+|---|---|
+| `.ai-status-line` | 状态行（就绪标签 + 模型 + 端点）|
+| `.ai-form` | 三列表单（auto-fit, minmax 15rem），窄屏自动折行 |
+| `.ai-field` | 单字段（label 在上、input 在下）|
+| `.ai-actions` | 按钮行 |
+| `.ai-ok` | 测试成功提示（`--ok`）|
+| `.ai-err` | 测试失败提示（`--err`）|
+
+**为什么用 grid 而不是 flex**：三个字段等宽；`auto-fit + minmax` 让窄屏
+自动从 3 列降为 2 列 / 1 列，不需要媒体查询。
+
+**为什么密钥框是 `type=password`**：`describe()` 只返回脱敏尾 4 位，
+输入框留空表示「保持原 key」，用户改 model 时不会误清 key。
+
 #### 2.6c 页头精简与溢出菜单（`.page-more`）
 
 页面操作超过 5 个时，低频项收进「更多」弹层（`.page-more` 按钮 + `.pop-menu`）：
