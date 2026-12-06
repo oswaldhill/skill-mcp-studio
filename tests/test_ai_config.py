@@ -397,3 +397,138 @@ class AdvisorActionTest(unittest.TestCase):
         i = self.HTML.index("async function advisorInstall")
         seg = self.HTML[i:i + 2200]
         self.assertIn("advisorLoadInventory", seg)
+
+
+class AdvisorChatTest(unittest.TestCase):
+    """对话约束（2026-12-06 用户要求）。
+
+    > 需要提供对话的方式，并根据对话反馈的内容重新更新相关建议。
+
+    ## 为什么不能只把原话塞进提示词
+
+    用户说「我不做 PPT」如果只存成一句历史，下次分析时模型未必会重新读它，
+    而且历史越长越容易被截断。所以先把反馈**抽成结构化偏好**
+    （exclude / include），之后每次分析都作为强约束注入。
+
+    ## 实测效果
+
+    ```
+    $ --ai-feedback "我不做 PPT，飞书那套也不用"
+      source=ai  exclude=['PPT', '飞书']
+
+    $ --ai-advise          （同一台机器，带偏好）
+      summary: ...MCP 与 DSH 插件无需新增。
+      [high] anthropics/skills@xlsx
+      [high] anthropics/skills@docx
+      → pptx 已消失，飞书不再推荐新增
+    ```
+    """
+
+    def setUp(self):
+        import ai_prefs
+        import ai_advisor
+        self.prefs = ai_prefs
+        self.advisor = ai_advisor
+        self.tmp = tempfile.TemporaryDirectory()
+        self._orig = self.prefs._prefs_path
+        self.prefs._prefs_path = lambda: Path(self.tmp.name) / "ai_prefs.json"
+
+    def tearDown(self):
+        self.prefs._prefs_path = self._orig
+        self.tmp.cleanup()
+
+    def test_constraint_block_empty_when_no_prefs(self):
+        self.assertEqual(self.prefs.constraint_block(), "")
+
+    def test_constraint_block_renders_exclude(self):
+        self.prefs.set_constraints(["PPT", "飞书"], [])
+        block = self.prefs.constraint_block()
+        self.assertIn("PPT", block)
+        self.assertIn("飞书", block)
+        self.assertIn("不得", block, "必须写明是硬约束")
+
+    def test_exclude_accumulates_include_replaces(self):
+        """否决是累加的（很少反复），需求是覆盖的（会变）。"""
+        self.prefs.set_constraints(["PPT"], [])
+        self.prefs.set_constraints(["飞书"], [])
+        self.assertEqual(sorted(self.prefs.load()["exclude"]), ["PPT", "飞书"])
+
+        self.prefs.set_constraints([], ["xlsx"])
+        self.prefs.set_constraints([], ["docx"])
+        self.assertEqual(self.prefs.load()["include"], ["docx"])
+
+    def test_history_capped(self):
+        """对话历史上限，防止无限增长。"""
+        for i in range(60):
+            self.prefs.add_turn("user", f"m{i}")
+        self.assertLessEqual(len(self.prefs.load()["history"]), self.prefs.MAX_HISTORY)
+
+    def test_parse_feedback_degrades_without_ai(self):
+        """AI 未配置时不解析结构，但原话要留住（不静默丢）。"""
+        import ai_config
+        orig = ai_config.is_ready
+        ai_config.is_ready = lambda: False
+        try:
+            r = self.advisor.parse_feedback("我不做 PPT")
+            self.assertTrue(r["ok"])
+            self.assertEqual(r["source"], "rules")
+            self.assertEqual(r["notes"], "我不做 PPT")
+        finally:
+            ai_config.is_ready = orig
+
+    def test_empty_feedback_rejected(self):
+        r = self.advisor.parse_feedback("   ")
+        self.assertFalse(r["ok"])
+
+    def test_prompts_include_constraints(self):
+        """advise / organize 的提示词都必须带约束块。"""
+        src = (ROOT / "core" / "ai_advisor.py").read_text(encoding="utf-8")
+        self.assertGreaterEqual(src.count("constraint_block"), 2,
+                                "advise 与 organize 都要注入偏好")
+
+    def test_prompts_cover_three_categories(self):
+        """建议要涵盖 MCP / skill / DSH 三类（用户明确要求）。"""
+        src = (ROOT / "core" / "ai_advisor.py").read_text(encoding="utf-8")
+        for kw in ("MCP 端点", "DSH 插件", "技能"):
+            with self.subTest(kw=kw):
+                self.assertIn(kw, src)
+
+
+class AdvisorNavOrderTest(unittest.TestCase):
+    """「AI 建议的 Tab 应该放到最下面，不应该插在 MCP 和 DSH 插件之间」。"""
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_advisor_after_dsh(self):
+        lines = self.HTML.split("\n")
+        dsh = next(i for i, line in enumerate(lines) if 'id="nav-dsh"' in line)
+        adv = next(i for i, line in enumerate(lines) if 'data-page="advisor"' in line)
+        mcp = next(i for i, line in enumerate(lines) if 'data-page="mcp"' in line)
+        self.assertLess(mcp, dsh)
+        self.assertLess(dsh, adv, "AI 顾问必须在 DSH 插件之后（不在 MCP 与 DSH 之间）")
+
+
+class AdvisorChatUiTest(unittest.TestCase):
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_chat_panel_rendered(self):
+        for cls in ("adv-chat", "adv-chips", "adv-turns", "adv-chat-row"):
+            with self.subTest(cls=cls):
+                self.assertIn(cls, self.HTML)
+
+    def test_constraints_visible_as_chips(self):
+        """已记录的约束必须可见 —— 否则用户会怀疑建议为什么没提某样东西。"""
+        i = self.HTML.index("function chatPanel")
+        seg = self.HTML[i:i + 900]
+        self.assertIn("adv-chip", seg)
+        self.assertIn("prefs.exclude", seg)
+
+    def test_feedback_auto_reruns_analysis(self):
+        """反馈落库后要自动重跑上次的分析，否则界面还是旧建议。"""
+        i = self.HTML.index("async function advisorSendFeedback")
+        seg = self.HTML[i:i + 2200]
+        self.assertIn("advisorRun", seg, "必须重新分析")
+        self.assertIn("ADVISOR_RUN", seg, "要记住上次跑的是哪种分析")
+
+    def test_enter_key_submits(self):
+        self.assertIn("key === \"Enter\"", self.HTML)

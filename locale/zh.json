@@ -741,5 +741,16 @@
   "adv.upgradeTitle": "升级技能",
   "adv.upgradeBody": "将升级「{name}」到上游最新版，覆盖本地内容。",
   "adv.upgrading": "升级 {name}",
-  "adv.upgraded": "已升级 {name}"
+  "adv.upgraded": "已升级 {name}",
+  "adv.chatTitle": "对话",
+  "adv.chatHint": "说出你的约束（如「不做 PPT」「飞书那套不用」），之后的分析都会遵守。",
+  "adv.chatPlaceholder": "例如：我不做 PPT，飞书那套也不用",
+  "adv.applyAndRerun": "应用并重新分析",
+  "adv.you": "你",
+  "adv.parsingFeedback": "正在解析反馈…",
+  "adv.feedbackApplied": "已记录：{list}。正在重新分析…",
+  "adv.feedbackSaved": "已记录你的反馈",
+  "adv.feedbackFail": "解析反馈失败",
+  "adv.chipExcludeTip": "已否决，不会出现在建议里",
+  "adv.chipIncludeTip": "已要求，会优先考虑"
 }

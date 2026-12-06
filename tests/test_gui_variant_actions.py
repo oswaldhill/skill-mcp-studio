@@ -835,7 +835,8 @@ class FullVariantCoverageTest(unittest.TestCase):
         # 这些按钮的渲染与点击路径由 test_ai_config.AdvisorActionTest 覆盖。
         KNOWN_UNREACHABLE = {"view-rules", "dsh-profile-delete",
                              "advisor-advise", "advisor-organize",
-                             "adv-install", "adv-upgrade", "adv-locate"}
+                             "adv-install", "adv-upgrade", "adv-locate",
+                             "advisor-feedback"}
         missing = [m for m in v["missing"] if m not in KNOWN_UNREACHABLE]
         self.assertEqual(
             missing, [],

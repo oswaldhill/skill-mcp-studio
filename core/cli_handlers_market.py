@@ -1598,6 +1598,46 @@ def _run_ai(args) -> int:
                 print(f"  ✗ {r.get('reason')}", file=sys.stderr)
         return 0 if r.get("ok") else 2
 
+    # ---- 反馈 / 偏好 ----
+    if getattr(args, "ai_feedback", None):
+        from ai_advisor import apply_feedback
+        r = apply_feedback(args.ai_feedback)
+        if want_json:
+            emit(r)
+        else:
+            par = r.get("parsed") or {}
+            print(f"  [{par.get('source')}] 已记录")
+            if par.get("exclude"):
+                print(f"    否决: {'、'.join(par['exclude'])}")
+            if par.get("include"):
+                print(f"    要求: {'、'.join(par['include'])}")
+            if par.get("notes"):
+                print(f"    说明: {par['notes']}")
+            if par.get("reason"):
+                print(f"    ! {par['reason']}")
+        return 0
+
+    if getattr(args, "ai_prefs", False):
+        from ai_prefs import digest
+        d = digest()
+        if want_json:
+            emit({"ok": True, **d})
+        else:
+            print(f"  否决: {'、'.join(d['exclude']) or '（无）'}")
+            print(f"  要求: {'、'.join(d['include']) or '（无）'}")
+            print(f"  说明: {d['notes'] or '（无）'}")
+            print(f"  对话: {d['history_count']} 轮")
+        return 0
+
+    if getattr(args, "ai_prefs_reset", False):
+        from ai_prefs import save
+        r = save({"exclude": [], "include": [], "history": [], "notes": ""})
+        if want_json:
+            emit({"ok": bool(r.get("ok"))})
+        else:
+            print("  ✓ 已清空偏好与对话历史" if r.get("ok") else f"  ✗ {r.get('reason')}")
+        return 0 if r.get("ok") else 2
+
     # ---- 只采集 ----
     if getattr(args, "ai_inventory", False):
         inv = _collect_inventory()

@@ -789,6 +789,27 @@
              font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted);
              white-space: pre-wrap; word-break: break-word; max-height: 22rem; overflow: auto; }
 
+  /* 对话区（2026-12-06）：约束芯片 + 历史轮次 + 输入行。
+     芯片用来「证明约束在生效」—— 看不到就会怀疑建议为什么没提 PPT。 */
+  .adv-chat { margin-bottom: var(--sp-6); }
+  .adv-chips { display: flex; flex-wrap: wrap; gap: var(--gap-2); margin-bottom: var(--sp-4); }
+  .adv-chip { font-size: var(--fs-xs); padding: var(--sp-0a) var(--sp-3);
+              border-radius: var(--r-pill); border: 1px solid var(--line); }
+  .adv-chip.no { color: var(--err); border-color: var(--err); }
+  .adv-chip.yes { color: var(--ok); border-color: var(--ok); }
+  .adv-turns { display: flex; flex-direction: column; gap: var(--gap-2);
+               margin-bottom: var(--sp-4); }
+  .adv-turn { display: flex; gap: var(--gap-3); align-items: baseline;
+              font-size: var(--fs-xs); line-height: 1.6; }
+  .adv-turn-r { flex: 0 0 auto; min-width: 2rem; color: var(--faint); }
+  .adv-turn.me .adv-turn-t { color: var(--text); }
+  .adv-turn.ai .adv-turn-t { color: var(--muted); }
+  .adv-chat-row { display: flex; gap: var(--gap-3); align-items: stretch; }
+  .adv-chat-row input { flex: 1 1 auto; min-width: 0; padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--r-control); border: 1px solid var(--line);
+    background: var(--bg); color: var(--text); font-size: var(--fs-sm); }
+  .adv-chat-row input:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-bg); border-color: var(--accent); }
+  .adv-chat-row button { flex: 0 0 auto; white-space: nowrap; }
   .adv-loading { text-align: left; }
   .adv-loading-t { font-size: var(--fs-md); font-weight: 600; margin-bottom: var(--sp-2); }
   .adv-loading-s { font-family: var(--display); font-size: var(--fs-lg); font-weight: 600;
@@ -2983,13 +3004,13 @@
         <svg class="nv-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M19.1 4.9l-2.8 2.8M7.7 16.3l-2.8 2.8"/></svg>
         <span data-i18n="nav.mcp">MCP</span><span class="count" id="count-mcp">0</span>
       </button>
-      <button class="nav-item" data-page="advisor" id="nav-advisor">
-        <svg class="nv-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M18 15l.8 2L21 17.8l-2.2.8L18 21l-.8-2.4L15 17.8l2.2-.8z"/></svg>
-        <span data-i18n="nav.advisor">AI 顾问</span>
-      </button>
       <button class="nav-item" data-page="dsh" id="nav-dsh">
         <svg class="nv-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4M15 3h4a2 2 0 0 1 2 2v4M9 21H5a2 2 0 0 1-2-2v-4M15 21h4a2 2 0 0 0 2-2v-4"/><circle cx="12" cy="12" r="2.5"/></svg>
         <span data-i18n="nav.dsh">DSH 插件</span><span class="count" id="count-dsh" title="DSH 插件总数（进页后读取）">0</span>
+      </button>
+      <button class="nav-item" data-page="advisor" id="nav-advisor">
+        <svg class="nv-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M18 15l.8 2L21 17.8l-2.2.8L18 21l-.8-2.4L15 17.8l2.2-.8z"/></svg>
+        <span data-i18n="nav.advisor">AI 顾问</span>
       </button>
       <button class="nav-group-label push" type="button" data-group="system" aria-expanded="true"><span data-i18n="nav.group.system">系统</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
       <button class="nav-item" data-page="settings" id="nav-settings">
@@ -7632,7 +7653,7 @@ const SMS = (() => {
       if (page === "dsh" && !DSH_DATA) loadDshPlugins();
       // AI 顾问页：只渲染壳（空态/已有结果），**不自动调 AI** ——
       // 一次调用 30-60 秒且花钱，不能每次切页都触发。
-      if (page === "advisor") renderAdvisor();
+      if (page === "advisor") { advisorLoadPrefs().then(renderAdvisor); }
       if (page === "agents") loadRules();
       // 概览的「最近变更」进页即取：纯本地对比（读一份 yaml + 生成当前快照），
       // 不发网络请求。用户进概览就是为了看「现在什么情况」，卡片不该是空壳。
@@ -14223,6 +14244,7 @@ let LOADING = false;
      推理模型实测要 30-60 秒。只放一个转圈会让用户以为卡死；数字在动就是活的。 */
   let ADVISOR_INV = null;      // 现状（读取后缓存，避免每次分析都重采）
   let ADVISOR_RUN = null;      // { 推荐, 整理 } 结果
+  let ADVISOR_PREFS = null;    // 已记录的偏好（否决 / 要求 / 对话历史）
   let ADVISOR_TIMER = null;
 
   function renderAdvisor() {
@@ -14277,8 +14299,57 @@ let LOADING = false;
     if (run && run.advise) results += renderAdviseCard(run.advise);
     if (run && run.organize) results += renderOrganizeCard(run.organize);
 
-    box.innerHTML = head + actions + results;
+    box.innerHTML = head + actions + chatPanel() + results;
+    bindAdvisorChat();
     try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
+  }
+
+  /* 对话区（2026-12-06 用户要求「提供对话的方式，并根据对话反馈的内容
+     重新更新相关建议」）。
+     ## 它解决什么问题
+     静态建议只能按「本机能装什么」推断，猜不到「我不做 PPT」「飞书那套不用」。
+     对话让用户把这些约束说出来，之后所有分析都带上。
+     ## 为什么显示已记录的偏好
+     用户说过的约束必须**可见** —— 否则下次看到建议里没 PPT 会疑惑
+     「是它猜到了还是我说过」。显示出来才能确认约束在生效。
+     ## 为什么「应用并重新分析」是一个按钮
+     反馈要落库 → 再重跑分析，两步必须连着做才有意义。分开会让人
+     改完偏好却没重算，看到的还是旧建议。 */
+  function chatPanel() {
+    const prefs = ADVISOR_PREFS || {};
+    const exc = prefs.exclude || [];
+    const inc = prefs.include || [];
+    const chips = [
+      ...exc.map((x) => `<span class="adv-chip no" title="${escapeHtml(t("adv.chipExcludeTip"))}">${escapeHtml(x)}</span>`),
+      ...inc.map((x) => `<span class="adv-chip yes" title="${escapeHtml(t("adv.chipIncludeTip"))}">${escapeHtml(x)}</span>`),
+    ].join("");
+    const hist = (prefs.history || []).slice(-6).map((h) => {
+      const mine = h.role === "user";
+      return `<div class="adv-turn ${mine ? "me" : "ai"}"><span class="adv-turn-r">${mine ? t("adv.you") : "AI"}</span><span class="adv-turn-t">${escapeHtml(h.text || "")}</span></div>`;
+    }).join("");
+    return `<div class="settings-card adv-chat">
+      <h4 data-i18n="adv.chatTitle">对话</h4>
+      <div class="hint" data-i18n="adv.chatHint">说出你的约束（如「不做 PPT」「飞书那套不用」），之后的分析都会遵守。</div>
+      ${chips ? `<div class="adv-chips">${chips}</div>` : ""}
+      ${hist ? `<div class="adv-turns">${hist}</div>` : ""}
+      <div class="adv-chat-row">
+        <input id="adv-feedback" type="text" placeholder="${escapeHtml(t("adv.chatPlaceholder"))}" autocomplete="off">
+        <button class="btn-soft sm" data-action="advisor-feedback" data-i18n="adv.applyAndRerun">应用并重新分析</button>
+      </div>
+      <div id="adv-chat-note" class="hint"></div>
+    </div>`;
+  }
+
+  function bindAdvisorChat() {
+    const inp = $("adv-feedback");
+    if (!inp) return;
+    /* 回车即提交 —— 对话输入框的基本肌肉记忆 */
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        advisorSendFeedback();
+      }
+    });
   }
 
   /* 推荐结果卡。AI 版与规则版都走这里 —— 差别只在角标与条目内容。
@@ -14518,6 +14589,58 @@ let LOADING = false;
       box.value = name;
       box.dispatchEvent(new Event("input", { bubbles: true }));
       box.focus();
+    }
+  }
+
+  /* 读偏好（只读，1 秒内）。进顾问页时调用。 */
+  async function advisorLoadPrefs() {
+    const res = await runCli(["--ai-prefs", "--format", "json"]);
+    let payload = null;
+    try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+    ADVISOR_PREFS = payload || { exclude: [], include: [], history: [], history_count: 0 };
+  }
+
+  /* 发送一条反馈 → 抽成偏好 → 自动重跑上次的分析。
+     ## 为什么自动重跑
+     用户说「不做 PPT」的目的是让建议变化。只记录不重算，界面上还是旧建议，
+     等于没生效。所以这里：落库后立刻用同一种分析重跑（之前跑过哪种就跑哪种）。
+     ## 之前没跑过任何分析时
+     只落偏好 + 重绘对话区，不强行触发 AI（用户可能只是先声明约束）。 */
+  async function advisorSendFeedback() {
+    const inp = $("adv-feedback");
+    const text = ((inp || {}).value || "").trim();
+    const note = $("adv-chat-note");
+    if (!text) return;
+    if (note) { note.className = "hint"; note.textContent = t("adv.parsingFeedback"); }
+
+    const res = await runCli(["--ai-feedback", text, "--format", "json"]);
+    let payload = null;
+    try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+    if (!payload || payload.ok === false) {
+      if (note) { note.className = "hint ai-err"; note.textContent = t("adv.feedbackFail"); }
+      return;
+    }
+    ADVISOR_PREFS = payload.prefs || ADVISOR_PREFS;
+
+    const parsed = payload.parsed || {};
+    const got = (parsed.exclude || []).length + (parsed.include || []).length;
+    if (note) {
+      note.className = "hint ai-ok";
+      note.textContent = got
+        ? t("adv.feedbackApplied", {
+            list: [...(parsed.exclude || []), ...(parsed.include || [])].join("、"),
+          })
+        : t("adv.feedbackSaved");
+    }
+    if (inp) inp.value = "";
+
+    /* 之前跑过哪种分析就重跑哪种 —— 只重跑一种，避免一次点击调两次 AI。 */
+    const last = ADVISOR_RUN && ADVISOR_RUN.organize ? "organize"
+               : ADVISOR_RUN && ADVISOR_RUN.advise ? "advise" : null;
+    if (last && got) {
+      await advisorRun(last);
+    } else {
+      renderAdvisor();
     }
   }
 
@@ -16013,6 +16136,7 @@ document.addEventListener("click", (e) => {
     else if (a === "adv-install") advisorInstall(act.dataset.pkg);
     else if (a === "adv-upgrade") advisorUpgrade(act.dataset.name);
     else if (a === "adv-locate") advisorLocate(act.dataset.name);
+    else if (a === "advisor-feedback") advisorSendFeedback();
     else if (a === "advisor-settings") { switchPage("settings"); switchSettingsTab("general"); }
     else if (a === "ai-toggle") aiToggleEnabled(act.dataset.enabled !== "1");
     else if (a === "dsh-profile-delete") deleteDshProfile(act.dataset.name);

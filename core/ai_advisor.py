@@ -236,24 +236,44 @@ _SYSTEM = """你是 AI Agent 能力配置顾问。用户在用一套「技能 + 
 
 
 def _inventory_prompt(inv: Dict[str, Any]) -> str:
+    """把本机现状渲染成提示词。
+
+    ## 三类必须都在（2026-12-06 用户要求）
+    「AI 建议应涵盖 MCP、skill 和 DSH 插件所有的门类」——
+    此前提示词虽然带了 MCP / DSH 的数字，但正文只逐条列了技能清单，
+    模型于是几乎只谈技能。现在三类各给一份**可评审的明细**。
+    """
     doms = ", ".join(f"{k} {v}" for k, v in list((inv.get("domains") or {}).items())[:12])
     skill_lines = "\n".join(
         f"- {s['name']} [{s['domain']}] {s['desc']}"
         for s in (inv.get("skills") or [])[:120]
     )
-    return f"""## 用户现状
+    mcp_lines = "\n".join(
+        f"- {e.get('name')} ({e.get('transport') or 'unknown'}) {e.get('url') or ''}"
+        for e in (inv.get("mcp_endpoints") or [])
+    ) or "（无）"
+    dsh_lines = "\n".join(
+        f"- {p.get('name')} [{p.get('kind') or '?'}]"
+        for p in (inv.get("dsh_plugins") or [])
+    ) or "（无）"
+    return f"""## 用户现状（三类都要评审）
 
-技能总数：{inv.get('skill_count')}
+### 技能（{inv.get('skill_count')} 个）
 领域分布：{doms}
-客户端：{len(inv.get('clients') or [])} 个
-MCP 端点：{[e.get('name') for e in (inv.get('mcp_endpoints') or [])]}
-DSH 插件：{[p.get('name') for p in (inv.get('dsh_plugins') or [])][:10]}
-DSH profile 数：{inv.get('dsh_profile_count')}
-需更新技能：{inv.get('outdated') or '无'}
+需更新：{inv.get('outdated') or '无'}
 来源不可追踪：{inv.get('unknown_source')} 个
 
-技能清单（前 120 个）：
-{skill_lines}"""
+清单（前 120 个）：
+{skill_lines}
+
+### MCP 端点（{len(inv.get('mcp_endpoints') or [])} 个）
+{mcp_lines}
+
+### DSH 插件（{len(inv.get('dsh_plugins') or [])} 个，profile {inv.get('dsh_profile_count')} 个）
+{dsh_lines}
+
+### 客户端（{len(inv.get('clients') or [])} 个）
+{", ".join(str(c.get("name")) for c in (inv.get("clients") or [])) or "（无）"}"""
 
 
 def advise(inv: Optional[Dict[str, Any]] = None,
@@ -273,17 +293,25 @@ def advise(inv: Optional[Dict[str, Any]] = None,
                 "recommendations": _rule_recommendations(inv, candidates),
                 "candidates": candidates, "inventory": inv}
 
+    from ai_prefs import constraint_block
+    prefs = constraint_block()
     prompt = _inventory_prompt(inv) + f"""
 
 ## 市场候选（skills.sh 实测，installsh 为安装量）
 {json.dumps(candidates, ensure_ascii=False, indent=1)}
 
+{prefs}
+
 ## 任务
 基于上面**真实数据**，给出 3-6 条「该装什么」的推荐。要求：
 
-1. 优先补**真实空缺**（某个领域技能数为 0 或极弱）
-2. 候选只能从上表 package 里选；也可以明说「不需要新增」并给理由
-3. 每条给出：领域、装什么（package）、为什么（引用现状数据）、优先级（high/mid/low）
+1. 优先补**真实空缺**（某个领域能力数为 0 或极弱）
+2. **三类都要考虑**：技能 / MCP 端点 / DSH 插件各自是否有缺口。
+   MCP 与 DSH 通常**不需要新增**（现有 2 个端点 + builtin 插件已覆盖主要场景），
+   但如果有明确缺口就直说；没有就说「无需新增」并给理由。
+3. 候选只能从上表 package 里选；也可以明说「不需要新增」并给理由
+4. **必须遵守「用户已确认的偏好」** —— 被否决的领域不要再推荐
+5. 每条给出：领域、装什么（package）、为什么（引用现状数据）、优先级（high/mid/low）
 
 输出 JSON：
 {{"summary":"一句话总评","recommendations":[{{"domain":"领域","package":"包名或（无需新增）","why":"依据","priority":"high|mid|low"}}],"gaps":["仍存在的能力空缺"]}}"""
@@ -315,16 +343,24 @@ def organize(inv: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         return {"ok": True, "source": "rules", "reason": "AI 未配置，使用规则版分析",
                 "findings": _rule_findings(inv), "inventory": inv}
 
-    prompt = _inventory_prompt(inv) + """
+    from ai_prefs import constraint_block
+    prefs = constraint_block()
+    prompt = _inventory_prompt(inv) + f"""
+
+{prefs}
 
 ## 任务
 分析现有安装的**冗余与过时**，给出可执行的整理建议。要求：
 
-1. 指出**同领域重复**的技能（同一领域 >8 个通常说明冗余）
+1. **三类都要评审**：技能 / MCP 端点 / DSH 插件。
+   · 技能：同领域重复（同一领域 >8 个通常说明冗余）
+   · MCP：端点是否重复、是否有装了但没挂到任何客户端的
+   · DSH 插件：是否有重复声明、profile 是否过多
 2. 指出**过时**的（需更新列表里的）
 3. 指出**装了但可能没用**的（能判断就给依据，不能判断就说明不确定）
-4. 每条给出：类型（redundant/outdated/overlap）、涉及技能、建议动作、风险（low/mid/high）
-5. **不要建议删除有强依赖的技能**（如 sensteed-* 是公司规范、hermes-continuity 是强制）
+4. 每条给出：类型（redundant/outdated/overlap）、涉及对象、建议动作、风险（low/mid/high）
+5. **不要建议删除有强依赖的**（如 sensteed-* 是公司规范、hermes-continuity 是强制）
+6. **必须遵守「用户已确认的偏好」** —— 用户已否决的领域不要在整理里再提
 
 输出 JSON：
 {"summary":"一句话总评","findings":[{"type":"redundant|outdated|overlap","skills":["名字"],"action":"建议动作","risk":"low|mid|high","why":"依据"}],"healthy":["健康的部分"]}"""
@@ -467,3 +503,102 @@ def _parse_json(text: str) -> Optional[Dict[str, Any]]:
         except json.JSONDecodeError:
             return None
     return None
+
+
+# ---------------- 对话（2026-12-06）----------------
+#
+# ## 为什么要有「解析反馈」这一步
+#
+# 用户说「我不做 PPT，也先别装飞书那套」，如果直接把这句塞进下一轮提示词，
+# 模型每次都要重新理解一遍。更可靠的做法是**先把反馈抽成结构化偏好**
+# （exclude / include），之后所有分析都带上这份清单作为强约束。
+#
+# ## 为什么用 LLM 抽而不是正则
+#
+# 「不做 PPT」/「PPT 不用」/「别给我整演示文稿」/「不需要 slides」
+# 都是同一件事。正则列不全，而抽偏好这件事本身就是语言理解任务。
+#
+# ## 降级路径
+#
+# AI 不可用时不做解析，直接把原话记进 notes —— 至少下一轮提示词会带上它，
+# 比静默丢弃好。
+
+_REFINE_SYSTEM = """你是一个偏好抽取器。用户在看 AI 给出的能力配置建议时给出了反馈。
+请从反馈中抽出**结构化偏好**，供后续分析作为强约束。
+
+输出严格 JSON，不要 markdown 代码块，不要解释：
+{
+  "exclude": ["用户明确不要的领域或包，如 PPT / 飞书 / React Native"],
+  "include": ["用户明确要的东西，如 本地 Excel 处理"],
+  "notes": "一句话复述用户的意图（若有额外信息）"
+}
+
+规则：
+1. exclude / include 用**简短领域名或包名**，不要把整句话塞进去
+2. 用户只是在提问（没有表达偏好）时，两个数组都为空
+3. 不确定的不要编造，宁可留空"""
+
+
+def parse_feedback(text: str) -> Dict[str, Any]:
+    """把用户一句话反馈抽成结构化偏好。
+
+    Returns:
+        {"ok": True, "exclude": [...], "include": [...], "notes": str, "source": "ai"|"rules"}
+    """
+    from ai_config import chat, is_ready
+
+    raw = str(text or "").strip()
+    if not raw:
+        return {"ok": False, "reason": "反馈为空", "exclude": [], "include": [], "notes": ""}
+
+    if not is_ready():
+        # 降级：不解析结构，只把原话留给下一轮提示词
+        return {"ok": True, "source": "rules", "exclude": [], "include": [],
+                "notes": raw,
+                "reason": "AI 未配置，反馈只作为文字说明保存"}
+
+    res = chat([{"role": "system", "content": _REFINE_SYSTEM},
+                {"role": "user", "content": f"用户的反馈：{raw}"}],
+               max_tokens=1024, temperature=0.1)
+    if not res.get("ok"):
+        return {"ok": True, "source": "rules", "exclude": [], "include": [],
+                "notes": raw, "reason": f"AI 调用失败（{res.get('reason')}），按文字保存"}
+
+    parsed = _parse_json(res.get("text") or "")
+    if not parsed:
+        return {"ok": True, "source": "rules", "exclude": [], "include": [],
+                "notes": raw, "reason": "AI 返回非 JSON，按文字保存"}
+
+    excl = [str(x).strip() for x in (parsed.get("exclude") or []) if str(x).strip()]
+    incl = [str(x).strip() for x in (parsed.get("include") or []) if str(x).strip()]
+    notes = str(parsed.get("notes") or "").strip()
+    return {"ok": True, "source": "ai", "exclude": excl, "include": incl,
+            "notes": notes or raw}
+
+
+def apply_feedback(text: str) -> Dict[str, Any]:
+    """解析反馈 → 落偏好 → 记录对话。返回解析结果 + 新摘要。
+
+    这是「对话 → 更新建议」链路的写入口。前端拿到结果后重跑 advise/organize，
+    新建议就会带上这份约束。
+    """
+    from ai_prefs import add_turn, constraint_block, digest, set_constraints
+
+    parsed = parse_feedback(text)
+    add_turn("user", text)
+
+    if parsed.get("exclude") or parsed.get("include"):
+        set_constraints(parsed.get("exclude") or [], parsed.get("include") or [])
+    elif parsed.get("notes"):
+        # 只抽到 notes：仍然让它进入约束块（constraint_block 会读 notes）
+        from ai_prefs import load, save
+        p = load()
+        p["notes"] = parsed["notes"]
+        save(p)
+
+    return {
+        "ok": bool(parsed.get("ok")),
+        "parsed": parsed,
+        "prefs": digest(),
+        "constraint": constraint_block(),
+    }
