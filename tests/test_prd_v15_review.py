@@ -139,8 +139,11 @@ class ClaimsMatchCodeTest(unittest.TestCase):
         # 2026-11-15：移除「变更详情」导航项（用户决定，改用概览页「最近变更」
         # 卡片进入；page-changes 页面本体保留，承载「保持」与完整清单）。
         # 导航页由七页变六页，PRD §5.3 与 DESIGN.md 已同步。
+        #
+        # 2026-12-06：新增「AI 顾问」页（advisor）—— 推荐与整理共用一页，
+        # 因为两者输入完全相同（本机技能/MCP/插件清单），只是问题不同。
         self.assertEqual(
-            {"overview", "agents", "skills", "mcp", "dsh", "settings"},
+            {"overview", "agents", "skills", "mcp", "advisor", "dsh", "settings"},
             pages,
             "PRD §5.3 的页面集合变了就要同步改文档",
         )
