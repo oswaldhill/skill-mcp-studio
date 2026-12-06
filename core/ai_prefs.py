@@ -40,7 +40,7 @@ PREFS_RELPATH = ("data", "ai_prefs.json")
 
 #: 对话历史最多保留条数。超出的丢弃最旧的 —— 偏好已经抽出来了，
 #: 历史只是给用户回看的，不需要无限增长。
-MAX_HISTORY = 40
+MAX_HISTORY = 60
 
 
 def _prefs_path() -> Path:
@@ -89,10 +89,19 @@ def save(prefs: Dict[str, Any]) -> Dict[str, Any]:
     return {"ok": True, "prefs": clean}
 
 
-def add_turn(role: str, text: str) -> Dict[str, Any]:
-    """追加一轮对话。"""
+def add_turn(role: str, text: str, at: str = "") -> Dict[str, Any]:
+    """追加一轮对话。
+
+    `at` 是 ISO8601 时间戳。聊天界面要给用户看「什么时候说的」，
+    但**不显示绝对时间**（同一天只显示时分），所以存全量、展示时再裁。
+    """
+    import time as _time
     prefs = load()
-    prefs["history"].append({"role": str(role), "text": str(text)})
+    prefs["history"].append({
+        "role": str(role),
+        "text": str(text),
+        **({"at": at} if at else {"at": _time.strftime("%Y-%m-%dT%H:%M:%S")}),
+    })
     return save(prefs)
 
 
@@ -140,6 +149,7 @@ def digest() -> Dict[str, Any]:
         "exclude": prefs.get("exclude") or [],
         "include": prefs.get("include") or [],
         "notes": prefs.get("notes") or "",
-        "history": (prefs.get("history") or [])[-10:],
+        # 聊天界面要完整历史，不只 10 条（截断会让用户以为消息丢了）
+        "history": (prefs.get("history") or [])[-60:],
         "history_count": len(prefs.get("history") or []),
     }

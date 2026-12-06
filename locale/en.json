@@ -743,7 +743,7 @@
   "adv.upgrading": "Upgrading {name}",
   "adv.upgraded": "Upgraded {name}",
   "adv.chatTitle": "Conversation",
-  "adv.chatHint": "State your constraints (e.g. \"no PPT\", \"not using Lark\"), and later analyses will respect them.",
+  "adv.chatHint": "State your constraints; later analyses will respect them",
   "adv.chatPlaceholder": "e.g. I do not do PPT, and skip the Lark stack",
   "adv.applyAndRerun": "Apply and re-analyze",
   "adv.you": "You",
@@ -752,5 +752,10 @@
   "adv.feedbackSaved": "Feedback recorded",
   "adv.feedbackFail": "Failed to parse feedback",
   "adv.chipExcludeTip": "Excluded: will not appear in suggestions",
-  "adv.chipIncludeTip": "Requested: will be prioritized"
+  "adv.chipIncludeTip": "Requested: will be prioritized",
+  "adv.clear": "Clear",
+  "adv.send": "Send (Enter)",
+  "adv.clearTitle": "Clear conversation",
+  "adv.clearBody": "This clears the entire conversation and all recorded constraints. It cannot be undone.",
+  "adv.chatEmpty": "State your constraints or ask a question, and I will adjust the suggestions"
 }

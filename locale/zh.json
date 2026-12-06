@@ -743,7 +743,7 @@
   "adv.upgrading": "升级 {name}",
   "adv.upgraded": "已升级 {name}",
   "adv.chatTitle": "对话",
-  "adv.chatHint": "说出你的约束（如「不做 PPT」「飞书那套不用」），之后的分析都会遵守。",
+  "adv.chatHint": "说出你的约束，之后的分析都会遵守",
   "adv.chatPlaceholder": "例如：我不做 PPT，飞书那套也不用",
   "adv.applyAndRerun": "应用并重新分析",
   "adv.you": "你",
@@ -752,5 +752,10 @@
   "adv.feedbackSaved": "已记录你的反馈",
   "adv.feedbackFail": "解析反馈失败",
   "adv.chipExcludeTip": "已否决，不会出现在建议里",
-  "adv.chipIncludeTip": "已要求，会优先考虑"
+  "adv.chipIncludeTip": "已要求，会优先考虑",
+  "adv.clear": "清空",
+  "adv.send": "发送（Enter）",
+  "adv.clearTitle": "清空对话",
+  "adv.clearBody": "将清空全部对话记录与已记录的约束偏好。此操作不可撤销。",
+  "adv.chatEmpty": "说说你的约束或问题，我会据此调整建议"
 }
