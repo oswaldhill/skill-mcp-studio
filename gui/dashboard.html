@@ -671,8 +671,21 @@
      用 grid 而不是 flex —— 三项等宽，窄屏自动折行。 */
   .ai-status-line { display: flex; align-items: center; gap: var(--gap-3);
                     margin-bottom: var(--sp-5); font-size: var(--fs-xs); flex-wrap: wrap; }
-  .ai-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  /* 表单栅格（2026-12-06 重排）。
+     ## 原来的一行三列为什么不好
+     端点地址字符串很长（`https://api.pd-h.top/v1` 25 字符）、API Key 固定宽度、
+     模型名可长可短。三等分时端点被挤成横向滚动，而模型那格塞了
+     「下拉 + 输入 + 拉取」三件，挤到看不清。
+     ## 现在
+     6 栏栅格：端点 / Key 各占 3 栏（并排一行），模型独占 6 栏（整行）。
+     窄屏时 `ai-span-3` 退化为整行，不需要媒体查询。 */
+  .ai-form { display: grid; grid-template-columns: repeat(6, 1fr);
              gap: var(--gap-5); margin-bottom: var(--sp-5); }
+  .ai-span-3 { grid-column: span 3; }
+  .ai-span-6 { grid-column: span 6; }
+  @media (max-width: 720px) {
+    .ai-span-3 { grid-column: span 6; }
+  }
   .ai-field { display: flex; flex-direction: column; gap: var(--gap-2); }
   .ai-field > span { font-size: var(--fs-xs); color: var(--muted); }
   .ai-field input { padding: var(--sp-2) var(--sp-3); border-radius: var(--r-control);
@@ -683,12 +696,101 @@
   /* 模型行：下拉 + 输入框 + 拉取按钮。
      下拉与输入框**同时存在**：下拉负责「帮你填」，输入框是唯一事实来源
      （保存读输入框）。这样端点不支持 /models 时仍能手填，不会卡死。 */
-  .ai-model-row { display: flex; gap: var(--gap-2); align-items: stretch; }
-  .ai-model-row select { flex: 1 1 40%; min-width: 0; padding: var(--sp-2) var(--sp-3);
-    border-radius: var(--r-control); border: 1px solid var(--line);
-    background: var(--bg); color: var(--text); font-size: var(--fs-sm); }
-  .ai-model-row input { flex: 1 1 40%; min-width: 0; }
+  .ai-model-row { display: flex; gap: var(--gap-3); align-items: stretch; }
+  .ai-model-row select { flex: 1 1 auto; min-width: 0; max-width: 45%;
+    padding: var(--sp-2) var(--sp-3); border-radius: var(--r-control);
+    border: 1px solid var(--line); background: var(--bg); color: var(--text);
+    font-size: var(--fs-sm); }
+  .ai-model-row input { flex: 1 1 auto; min-width: 0; }
+  .ai-model-row select:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-bg); border-color: var(--accent); }
   .ai-model-row button { flex: 0 0 auto; white-space: nowrap; }
+  /* 说明行：短句 + 问号，长说明进 title（不占版面高度） */
+  .ai-intro { display: flex; align-items: center; gap: var(--gap-2); margin-bottom: var(--sp-4); }
+
+  /* ── AI 顾问页（2026-12-06）────────────────────────────
+     结构：现状概览 → 两个动作卡 → 结果卡。
+     间距按「组间 sep-8 / 组内 sep-4」分层，与 DSH 页一致。 */
+  .adv-summary { margin-bottom: var(--sp-6); }
+  /* gap 族只能用 --gap-*（规范 §间距纪律）；大间距用 --gap-7（22px） */
+  .adv-nums { display: flex; gap: var(--gap-7); flex-wrap: wrap; margin-bottom: var(--sp-5); }
+  .adv-num { display: flex; flex-direction: column; gap: var(--gap-1); }
+  .adv-num b { font-family: var(--display); font-size: var(--fs-xl); font-weight: 600;
+               line-height: 1; font-variant-numeric: tabular-nums; }
+  .adv-num span { font-size: var(--fs-xs); color: var(--muted); }
+  .adv-doms { display: flex; flex-wrap: wrap; gap: var(--gap-2) var(--gap-4); }
+  .adv-dom { font-size: var(--fs-xs); color: var(--muted); }
+  .adv-dom b { color: var(--text); font-family: var(--mono); margin-right: var(--gap-1); }
+
+  .adv-empty { text-align: left; }
+  .adv-empty-title { font-size: var(--fs-md); font-weight: 600; margin-bottom: var(--sp-2); }
+  .adv-actions { margin-top: var(--sp-5); }
+
+  /* 两个动作卡：等宽 grid，窄屏自动堆叠 */
+  .adv-actions-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+                     gap: var(--gap-5); margin-bottom: var(--sp-6); }
+  .adv-run { display: flex; flex-direction: column; gap: var(--gap-2); text-align: left;
+             padding: var(--sp-5) var(--sp-6); border-radius: var(--r-card);
+             border: 1px solid var(--line); background: var(--panel);
+             cursor: pointer; transition: border-color .15s, background .15s; }
+  .adv-run:hover { border-color: var(--accent); }
+  .adv-run:active { transform: translateY(1px); }
+  .adv-run:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-bg); }
+  .adv-run-t { font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+  .adv-run-d { font-size: var(--fs-xs); color: var(--muted); line-height: 1.5; }
+
+  .adv-card { margin-bottom: var(--sp-6); }
+  .adv-summary-text { font-size: var(--fs-sm); color: var(--text); line-height: 1.6;
+                      margin-bottom: var(--sp-5); }
+  .adv-list { display: flex; flex-direction: column; }
+  /* 行分隔只用下边框，且只在非末行 —— 不用 border-t + border-b 双线 */
+  .adv-item { display: flex; gap: var(--gap-4); padding: var(--sp-4) 0;
+              border-bottom: 1px solid var(--line); }
+  .adv-item:last-child { border-bottom: 0; }
+  .adv-item-b { flex: 1 1 auto; min-width: 0; }
+  .adv-item-h { display: flex; align-items: baseline; gap: var(--gap-3);
+                flex-wrap: wrap; margin-bottom: var(--gap-1); }
+  .adv-item-h b { font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+  .adv-item-w { font-size: var(--fs-xs); color: var(--muted); line-height: 1.55; }
+  .adv-item-y { font-size: var(--fs-xs); color: var(--faint); line-height: 1.5;
+                margin-top: var(--gap-1); }
+
+  /* 优先级 / 风险标记：固定窄宽，保证多行对齐 */
+  .adv-pri, .adv-kind, .adv-risk { flex: 0 0 auto; font-size: var(--fs-2xs);
+    padding: var(--sp-0a) var(--sp-2); border-radius: var(--r-hair);
+    white-space: nowrap; align-self: flex-start; }
+  .adv-pri.high { background: var(--err-bg); color: var(--err); }
+  .adv-pri.mid { background: var(--warn-bg); color: var(--warn); }
+  .adv-pri.low { background: var(--line); color: var(--muted); }
+  /* 类型标记用「中性底 + 语义边框」，与风险色区分开，
+     否则一行里两个红块会让人读不出哪个是风险 */
+  .adv-kind { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+  .adv-kind.k-outdated { border-color: var(--warn); color: var(--warn); }
+  .adv-kind.k-overlap { border-color: var(--accent); color: var(--accent); }
+  .adv-risk.r-high { color: var(--err); }
+  .adv-risk.r-mid { color: var(--warn); }
+  .adv-risk.r-low { color: var(--faint); }
+  .adv-dom-l { font-size: var(--fs-2xs); color: var(--faint); }
+
+  .adv-gaps, .adv-healthy { display: flex; flex-wrap: wrap; align-items: center;
+                            gap: var(--gap-2) var(--gap-3); margin-top: var(--sp-5);
+                            padding-top: var(--sp-4); border-top: 1px solid var(--line); }
+  .adv-gaps-l { font-size: var(--fs-2xs); color: var(--faint); margin-right: var(--gap-1); }
+  .adv-gap { font-size: var(--fs-xs); color: var(--muted);
+             padding: var(--sp-0a) var(--sp-2); border-radius: var(--r-hair);
+             background: var(--bg); border: 1px solid var(--line); }
+  .adv-gap.ok { color: var(--ok); border-color: var(--ok); }
+
+  /* AI 返回非 JSON 时的原文：限高 + 可滚，不撑爆页面 */
+  .adv-raw { margin: var(--sp-4) 0 0; padding: var(--sp-4); border-radius: var(--r-control);
+             background: var(--bg); border: 1px solid var(--line);
+             font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted);
+             white-space: pre-wrap; word-break: break-word; max-height: 22rem; overflow: auto; }
+
+  .adv-loading { text-align: left; }
+  .adv-loading-t { font-size: var(--fs-md); font-weight: 600; margin-bottom: var(--sp-2); }
+  .adv-loading-s { font-family: var(--display); font-size: var(--fs-lg); font-weight: 600;
+                   color: var(--accent); font-variant-numeric: tabular-nums;
+                   margin-bottom: var(--sp-4); }
   /* 测试结果提示：成功绿 / 失败红。复用既有语义色，不引入新色值。 */
   .ai-ok { color: var(--ok); }
   .ai-err { color: var(--err); }
@@ -2878,6 +2980,10 @@
         <svg class="nv-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M19.1 4.9l-2.8 2.8M7.7 16.3l-2.8 2.8"/></svg>
         <span data-i18n="nav.mcp">MCP</span><span class="count" id="count-mcp">0</span>
       </button>
+      <button class="nav-item" data-page="advisor" id="nav-advisor">
+        <svg class="nv-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M18 15l.8 2L21 17.8l-2.2.8L18 21l-.8-2.4L15 17.8l2.2-.8z"/></svg>
+        <span data-i18n="nav.advisor">AI 顾问</span>
+      </button>
       <button class="nav-item" data-page="dsh" id="nav-dsh">
         <svg class="nv-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4M15 3h4a2 2 0 0 1 2 2v4M9 21H5a2 2 0 0 1-2-2v-4M15 21h4a2 2 0 0 0 2-2v-4"/><circle cx="12" cy="12" r="2.5"/></svg>
         <span data-i18n="nav.dsh">DSH 插件</span><span class="count" id="count-dsh" title="DSH 插件总数（进页后读取）">0</span>
@@ -3195,6 +3301,25 @@
         <div id="dsh-market-results" class="market-results"></div>
         </div>
       </dialog>
+    </section>
+
+    <!-- ===== AI 顾问（2026-12-06）=====
+         两个功能共用一页：推荐（该装什么）与整理（现有该怎么剪）。
+         ## 为什么合成一页而不是两个页面
+         两者的输入完全相同（本机技能/MCP/插件清单），只是问题不同。
+         拆成两页会让用户在两个几乎一样的页面之间来回切换。
+         ## 为什么默认不自动跑
+         AI 调用要 30-60 秒且花钱。进页就自动跑等于每次切页都扣一次费。
+         改成用户点「开始分析」。 -->
+    <section id="page-advisor" class="hidden">
+      <div class="page-head">
+        <div class="hd"><h2 data-i18n="nav.advisor">AI 顾问</h2><div class="hint" data-i18n="page.advisor.hint">基于当前安装情况，分析该装什么、现有该怎么整理</div></div>
+        <div class="page-actions">
+          <button class="btn-soft" data-action="advisor-inventory" data-i18n="btn.advisorInventory">读取现状</button>
+          <button class="ghost" data-action="advisor-settings" data-i18n="btn.advisorSettings">AI 配置</button>
+        </div>
+      </div>
+      <div id="advisor-body"></div>
     </section>
 
     <!-- ===== 设置（通用：目录 / 端点库 / 自动发现 / 关于） ===== -->
@@ -7502,6 +7627,9 @@ const SMS = (() => {
       // DSH 插件页的数据不在主快照里（DSH 与本站是两套模型），进页时按需拉一次；
       // 已拉过则不重拉，避免每次切页都起一次子进程。
       if (page === "dsh" && !DSH_DATA) loadDshPlugins();
+      // AI 顾问页：只渲染壳（空态/已有结果），**不自动调 AI** ——
+      // 一次调用 30-60 秒且花钱，不能每次切页都触发。
+      if (page === "advisor") renderAdvisor();
       if (page === "agents") loadRules();
       // 概览的「最近变更」进页即取：纯本地对比（读一份 yaml + 生成当前快照），
       // 不发网络请求。用户进概览就是为了看「现在什么情况」，卡片不该是空壳。
@@ -7712,7 +7840,10 @@ const SMS = (() => {
          · 提供「测试连接」按钮：配置对不对必须能当场验证，否则用户只能猜 */
       const aiCard = `<div class="settings-card" id="ai-card">
         <h4 data-i18n="set.aiTitle">AI 接入</h4>
-        <div class="hint" data-i18n="set.aiIntro">配置后可用「AI 推荐」与「AI 整理」分析当前安装。支持所有 OpenAI 兼容端点（DeepSeek / 智谱 / Kimi / Ollama / one-api 等）。密钥只存本机，不随备份同步。</div>
+        <div class="hint ai-intro" title="${escapeHtml(t("set.aiIntroTip"))}">
+          <span data-i18n="set.aiIntro">配置后可用「AI 推荐」与「AI 整理」分析当前安装</span>
+          <span class="hint-q" role="img" tabindex="0" aria-label="${escapeHtml(t("set.aiIntroTip"))}" data-tip="${escapeHtml(t("set.aiIntroTip"))}" title="${escapeHtml(t("set.aiIntroTip"))}">?</span>
+        </div>
         <div id="ai-body"><div class="empty" data-i18n="empty.loading">${t("empty.loading")}</div></div>
       </div>`;
 
@@ -10986,7 +11117,7 @@ let _settingsTab = "general";   // 默认「通用」标签（2026-12-05 语义�
 const PAGES = {
   overview: "page-overview", agents: "page-agents", skills: "page-skills",
   mcp: "page-mcp", changes: "page-changes",
-  dsh: "page-dsh", settings: "page-settings",
+  dsh: "page-dsh", advisor: "page-advisor", settings: "page-settings",
 };
 let ACTIVE_PAGE = "overview";
 document.querySelectorAll(".nav-item").forEach((btn) => {
@@ -14079,6 +14210,197 @@ let LOADING = false;
      ## 安全
      api_key 显示恒为脱敏尾 4 位 —— 后端 `describe()` 已经只返回脱敏值，
      前端拿不到完整 key，即使截图外泄也不泄漏。 */
+  /* ── AI 顾问页（2026-12-06）────────────────────────────
+     ## 三态设计
+     空态（尚未分析）/ 加载态（AI 思考中，含已用时长）/ 结果态（推荐 + 整理）
+     ## 为什么分「读取现状」和「开始分析」两个动作
+     现状采集是纯本地、1 秒内完成；AI 分析要 30-60 秒且花钱。
+     让用户先看清「AI 能看到什么」，再决定要不要花这次调用。
+     ## 为什么加载态要显示已用秒数
+     推理模型实测要 30-60 秒。只放一个转圈会让用户以为卡死；数字在动就是活的。 */
+  let ADVISOR_INV = null;      // 现状（读取后缓存，避免每次分析都重采）
+  let ADVISOR_RUN = null;      // { 推荐, 整理 } 结果
+  let ADVISOR_TIMER = null;
+
+  function renderAdvisor() {
+    const box = $("advisor-body");
+    if (!box) return;
+    const inv = ADVISOR_INV;
+    const run = ADVISOR_RUN;
+
+    // ---- 顶栏：现状概览（读了才显示）----
+    let head = "";
+    if (inv) {
+      const doms = Object.entries(inv.domains || {}).slice(0, 6)
+        .map(([k, v]) => `<span class="adv-dom"><b>${v}</b>${escapeHtml(k)}</span>`).join("");
+      head = `<div class="settings-card adv-summary">
+        <div class="adv-nums">
+          <div class="adv-num"><b>${inv.skill_count || 0}</b><span data-i18n="adv.skills">技能</span></div>
+          <div class="adv-num"><b>${(inv.mcp_endpoints || []).length}</b><span>MCP</span></div>
+          <div class="adv-num"><b>${(inv.dsh_plugins || []).length}</b><span>DSH</span></div>
+          <div class="adv-num"><b>${(inv.clients || []).length}</b><span data-i18n="adv.clients">客户端</span></div>
+        </div>
+        <div class="adv-doms">${doms}</div>
+      </div>`;
+    }
+
+    // ---- 空态 ----
+    if (!inv && !run) {
+      box.innerHTML = `<div class="settings-card adv-empty">
+        <div class="adv-empty-title" data-i18n="adv.emptyTitle">还没有分析过</div>
+        <div class="hint" data-i18n="adv.emptyHint">先点「读取现状」看工具能收集到什么，再点下面的按钮让 AI 给建议。AI 分析需要 30-60 秒。</div>
+        <div class="adv-actions">
+          <button class="btn-soft" data-action="advisor-inventory" data-i18n="btn.advisorInventory">读取现状</button>
+        </div>
+      </div>`;
+      try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
+      return;
+    }
+
+    // ---- 两个动作卡 ----
+    const actions = `<div class="adv-actions-row">
+      <button class="adv-run" data-action="advisor-advise">
+        <span class="adv-run-t" data-i18n="adv.runAdvise">推荐：该装什么</span>
+        <span class="adv-run-d" data-i18n="adv.runAdviseDesc">补哪些能力缺口，附市场候选与安装量</span>
+      </button>
+      <button class="adv-run" data-action="advisor-organize">
+        <span class="adv-run-t" data-i18n="adv.runOrganize">整理：现有怎么剪</span>
+        <span class="adv-run-d" data-i18n="adv.runOrganizeDesc">找出冗余、过时、重叠，给可执行动作</span>
+      </button>
+    </div>`;
+
+    // ---- 结果 ----
+    let results = "";
+    if (run && run.advise) results += renderAdviseCard(run.advise);
+    if (run && run.organize) results += renderOrganizeCard(run.organize);
+
+    box.innerHTML = head + actions + results;
+    try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
+  }
+
+  /* 推荐结果卡。AI 版与规则版都走这里 —— 差别只在角标与条目内容。
+     ## 为什么必须标出「规则版」
+     规则版只看领域计数与已知缺口，**没有读市场数据**。不标出来，
+     用户会以为这是 AI 的结论。 */
+  function renderAdviseCard(d) {
+    const isAi = d.source === "ai";
+    const badge = isAi
+      ? `<span class="tag ok">AI</span>`
+      : `<span class="tag warn" title="${escapeHtml(d.reason || "")}" data-i18n="adv.rules">规则版</span>`;
+    const summary = d.summary
+      ? `<div class="adv-summary-text">${escapeHtml(d.summary)}</div>`
+      : (d.reason ? `<div class="hint">${escapeHtml(d.reason)}</div>` : "");
+    const items = (d.recommendations || []).map((r) => {
+      const pr = r.priority === "high" ? "high" : r.priority === "mid" ? "mid" : "low";
+      return `<div class="adv-item">
+        <span class="adv-pri ${pr}">${pr === "high" ? "高" : pr === "mid" ? "中" : "低"}</span>
+        <div class="adv-item-b">
+          <div class="adv-item-h"><b>${escapeHtml(r.package || "")}</b><span class="adv-dom-l">${escapeHtml(r.domain || "")}</span></div>
+          <div class="adv-item-w">${escapeHtml(r.why || "")}</div>
+        </div>
+      </div>`;
+    }).join("");
+    const gaps = (d.gaps || []).length
+      ? `<div class="adv-gaps"><span class="adv-gaps-l" data-i18n="adv.gaps">仍空缺</span>${(d.gaps || []).map((g) => `<span class="adv-gap">${escapeHtml(g)}</span>`).join("")}</div>`
+      : "";
+    /* AI 返回非 JSON 时 d.text 有内容 —— 原样展示，不丢结果。
+       这比显示「解析失败」有用：用户至少能看到 AI 说了什么。 */
+    const raw = d.text
+      ? `<pre class="adv-raw">${escapeHtml(d.text)}</pre>`
+      : "";
+    return `<div class="settings-card adv-card">
+      <h4><span data-i18n="adv.adviseTitle">推荐</span> ${badge}</h4>
+      ${summary}${items ? `<div class="adv-list">${items}</div>` : ""}${gaps}${raw}
+    </div>`;
+  }
+
+  /* 整理结果卡。risk 用颜色区分：high 红 / mid 黄 / low 灰。 */
+  function renderOrganizeCard(d) {
+    const isAi = d.source === "ai";
+    const badge = isAi
+      ? `<span class="tag ok">AI</span>`
+      : `<span class="tag warn" title="${escapeHtml(d.reason || "")}" data-i18n="adv.rules">规则版</span>`;
+    const summary = d.summary
+      ? `<div class="adv-summary-text">${escapeHtml(d.summary)}</div>`
+      : (d.reason ? `<div class="hint">${escapeHtml(d.reason)}</div>` : "");
+    const typeLabel = { redundant: "冗余", outdated: "过时", overlap: "重叠" };
+    const items = (d.findings || []).map((f) => {
+      const risk = f.risk === "high" ? "high" : f.risk === "mid" ? "mid" : "low";
+      const sk = (f.skills || []).join("、");
+      return `<div class="adv-item">
+        <span class="adv-kind k-${escapeHtml(f.type || "redundant")}">${escapeHtml(typeLabel[f.type] || f.type || "")}</span>
+        <div class="adv-item-b">
+          <div class="adv-item-h"><b class="mono">${escapeHtml(sk)}</b><span class="adv-risk r-${risk}">${risk === "high" ? "高风险" : risk === "mid" ? "中风险" : "低风险"}</span></div>
+          <div class="adv-item-w">${escapeHtml(f.action || "")}</div>
+          ${f.why ? `<div class="adv-item-y">${escapeHtml(f.why)}</div>` : ""}
+        </div>
+      </div>`;
+    }).join("");
+    const healthy = (d.healthy || []).length
+      ? `<div class="adv-healthy"><span class="adv-gaps-l" data-i18n="adv.healthy">健康</span>${(d.healthy || []).map((h) => `<span class="adv-gap ok">${escapeHtml(h)}</span>`).join("")}</div>`
+      : "";
+    const raw = d.text ? `<pre class="adv-raw">${escapeHtml(d.text)}</pre>` : "";
+    return `<div class="settings-card adv-card">
+      <h4><span data-i18n="adv.organizeTitle">整理</span> ${badge}</h4>
+      ${summary}${items ? `<div class="adv-list">${items}</div>` : ""}${healthy}${raw}
+    </div>`;
+  }
+
+  /* 读取现状（纯本地，1 秒内）。 */
+  async function advisorLoadInventory() {
+    const box = $("advisor-body");
+    if (box) box.innerHTML = `<div class="settings-card"><div class="hint" data-i18n="adv.reading">正在读取本机安装…</div></div>`;
+    const res = await runCli(["--ai-inventory", "--format", "json"]);
+    let payload = null;
+    try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+    if (!payload || !payload.inventory) {
+      if (box) box.innerHTML = `<div class="settings-card"><div class="hint ai-err" data-i18n="adv.readFail">读取失败</div></div>`;
+      try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
+      return;
+    }
+    ADVISOR_INV = payload.inventory;
+    renderAdvisor();
+  }
+
+  /* 跑一次 AI 分析。kind = "advise" | "organize"。
+     ## 为什么显示已用秒数
+     AI 要 30-60 秒。只放转圈会让用户以为卡死；数字在动就是活的。 */
+  async function advisorRun(kind) {
+    if (!ADVISOR_INV) { await advisorLoadInventory(); }
+    const box = $("advisor-body");
+    if (box) {
+      box.innerHTML = `<div class="settings-card adv-loading">
+        <div class="adv-loading-t" data-i18n="adv.thinking">AI 正在分析…</div>
+        <div class="adv-loading-s"><span id="adv-elapsed">0</span>s</div>
+        <div class="hint" data-i18n="adv.thinkingHint">推理模型通常需要 30-60 秒。期间可以切到其它页，不会中断。</div>
+      </div>`;
+      try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
+    }
+    const t0 = Date.now();
+    ADVISOR_TIMER = setInterval(() => {
+      const el = $("adv-elapsed");
+      if (el) el.textContent = String(Math.round((Date.now() - t0) / 1000));
+    }, 1000);
+
+    const flag = kind === "advise" ? "--ai-advise" : "--ai-organize";
+    const res = await runCli([flag, "--format", "json"]);
+    clearInterval(ADVISOR_TIMER); ADVISOR_TIMER = null;
+
+    let payload = null;
+    try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+    ADVISOR_RUN = ADVISOR_RUN || {};
+    if (payload && payload.ok !== false) {
+      ADVISOR_RUN[kind] = payload;
+    } else {
+      ADVISOR_RUN[kind] = {
+        ok: false, source: "rules",
+        reason: (payload && payload.reason) || t("msg.failed"),
+        recommendations: [], findings: [],
+      };
+    }
+    renderAdvisor();
+  }
+
   async function loadAiStatus() {
     const box = $("ai-body");
     if (!box) return;
@@ -14103,19 +14425,19 @@ let LOADING = false;
         <span class="mono muted">${escapeHtml(d.base_url || "")}</span>
       </div>
       <div class="ai-form">
-        <label class="ai-field">
+        <label class="ai-field ai-span-3">
           <span data-i18n="set.aiBaseUrl">端点地址</span>
           <input id="ai-base-url" type="text" class="mono" spellcheck="false"
                  value="${escapeHtml(d.base_url || "")}"
                  placeholder="${escapeHtml(d.default_base_url || "")}">
         </label>
-        <label class="ai-field">
+        <label class="ai-field ai-span-3">
           <span data-i18n="set.aiApiKey">API Key</span>
           <input id="ai-api-key" type="password" class="mono" spellcheck="false"
                  autocomplete="off" value=""
                  placeholder="${escapeHtml(d.api_key_set ? d.api_key : "sk-...")}">
         </label>
-        <label class="ai-field">
+        <label class="ai-field ai-span-6">
           <span data-i18n="set.aiModel">模型</span>
           <div class="ai-model-row">
             <select id="ai-model-select" class="mono">
@@ -15565,6 +15887,10 @@ document.addEventListener("click", (e) => {
     else if (a === "ai-save") aiSaveConfig(true);
     else if (a === "ai-test") aiTestConnection();
     else if (a === "ai-load-models") aiLoadModels();
+    else if (a === "advisor-inventory") advisorLoadInventory();
+    else if (a === "advisor-advise") advisorRun("advise");
+    else if (a === "advisor-organize") advisorRun("organize");
+    else if (a === "advisor-settings") { switchPage("settings"); switchSettingsTab("general"); }
     else if (a === "ai-toggle") aiToggleEnabled(act.dataset.enabled !== "1");
     else if (a === "dsh-profile-delete") deleteDshProfile(act.dataset.name);
     // DSH 插件市场（2026-12-02）

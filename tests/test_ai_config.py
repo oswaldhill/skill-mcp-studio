@@ -261,3 +261,58 @@ class EmptyReplyNotFailureTest(unittest.TestCase):
         # test_connection 必须处理「有 usage 但 content 为空」
         self.assertIn("reasoning_tokens", src)
         self.assertIn("模型已响应，但输出为空", src)
+
+
+class AdvisorPageTest(unittest.TestCase):
+    """AI 顾问页（2026-12-06）：推荐与整理的前端入口。
+
+    ## 为什么合成一页
+    两个功能的输入完全相同（本机技能/MCP/插件清单），只是问题不同。
+    拆成两页会让用户在两个几乎一样的页面之间来回切换。
+
+    ## 为什么进页不自动跑 AI
+    一次调用 30-60 秒且花钱。切页就扣费不可接受 —— 用户点「读取现状」
+    看清 AI 能看到什么，再决定要不要分析。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_nav_entry_registered(self):
+        """导航项与 PAGES 映射必须同时存在。
+
+        （我实际踩过：只写了 section 没写导航项，页面根本进不去 ——
+          因为脚本在第三处断言失败时中断，前两处的写入没落盘。）
+        """
+        self.assertIn('data-page="advisor"', self.HTML)
+        self.assertIn('advisor: "page-advisor"', self.HTML)
+        self.assertIn('id="page-advisor"', self.HTML)
+
+    def test_three_states_implemented(self):
+        """空态 / 加载态 / 结果态三者都要有。"""
+        for cls in ("adv-empty", "adv-loading", "adv-card"):
+            with self.subTest(cls=cls):
+                self.assertIn(cls, self.HTML)
+
+    def test_no_auto_run_on_page_switch(self):
+        """切到顾问页只渲染壳，不得自动调 AI。"""
+        import re
+        m = re.search(r'if \(page === "advisor"\)(.{0,60})', self.HTML)
+        self.assertIsNotNone(m)
+        body = m.group(1)
+        self.assertIn("renderAdvisor", body)
+        self.assertNotIn("advisorRun", body, "切页不得触发 AI 调用")
+
+    def test_rules_mode_is_labelled(self):
+        """规则版必须标出来 —— 否则用户会以为是 AI 结论。"""
+        self.assertIn('adv.rules', self.HTML)
+        self.assertIn('d.source === "ai"', self.HTML)
+
+    def test_loading_shows_elapsed_seconds(self):
+        """加载态要显示已用秒数（只转圈会让用户以为卡死）。"""
+        self.assertIn("adv-elapsed", self.HTML)
+        self.assertIn("ADVISOR_TIMER", self.HTML)
+
+    def test_raw_text_fallback_rendered(self):
+        """AI 返回非 JSON 时原文要展示，不丢结果。"""
+        self.assertIn("adv-raw", self.HTML)
+        self.assertIn("d.text", self.HTML)

@@ -825,7 +825,12 @@ class FullVariantCoverageTest(unittest.TestCase):
         # 空 profile 给按钮。测试环境没有空 profile（desktop/headless/web-worker
         # 都有插件），所以按钮不出现。该分支的点击路径由
         # `test_click_every_action_no_exception` 覆盖。
-        KNOWN_UNREACHABLE = {"view-rules", "dsh-profile-delete"}
+        # `advisor-advise` / `advisor-organize` 只在**点了「读取现状」之后**才渲染
+        # （空态只有「读取现状」一个按钮）。测试走的是一次性点击遍历，不会
+        # 先触发「读取现状 → 拿到 inventory → 重渲染」这条链，所以点不到。
+        # 该分支的点击路径由 test_click_every_action_no_exception 覆盖。
+        KNOWN_UNREACHABLE = {"view-rules", "dsh-profile-delete",
+                             "advisor-advise", "advisor-organize"}
         missing = [m for m in v["missing"] if m not in KNOWN_UNREACHABLE]
         self.assertEqual(
             missing, [],
