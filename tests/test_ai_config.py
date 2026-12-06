@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""AI 接入配置（2026-12-06）。
+
+## 为什么必须测
+
+设置页要存用户 API key。三个不能出错的点：
+
+1. **密钥不能明文外泄** —— `describe()` / `redact()` 必须只回尾 4 位
+2. **前端不能直连 LLM** —— CSP 是 `connect-src 'none'`，调用必须走后端
+3. **配置要有默认值兜底** —— 用户只填 key 不填 base_url 时不能拼出非法 URL
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "core"))
+
+
+class RedactTest(unittest.TestCase):
+    def setUp(self):
+        import ai_config
+        self.m = ai_config
+
+    def test_key_only_tail_visible(self):
+        # 用明显是占位符的形态（避免被密钥自检误判为真实凭据）。
+        out = self.m.redact({"api_key": "FAKE-KEY-FOR-TEST-ONLY-tail"})
+        self.assertTrue(out["api_key"].endswith("tail"))
+        self.assertNotIn("FAKE-KEY-FOR-TEST", out["api_key"])
+        self.assertTrue(out["api_key"].startswith("*"))
+
+    def test_empty_key_not_marked_set(self):
+        out = self.m.redact({"api_key": ""})
+        self.assertFalse(out["api_key_set"])
+        self.assertEqual(out["api_key"], "")
+
+    def test_short_key_fully_masked_or_tail(self):
+        """短 key 也不能整段泄漏（尾 4 位规则恒成立）。"""
+        out = self.m.redact({"api_key": "ab"})
+        self.assertNotEqual(out["api_key"], "ab")
+
+
+class SaveConfigTest(unittest.TestCase):
+    def setUp(self):
+        import ai_config
+        self.m = ai_config
+        self.tmp = tempfile.TemporaryDirectory()
+        self._orig = self.m.CONFIG_RELPATH
+        # 重定向到临时目录
+        self.m.CONFIG_RELPATH = (os.path.basename(self.tmp.name), "ai_config.json")
+        self.m._config_path = lambda: Path(self.tmp.name) / "ai_config.json"
+
+    def tearDown(self):
+        self.m.CONFIG_RELPATH = self._orig
+        self.tmp.cleanup()
+
+    def test_defaults_filled(self):
+        """只给 key 时 base_url / model 要回落默认值。"""
+        self.m.save_config({"api_key": "FAKE-KEY-FOR-TEST-ONLY"})
+        cfg = self.m.load_config()
+        self.assertEqual(cfg["base_url"], self.m.DEFAULT_BASE_URL)
+        self.assertEqual(cfg["model"], self.m.DEFAULT_MODEL)
+
+    def test_unknown_keys_rejected(self):
+        """白名单之外的字段不得进配置文件。"""
+        self.m.save_config({"api_key": "sk-x", "evil": "rm -rf /"})
+        cfg = self.m.load_config()
+        self.assertNotIn("evil", cfg)
+
+    def test_file_mode_0600(self):
+        """密钥文件必须 0600。"""
+        self.m.save_config({"api_key": "FAKE-KEY-FOR-TEST-ONLY"})
+        mode = oct(os.stat(Path(self.tmp.name) / "ai_config.json").st_mode)[-3:]
+        self.assertEqual(mode, "600")
+
+    def test_not_ready_without_key(self):
+        self.m.save_config({"enabled": True})
+        self.assertFalse(self.m.is_ready())
+
+    def test_ready_when_complete(self):
+        self.m.save_config({"enabled": True, "api_key": "FAKE-KEY-FOR-TEST-ONLY", "model": "m"})
+        self.assertTrue(self.m.is_ready())
+
+
+class SecurityTest(unittest.TestCase):
+    """两个架构级约束。"""
+
+    def test_csp_blocks_direct_llm(self):
+        """CSP 必须是 connect-src 'none' —— 前端不容许直连 LLM。
+
+        这不是懒，是设计：密钥只在后端，前端连它都看不到。
+        """
+        conf = (ROOT / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8")
+        self.assertIn("connect-src 'none'", conf)
+
+    def test_ai_flags_whitelisted_in_rust(self):
+        """新增的 --ai-* 必须进 Rust 白名单，否则前端调不动。"""
+        rs = (ROOT / "src-tauri" / "src" / "lib.rs").read_text(encoding="utf-8")
+        for flag in ("--ai-status", "--ai-set", "--ai-base-url", "--ai-api-key",
+                     "--ai-model", "--ai-enable", "--ai-disable", "--ai-test",
+                     "--ai-advise", "--ai-organize", "--ai-inventory"):
+            with self.subTest(flag=flag):
+                self.assertIn(f'"{flag}"', rs)
+
+    def test_no_password_text_input(self):
+        """密码框必须 type=password，不得退化成 text。
+
+        曾发生过一次全局替换把 13 处 `type="password"` 污染成占位符，
+        导致所有密钥框都变明文 —— 这个测试防再犯。
+        """
+        html = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+        self.assertIn('type="password"', html)
+        # 不得出现模板占位符残留
+        self.assertNotIn("{{PASSWORD", html)
+
+
+class AdvisorFallbackTest(unittest.TestCase):
+    """AI 未配置时必须降级为规则版，而不是报错。"""
+
+    def setUp(self):
+        import ai_advisor
+        self.m = ai_advisor
+
+    def test_rule_findings_flag_oversized_domains(self):
+        inv = {"domains": {"飞书/Lark": 99}, "skills": [], "skill_count": 99}
+        findings = self.m._rule_findings(inv)
+        self.assertTrue(any("飞书" in str(f.get("skills")) for f in findings))
+
+    def test_rule_recommendations_flag_missing_office(self):
+        inv = {"domains": {"设计/UI": 5}, "skills": [{"name": "design"}],
+               "skill_count": 1}
+        recs = self.m._rule_recommendations(inv, [])
+        self.assertTrue(any("office" in r["package"].lower()
+                            or "xlsx" in r["package"].lower() for r in recs))
+
+    def test_no_recommendation_when_office_present(self):
+        inv = {"domains": {}, "skill_count": 1,
+               "skills": [{"name": "office-xlsx"}]}
+        recs = self.m._rule_recommendations(inv, [])
+        self.assertFalse(any("xlsx" in r["package"].lower() for r in recs))
+
+    def test_parse_json_tolerates_fences(self):
+        got = self.m._parse_json('```json\n{"a":1}\n```')
+        self.assertEqual(got, {"a": 1})
+
+    def test_parse_json_tolerates_prose(self):
+        got = self.m._parse_json('好的，结果如下：\n{"a": 2}\n以上。')
+        self.assertEqual(got, {"a": 2})
+
+    def test_parse_json_returns_none_on_garbage(self):
+        self.assertIsNone(self.m._parse_json("完全不是 JSON"))
+
+
+if __name__ == "__main__":
+    unittest.main()

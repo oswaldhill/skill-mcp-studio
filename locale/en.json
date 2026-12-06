@@ -687,5 +687,20 @@
   "dsh.deleteProfileTitle": "Delete profile",
   "dsh.deleteProfileBody": "This deletes profile \"{name}\" with all its config and dependencies.\nA tarball backup is written to data/dsh_profile_backups/ first and can be restored with tar.\n\nType the profile name to confirm:",
   "dsh.deleteProfileTask": "Deleting {name}",
-  "dsh.colScale": "Scale"
+  "dsh.colScale": "Scale",
+  "set.aiTitle": "AI access",
+  "set.aiIntro": "Configure to enable AI recommendations and AI cleanup analysis. Works with any OpenAI-compatible endpoint (DeepSeek, Zhipu, Kimi, Ollama, one-api, etc.). The key stays on this machine and is not included in backups.",
+  "set.aiReady": "Ready",
+  "set.aiNotReady": "Not ready",
+  "set.aiBaseUrl": "Endpoint",
+  "set.aiApiKey": "API key",
+  "set.aiModel": "Model",
+  "set.aiTest": "Test connection",
+  "set.aiEnable": "Enable",
+  "set.aiDisable": "Disable",
+  "set.aiTesting": "Testing…",
+  "set.aiTestOk": "Connected. Model replied: {reply}",
+  "set.aiTestFail": "Test failed: {reason}",
+  "set.aiLoadFail": "Failed to read configuration",
+  "set.aiSaveFail": "Save failed, please check your input"
 }

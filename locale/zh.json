@@ -687,5 +687,20 @@
   "dsh.deleteProfileTitle": "删除 profile",
   "dsh.deleteProfileBody": "将删除 profile「{name}」及其全部配置与依赖。\n删除前会自动打包备份到 data/dsh_profile_backups/，可用 tar 还原。\n\n确认请输入 profile 名：",
   "dsh.deleteProfileTask": "删除 {name}",
-  "dsh.colScale": "规模"
+  "dsh.colScale": "规模",
+  "set.aiTitle": "AI 接入",
+  "set.aiIntro": "配置后可用「AI 推荐」与「AI 整理」分析当前安装。支持所有 OpenAI 兼容端点（DeepSeek / 智谱 / Kimi / Ollama / one-api 等）。密钥只存本机，不随备份同步。",
+  "set.aiReady": "已就绪",
+  "set.aiNotReady": "未就绪",
+  "set.aiBaseUrl": "端点地址",
+  "set.aiApiKey": "API Key",
+  "set.aiModel": "模型",
+  "set.aiTest": "测试连接",
+  "set.aiEnable": "启用",
+  "set.aiDisable": "停用",
+  "set.aiTesting": "正在测试…",
+  "set.aiTestOk": "连通成功，模型回复：{reply}",
+  "set.aiTestFail": "测试失败：{reason}",
+  "set.aiLoadFail": "读取配置失败",
+  "set.aiSaveFail": "保存失败，请检查输入"
 }

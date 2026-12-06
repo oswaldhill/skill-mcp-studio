@@ -665,6 +665,54 @@ def build_parser() -> argparse.ArgumentParser:
         help="把 npm 包装进指定 DSH profile 并追加到启用清单（需 --dsh-profile；配 --dry-run 只看计划）",
     )
     parser.add_argument(
+        # ---- AI 接入（2026-12-06）----
+        # 设置页的「接入 AI」配置 + 两个 AI 功能（推荐 / 整理）。
+        # CSP 是 connect-src 'none'，前端发不出请求，所以全部走后端。
+        "--ai-status", action="store_true",
+        help="查看 AI 接入配置现状（密钥脱敏只留尾 4 位）",
+    )
+    parser.add_argument(
+        "--ai-set", type=str, default=None, metavar="JSON",
+        help="写入 AI 配置。JSON 形如 {\"enabled\":true,\"base_url\":\"...\","
+             "\"api_key\":\"...\",\"model\":\"...\"}；也接受分项参数",
+    )
+    parser.add_argument(
+        "--ai-base-url", type=str, default=None, metavar="URL",
+        help="配合 --ai-set：OpenAI 兼容端点，如 https://api.deepseek.com/v1",
+    )
+    parser.add_argument(
+        "--ai-api-key", type=str, default=None, metavar="KEY",
+        help="配合 --ai-set：API key（只落本机 data/ai_config.json，0600）",
+    )
+    parser.add_argument(
+        "--ai-model", type=str, default=None, metavar="NAME",
+        help="配合 --ai-set：模型名，如 deepseek-chat / gpt-4o-mini",
+    )
+    parser.add_argument(
+        "--ai-enable", action="store_true",
+        help="配合 --ai-set：启用 AI",
+    )
+    parser.add_argument(
+        "--ai-disable", action="store_true",
+        help="配合 --ai-set：停用 AI（保留配置）",
+    )
+    parser.add_argument(
+        "--ai-test", action="store_true",
+        help="AI 连通性自检：发一条最小请求验证 key 与端点",
+    )
+    parser.add_argument(
+        "--ai-advise", action="store_true",
+        help="AI 推荐：基于本机现状 + 在线市场，给出该装什么（AI 未配置时用规则版）",
+    )
+    parser.add_argument(
+        "--ai-organize", action="store_true",
+        help="AI 整理：分析现有 skill / MCP / 插件的冗余与过时",
+    )
+    parser.add_argument(
+        "--ai-inventory", action="store_true",
+        help="只采集本机现状（不调用 AI），用于排查或给推荐做预热",
+    )
+    parser.add_argument(
         "--dsh-profile-delete", type=str, default=None, metavar="NAME",
         help="删除一个 DSH profile（**先备份再删**）。必须配 --confirm-name 二次确认；"
              "默认只允许删空 profile（无插件），非空的请先卸载插件",

@@ -1470,3 +1470,134 @@ def _run_dsh_profile_delete(args) -> int:
             if result.get("backup"):
                 print(f"    备份仍在：{result['backup']}", file=sys.stderr)
     return 0 if result.get("ok") else 2
+
+
+# ---------------- AI 接入（2026-12-06）----------------
+#
+# ## 为什么全部走后端
+#
+# CSP 是 `connect-src 'none'`（`src-tauri/tauri.conf.json`），
+# 前端**发不出任何 HTTP 请求**。所以 AI 调用链是：
+#   前端 runCli(["--ai-advise"]) → 本 handler → ai_advisor → curl → LLM
+#
+# 好处：API key 只存在 `data/ai_config.json`（0600），前端连它都看不到。
+
+def _run_ai(args) -> int:
+    """AI 配置 / 自检 / 推荐 / 整理。"""
+    from ai_config import (describe, load_config, save_config, test_connection)
+    from ai_advisor import _collect_inventory, advise, organize
+
+    want_json = getattr(args, "format", None) == "json"
+
+    def emit(payload):
+        if want_json:
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return payload
+
+    # ---- 写入配置 ----
+    if getattr(args, "ai_set", None) is not None or any(
+            getattr(args, k, None) for k in
+            ("ai_base_url", "ai_api_key", "ai_model", "ai_enable", "ai_disable")):
+        cfg = load_config()
+        raw = getattr(args, "ai_set", None)
+        if raw:
+            try:
+                patch = json.loads(raw)
+                if isinstance(patch, dict):
+                    cfg.update(patch)
+            except json.JSONDecodeError:
+                msg = "--ai-set 需要合法 JSON"
+                print(f"  ✗ {msg}", file=sys.stderr)
+                return 2
+        # 分项参数覆盖 JSON
+        if getattr(args, "ai_base_url", None):
+            cfg["base_url"] = args.ai_base_url
+        if getattr(args, "ai_api_key", None):
+            cfg["api_key"] = args.ai_api_key
+        if getattr(args, "ai_model", None):
+            cfg["model"] = args.ai_model
+        if getattr(args, "ai_enable", False):
+            cfg["enabled"] = True
+        if getattr(args, "ai_disable", False):
+            cfg["enabled"] = False
+
+        res = save_config(cfg)
+        if not res.get("ok"):
+            print(f"  ✗ 保存失败：{res.get('reason')}", file=sys.stderr)
+            return 2
+        payload = {"ok": True, "config": res["config"]}
+        if want_json:
+            emit(payload)
+        else:
+            c = res["config"]
+            print(f"  ✓ 已保存：enabled={c.get('enabled')} "
+                  f"model={c.get('model')} key={c.get('api_key') or '(未设置)'}")
+        return 0
+
+    # ---- 现状 ----
+    if getattr(args, "ai_status", False):
+        d = describe()
+        if want_json:
+            emit({"ok": True, **d})
+        else:
+            print(f"  已配置: {'是' if d['configured'] else '否'}")
+            print(f"  已启用: {'是' if d['enabled'] else '否'}")
+            print(f"  端点:   {d['base_url']}")
+            print(f"  模型:   {d['model']}")
+            print(f"  Key:    {d['api_key'] or '(未设置)'}")
+            print(f"  可用:   {'是' if d['ready'] else '否'}")
+        return 0
+
+    # ---- 自检 ----
+    if getattr(args, "ai_test", False):
+        r = test_connection()
+        if want_json:
+            emit({"ok": bool(r.get("ok")), **r})
+        else:
+            if r.get("ok"):
+                print(f"  ✓ 连通：{r.get('reply')}")
+            else:
+                print(f"  ✗ {r.get('reason')}", file=sys.stderr)
+        return 0 if r.get("ok") else 2
+
+    # ---- 只采集 ----
+    if getattr(args, "ai_inventory", False):
+        inv = _collect_inventory()
+        if want_json:
+            emit({"ok": True, "inventory": inv})
+        else:
+            print(f"  技能 {inv['skill_count']} 个 · 客户端 {len(inv['clients'])} 个")
+            print(f"  领域: {inv['domains']}")
+            print(f"  MCP: {[e['name'] for e in inv['mcp_endpoints']]}")
+            print(f"  DSH 插件 {len(inv['dsh_plugins'])} 个 · profile {inv['dsh_profile_count']} 个")
+        return 0
+
+    # ---- 推荐 ----
+    if getattr(args, "ai_advise", False):
+        r = advise()
+        if want_json:
+            emit(r)
+        else:
+            print(f"  [{r.get('source')}] {r.get('summary') or r.get('reason') or ''}")
+            for rec in (r.get("recommendations") or []):
+                print(f"    [{rec.get('priority','?')}] {rec.get('domain')}: "
+                      f"{rec.get('package')}")
+                if rec.get("why"):
+                    print(f"           {rec['why']}")
+        return 0
+
+    # ---- 整理 ----
+    if getattr(args, "ai_organize", False):
+        r = organize()
+        if want_json:
+            emit(r)
+        else:
+            print(f"  [{r.get('source')}] {r.get('summary') or r.get('reason') or ''}")
+            for f in (r.get("findings") or []):
+                print(f"    [{f.get('type')}/{f.get('risk')}] "
+                      f"{', '.join(f.get('skills') or [])[:60]}")
+                if f.get("action"):
+                    print(f"           → {f['action']}")
+        return 0
+
+    return 2
