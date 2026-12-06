@@ -727,7 +727,7 @@
   "adv.healthy": "Healthy",
   "adv.reading": "Reading local installation…",
   "adv.readFail": "Failed to read",
-  "adv.thinking": "AI is analyzing…",
+  "adv.thinking": "Reasoning",
   "adv.thinkingHint": "Reasoning models usually need 30-60 seconds. You can switch pages meanwhile.",
   "set.aiIntroTip": "Works with any OpenAI-compatible endpoint: DeepSeek, Zhipu, Kimi, Ollama, one-api, etc. Use Fetch to read the real model list. The key is stored only in data/ai_config.json (0600) and is not included in backups.",
   "btn.upgradeOne": "Upgrade",
@@ -757,5 +757,15 @@
   "adv.send": "Send (Enter)",
   "adv.clearTitle": "Clear conversation",
   "adv.clearBody": "This clears the entire conversation and all recorded constraints. It cannot be undone.",
-  "adv.chatEmpty": "State your constraints or ask a question, and I will adjust the suggestions"
+  "adv.chatEmpty": "State your constraints or ask a question, and I will adjust the suggestions",
+  "adv.copy": "Copy",
+  "adv.good": "Helpful",
+  "adv.bad": "Not helpful",
+  "adv.usage": "{n} tok",
+  "adv.tokenTip": "in {i} · out {o} · reasoning {r}",
+  "adv.composerHint": "Enter to send · Shift+Enter for newline",
+  "adv.stepSend": "Message received",
+  "adv.stepWithCtx": "Attached current install summary",
+  "adv.stepNoCtx": "No summary attached (run Read current state for better answers)",
+  "adv.stepWait": "Waiting for the model"
 }

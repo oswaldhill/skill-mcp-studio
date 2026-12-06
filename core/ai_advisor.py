@@ -611,6 +611,9 @@ def _chat_with_user(text: str, inv: Optional[Dict[str, Any]] = None,
         "reply": str(parsed.get("reply") or "").strip(),
         "exclude": excl, "include": incl,
         "notes": str(parsed.get("notes") or "").strip(),
+        # 思考过程与用量（2026-12-06：界面对齐主流 Agent 要展示这两项）
+        "reasoning": str(res.get("reasoning") or ""),
+        "tokens": res.get("tokens") or {},
     }
 
 
@@ -633,7 +636,11 @@ def apply_feedback(text: str, inv: Optional[Dict[str, Any]] = None) -> Dict[str,
     add_turn("user", text)
     reply = str(parsed.get("reply") or "").strip()
     if reply:
-        add_turn("assistant", reply)
+        # 聊天界面要展示思考过程与用量，必须一起落库 ——
+        # 否则刷新后这些信息就没了（用户会以为「刚才明明有」）。
+        add_turn("assistant", reply,
+                 reasoning=str(parsed.get("reasoning") or ""),
+                 tokens=parsed.get("tokens") or {})
 
     if parsed.get("exclude") or parsed.get("include"):
         set_constraints(parsed.get("exclude") or [], parsed.get("include") or [])
@@ -645,6 +652,8 @@ def apply_feedback(text: str, inv: Optional[Dict[str, Any]] = None) -> Dict[str,
     return {
         "ok": bool(parsed.get("ok")),
         "reply": reply,
+        "reasoning": str(parsed.get("reasoning") or ""),
+        "tokens": parsed.get("tokens") or {},
         "parsed": {"source": parsed.get("source"),
                    "exclude": parsed.get("exclude") or [],
                    "include": parsed.get("include") or [],

@@ -727,7 +727,7 @@
   "adv.healthy": "健康",
   "adv.reading": "正在读取本机安装…",
   "adv.readFail": "读取失败",
-  "adv.thinking": "AI 正在分析…",
+  "adv.thinking": "思考过程",
   "adv.thinkingHint": "推理模型通常需要 30-60 秒。期间可以切到其它页，不会中断。",
   "set.aiIntroTip": "支持所有 OpenAI 兼容端点：DeepSeek / 智谱 / Kimi / Ollama / one-api 等。模型名建议用「拉取」从端点读取真实列表。密钥只存本机 data/ai_config.json（0600），不随备份同步。",
   "btn.upgradeOne": "升级",
@@ -757,5 +757,15 @@
   "adv.send": "发送（Enter）",
   "adv.clearTitle": "清空对话",
   "adv.clearBody": "将清空全部对话记录与已记录的约束偏好。此操作不可撤销。",
-  "adv.chatEmpty": "说说你的约束或问题，我会据此调整建议"
+  "adv.chatEmpty": "说说你的约束或问题，我会据此调整建议",
+  "adv.copy": "复制",
+  "adv.good": "有帮助",
+  "adv.bad": "没帮助",
+  "adv.usage": "用量 {n} tok",
+  "adv.tokenTip": "输入 {i} · 输出 {o} · 其中思考 {r}",
+  "adv.composerHint": "Enter 发送 · Shift+Enter 换行",
+  "adv.stepSend": "已收到消息",
+  "adv.stepWithCtx": "已附带当前安装摘要",
+  "adv.stepNoCtx": "未附摘要（先点「读取现状」可让回答更准）",
+  "adv.stepWait": "等待模型回复"
 }

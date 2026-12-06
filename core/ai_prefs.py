@@ -34,7 +34,7 @@ import json
 import os
 import stat
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 PREFS_RELPATH = ("data", "ai_prefs.json")
 
@@ -89,7 +89,8 @@ def save(prefs: Dict[str, Any]) -> Dict[str, Any]:
     return {"ok": True, "prefs": clean}
 
 
-def add_turn(role: str, text: str, at: str = "") -> Dict[str, Any]:
+def add_turn(role: str, text: str, at: str = "",
+             reasoning: str = "", tokens: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """追加一轮对话。
 
     `at` 是 ISO8601 时间戳。聊天界面要给用户看「什么时候说的」，
@@ -97,11 +98,17 @@ def add_turn(role: str, text: str, at: str = "") -> Dict[str, Any]:
     """
     import time as _time
     prefs = load()
-    prefs["history"].append({
+    entry: Dict[str, Any] = {
         "role": str(role),
         "text": str(text),
         **({"at": at} if at else {"at": _time.strftime("%Y-%m-%dT%H:%M:%S")}),
-    })
+    }
+    # 思考过程与用量随消息一起存 —— 刷新后仍能看到「刚才它想了什么、花了多少」
+    if reasoning:
+        entry["reasoning"] = str(reasoning)
+    if tokens:
+        entry["tokens"] = dict(tokens)
+    prefs["history"].append(entry)
     return save(prefs)
 
 

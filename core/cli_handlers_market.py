@@ -1598,6 +1598,17 @@ def _run_ai(args) -> int:
                 print(f"  ✗ {r.get('reason')}", file=sys.stderr)
         return 0 if r.get("ok") else 2
 
+    # ---- 赞踩（弱信号）----
+    if getattr(args, "ai_vote", None):
+        from ai_prefs import add_turn
+        # 记成一条 assistant 角色的短消息，不污染对话展示（前端按 text 前缀隐藏）
+        add_turn("vote", args.ai_vote)
+        if want_json:
+            emit({"ok": True, "vote": args.ai_vote})
+        else:
+            print(f"  ✓ 已记录：{args.ai_vote}")
+        return 0
+
     # ---- 反馈 / 偏好 ----
     if getattr(args, "ai_feedback", None):
         from ai_advisor import apply_feedback

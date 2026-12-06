@@ -2464,7 +2464,8 @@ def _dispatch_early(args, config, config_path):
     # 与技能市场（npx skills find）完全不同，故独立出口。
     # MCP 服务市场（2026-12-02）：数据源是官方 registry（分页 API）。
     # AI 接入（2026-12-06）：配置 / 自检 / 推荐 / 整理。
-    if (getattr(args, "ai_feedback", None) is not None
+    if (getattr(args, "ai_vote", None) is not None
+            or getattr(args, "ai_feedback", None) is not None
             or any(getattr(args, k, None) is not None and getattr(args, k, None) is not False
                    for k in ("ai_set", "ai_base_url", "ai_api_key", "ai_model"))
             or any(getattr(args, k, False) for k in
