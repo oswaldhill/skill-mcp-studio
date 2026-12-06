@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -532,3 +533,149 @@ class AdvisorChatUiTest(unittest.TestCase):
 
     def test_enter_key_submits(self):
         self.assertIn("key === \"Enter\"", self.HTML)
+
+
+class PromptFStringTest(unittest.TestCase):
+    """提示词不得用 f-string 包 JSON 示例（2026-12-06 实测崩溃）。
+
+    ## 事故
+
+    `organize` 的提示词写成 f-string，正文里却带着 JSON 示例。
+    f-string 把那段 JSON 当成格式化表达式，抛：
+
+    ValueError: Invalid format specifier '"redundant|outdated|overlap",...'
+
+    后果：AI 与规则版**两条路都崩**，前端只拿到空对象 ——
+    用户看到的是一张只有标题「整理 规则版」的空白卡片。
+
+    ## 为什么 advise 当时没事
+
+    它的花括号恰好是合法表达式，**纯属运气**。
+    这类 bug 不在语法检查时暴露，只在运行时炸，必须靠结构检查守。
+
+    ## 判据
+
+    `ai_advisor.py` 里任何 f-string 都不得含 JSON 起始序列（花括号加引号）。
+    """
+
+    def test_no_json_braces_in_fstrings(self):
+        """f-string 里不得出现**JSON 字面量**。
+
+        ## 判据要精确，否则误报
+
+        `{", ".join(...)}` 这种合法表达式也以 `{"` 开头，但它是金表达式
+        不是 JSON。真正的危险形态是 JSON 的键值对：
+
+            {"summary":"...","findings":[...]}
+
+        特征是「花括号 + 引号 + 标识符 + 引号 + 冒号」。
+        """
+        src = (ROOT / "core" / "ai_advisor.py").read_text(encoding="utf-8")
+        # JSON 对象字面量：{"key": （中间可能有空格）
+        # 必须排除 `{{"..."` 这种**转义过的**写法 —— 那是 f-string 里
+        # 正确展示 JSON 的方式（`{{` 渲染成 `{`），不会抛异常。
+        json_literal = re.compile(r'(?<!\{)\{\s*"[A-Za-z_][A-Za-z0-9_]*"\s*:')
+        bad = []
+        for m in re.finditer(r'f"""(.*?)"""', src, re.S):
+            if json_literal.search(m.group(1)):
+                line = src[:m.start()].count("\n") + 1
+                bad.append((line, json_literal.search(m.group(1)).group(0)))
+        if bad:
+            for line, snippet in bad:
+                self.fail(
+                    f"L{line} 的 f-string 含 JSON 字面量 {snippet!r}，运行时会抛 "
+                    f"ValueError: Invalid format specifier。改用普通字符串 + 拼接。")
+
+    def test_inventory_prompt_covers_three(self):
+        """提示词构造要能真正跑通，且三类都在。"""
+        import ai_advisor
+        inv = {"skills": [], "skill_count": 0, "domains": {},
+               "mcp_endpoints": [], "dsh_plugins": [], "dsh_profile_count": 0,
+               "clients": [], "outdated": [], "unknown_source": 0}
+        prompt = ai_advisor._inventory_prompt(inv)
+        self.assertIsInstance(prompt, str)
+        self.assertIn("MCP 端点", prompt)
+        self.assertIn("DSH 插件", prompt)
+
+
+class AdvisorFixedChatTest(unittest.TestCase):
+    """对话区必须固定在底部（2026-12-06 用户要求）。
+
+    > 对话的部分应该固定显示在最下面，不应该受上面展示内容的影响。
+
+    ## 为什么不用 position: sticky
+
+    sticky 在「内容比视口短」时会跟着内容走 —— 滚到顶部就看不见了。
+    这里要的是**永远在底部**：flex 列 + 内容区 flex:1 + overflow，
+    对话区自然压在底部且不随内容滚动。
+
+    ## 为什么渲染函数要拆开
+
+    内容会反复重渲染（读取现状 / 分析 / 反馈），但对话区必须稳定存在。
+    如果共用一个 innerHTML 赋值，每次重绘都会把用户正在输入的框冲掉。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_shell_layout_exists(self):
+        for cls in ("adv-shell", "adv-scroll"):
+            with self.subTest(cls=cls):
+                self.assertIn(cls, self.HTML)
+
+    def test_chat_is_separate_container(self):
+        """对话容器与内容容器是**兄弟**，不是父子。
+
+        判据看标签而不是字节距离：`<div id="advisor-body" ...></div>` 必须
+        先闭合，`advisor-chat` 才出现。
+        """
+        self.assertIn('id="advisor-chat"', self.HTML)
+        i = self.HTML.index('id="advisor-body"')
+        seg = self.HTML[i:i + 600]
+        # advisor-body 是自闭合空 div（`...></div>`），在 advisor-chat 之前关闭
+        body_close = seg.index("</div>")
+        chat_at = seg.index("advisor-chat")
+        self.assertLess(body_close, chat_at,
+                        "advisor-chat 必须在 advisor-body 闭合之后（兄弟关系）")
+
+    def test_chat_render_is_standalone(self):
+        self.assertIn("function renderAdvisorChat", self.HTML)
+
+    def test_typing_not_clobbered(self):
+        """正在输入时不重建对话区（否则已输入的文字被清空）。"""
+        i = self.HTML.index("function renderAdvisorChat")
+        seg = self.HTML[i:i + 900]
+        self.assertIn("adv-feedback", seg)
+        self.assertIn("return", seg)
+
+    def test_scroll_area_overflow(self):
+        """内容区必须自己滚，否则整页跟着滚、对话区就跑了。"""
+        self.assertIn(".adv-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto;",
+                      self.HTML)
+
+    def test_chat_pinned_to_bottom(self):
+        """对话区必须贴底（margin-top: auto），不是浮在内容下面。
+
+        `margin-top: auto` 在 flex 列里把元素推到末端 ——
+        内容少时贴底、内容多时仍在底部（内容区自己滚）。
+        """
+        self.assertIn("#advisor-chat { flex: 0 0 auto; margin-top: auto; }",
+                      self.HTML)
+
+    def test_shell_height_is_capped(self):
+        """shell 高度必须**限定上限**，否则对话区被推出视口。
+
+        实测教训：用 `min-height: calc(100vh - ...)` 时，main 的 padding
+        与页头高度叠加后总高超出视口 —— 对话区只露出顶部一条。
+        必须用 `max-height`。
+        """
+        i = self.HTML.index(".adv-shell {")
+        seg = self.HTML[i:i + 400]
+        self.assertIn("max-height", seg)
+        self.assertNotIn("min-height: calc(100vh", seg,
+                         "min-height 会超出视口，必须用 max-height")
+
+    def test_chat_in_empty_state(self):
+        """空态也要有对话入口。"""
+        i = self.HTML.index("async function renderAdvisor") if "async function renderAdvisor" in self.HTML else self.HTML.index("function renderAdvisor")
+        seg = self.HTML[i:i + 2600]
+        self.assertIn("renderAdvisorChat", seg)

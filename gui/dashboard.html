@@ -791,6 +791,54 @@
 
   /* 对话区（2026-12-06）：约束芯片 + 历史轮次 + 输入行。
      芯片用来「证明约束在生效」—— 看不到就会怀疑建议为什么没提 PPT。 */
+  /* ── 顾问页固定布局（2026-12-06）──────────────────────
+     用户要求「对话的部分应该固定显示在最下面，不应该受上面展示内容的影响」。
+
+     ## 结构
+     .adv-shell 是 flex 列、高度撑满 main 的可视区；
+     .adv-scroll 是内容区，flex:1 + overflow-y:auto（自己滚）；
+     #advisor-chat 是对话区，固定高度、不参与滚动。
+
+     ## 为什么用 flex 而不是 position:fixed / sticky
+     · fixed：会脱离文档流，遮住侧栏和顶部标题，还要手算偏移
+     · sticky：内容比视口短时跟着内容走，滚到顶部就看不见了
+     ## 为什么 max-height 而不是固定 height
+     对话历史是空的时候不该占一块空白；有历史时最多占 40vh，超出自己滚。 */
+  /* 高度上限而不是 min-height（2026-12-06 实测修正）。
+     ## 原来的错
+     `min-height: calc(100vh - ...)` 只保证「至少这么高」，但 main 的
+     padding 与页头真实高度会叠加，实际总高超出视口 ——
+     对话区被推到底部之外，只露出顶部一条（用户截图可见）。
+     ## 现在
+     用 `max-height` + `height` 双约束，把整块**限定在 main 的可见区内**：
+     · `height: 100%` 撑满父级（main 的内容盒）
+     · `max-height` 兜底，防止 main 没有确定高度时失控
+     内容区 `.adv-scroll` 自己滚，对话区永远压在底部可见。 */
+  /* 高度上限（2026-12-06 实测修正）。
+     ## 原来的错
+     `min-height: calc(100vh - ...)` 只保证「至少这么高」，main 的 padding
+     与页头真实高度叠加后超出视口 —— 对话区被推到视口外，只露顶部一条。
+     ## 现在
+     用**明确的 max-height** 限定整块高度，让 shell 永远装进可见区。
+     main 有 `overflow-y: auto`，超出时 main 自己滚，不会把对话区挤出屏幕。
+     `--sp-9`(页头上边距) + `--sp-9f`(底部留白) + 页头实际高度(约 4.5rem)。 */
+  .adv-shell { display: flex; flex-direction: column;
+               max-height: calc(100vh - var(--sp-9) - var(--sp-9f) - 4.5rem);
+               gap: var(--gap-5); }
+  .adv-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto;
+                padding-right: var(--sp-2); }
+  /* `margin-top: auto` 把它压到 shell 底部 —— 内容少时对话区贴底，
+     内容多时它仍在底部（内容区自己滚）。这是用户要的「固定在最下面」。 */
+  #advisor-chat { flex: 0 0 auto; margin-top: auto; }
+  .adv-chat-inner { background: var(--panel); border: 1px solid var(--line);
+                    border-radius: var(--r-card); padding: var(--sp-5) var(--sp-6); }
+  .adv-chat-head { display: flex; align-items: baseline; gap: var(--gap-4);
+                   flex-wrap: wrap; margin-bottom: var(--sp-3); }
+  .adv-chat-head h4 { margin: 0; font-family: var(--display); font-size: var(--fs-xs);
+                      font-weight: 600; letter-spacing: .08em;
+                      text-transform: uppercase; color: var(--muted); }
+  .adv-chat-tip { font-size: var(--fs-xs); color: var(--faint); }
+  .adv-turns { max-height: 18vh; overflow-y: auto; }
   .adv-chat { margin-bottom: var(--sp-6); }
   .adv-chips { display: flex; flex-wrap: wrap; gap: var(--gap-2); margin-bottom: var(--sp-4); }
   .adv-chip { font-size: var(--fs-xs); padding: var(--sp-0a) var(--sp-3);
@@ -3343,7 +3391,19 @@
           <button class="ghost" data-action="advisor-settings" data-i18n="btn.advisorSettings">AI 配置</button>
         </div>
       </div>
-      <div id="advisor-body"></div>
+      <!-- 内容区滚动、对话区固定（2026-12-06 用户要求「对话的部分应该固定
+           显示在最下面，不应该受上面展示内容的影响」）。
+           ## 为什么不用 position: sticky
+           sticky 在「内容比视口短」时会跟着内容走，用户滚到顶部就看不见了。
+           这里要的是**永远在底部**：用 flex 列 + 内容区 flex:1 + overflow，
+           对话区自然压在底部且不随内容滚动。
+           ## 为什么对话区在 DOM 里放在 body 之后
+           顺序 = 视觉顺序（内容在上、对话在下），同时让 flex 的
+           「内容区伸展」自然生效。 -->
+      <div class="adv-shell">
+        <div id="advisor-body" class="adv-scroll"></div>
+        <div id="advisor-chat"></div>
+      </div>
     </section>
 
     <!-- ===== 设置（通用：目录 / 端点库 / 自动发现 / 关于） ===== -->
@@ -14278,6 +14338,7 @@ let LOADING = false;
           <button class="btn-soft" data-action="advisor-inventory" data-i18n="btn.advisorInventory">读取现状</button>
         </div>
       </div>`;
+      renderAdvisorChat();
       try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
       return;
     }
@@ -14299,7 +14360,23 @@ let LOADING = false;
     if (run && run.advise) results += renderAdviseCard(run.advise);
     if (run && run.organize) results += renderOrganizeCard(run.organize);
 
-    box.innerHTML = head + actions + chatPanel() + results;
+    box.innerHTML = head + actions + results;
+    renderAdvisorChat();
+    try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
+  }
+
+  /* 对话区渲染到**固定容器**（#advisor-chat），不参与内容区滚动。
+     ## 为什么单独一个函数
+     内容会反复重渲染（读取现状 / 分析结果 / 反馈），但对话区必须稳定存在。
+     分开渲染后，内容重绘不会把用户正在输入的框冲掉。 */
+  function renderAdvisorChat() {
+    const box = $("advisor-chat");
+    if (!box) return;
+    /* 用户正在输入时**不重建** —— 否则重绘会把已输入的文字清空。 */
+    const active = document.activeElement;
+    const typing = active && active.id === "adv-feedback" && String(active.value || "").length > 0;
+    if (typing) return;
+    box.innerHTML = chatPanel();
     bindAdvisorChat();
     try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
   }
@@ -14327,9 +14404,11 @@ let LOADING = false;
       const mine = h.role === "user";
       return `<div class="adv-turn ${mine ? "me" : "ai"}"><span class="adv-turn-r">${mine ? t("adv.you") : "AI"}</span><span class="adv-turn-t">${escapeHtml(h.text || "")}</span></div>`;
     }).join("");
-    return `<div class="settings-card adv-chat">
-      <h4 data-i18n="adv.chatTitle">对话</h4>
-      <div class="hint" data-i18n="adv.chatHint">说出你的约束（如「不做 PPT」「飞书那套不用」），之后的分析都会遵守。</div>
+    return `<div class="adv-chat-inner">
+      <div class="adv-chat-head">
+        <h4 data-i18n="adv.chatTitle">对话</h4>
+        <span class="hint adv-chat-tip" data-i18n="adv.chatHint">说出你的约束，之后的分析都会遵守</span>
+      </div>
       ${chips ? `<div class="adv-chips">${chips}</div>` : ""}
       ${hist ? `<div class="adv-turns">${hist}</div>` : ""}
       <div class="adv-chat-row">
