@@ -806,6 +806,74 @@
   .adv-msg-meta { display: flex; gap: var(--gap-2); align-items: baseline;
                   font-size: var(--fs-2xs); color: var(--faint); padding: 0 var(--sp-1); }
   .adv-msg-who { font-weight: 600; }
+
+  /* 消息工具条（2026-12-06，参照 DeepSeek Harness 自身形态）。
+     放在气泡**下方**，与截图一致 —— 工具是附属信息，不该抢正文注意力。 */
+  .adv-msg-tools { display: flex; align-items: center; gap: var(--gap-3);
+                   margin-top: var(--gap-2); padding: 0 var(--sp-1);
+                   font-size: var(--fs-2xs); color: var(--faint); }
+  .adv-msg.me .adv-msg-tools { justify-content: flex-end; }
+  .adv-tool { display: inline-flex; align-items: center; gap: var(--gap-1);
+              color: var(--faint); font-size: var(--fs-2xs); }
+  .adv-tool-b { background: transparent; border: 0; padding: var(--sp-0a);
+                cursor: pointer; border-radius: var(--r-hair); }
+  .adv-tool-b:hover { color: var(--text); background: var(--line); }
+  .adv-tool-b:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-bg); }
+  .adv-tool-b.on { color: var(--accent); }
+  .adv-tool-t { font-family: var(--mono); }
+
+  /* 思考过程块：默认折叠（reasoning 动辄数百字），但入口必须明显。 */
+  .adv-think { align-self: stretch; margin-bottom: var(--gap-1); }
+  .adv-think-sum { display: inline-flex; align-items: center; gap: var(--gap-2);
+                   cursor: pointer; font-size: var(--fs-2xs); color: var(--faint);
+                   padding: var(--sp-0a) var(--sp-1); border-radius: var(--r-hair);
+                   list-style: none; }
+  .adv-think-sum::-webkit-details-marker { display: none; }
+  .adv-think-sum:hover { color: var(--muted); }
+  .adv-think-sum:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-bg); }
+  .adv-think-dot { width: 6px; height: 6px; border-radius: var(--r-pill);
+                   background: var(--faint); }
+  .adv-think[open] .adv-think-dot { background: var(--accent); }
+  .adv-think-n { font-family: var(--mono); opacity: .7; }
+  .adv-think-body { margin: var(--gap-2) 0 0; padding: var(--sp-3) var(--sp-4);
+                    border-left: 2px solid var(--line); background: var(--bg);
+                    border-radius: 0 var(--r-control) var(--r-control) 0;
+                    font-size: var(--fs-xs); color: var(--muted); line-height: 1.65;
+                    max-height: 16rem; overflow-y: auto; }
+
+  /* 信息流：等待期间的步骤列表（勾 = 已完成） */
+  .adv-steps { display: flex; flex-direction: column; gap: var(--gap-1);
+               margin-bottom: var(--gap-2); font-size: var(--fs-2xs); color: var(--faint); }
+  .adv-step { display: flex; gap: var(--gap-2); align-items: baseline; }
+  .adv-step-ic { flex: 0 0 auto; min-width: .8rem; font-family: var(--mono); }
+  .adv-step.done .adv-step-ic { color: var(--ok); }
+
+  /* 大圆角输入区（参照截图）：输入在上、信息条在下。 */
+  .adv-composer-box { flex: 1 1 auto; min-width: 0; display: flex;
+                      flex-direction: column; gap: var(--gap-2);
+                      padding: var(--sp-3) var(--sp-4);
+                      border-radius: var(--r-card);
+                      background: var(--panel); border: 1px solid var(--line); }
+  .adv-composer-box:focus-within { border-color: var(--accent); }
+  .adv-composer-bar { display: flex; align-items: center; gap: var(--gap-3);
+                      font-size: var(--fs-2xs); color: var(--faint); }
+  .adv-composer-hint { color: var(--faint); }
+  .adv-composer-model { margin-left: auto; color: var(--muted); }
+  /* 完成勾用 CSS 画（两条边旋转），不用 ✓ 字符 —— 规范禁止符号作图标 */
+  .adv-step-tick { position: relative; }
+  .adv-step-tick::after { content: ""; position: absolute; left: 2px; top: 2px;
+    width: 4px; height: 8px; border: solid var(--ok); border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg); }
+  .adv-composer textarea { background: transparent; border: 0; padding: 0; }
+  .adv-composer textarea:focus-visible { outline: none; box-shadow: none; }
+  /* 圆形实心发送按钮 */
+  .adv-send { width: 2.4rem; height: 2.4rem; border-radius: var(--r-pill);
+              background: var(--accent); color: var(--on-accent); border: 0;
+              display: inline-flex; align-items: center; justify-content: center;
+              cursor: pointer; }
+  .adv-send:hover { filter: brightness(1.08); }
+  .adv-send:active { transform: translateY(1px); }
+  .adv-send:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-bg); }
   .adv-msg-at { font-family: var(--mono); font-size: var(--fs-2xs); opacity: .75; }
   /* 思考占位：整条消息用虚线边框，明确「这不是最终回复」 */
   .adv-thinking .adv-bubble { border-style: dashed; }
@@ -847,9 +915,6 @@
     font-family: inherit; font-size: var(--fs-sm); line-height: 1.5;
     max-height: 9rem; }
   .adv-composer textarea:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-bg); border-color: var(--accent); }
-  .adv-send { flex: 0 0 auto; width: 2.25rem; height: 2.25rem; padding: 0;
-              display: inline-flex; align-items: center; justify-content: center;
-              border-radius: var(--r-control); }
   .adv-clear { margin-left: auto; }
   .adv-chat-note { min-height: 1.1em; }
   .adv-clear { flex: 0 0 auto; }
@@ -14357,6 +14422,7 @@ let LOADING = false;
   let ADVISOR_INV = null;      // 现状（读取后缓存，避免每次分析都重采）
   let ADVISOR_RUN = null;      // { 推荐, 整理 } 结果
   let ADVISOR_PREFS = null;    // 已记录的偏好（否决 / 要求 / 对话历史）
+  let ADVISOR_AI = null;       // AI 配置摘要（输入区显示模型名）
   let ADVISOR_TIMER = null;
 
   function renderAdvisor() {
@@ -14456,6 +14522,19 @@ let LOADING = false;
      6. **清空对话**：一键开始新对话
      ## 为什么建议胶囊只在空历史时出现
      有历史时再显示「试试这样说」会显得没在听用户说话。 */
+  /* 聊天界面（2026-12-06 第三次重做，参照 DeepSeek Harness 自身形态）。
+     ## 用户要求
+     > 会话需要参照目前你自身的这种形式，内容中也需要有信息流的展示，
+     > 思考过程也需要
+     ## 对齐的五个特征
+     1. **消息下方工具条**：复制 / 赞 / 踩 / 令牌用量 / 时间
+     2. **思考过程块**：可折叠的 reasoning（推理模型真的有）
+     3. **信息流**：工具调用、读取现状等过程显示为可折叠步骤
+     4. **大圆角输入区**：多行 + 两侧信息（模型名 / 权限）
+     5. **圆形实心发送按钮**
+     ## 为什么思考块默认折叠
+     reasoning 动辄几百字。展开占满屏幕会淹没正文；
+     但**必须可见入口**，否则用户不知道模型想过什么。 */
   function chatPanel() {
     const prefs = ADVISOR_PREFS || {};
     const exc = prefs.exclude || [];
@@ -14466,17 +14545,45 @@ let LOADING = false;
       ...inc.map((x) => `<span class="adv-chip yes" title="${escapeHtml(t("adv.chipIncludeTip"))}">${escapeHtml(x)}</span>`),
     ].join("");
 
-    const turns = hist.map((h) => {
+    const turns = hist.map((h, idx) => {
       const mine = h.role === "user";
       const who = mine ? t("adv.you") : "AI";
       const at = h.at ? String(h.at).slice(11, 16) : "";
+      const tok = h.tokens && h.tokens.total
+        ? `<span class="adv-tool" title="${escapeHtml(t("adv.tokenTip", { i: h.tokens.in || 0, o: h.tokens.out || 0, r: h.tokens.reasoning || 0 }))}">` +
+          `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>` +
+          `<span>${escapeHtml(t("adv.usage", { n: fmtTokens(h.tokens.total) }))}</span></span>`
+        : "";
+      /* 工具条：只有 AI 消息才有复制/赞踩；用户消息只显示时间 */
+      const tools = mine
+        ? `<div class="adv-msg-tools"><span class="adv-tool adv-tool-t">${escapeHtml(at)}</span></div>`
+        : `<div class="adv-msg-tools">
+             <button class="adv-tool adv-tool-b" data-action="adv-copy" data-mi="${idx}" title="${escapeHtml(t("adv.copy"))}" aria-label="${escapeHtml(t("adv.copy"))}">
+               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+             </button>
+             <button class="adv-tool adv-tool-b" data-action="adv-feedback-vote" data-vote="up" title="${escapeHtml(t("adv.good"))}" aria-label="${escapeHtml(t("adv.good"))}">
+               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 22V11l5-9a2 2 0 0 1 3 2l-1 6h5a2 2 0 0 1 2 2.4l-1.6 8A2 2 0 0 1 17.4 22H7z"/></svg>
+             </button>
+             <button class="adv-tool adv-tool-b" data-action="adv-feedback-vote" data-vote="down" title="${escapeHtml(t("adv.bad"))}" aria-label="${escapeHtml(t("adv.bad"))}">
+               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M17 2v11l-5 9a2 2 0 0 1-3-2l1-6H5a2 2 0 0 1-2-2.4l1.6-8A2 2 0 0 1 6.6 2H17z"/></svg>
+             </button>
+             ${tok}
+             <span class="adv-tool adv-tool-t">${escapeHtml(at)}</span>
+           </div>`;
+      const think = (!mine && h.reasoning)
+        ? `<details class="adv-think">
+             <summary class="adv-think-sum"><span class="adv-think-dot" aria-hidden="true"></span>${escapeHtml(t("adv.thinking"))}<span class="adv-think-n">${h.reasoning.length}</span></summary>
+             <div class="adv-think-body">${formatChatText(h.reasoning)}</div>
+           </details>`
+        : "";
       return `<div class="adv-msg ${mine ? "me" : "ai"}">
-        <div class="adv-msg-meta"><span class="adv-msg-who">${escapeHtml(who)}</span>${at ? `<span class="adv-msg-at">${escapeHtml(at)}</span>` : ""}</div>
+        <div class="adv-msg-meta"><span class="adv-msg-who">${escapeHtml(who)}</span></div>
+        ${think}
         <div class="adv-bubble">${formatChatText(h.text || "")}</div>
+        ${tools}
       </div>`;
     }).join("");
 
-    /* 空历史时给建议胶囊 —— 有历史就不给，避免显得没在听 */
     const hints = hist.length ? "" : `<div class="adv-hints">
       ${["我不做 PPT", "不用飞书那套", "只关注本地文件"].map((s) =>
         `<button class="adv-hint" data-action="adv-hint" data-text="${escapeHtml(s)}">${escapeHtml(s)}</button>`).join("")}
@@ -14491,15 +14598,52 @@ let LOADING = false;
       <div class="adv-thread" id="adv-thread">${turns || `<div class="adv-thread-empty" data-i18n="adv.chatEmpty">说说你的约束或问题，我会据此调整建议</div>`}</div>
       ${hints}
       <div class="adv-composer">
-        <textarea id="adv-feedback" rows="1" placeholder="${escapeHtml(t("adv.chatPlaceholder"))}"
-                  autocomplete="off"></textarea>
-        <button class="btn-soft adv-send" data-action="advisor-feedback" aria-label="${escapeHtml(t("adv.send"))}"
-                data-i18n-title="adv.send" title="${escapeHtml(t("adv.send"))}">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>
+        <div class="adv-composer-box">
+          <textarea id="adv-feedback" rows="1"
+                    placeholder="${escapeHtml(t("adv.chatPlaceholder"))}"></textarea>
+          <div class="adv-composer-bar">
+            <span class="adv-composer-hint" data-i18n="adv.composerHint">Enter 发送 · Shift+Enter 换行</span>
+            <span class="adv-composer-model mono">${escapeHtml((ADVISOR_AI && ADVISOR_AI.model) || "")}</span>
+          </div>
+        </div>
+        <button class="adv-send" data-action="advisor-feedback" aria-label="${escapeHtml(t("adv.send"))}"
+                title="${escapeHtml(t("adv.send"))}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
         </button>
       </div>
       <div id="adv-chat-note" class="hint adv-chat-note"></div>
     </div>`;
+  }
+
+  /* 信息流追加一步。已完成的步骤显示为勾，进行中显示为转圈。
+     ## 为什么要有
+     用户点「发送」后要等 5-20 秒。只放三个点不知道在干什么；
+     把「带上下文 → 请求模型 → 解析回复」列出来，等待才有解释。 */
+  function advStep(label, done) {
+    const box = $("adv-steps");
+    if (!box) return;
+    const last = box.lastElementChild;
+    if (last && !last.dataset.done) {
+      last.dataset.done = "1";
+      last.classList.add("done");
+      /* 不用 ✓ 符号 —— 规范禁止 emoji/符号作图标。用 CSS 画的小勾
+         （`.adv-step.done .adv-step-ic` 里是旋转 45° 的两条边）。 */
+      const ic = last.querySelector(".adv-step-ic");
+      if (ic) ic.classList.add("adv-step-tick");
+    }
+    if (label) {
+      box.insertAdjacentHTML("beforeend",
+        `<div class="adv-step"><span class="adv-step-ic">·</span><span>${escapeHtml(label)}</span></div>`);
+    }
+    scrollChatToEnd(true);
+  }
+
+  /* 把 token 数变成人读的缩写：1.2K / 33.6M */
+  function fmtTokens(n) {
+    const v = Number(n) || 0;
+    if (v >= 1e6) return (v / 1e6).toFixed(1) + "M";
+    if (v >= 1000) return (v / 1000).toFixed(1) + "K";
+    return String(v);
   }
 
   /* 聊天文本渲染：只处理换行与简单列表，**不解析 HTML**（XSS 风险）。
@@ -14808,6 +14952,11 @@ let LOADING = false;
   /* 读偏好（只读，1 秒内）。进顾问页时调用。 */
   /* 读偏好（只读，1 秒内）。进顾问页时调用。 */
   async function advisorLoadPrefs() {
+    /* 顺带读 AI 配置 —— 输入区要显示当前模型名（与截图右下角一致） */
+    try {
+      const aiRes = await runCli(["--ai-status", "--format", "json"]);
+      ADVISOR_AI = JSON.parse(stripAnsi((aiRes && aiRes.stdout) || "{}"));
+    } catch (e) { ADVISOR_AI = null; }
     const res = await runCli(["--ai-prefs", "--format", "json"]);
     let payload = null;
     try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
@@ -14834,16 +14983,24 @@ let LOADING = false;
       th.insertAdjacentHTML("beforeend",
         `<div class="adv-msg me"><div class="adv-msg-meta"><span class="adv-msg-who">${escapeHtml(t("adv.you"))}</span></div>` +
         `<div class="adv-bubble">${formatChatText(text)}</div></div>` +
-        `<div class="adv-msg ai adv-thinking" id="adv-thinking"><div class="adv-msg-meta"><span class="adv-msg-who">AI</span></div>` +
-        `<div class="adv-bubble adv-dots"><span></span><span></span><span></span></div></div>`);
+        /* 信息流：把「做了什么」逐步展示出来，与截图的工具条一致。
+           与思考过程不同 —— 信息流是「工具/步骤」，思考是「模型内部推理」。 */
+        `<div class="adv-msg ai adv-thinking" id="adv-thinking">
+           <div class="adv-msg-meta"><span class="adv-msg-who">AI</span></div>
+           <div class="adv-steps" id="adv-steps"></div>
+           <div class="adv-bubble adv-dots"><span></span><span></span><span></span></div>
+         </div>`);
       scrollChatToEnd(true);
     }
+    advStep(t("adv.stepSend"));
     if (inp) { inp.value = ""; inp.style.height = "auto"; }
 
     /* 带当前现状摘要 —— AI 才能引用真实数据回答 */
     const invArg = ADVISOR_INV ? JSON.stringify(ADVISOR_INV).slice(0, 4000) : "";
     const args = ["--ai-feedback", text, "--format", "json"];
     if (invArg) args.push("--ai-inv-json", invArg);
+    advStep(invArg ? t("adv.stepWithCtx") : t("adv.stepNoCtx"));
+    advStep(t("adv.stepWait"));
     const res = await runCli(args);
 
     let payload = null;
@@ -16374,6 +16531,18 @@ document.addEventListener("click", (e) => {
       if (inp) { inp.value = act.dataset.text || ""; inp.focus(); }
     }
     else if (a === "adv-clear") advisorClearChat();
+    else if (a === "adv-copy") {
+      const idx = parseInt(act.dataset.mi || "-1", 10);
+      const h = ((ADVISOR_PREFS || {}).history || [])[idx];
+      if (h) copyTextToClipboard(h.text || "");
+    }
+    else if (a === "adv-feedback-vote") {
+      /* 赞踩：记到偏好里，下次分析可作为「哪些建议受欢迎」的弱信号。
+         不弹框 —— 点赞是轻交互，弹框反而打断。 */
+      const vote = act.dataset.vote === "up" ? "up" : "down";
+      act.classList.toggle("on", true);
+      runCli(["--ai-vote", vote, "--format", "json"]).catch(() => {});
+    }
     else if (a === "advisor-settings") { switchPage("settings"); switchSettingsTab("general"); }
     else if (a === "ai-toggle") aiToggleEnabled(act.dataset.enabled !== "1");
     else if (a === "dsh-profile-delete") deleteDshProfile(act.dataset.name);

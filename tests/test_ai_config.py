@@ -777,9 +777,12 @@ class ChatInterfaceTest(unittest.TestCase):
 
     def test_hints_only_when_empty(self):
         """建议胶囊只在空历史时出现 —— 有历史还显示像没在听。"""
+        # 用「下一个顶层函数」作边界（固定窗口会随实现变长而失效）
         i = self.HTML.index("function chatPanel")
-        seg = self.HTML[i:i + 2600]
-        self.assertIn("hist.length ? \"\"", seg)
+        m = re.search(r"\n  (?:async )?function [A-Za-z_]", self.HTML[i + 10:])
+        end = i + 10 + m.start() if m else len(self.HTML)
+        seg = self.HTML[i:end]
+        self.assertIn('hist.length ? ""', seg)
 
     def test_failure_restores_input(self):
         """发送失败要把用户输入还原，不能丢。"""
@@ -799,3 +802,95 @@ class ChatInterfaceTest(unittest.TestCase):
     def test_history_has_timestamps(self):
         src = (ROOT / "core" / "ai_prefs.py").read_text(encoding="utf-8")
         self.assertIn('"at"', src)
+
+
+class AgentChatFormTest(unittest.TestCase):
+    """会话要对齐 DeepSeek Harness 自身形态（2026-12-06 用户要求）。
+
+    > 会话需要参照目前你自身的这种形式，内容中也需要有信息流的展示，
+    > 思考过程也需要
+
+    ## 对齐的五个特征
+
+    | 特征 | 实现 |
+    |---|---|
+    | 消息工具条 | 复制 / 赞 / 踩 / 用量 tok / 时间（在气泡**下方**）|
+    | 思考过程块 | 可折叠 `<details>`，显示 reasoning 字符数 |
+    | 信息流 | 等待期间逐步展示「收到 → 附上下文 → 等待模型」|
+    | 大圆角输入区 | 输入在上、提示与模型名在下 |
+    | 圆形实心发送 | `--r-pill` + 强调底色 |
+
+    ## 关键：reasoning 必须真的从端点拿
+
+    实测该端点返回 `message.reasoning_content`（289 字符），
+    此前代码只取 `content`，**思考过程被整个丢掉**。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_reasoning_captured_backend(self):
+        """后端必须解析 reasoning_content 并返回。"""
+        src = (ROOT / "core" / "ai_config.py").read_text(encoding="utf-8")
+        self.assertIn("reasoning_content", src)
+        self.assertIn('"reasoning"', src)
+
+    def test_tokens_captured(self):
+        src = (ROOT / "core" / "ai_config.py").read_text(encoding="utf-8")
+        self.assertIn('"tokens"', src)
+        self.assertIn("reasoning_tokens", src)
+
+    def test_reasoning_persisted(self):
+        """思考过程要随消息落库 —— 否则刷新后消失。"""
+        src = (ROOT / "core" / "ai_prefs.py").read_text(encoding="utf-8")
+        self.assertIn('entry["reasoning"]', src)
+        self.assertIn('entry["tokens"]', src)
+
+    def test_message_tools_present(self):
+        for cls in ("adv-msg-tools", "adv-tool-b", "adv-tool-t"):
+            with self.subTest(cls=cls):
+                self.assertIn(cls, self.HTML)
+        for act in ("adv-copy", "adv-feedback-vote"):
+            with self.subTest(act=act):
+                self.assertIn(act, self.HTML)
+
+    def test_think_block_collapsible(self):
+        """思考块用 details —— 默认折叠但入口可见。"""
+        self.assertIn("adv-think", self.HTML)
+        self.assertIn("<details", self.HTML)
+        self.assertIn("adv-think-body", self.HTML)
+
+    def test_step_stream(self):
+        """信息流：等待期间显示步骤。"""
+        self.assertIn("function advStep", self.HTML)
+        self.assertIn("adv-steps", self.HTML)
+        self.assertIn("adv-step-ic", self.HTML)
+
+    def test_composer_box_layout(self):
+        """大圆角输入区：输入在上、信息条在下。"""
+        self.assertIn("adv-composer-box", self.HTML)
+        self.assertIn("adv-composer-bar", self.HTML)
+        self.assertIn("adv-composer-model", self.HTML)
+
+    def test_send_button_is_round(self):
+        """发送按钮必须圆形 + 强调底色（不得被旧规则覆盖）。
+
+        实测踩过：同一条 `.adv-send` 有两条规则，旧的在后面把
+        `border-radius: var(--r-pill)` 覆盖成 `--r-control`（8px）。
+        """
+        src = self.HTML
+        # 只允许一条 .adv-send 基础规则
+        n = src.count("  .adv-send {")
+        self.assertEqual(n, 1, f".adv-send 基础规则应只有 1 条，实际 {n} 条")
+        i = src.index("  .adv-send {")
+        seg = src[i:i + 300]
+        self.assertIn("var(--r-pill)", seg)
+        self.assertIn("var(--accent)", seg)
+
+    def test_token_format_helper(self):
+        self.assertIn("function fmtTokens", self.HTML)
+
+    def test_vote_cli_registered(self):
+        parser = (ROOT / "core" / "cli_parser.py").read_text(encoding="utf-8")
+        rs = (ROOT / "src-tauri" / "src" / "lib.rs").read_text(encoding="utf-8")
+        self.assertIn('"--ai-vote"', parser)
+        self.assertIn('"--ai-vote"', rs)

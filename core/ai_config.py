@@ -200,10 +200,28 @@ def chat(messages: List[Dict[str, str]],
         return {"ok": False, "reason": f"上游报错：{msg}"}
 
     try:
-        text = data["choices"][0]["message"]["content"]
+        msg = data["choices"][0]["message"]
+        text = msg["content"]
     except (KeyError, IndexError, TypeError):
         return {"ok": False, "reason": f"响应结构异常：{json.dumps(data)[:200]}"}
-    return {"ok": True, "text": text, "usage": data.get("usage") or {}}
+
+    # 推理模型的思考过程在 `reasoning_content`（2026-12-06 实测该端点有）。
+    # 此前只取 `content`，思考过程被整个丢掉 —— 用户看不到 AI 在想什么。
+    # 同时把 tokens 明细算好，供界面显示「用量」。
+    usage = data.get("usage") or {}
+    details = usage.get("completion_tokens_details") or {}
+    return {
+        "ok": True,
+        "text": text,
+        "reasoning": str(msg.get("reasoning_content") or ""),
+        "usage": usage,
+        "tokens": {
+            "in": int(usage.get("prompt_tokens") or 0),
+            "out": int(usage.get("completion_tokens") or 0),
+            "total": int(usage.get("total_tokens") or 0),
+            "reasoning": int(details.get("reasoning_tokens") or 0),
+        },
+    }
 
 
 def list_models() -> Dict[str, Any]:
