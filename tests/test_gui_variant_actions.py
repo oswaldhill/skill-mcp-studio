@@ -829,8 +829,13 @@ class FullVariantCoverageTest(unittest.TestCase):
         # （空态只有「读取现状」一个按钮）。测试走的是一次性点击遍历，不会
         # 先触发「读取现状 → 拿到 inventory → 重渲染」这条链，所以点不到。
         # 该分支的点击路径由 test_click_every_action_no_exception 覆盖。
+        # `adv-install` / `adv-upgrade` / `adv-locate` 只在**拿到 AI 结果之后**
+        # 才渲染（空态没有它们）。测试走的是一次性点击遍历，不会先跑完
+        # 「读取现状 → 调 AI → 重渲染」这条链，所以点不到。
+        # 这些按钮的渲染与点击路径由 test_ai_config.AdvisorActionTest 覆盖。
         KNOWN_UNREACHABLE = {"view-rules", "dsh-profile-delete",
-                             "advisor-advise", "advisor-organize"}
+                             "advisor-advise", "advisor-organize",
+                             "adv-install", "adv-upgrade", "adv-locate"}
         missing = [m for m in v["missing"] if m not in KNOWN_UNREACHABLE]
         self.assertEqual(
             missing, [],

@@ -316,3 +316,84 @@ class AdvisorPageTest(unittest.TestCase):
         """AI 返回非 JSON 时原文要展示，不丢结果。"""
         self.assertIn("adv-raw", self.HTML)
         self.assertIn("d.text", self.HTML)
+
+
+class DryRunRegressTest(unittest.TestCase):
+    """`--market-install --dry-run` 曾经**真的执行安装**（2026-12-06 实测踩到）。
+
+    ## 事故经过
+
+    我用 `--market-install anthropics/skills@xlsx --yes --dry-run` 想先看看
+    会跑什么命令，结果它**真装上了**（技能目录 160 → 161，lock 41 → 42 条，
+    skill catalog 里立刻出现 `xlsx`）。
+
+    ## 根因
+
+    安装出口只检查了 `--yes`，**完全不认 `--dry-run`**：
+
+    ```python
+    if not getattr(args, "yes", False):
+        ...return 2
+    result = execute_plan(plan)      # ← dry-run 也走到这里
+    ```
+
+    其它写命令（backup / export / delete）都正确传了 `dry_run=`，只有安装漏了。
+
+    ## 修法
+
+    `--dry-run` 判定**排在 `--yes` 之前**，只打印计划、返回 0、绝不执行。
+    """
+
+    def test_dry_run_checked_before_yes(self):
+        src = (ROOT / "core" / "cli_handlers_market.py").read_text(encoding="utf-8")
+        # 先定位安装出口函数，再在函数体内比顺序 —— 全局 index 会撞上别的
+        # 命令里的 dry_run/yеs 判定（backup / export 也各有自己的）。
+        start = src.index("def _run_market_write")
+        body = src[start:start + 4000]
+        dry = body.index('getattr(args, "dry_run", False)')
+        yes = body.index('getattr(args, "yes", False)')
+        self.assertLess(dry, yes, "dry-run 分支必须在 yes 分支之前")
+
+    def test_dry_run_returns_zero_and_never_executes(self):
+        src = (ROOT / "core" / "cli_handlers_market.py").read_text(encoding="utf-8")
+        i = src.index('getattr(args, "dry_run", False)')
+        seg = src[i:i + 900]
+        self.assertIn("return 0", seg, "dry-run 应返回 0（表示成功预览）")
+        self.assertNotIn("execute_plan", seg, "dry-run 分支不得调用 execute_plan")
+
+
+class AdvisorActionTest(unittest.TestCase):
+    """顾问页结果必须有可执行操作（用户要求「不能只展示」）。"""
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_install_button_only_for_real_packages(self):
+        """只有 `owner/repo@skill` 形态才给安装按钮。
+
+        `（无需新增）` 这类占位不是包名 —— 给它按钮会让人以为点一下就能「不装东西」。
+        """
+        self.assertIn("adv-install", self.HTML)
+        self.assertIn(r"/^[\w.-]+\/[\w.-]+@[\w.-]+$/", self.HTML)
+
+    def test_install_does_dry_run_first(self):
+        """安装前必须 dry-run 拿真实 argv 给用户看。"""
+        i = self.HTML.index("async function advisorInstall")
+        seg = self.HTML[i:i + 1400]
+        self.assertIn("--dry-run", seg)
+        self.assertIn("confirmModal", seg, "必须确认才执行")
+
+    def test_outdated_gets_upgrade_others_locate(self):
+        """过时给升级，冗余只给定位（代删不可恢复）。"""
+        self.assertIn('a === "adv-upgrade"', self.HTML)
+        self.assertIn('a === "adv-locate"', self.HTML)
+        # 定位只跳页 + 填搜索框，不得调用删除
+        i = self.HTML.index("function advisorLocate")
+        seg = self.HTML[i:i + 500]
+        self.assertIn("switchPage", seg)
+        self.assertNotIn("delete", seg.lower(), "定位不得代删")
+
+    def test_refresh_after_install(self):
+        """装完要刷新现状，否则概览技能数还是旧的。"""
+        i = self.HTML.index("async function advisorInstall")
+        seg = self.HTML[i:i + 2200]
+        self.assertIn("advisorLoadInventory", seg)

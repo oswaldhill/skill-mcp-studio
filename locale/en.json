@@ -729,5 +729,17 @@
   "adv.readFail": "Failed to read",
   "adv.thinking": "AI is analyzing…",
   "adv.thinkingHint": "Reasoning models usually need 30-60 seconds. You can switch pages meanwhile.",
-  "set.aiIntroTip": "Works with any OpenAI-compatible endpoint: DeepSeek, Zhipu, Kimi, Ollama, one-api, etc. Use Fetch to read the real model list. The key is stored only in data/ai_config.json (0600) and is not included in backups."
+  "set.aiIntroTip": "Works with any OpenAI-compatible endpoint: DeepSeek, Zhipu, Kimi, Ollama, one-api, etc. Use Fetch to read the real model list. The key is stored only in data/ai_config.json (0600) and is not included in backups.",
+  "btn.upgradeOne": "Upgrade",
+  "btn.locate": "Locate",
+  "adv.installTitle": "Install skill",
+  "adv.installBody": "About to install \"{pkg}\".\n\nCommand: {cmd}\n\nThe source is a third-party repository. Verify it before installing.",
+  "adv.installing": "Installing {pkg}",
+  "adv.installed": "Installed {pkg}",
+  "adv.installedDetail": "{n} skill(s) verified in the unified library",
+  "adv.installFailTitle": "Install failed",
+  "adv.upgradeTitle": "Upgrade skill",
+  "adv.upgradeBody": "About to upgrade \"{name}\" to the latest upstream version, overwriting local content.",
+  "adv.upgrading": "Upgrading {name}",
+  "adv.upgraded": "Upgraded {name}"
 }

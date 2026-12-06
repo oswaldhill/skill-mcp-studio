@@ -729,5 +729,17 @@
   "adv.readFail": "读取失败",
   "adv.thinking": "AI 正在分析…",
   "adv.thinkingHint": "推理模型通常需要 30-60 秒。期间可以切到其它页，不会中断。",
-  "set.aiIntroTip": "支持所有 OpenAI 兼容端点：DeepSeek / 智谱 / Kimi / Ollama / one-api 等。模型名建议用「拉取」从端点读取真实列表。密钥只存本机 data/ai_config.json（0600），不随备份同步。"
+  "set.aiIntroTip": "支持所有 OpenAI 兼容端点：DeepSeek / 智谱 / Kimi / Ollama / one-api 等。模型名建议用「拉取」从端点读取真实列表。密钥只存本机 data/ai_config.json（0600），不随备份同步。",
+  "btn.upgradeOne": "升级",
+  "btn.locate": "定位",
+  "adv.installTitle": "安装技能",
+  "adv.installBody": "将安装「{pkg}」。\n\n执行命令：{cmd}\n\n来源为第三方仓库，安装前请确认可信。",
+  "adv.installing": "安装 {pkg}",
+  "adv.installed": "已安装 {pkg}",
+  "adv.installedDetail": "已确认 {n} 个技能在统一库",
+  "adv.installFailTitle": "安装失败",
+  "adv.upgradeTitle": "升级技能",
+  "adv.upgradeBody": "将升级「{name}」到上游最新版，覆盖本地内容。",
+  "adv.upgrading": "升级 {name}",
+  "adv.upgraded": "已升级 {name}"
 }

@@ -747,6 +747,9 @@
               border-bottom: 1px solid var(--line); }
   .adv-item:last-child { border-bottom: 0; }
   .adv-item-b { flex: 1 1 auto; min-width: 0; }
+  /* 操作按钮列：固定右侧，不参与文字流 —— 否则按钮会跟着 why 的文字宽度浮动 */
+  .adv-item-op { flex: 0 0 auto; align-self: center; }
+  .adv-item-op:empty { display: none; }
   .adv-item-h { display: flex; align-items: baseline; gap: var(--gap-3);
                 flex-wrap: wrap; margin-bottom: var(--gap-1); }
   .adv-item-h b { font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
@@ -14292,12 +14295,27 @@ let LOADING = false;
       : (d.reason ? `<div class="hint">${escapeHtml(d.reason)}</div>` : "");
     const items = (d.recommendations || []).map((r) => {
       const pr = r.priority === "high" ? "high" : r.priority === "mid" ? "mid" : "low";
+      /* 「安装」按钮只对**可执行**的包名显示。
+         ## 判据
+         包名形如 `owner/repo@skill`（含 `/` 且不含中文 / 空括号）。
+         `（无需新增）` 这类占位不是包名，不给按钮 —— 给了会让人误以为
+         点一下就能「不装东西」。
+         ## 为什么先确认再装
+         安装是写操作（拉仓库、写统一库、改客户端链接），且来源是第三方。
+         与市场页的 confirmMarketInstall 保持同一套确认语义。 */
+      const pkg = String(r.package || "");
+      const installable = /^[\w.-]+\/[\w.-]+@[\w.-]+$/.test(pkg);
+      const btn = installable
+        ? `<button class="btn-soft sm" data-action="adv-install"
+             data-pkg="${escapeHtml(pkg)}" data-i18n="btn.install">安装</button>`
+        : "";
       return `<div class="adv-item">
         <span class="adv-pri ${pr}">${pr === "high" ? "高" : pr === "mid" ? "中" : "低"}</span>
         <div class="adv-item-b">
-          <div class="adv-item-h"><b>${escapeHtml(r.package || "")}</b><span class="adv-dom-l">${escapeHtml(r.domain || "")}</span></div>
+          <div class="adv-item-h"><b>${escapeHtml(pkg)}</b><span class="adv-dom-l">${escapeHtml(r.domain || "")}</span></div>
           <div class="adv-item-w">${escapeHtml(r.why || "")}</div>
         </div>
+        <div class="adv-item-op">${btn}</div>
       </div>`;
     }).join("");
     const gaps = (d.gaps || []).length
@@ -14327,6 +14345,31 @@ let LOADING = false;
     const items = (d.findings || []).map((f) => {
       const risk = f.risk === "high" ? "high" : f.risk === "mid" ? "mid" : "low";
       const sk = (f.skills || []).join("、");
+      /* 整理条目的操作按钮（2026-12-06）。
+         ## 为什么「过时」给升级、「冗余」只给定位
+         · 过时 → 有明确动作（升级到上游最新），可以直接做
+         · 冗余 → 删不删取决于用户判断（可能是有意保留的两条路径），
+           工具只帮定位到技能页，不代删。**代删是危险的**：
+           AI 判断的「冗余」可能是误判，删了没法自动恢复。
+         ## 为什么过时只取第一个技能名
+         一条 finding 可能列多个技能，但升级是逐个执行的。
+         给第一个 + 提示「共 N 个」，避免一次点出 N 个安装进程。 */
+      const skills = f.skills || [];
+      const first = String(skills[0] || "");
+      let opBtn = "";
+      if (f.type === "outdated" && skills.length) {
+        const one = /^[\w.-]+$/.test(first) ? first : "";
+        if (one) {
+          opBtn = `<button class="btn-soft sm" data-action="adv-upgrade"
+                     data-name="${escapeHtml(one)}" data-i18n="btn.upgradeOne">升级</button>`;
+        }
+      } else if (skills.length) {
+        const one = /^[\w.-]+$/.test(first) ? first : "";
+        if (one) {
+          opBtn = `<button class="ghost sm" data-action="adv-locate"
+                     data-name="${escapeHtml(one)}" data-i18n="btn.locate">定位</button>`;
+        }
+      }
       return `<div class="adv-item">
         <span class="adv-kind k-${escapeHtml(f.type || "redundant")}">${escapeHtml(typeLabel[f.type] || f.type || "")}</span>
         <div class="adv-item-b">
@@ -14334,6 +14377,7 @@ let LOADING = false;
           <div class="adv-item-w">${escapeHtml(f.action || "")}</div>
           ${f.why ? `<div class="adv-item-y">${escapeHtml(f.why)}</div>` : ""}
         </div>
+        <div class="adv-item-op">${opBtn}</div>
       </div>`;
     }).join("");
     const healthy = (d.healthy || []).length
@@ -14399,6 +14443,82 @@ let LOADING = false;
       };
     }
     renderAdvisor();
+  }
+
+  /* ── 顾问页的可执行操作（2026-12-06）─────────────────────
+     三个动作：安装推荐技能 / 升级过时技能 / 定位到技能页。
+     ## 为什么安装必须「先 dry-run 再确认再执行」
+     安装是写操作：拉第三方仓库、写统一库、给 5 个客户端建链接。
+     用户点之前应该看到「会跑什么命令」，点之后应该有明确的成败反馈。
+     ## 为什么升级只给单个
+     AI 可能列出多个过时技能，但逐个执行更安全（能看清单个失败原因）。
+     批量升级在技能页有专门入口（带逐条进度）。 */
+  async function advisorInstall(pkg) {
+    if (!pkg) return;
+    /* dry-run 先跑 —— 一方面验证包名合法，一方面拿到真实 argv 给用户看。
+       （2026-12-06 修 --market-install 的 dry-run bug 后，这一步才算真预览。） */
+    const res = await runCli(["--market-install", pkg, "--yes", "--dry-run",
+                              "--format", "json"]);
+    let plan = null;
+    try { plan = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { plan = null; }
+    if (!plan || plan.ok === false) {
+      modalNotice("err", t("adv.installFailTitle"),
+                  (plan && plan.reason) || (res && cliErrDetail(res)) || t("msg.failed"));
+      return;
+    }
+    const argv = (plan.argv || []).join(" ");
+    const ok = await confirmModal(
+      t("adv.installTitle"),
+      t("adv.installBody", { pkg, cmd: "npx skills " + argv }),
+      false, t("btn.install"));
+    if (!ok) return;
+
+    await runTaskModal(t("adv.installing", { pkg }), async () => {
+      const r = await runCli(["--market-install", pkg, "--yes", "--format", "json"]);
+      let payload = null;
+      try { payload = JSON.parse(stripAnsi((r && r.stdout) || "{}")); } catch (e) { payload = null; }
+      if (payload && payload.ok) {
+        return { ok: true, message: t("adv.installed", { pkg }),
+                 detail: (payload.verify && (payload.verify.present || []).length)
+                   ? t("adv.installedDetail", { n: payload.verify.present.length })
+                   : "" };
+      }
+      return { ok: false, message: (payload && payload.reason) || t("msg.failed"),
+               detail: (payload && payload.stderr ? String(payload.stderr).slice(0, 200) : "") };
+    }, async () => {
+      /* 装完刷新现状 —— 否则概览里的技能数还是旧的，用户会以为没装上。 */
+      await advisorLoadInventory();
+    });
+  }
+
+  async function advisorUpgrade(name) {
+    if (!name) return;
+    const ok = await confirmModal(t("adv.upgradeTitle"),
+                                  t("adv.upgradeBody", { name }), false, t("btn.upgradeOne"));
+    if (!ok) return;
+    await runTaskModal(t("adv.upgrading", { name }), async () => {
+      const r = await runCli(["--market-upgrade", name, "--yes", "--format", "json"]);
+      let payload = null;
+      try { payload = JSON.parse(stripAnsi((r && r.stdout) || "{}")); } catch (e) { payload = null; }
+      if (payload && payload.ok) return { ok: true, message: t("adv.upgraded", { name }) };
+      return { ok: false, message: (payload && payload.reason) || t("msg.failed"),
+               detail: (payload && payload.stderr ? String(payload.stderr).slice(0, 200) : "") };
+    }, async () => { await advisorLoadInventory(); });
+  }
+
+  /* 定位：跳到 Skills 页并把搜索框填成该技能名。
+     ## 为什么不直接删
+     AI 判断的「冗余」可能是误判（两条路径可能都有意保留）。
+     代删无法自动恢复，所以只帮用户定位，删不删由人决定。 */
+  function advisorLocate(name) {
+    if (!name) return;
+    switchPage("skills");
+    const box = $("skill-filter");
+    if (box) {
+      box.value = name;
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+      box.focus();
+    }
   }
 
   async function loadAiStatus() {
@@ -15890,6 +16010,9 @@ document.addEventListener("click", (e) => {
     else if (a === "advisor-inventory") advisorLoadInventory();
     else if (a === "advisor-advise") advisorRun("advise");
     else if (a === "advisor-organize") advisorRun("organize");
+    else if (a === "adv-install") advisorInstall(act.dataset.pkg);
+    else if (a === "adv-upgrade") advisorUpgrade(act.dataset.name);
+    else if (a === "adv-locate") advisorLocate(act.dataset.name);
     else if (a === "advisor-settings") { switchPage("settings"); switchSettingsTab("general"); }
     else if (a === "ai-toggle") aiToggleEnabled(act.dataset.enabled !== "1");
     else if (a === "dsh-profile-delete") deleteDshProfile(act.dataset.name);
