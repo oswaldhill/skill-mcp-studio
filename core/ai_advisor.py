@@ -345,9 +345,12 @@ def organize(inv: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
 
     from ai_prefs import constraint_block
     prefs = constraint_block()
-    prompt = _inventory_prompt(inv) + f"""
-
-{prefs}
+    # 注意：这段**不能**用 f-string。正文里有 JSON 示例（`{"summary":...}`），
+    # f-string 会把花括号当格式化表达式，抛
+    # `ValueError: Invalid format specifier`（2026-12-06 实测：
+    # 整个 organize 崩在这里，前端只拿到空对象，卡片一片空白）。
+    # 需要插值的地方用拼接。
+    body = """
 
 ## 任务
 分析现有安装的**冗余与过时**，给出可执行的整理建议。要求：
@@ -364,6 +367,7 @@ def organize(inv: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
 
 输出 JSON：
 {"summary":"一句话总评","findings":[{"type":"redundant|outdated|overlap","skills":["名字"],"action":"建议动作","risk":"low|mid|high","why":"依据"}],"healthy":["健康的部分"]}"""
+    prompt = _inventory_prompt(inv) + "\n\n" + prefs + body
 
     res = chat([{"role": "system", "content": _SYSTEM},
                 {"role": "user", "content": prompt}], max_tokens=8192)
