@@ -767,5 +767,6 @@
   "adv.stepSend": "已收到消息",
   "adv.stepWithCtx": "已附带当前安装摘要",
   "adv.stepNoCtx": "未附摘要（先点「读取现状」可让回答更准）",
-  "adv.stepWait": "等待模型回复"
+  "adv.stepWait": "等待模型回复",
+  "adv.pickOne": "选一个开始分析"
 }

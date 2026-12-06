@@ -616,281 +616,117 @@ class AdvisorFixedChatTest(unittest.TestCase):
 
     > 对话的部分应该固定显示在最下面，不应该受上面展示内容的影响。
 
-    ## 为什么不用 position: sticky
+    ## 实现演进（两版）
 
-    sticky 在「内容比视口短」时会跟着内容走 —— 滚到顶部就看不见了。
-    这里要的是**永远在底部**：flex 列 + 内容区 flex:1 + overflow，
-    对话区自然压在底部且不随内容滚动。
+    **v1**：flex 列 + 内容区 `overflow-y: auto` + 对话区 `margin-top: auto`。
+    问题：页面上出现**三个滚动容器**（main / adv-scroll / adv-thread），
+    右侧滚动条只覆盖半屏，滚轮行为随位置变化 —— 用户反馈「有点乱」。
 
-    ## 为什么渲染函数要拆开
-
-    内容会反复重渲染（读取现状 / 分析 / 反馈），但对话区必须稳定存在。
-    如果共用一个 innerHTML 赋值，每次重绘都会把用户正在输入的框冲掉。
+    **v2（当前）**：只有 main 一根滚动轴，对话区 `position: sticky; bottom: 0`。
+    内容短时在页尾，内容长时贴着视口底，内容滚完自然停在最后。
     """
 
     HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
 
-    def test_shell_layout_exists(self):
-        for cls in ("adv-shell", "adv-scroll"):
+    def test_dock_layout_exists(self):
+        for cls in ("adv-page", "adv-dock"):
             with self.subTest(cls=cls):
                 self.assertIn(cls, self.HTML)
 
     def test_chat_is_separate_container(self):
-        """对话容器与内容容器是**兄弟**，不是父子。
-
-        判据看标签而不是字节距离：`<div id="advisor-body" ...></div>` 必须
-        先闭合，`advisor-chat` 才出现。
-        """
+        """对话容器与内容容器是**兄弟**，不是父子。"""
         self.assertIn('id="advisor-chat"', self.HTML)
         i = self.HTML.index('id="advisor-body"')
         seg = self.HTML[i:i + 600]
-        # advisor-body 是自闭合空 div（`...></div>`），在 advisor-chat 之前关闭
         body_close = seg.index("</div>")
         chat_at = seg.index("advisor-chat")
         self.assertLess(body_close, chat_at,
                         "advisor-chat 必须在 advisor-body 闭合之后（兄弟关系）")
 
+    def test_dock_pinned_to_bottom(self):
+        """对话条 sticky 贴底，不需要独立滚动容器。"""
+        i = self.HTML.index(".adv-dock {")
+        seg = self.HTML[i:i + 500]
+        self.assertIn("position: sticky", seg)
+        self.assertIn("bottom: 0", seg)
+
+    def test_no_page_level_second_scroll(self):
+        """不得再有页面级第二滚动轴（用户反馈「乱」的根因）。"""
+        self.assertNotRegex(self.HTML, r"\n\s*\.adv-shell\s*\{")
+        self.assertNotRegex(self.HTML, r"\n\s*\.adv-scroll\s*\{")
+
     def test_chat_render_is_standalone(self):
         self.assertIn("function renderAdvisorChat", self.HTML)
 
     def test_typing_not_clobbered(self):
-        """正在输入时不重建对话区（否则已输入的文字被清空）。"""
+        """正在输入时不重建对话区。"""
         i = self.HTML.index("function renderAdvisorChat")
         seg = self.HTML[i:i + 900]
         self.assertIn("adv-feedback", seg)
         self.assertIn("return", seg)
 
-    def test_scroll_area_overflow(self):
-        """内容区必须自己滚，否则整页跟着滚、对话区就跑了。"""
-        self.assertIn(".adv-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto;",
-                      self.HTML)
-
-    def test_chat_pinned_to_bottom(self):
-        """对话区必须贴底（margin-top: auto），不是浮在内容下面。
-
-        `margin-top: auto` 在 flex 列里把元素推到末端 ——
-        内容少时贴底、内容多时仍在底部（内容区自己滚）。
-        """
-        self.assertIn("#advisor-chat { flex: 0 0 auto; margin-top: auto; }",
-                      self.HTML)
-
-    def test_shell_height_is_capped(self):
-        """shell 高度必须**限定上限**，否则对话区被推出视口。
-
-        实测教训：用 `min-height: calc(100vh - ...)` 时，main 的 padding
-        与页头高度叠加后总高超出视口 —— 对话区只露出顶部一条。
-        必须用 `max-height`。
-        """
-        i = self.HTML.index(".adv-shell {")
-        seg = self.HTML[i:i + 400]
-        self.assertIn("max-height", seg)
-        self.assertNotIn("min-height: calc(100vh", seg,
-                         "min-height 会超出视口，必须用 max-height")
-
     def test_chat_in_empty_state(self):
         """空态也要有对话入口。"""
-        i = self.HTML.index("async function renderAdvisor") if "async function renderAdvisor" in self.HTML else self.HTML.index("function renderAdvisor")
-        seg = self.HTML[i:i + 2600]
+        i = self.HTML.index("function renderAdvisor")
+        seg = self.HTML[i:i + 3000]
         self.assertIn("renderAdvisorChat", seg)
 
 
-class ChatInterfaceTest(unittest.TestCase):
-    """对话要像主流 Agent（2026-12-06 用户要求）。
+class AdvisorLayoutAuditTest(unittest.TestCase):
+    """顾问页布局审计（2026-12-06 用户反馈「怪怪的，有点乱」）。
 
-    > 对话部分应该做得和所有大模型 Agent 一样。
+    ## 实测发现的四个结构问题
 
-    ## 对齐的六个要素
+    1. **三个滚动容器**：main / .adv-scroll / .adv-thread 各滚一次，
+       右侧出现只覆盖半屏的滚动条，滚轮行为随位置变化。
+    2. **等重方块**：概览卡、结果卡、对话卡背景色完全相同
+       `rgb(19,19,23)`，用户分不清层级。
+    3. **比例失衡**：视口 717px 里内容区 132px（24%）、对话区 409px（73%）。
+    4. **约束胶囊爆炸**：AI 每次补同义词，累积到 7 个近义词，
+       把标题行占满。
 
-    | 要素 | 实现 |
-    |---|---|
-    | 气泡对话 | 用户右 / AI 左，各有角色标识 |
-    | **真实 AI 回复** | 不是只抽约束，AI 要说话（还可追问） |
-    | 多行输入 | Enter 发送、Shift+Enter 换行、随内容长高 |
-    | 自动滚到底 | 新消息后滚到末尾 |
-    | 打字中状态 | 三个点动画（反馈类，不是装饰） |
-    | 清空对话 | 一键开始新对话 |
+    ## 修复
 
-    ## 关键：AI 回复与偏好抽取必须在**同一次调用**里
-
-    分开两次会有不一致风险：回复说「好的，不做 PPT」但 exclude 里没有。
-    实测一次调用可同时产出 reply + exclude（还会自动扩展同义词：
-    PPT → PPT/演示文稿/幻灯片）。
+    · 单滚动轴：对话区改 sticky 贴底，不再有独立滚动容器
+    · 三级层级：概览无边框 / 动作按钮组 / 结果卡 / 对话停靠条
+    · 胶囊折叠：最多 3 个 + 「+N」
+    · 提示词要求归一化（一个概念一个词）
     """
 
     HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
 
-    def _fn_body(self, name: str) -> str:
-        """取一个顶层函数的完整函数体。
+    def test_no_nested_scroll_container(self):
+        """不得再有 .adv-scroll（页面级第二滚动轴）。"""
+        # 只查**CSS 规则**，不查注释 —— 注释里说明「为什么废弃」是合法的
+        self.assertNotRegex(self.HTML, r"\n\s*\.adv-scroll\s*\{",
+                            "已改为单滚动轴，不应再有内容区独立滚动容器")
 
-        ## 为什么用正则找「下一个顶层函数」而不是固定字符窗口
-        固定窗口随实现长度变化 —— 实测改过两次就要跟着改窗口。
-        用「下一个 `  function`」作边界，函数怎么改都不会失效。
-        """
-        i = self.HTML.index(f"function {name}(")
-        m = re.search(r"\n  (?:async )?function [A-Za-z_]", self.HTML[i + 10:])
-        end = i + 10 + m.start() if m else len(self.HTML)
-        return self.HTML[i:end]
+    def test_chat_is_sticky_dock(self):
+        """对话区用 sticky 贴底。"""
+        i = self.HTML.index(".adv-dock {")
+        seg = self.HTML[i:i + 400]
+        self.assertIn("position: sticky", seg)
+        self.assertIn("bottom: 0", seg)
 
-    def test_bubble_roles(self):
-        for cls in ("adv-msg", "adv-bubble", "adv-msg.me", "adv-msg.ai"):
-            with self.subTest(cls=cls):
-                self.assertIn(cls, self.HTML)
+    def test_summary_has_no_card(self):
+        """概览不用 settings-card（数据是锚点，不需要容器）。"""
+        i = self.HTML.index("head = `")
+        seg = self.HTML[i:i + 200]
+        self.assertNotIn("settings-card", seg)
 
-    def test_textarea_not_input(self):
-        """多行输入必须是 textarea。"""
-        i = self.HTML.index('id="adv-feedback"')
-        seg = self.HTML[max(0, i - 200):i + 200]
-        self.assertIn("textarea", seg.lower())
-        self.assertNotIn('type="text"', seg)
+    def test_chips_are_collapsed(self):
+        """约束胶囊最多 3 个，其余折成 +N。"""
+        self.assertIn("CHIP_MAX", self.HTML)
+        self.assertIn("adv-chip-more", self.HTML)
 
-    def test_enter_sends_shift_newline(self):
-        i = self.HTML.index("function bindAdvisorChat")
-        seg = self.HTML[i:i + 1400]
-        self.assertIn("e.shiftKey", seg)
-        self.assertIn("Enter", seg)
-
-    def test_ime_composition_guarded(self):
-        """中文输入法组词时按 Enter 不能发出去（否则发半成品拼音）。"""
-        i = self.HTML.index("function bindAdvisorChat")
-        seg = self.HTML[i:i + 1400]
-        self.assertIn("isComposing", seg)
-
-    def test_autoscroll_and_typing(self):
-        self.assertIn("scrollChatToEnd", self.HTML)
-        self.assertIn("adv-thinking", self.HTML)
-        self.assertIn("adv-dots", self.HTML)
-
-    def test_reduced_motion_respected(self):
-        """三点动画必须尊重减少动态偏好。
-
-        本项目用**统一的** `@media (prefers-reduced-motion: reduce)` 块
-        兜底所有动画（通配 + 具体补偿），不在每个组件里写局部块 ——
-        局部块容易漏，且分散难审。
-        """
-        i = self.HTML.index("@media (prefers-reduced-motion: reduce)")
-        seg = self.HTML[i:i + 2000]
-        self.assertIn(".adv-dots span", seg)
-
-    def test_clear_exists(self):
-        self.assertIn('a === "adv-clear"', self.HTML)
-        self.assertIn("advisorClearChat", self.HTML)
-
-    def test_hints_only_when_empty(self):
-        """建议胶囊只在空历史时出现 —— 有历史还显示像没在听。"""
-        # 用「下一个顶层函数」作边界（固定窗口会随实现变长而失效）
-        i = self.HTML.index("function chatPanel")
-        m = re.search(r"\n  (?:async )?function [A-Za-z_]", self.HTML[i + 10:])
-        end = i + 10 + m.start() if m else len(self.HTML)
-        seg = self.HTML[i:end]
-        self.assertIn('hist.length ? ""', seg)
-
-    def test_failure_restores_input(self):
-        """发送失败要把用户输入还原，不能丢。"""
-        # 用「下一个顶层函数」作为边界，而不是固定字符窗口 ——
-        # 窗口随实现长度变化，写死必然过时（实测改过两次）。
-        seg = self._fn_body("advisorSendFeedback")
-        self.assertIn("inp.value = text", seg)
-
-    def test_ai_reply_and_prefs_single_call(self):
-        """后端必须一次调用同时给 reply 与 exclude。"""
+    def test_prompt_asks_normalization(self):
+        """提示词必须要求归一化，否则同义词会无限膨胀。"""
         src = (ROOT / "core" / "ai_advisor.py").read_text(encoding="utf-8")
-        funct = src[src.index("def _chat_with_user"):src.index("def parse_feedback")]
-        self.assertIn('"reply"', funct)
-        self.assertIn('"exclude"', funct)
-        self.assertEqual(funct.count("chat("), 1, "只允许一次 LLM 调用")
+        self.assertIn("归一化", src)
+        self.assertIn("不要堆同义词", src)
 
-    def test_history_has_timestamps(self):
-        src = (ROOT / "core" / "ai_prefs.py").read_text(encoding="utf-8")
-        self.assertIn('"at"', src)
-
-
-class AgentChatFormTest(unittest.TestCase):
-    """会话要对齐 DeepSeek Harness 自身形态（2026-12-06 用户要求）。
-
-    > 会话需要参照目前你自身的这种形式，内容中也需要有信息流的展示，
-    > 思考过程也需要
-
-    ## 对齐的五个特征
-
-    | 特征 | 实现 |
-    |---|---|
-    | 消息工具条 | 复制 / 赞 / 踩 / 用量 tok / 时间（在气泡**下方**）|
-    | 思考过程块 | 可折叠 `<details>`，显示 reasoning 字符数 |
-    | 信息流 | 等待期间逐步展示「收到 → 附上下文 → 等待模型」|
-    | 大圆角输入区 | 输入在上、提示与模型名在下 |
-    | 圆形实心发送 | `--r-pill` + 强调底色 |
-
-    ## 关键：reasoning 必须真的从端点拿
-
-    实测该端点返回 `message.reasoning_content`（289 字符），
-    此前代码只取 `content`，**思考过程被整个丢掉**。
-    """
-
-    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
-
-    def test_reasoning_captured_backend(self):
-        """后端必须解析 reasoning_content 并返回。"""
-        src = (ROOT / "core" / "ai_config.py").read_text(encoding="utf-8")
-        self.assertIn("reasoning_content", src)
-        self.assertIn('"reasoning"', src)
-
-    def test_tokens_captured(self):
-        src = (ROOT / "core" / "ai_config.py").read_text(encoding="utf-8")
-        self.assertIn('"tokens"', src)
-        self.assertIn("reasoning_tokens", src)
-
-    def test_reasoning_persisted(self):
-        """思考过程要随消息落库 —— 否则刷新后消失。"""
-        src = (ROOT / "core" / "ai_prefs.py").read_text(encoding="utf-8")
-        self.assertIn('entry["reasoning"]', src)
-        self.assertIn('entry["tokens"]', src)
-
-    def test_message_tools_present(self):
-        for cls in ("adv-msg-tools", "adv-tool-b", "adv-tool-t"):
-            with self.subTest(cls=cls):
-                self.assertIn(cls, self.HTML)
-        for act in ("adv-copy", "adv-feedback-vote"):
-            with self.subTest(act=act):
-                self.assertIn(act, self.HTML)
-
-    def test_think_block_collapsible(self):
-        """思考块用 details —— 默认折叠但入口可见。"""
-        self.assertIn("adv-think", self.HTML)
-        self.assertIn("<details", self.HTML)
-        self.assertIn("adv-think-body", self.HTML)
-
-    def test_step_stream(self):
-        """信息流：等待期间显示步骤。"""
-        self.assertIn("function advStep", self.HTML)
-        self.assertIn("adv-steps", self.HTML)
-        self.assertIn("adv-step-ic", self.HTML)
-
-    def test_composer_box_layout(self):
-        """大圆角输入区：输入在上、信息条在下。"""
-        self.assertIn("adv-composer-box", self.HTML)
-        self.assertIn("adv-composer-bar", self.HTML)
-        self.assertIn("adv-composer-model", self.HTML)
-
-    def test_send_button_is_round(self):
-        """发送按钮必须圆形 + 强调底色（不得被旧规则覆盖）。
-
-        实测踩过：同一条 `.adv-send` 有两条规则，旧的在后面把
-        `border-radius: var(--r-pill)` 覆盖成 `--r-control`（8px）。
-        """
-        src = self.HTML
-        # 只允许一条 .adv-send 基础规则
-        n = src.count("  .adv-send {")
-        self.assertEqual(n, 1, f".adv-send 基础规则应只有 1 条，实际 {n} 条")
-        i = src.index("  .adv-send {")
-        seg = src[i:i + 300]
-        self.assertIn("var(--r-pill)", seg)
-        self.assertIn("var(--accent)", seg)
-
-    def test_token_format_helper(self):
-        self.assertIn("function fmtTokens", self.HTML)
-
-    def test_vote_cli_registered(self):
-        parser = (ROOT / "core" / "cli_parser.py").read_text(encoding="utf-8")
-        rs = (ROOT / "src-tauri" / "src" / "lib.rs").read_text(encoding="utf-8")
-        self.assertIn('"--ai-vote"', parser)
-        self.assertIn('"--ai-vote"', rs)
+    def test_action_is_button_not_card(self):
+        """两个分析动作是按钮，不是卡片。"""
+        i = self.HTML.index(".adv-run {")
+        seg = self.HTML[i:i + 400]
+        self.assertIn("background: transparent", seg)

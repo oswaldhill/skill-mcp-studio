@@ -710,6 +710,28 @@
   /* ── AI 顾问页（2026-12-06）────────────────────────────
      结构：现状概览 → 两个动作卡 → 结果卡。
      间距按「组间 sep-8 / 组内 sep-4」分层，与 DSH 页一致。 */
+  /* ── 顾问页布局（2026-12-06 第二次重构，解决"乱"）──────
+     ## 三个结构性修复
+     1. **单滚动轴**：只有 main 滚。对话区用 sticky 贴底，
+        不再有独立滚动容器（此前 main / adv-scroll / adv-thread 三层）。
+     2. **三级视觉层级**：
+        · 概览 = 无边框纯排版（数据是锚点，不需要容器）
+        · 动作 = 一排按钮（触发操作，不是可展开区块）
+        · 结果 = 卡片（有边界、可扫读）
+        · 对话 = 底部停靠条（唯一贴底的元素）
+     3. **对话区有明确的分隔**：顶部一条线 + 背景微差，
+        与结果卡区分开，但不抢视觉重量。 */
+  .adv-page { display: flex; flex-direction: column; }
+  /* 对话停靠条：贴住 main 可视区底部。
+     `bottom: 0` 配合 sticky 在滚动容器内生效（main 是滚动容器）。
+     负的 margin 抵消 main 的底部留白，让它真正贴边。 */
+  .adv-dock { position: sticky; bottom: 0; z-index: 2;
+              margin: 0 calc(-1 * var(--sp-9a)) calc(-1 * var(--sp-9f));
+              padding: var(--sp-4) var(--sp-9a) var(--sp-5);
+              background: var(--bg);
+              border-top: 1px solid var(--line); }
+
+  /* 概览：无卡片，纯排版 */
   .adv-summary { margin-bottom: var(--sp-6); }
   /* gap 族只能用 --gap-*（规范 §间距纪律）；大间距用 --gap-7（22px） */
   .adv-nums { display: flex; gap: var(--gap-7); flex-wrap: wrap; margin-bottom: var(--sp-5); }
@@ -721,16 +743,19 @@
   .adv-dom { font-size: var(--fs-xs); color: var(--muted); }
   .adv-dom b { color: var(--text); font-family: var(--mono); margin-right: var(--gap-1); }
 
+  /* 空态引导：一句话，不加卡片 */
+  .adv-lead { font-size: var(--fs-xs); color: var(--faint); margin-bottom: var(--sp-3); }
   .adv-empty { text-align: left; }
   .adv-empty-title { font-size: var(--fs-md); font-weight: 600; margin-bottom: var(--sp-2); }
   .adv-actions { margin-top: var(--sp-5); }
 
   /* 两个动作卡：等宽 grid，窄屏自动堆叠 */
-  .adv-actions-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-                     gap: var(--gap-5); margin-bottom: var(--sp-6); }
-  .adv-run { display: flex; flex-direction: column; gap: var(--gap-2); text-align: left;
-             padding: var(--sp-5) var(--sp-6); border-radius: var(--r-card);
-             border: 1px solid var(--line); background: var(--panel);
+  /* 动作按钮：一排两个，紧凑。不是卡片（卡片意味着「有内容可展开」）。 */
+  .adv-actions-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+                     gap: var(--gap-3); margin-bottom: var(--sp-5); }
+  .adv-run { display: flex; flex-direction: column; gap: var(--gap-1); text-align: left;
+             padding: var(--sp-3) var(--sp-4); border-radius: var(--r-control);
+             border: 1px solid var(--line); background: transparent;
              cursor: pointer; transition: border-color .15s, background .15s; }
   .adv-run:hover { border-color: var(--accent); }
   .adv-run:active { transform: translateY(1px); }
@@ -794,9 +819,12 @@
   /* ── 聊天界面（2026-12-06，对齐主流 Agent）──────────────
      结构：消息流（可滚）+ 建议胶囊 + composer（多行输入）。
      用户气泡靠右、AI 靠左，与 ChatGPT / Claude 一致。 */
-  .adv-thread { display: flex; flex-direction: column; gap: var(--gap-4);
-                max-height: 34vh; min-height: 4.5rem; overflow-y: auto;
-                padding: var(--sp-2) 0; }
+  /* 消息流：无内容时不占高度（空态下不该有一大块白）。
+     有内容时最高 26vh，超出自己滚 —— 但这是**条内**滚动，
+     不构成页面级第二滚动轴（父级不滚）。 */
+  .adv-thread { display: flex; flex-direction: column; gap: var(--gap-3);
+                max-height: 26vh; overflow-y: auto; padding: 0; }
+  .adv-thread:empty { display: none; }
   .adv-thread-empty { color: var(--faint); font-size: var(--fs-xs);
                       padding: var(--sp-4) 0; }
   .adv-msg { display: flex; flex-direction: column; gap: var(--gap-1);
@@ -809,8 +837,8 @@
 
   /* 消息工具条（2026-12-06，参照 DeepSeek Harness 自身形态）。
      放在气泡**下方**，与截图一致 —— 工具是附属信息，不该抢正文注意力。 */
-  .adv-msg-tools { display: flex; align-items: center; gap: var(--gap-3);
-                   margin-top: var(--gap-2); padding: 0 var(--sp-1);
+  .adv-msg-tools { display: flex; align-items: center; gap: var(--gap-2);
+                   margin-top: var(--gap-1); padding: 0 var(--sp-1);
                    font-size: var(--fs-2xs); color: var(--faint); }
   .adv-msg.me .adv-msg-tools { justify-content: flex-end; }
   .adv-tool { display: inline-flex; align-items: center; gap: var(--gap-1);
@@ -849,10 +877,12 @@
   .adv-step.done .adv-step-ic { color: var(--ok); }
 
   /* 大圆角输入区（参照截图）：输入在上、信息条在下。 */
+  /* 输入框只有**一层**边框（原来是 composer-box 边框 + textarea 边框，
+     看起来像两个框套在一起）。 */
   .adv-composer-box { flex: 1 1 auto; min-width: 0; display: flex;
-                      flex-direction: column; gap: var(--gap-2);
-                      padding: var(--sp-3) var(--sp-4);
-                      border-radius: var(--r-card);
+                      flex-direction: column; gap: var(--gap-1);
+                      padding: var(--sp-2) var(--sp-3);
+                      border-radius: var(--r-control);
                       background: var(--panel); border: 1px solid var(--line); }
   .adv-composer-box:focus-within { border-color: var(--accent); }
   .adv-composer-bar { display: flex; align-items: center; gap: var(--gap-3);
@@ -950,16 +980,14 @@
      用**明确的 max-height** 限定整块高度，让 shell 永远装进可见区。
      main 有 `overflow-y: auto`，超出时 main 自己滚，不会把对话区挤出屏幕。
      `--sp-9`(页头上边距) + `--sp-9f`(底部留白) + 页头实际高度(约 4.5rem)。 */
-  .adv-shell { display: flex; flex-direction: column;
-               max-height: calc(100vh - var(--sp-9) - var(--sp-9f) - 4.5rem);
-               gap: var(--gap-5); }
-  .adv-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto;
-                padding-right: var(--sp-2); }
+
+
   /* `margin-top: auto` 把它压到 shell 底部 —— 内容少时对话区贴底，
      内容多时它仍在底部（内容区自己滚）。这是用户要的「固定在最下面」。 */
-  #advisor-chat { flex: 0 0 auto; margin-top: auto; }
-  .adv-chat-inner { background: var(--panel); border: 1px solid var(--line);
-                    border-radius: var(--r-card); padding: var(--sp-5) var(--sp-6); }
+
+  /* 对话区不再套卡片（它在停靠条里，停靠条自己已有顶部分隔线）。
+     双层边框会让它看起来像「页面里的另一个页面」。 */
+  .adv-chat-inner { display: flex; flex-direction: column; gap: var(--gap-3); }
   .adv-chat-head { display: flex; align-items: baseline; gap: var(--gap-4);
                    flex-wrap: wrap; margin-bottom: var(--sp-3); }
   .adv-chat-head h4 { margin: 0; font-family: var(--display); font-size: var(--fs-xs);
@@ -972,6 +1000,7 @@
               border-radius: var(--r-pill); border: 1px solid var(--line); }
   .adv-chip.no { color: var(--err); border-color: var(--err); }
   .adv-chip.yes { color: var(--ok); border-color: var(--ok); }
+  .adv-chip-more { color: var(--faint); border-style: dashed; cursor: help; }
   .adv-loading { text-align: left; }
   .adv-loading-t { font-size: var(--fs-md); font-weight: 600; margin-bottom: var(--sp-2); }
   .adv-loading-s { font-family: var(--display); font-size: var(--fs-lg); font-weight: 600;
@@ -3517,9 +3546,22 @@
            ## 为什么对话区在 DOM 里放在 body 之后
            顺序 = 视觉顺序（内容在上、对话在下），同时让 flex 的
            「内容区伸展」自然生效。 -->
-      <div class="adv-shell">
-        <div id="advisor-body" class="adv-scroll"></div>
-        <div id="advisor-chat"></div>
+      <!-- 顾问页布局（2026-12-06 第二次重构）。
+           ## 上一版的问题
+           用了 `.adv-shell` flex 列 + `.adv-scroll` 独立滚动，结果页面上
+           **有三个滚动容器**（main / adv-scroll / adv-thread）。
+           右侧出现一根只覆盖半屏的滚动条，滚轮行为随位置变化。
+
+           ## 现在
+           **只有 main 一根滚动轴**（页面正常流）。对话区用
+           `position: sticky; bottom: 0` 贴住可视区底部：
+           · 内容短时它就在页尾
+           · 内容长时滚动中它一直贴在底部可见
+           · 内容滚完它自然停在最后
+           不需要额外滚动容器，也不会与 main 抢滚动。 -->
+      <div class="adv-page">
+        <div id="advisor-body"></div>
+        <div id="advisor-chat" class="adv-dock"></div>
       </div>
     </section>
 
@@ -14436,7 +14478,9 @@ let LOADING = false;
     if (inv) {
       const doms = Object.entries(inv.domains || {}).slice(0, 6)
         .map(([k, v]) => `<span class="adv-dom"><b>${v}</b>${escapeHtml(k)}</span>`).join("");
-      head = `<div class="settings-card adv-summary">
+      /* 概览**不用卡片**：数字本身就是视觉锚点，再套边框等于把
+         「数据」和「结果」摆在同一层级。§4.4：卡片只在传达层级时用。 */
+      head = `<div class="adv-summary">
         <div class="adv-nums">
           <div class="adv-num"><b>${inv.skill_count || 0}</b><span data-i18n="adv.skills">技能</span></div>
           <div class="adv-num"><b>${(inv.mcp_endpoints || []).length}</b><span>MCP</span></div>
@@ -14462,6 +14506,8 @@ let LOADING = false;
     }
 
     // ---- 两个动作卡 ----
+    /* 两个分析动作 = 一排按钮，不是两张大卡。
+       它们的语义是「触发一次操作」，用卡片包起来会让人以为是可展开的区块。 */
     const actions = `<div class="adv-actions-row">
       <button class="adv-run" data-action="advisor-advise">
         <span class="adv-run-t" data-i18n="adv.runAdvise">推荐：该装什么</span>
@@ -14472,13 +14518,16 @@ let LOADING = false;
         <span class="adv-run-d" data-i18n="adv.runOrganizeDesc">找出冗余、过时、重叠，给可执行动作</span>
       </button>
     </div>`;
+    /* 空态时给一句引导，而不是又一张卡 */
+    const emptyLead = (!run && inv)
+      ? `<div class="adv-lead" data-i18n="adv.pickOne">选一个开始分析</div>` : "";
 
     // ---- 结果 ----
     let results = "";
     if (run && run.advise) results += renderAdviseCard(run.advise);
     if (run && run.organize) results += renderOrganizeCard(run.organize);
 
-    box.innerHTML = head + actions + results;
+    box.innerHTML = head + emptyLead + actions + results;
     renderAdvisorChat();
     try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
   }
@@ -14540,10 +14589,25 @@ let LOADING = false;
     const exc = prefs.exclude || [];
     const inc = prefs.include || [];
     const hist = prefs.history || [];
-    const chips = [
-      ...exc.map((x) => `<span class="adv-chip no" title="${escapeHtml(t("adv.chipExcludeTip"))}">${escapeHtml(x)}</span>`),
-      ...inc.map((x) => `<span class="adv-chip yes" title="${escapeHtml(t("adv.chipIncludeTip"))}">${escapeHtml(x)}</span>`),
-    ].join("");
+    /* 约束胶囊**折叠**（2026-12-06 实测问题）。
+       ## 为什么
+       AI 每次会补充同义词（PPT → 演示文稿 / 幻灯片 / PPT模板…），
+       累积几次就变成 7-8 个胶囊，把标题行占满、把「清空」挤到边角。
+       ## 规则
+       最多显示 3 个，其余收成「+N」。完整列表在 title 里，
+       悬停可看 —— 信息不丢，版面不爆。 */
+    const allChips = [
+      ...exc.map((x) => ({ k: "no", v: x, tip: t("adv.chipExcludeTip") })),
+      ...inc.map((x) => ({ k: "yes", v: x, tip: t("adv.chipIncludeTip") })),
+    ];
+    const CHIP_MAX = 3;
+    const shown = allChips.slice(0, CHIP_MAX);
+    const rest = allChips.slice(CHIP_MAX);
+    const chips = shown.map((c) =>
+        `<span class="adv-chip ${c.k}" title="${escapeHtml(c.tip)}">${escapeHtml(c.v)}</span>`).join("") +
+      (rest.length
+        ? `<span class="adv-chip adv-chip-more" title="${escapeHtml(rest.map((c) => c.v).join("、"))}">+${rest.length}</span>`
+        : "");
 
     const turns = hist.map((h, idx) => {
       const mine = h.role === "user";
