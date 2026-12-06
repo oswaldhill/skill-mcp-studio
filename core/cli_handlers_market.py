@@ -649,9 +649,32 @@ def _run_market_write(args) -> int:
         print(f"  ❌ {plan.get('reason')}")
         return 2
 
+    # dry-run 必须**在 --yes 之前**判定（2026-12-06 修）。
+    #
+    # ## 原来的 bug
+    #
+    # 这里只检查 `--yes`，**完全不认 `--dry-run`**。于是
+    # `--market-install xxx --yes --dry-run` 会真的执行安装 ——
+    # 用户以为在看预览，实际已经改了本机（实测误装了一个技能）。
+    #
+    # 为什么排在 --yes 之前：`--dry-run` 的语义是「无论如何都不写」，
+    # 优先级高于 `--yes`。即使两者同时给，也必须只打印计划。
+    if getattr(args, "dry_run", False):
+        want_json_dry = getattr(args, "format", None) == "json"
+        if want_json_dry:
+            print(json.dumps({**plan, "dry_run": True, "would_run": what,
+                              "argv": plan.get("argv") or []},
+                             ensure_ascii=False, indent=2))
+        else:
+            print(f"  [dry-run] {what}（未执行任何写操作）")
+            print(f"  命令：npx skills {' '.join(plan.get('argv') or [])}")
+            for note in plan.get("notes") or []:
+                print(f"    ! {note}")
+        return 0
+
     if not getattr(args, "yes", False):
         print(f"  待执行：{what}")
-        print(f"  命令：npx skills {' '.join(plan['argv'])}")
+        print(f"  命令：npx skills {' '.join(plan.get('argv') or [])}")
         print("  这是写操作，确认后请加 --yes 重跑。")
         return 2  # 非 0：本次未执行任何写操作
 
