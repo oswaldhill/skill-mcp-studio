@@ -713,6 +713,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="AI 整理：分析现有 skill / MCP / 插件的冗余与过时",
     )
     parser.add_argument(
+        "--ai-feedback", type=str, default=None, metavar="TEXT",
+        help="把用户对建议的反馈抽成结构化偏好并保存（之后的分析会遵守）",
+    )
+    parser.add_argument(
+        "--ai-prefs", action="store_true",
+        help="查看已记录的偏好（否决 / 要求 / 对话历史）",
+    )
+    parser.add_argument(
+        "--ai-prefs-reset", action="store_true",
+        help="清空全部偏好与对话历史",
+    )
+    parser.add_argument(
         "--ai-inventory", action="store_true",
         help="只采集本机现状（不调用 AI），用于排查或给推荐做预热",
     )

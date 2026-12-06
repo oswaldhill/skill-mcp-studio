@@ -2464,10 +2464,13 @@ def _dispatch_early(args, config, config_path):
     # 与技能市场（npx skills find）完全不同，故独立出口。
     # MCP 服务市场（2026-12-02）：数据源是官方 registry（分页 API）。
     # AI 接入（2026-12-06）：配置 / 自检 / 推荐 / 整理。
-    if any(getattr(args, k, None) is not None and getattr(args, k, None) is not False
-           for k in ("ai_set", "ai_base_url", "ai_api_key", "ai_model"))             or any(getattr(args, k, False) for k in
+    if (getattr(args, "ai_feedback", None) is not None
+            or any(getattr(args, k, None) is not None and getattr(args, k, None) is not False
+                   for k in ("ai_set", "ai_base_url", "ai_api_key", "ai_model"))
+            or any(getattr(args, k, False) for k in
                    ("ai_status", "ai_test", "ai_models", "ai_advise", "ai_organize",
-                    "ai_inventory", "ai_enable", "ai_disable")):
+                    "ai_inventory", "ai_prefs", "ai_prefs_reset",
+                    "ai_enable", "ai_disable"))):
         return _run_ai(args)
 
     # DSH profile 删除（2026-12-05）：破坏性操作，先备份再删。

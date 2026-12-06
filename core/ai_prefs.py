@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""AI 顾问的对话与偏好（2026-12-06）。
+
+## 为什么需要「偏好」而不是纯对话历史
+
+用户的一句「我不做 PPT」如果只存在对话历史里，下次分析时模型未必会重新读它 ——
+而且历史越长越容易被截断。所以把**结论**抽成结构化的偏好清单，
+每次分析都作为**强约束**注入提示词：
+
+```
+用户已明确否决：PPT（不做演示文稿）
+用户已明确否决：飞书（不用 Lark 生态）
+用户已明确要求：只关注本地文件处理
+```
+
+## 为什么偏好是「累积」而不是「覆盖」
+
+对话是多轮的，用户可能先否掉 A 再否掉 B。覆盖式会让前面的信息丢失。
+但累积会有序问题（用户后来又说"其实我要 A"），所以：
+
+* `exclude` 累积（否决是累加的，很少反复）
+* `include` 覆盖（需求会变，以最新为准）
+
+## 存储位置
+
+与 AI 配置同目录：`data/ai_prefs.json`。同样 gitignored、不进备份
+（偏好是个人化的，换机重新说一遍更合理）。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import stat
+from pathlib import Path
+from typing import Any, Dict, List
+
+PREFS_RELPATH = ("data", "ai_prefs.json")
+
+#: 对话历史最多保留条数。超出的丢弃最旧的 —— 偏好已经抽出来了，
+#: 历史只是给用户回看的，不需要无限增长。
+MAX_HISTORY = 40
+
+
+def _prefs_path() -> Path:
+    return Path(__file__).resolve().parents[1].joinpath(*PREFS_RELPATH)
+
+
+def load() -> Dict[str, Any]:
+    """读偏好。文件不存在时返回空壳。"""
+    try:
+        data = json.loads(_prefs_path().read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            return _empty()
+        out = _empty()
+        out["exclude"] = [str(x) for x in (data.get("exclude") or []) if x]
+        out["include"] = [str(x) for x in (data.get("include") or []) if x]
+        out["history"] = [h for h in (data.get("history") or [])
+                          if isinstance(h, dict) and h.get("role")]
+        out["notes"] = str(data.get("notes") or "")
+        return out
+    except (OSError, json.JSONDecodeError):
+        return _empty()
+
+
+def _empty() -> Dict[str, Any]:
+    return {"exclude": [], "include": [], "history": [], "notes": ""}
+
+
+def save(prefs: Dict[str, Any]) -> Dict[str, Any]:
+    """写偏好（0600）。只保留白名单字段。"""
+    allowed = {"exclude", "include", "history", "notes"}
+    clean = {k: v for k, v in (prefs or {}).items() if k in allowed}
+    clean.setdefault("exclude", [])
+    clean.setdefault("include", [])
+    clean.setdefault("notes", "")
+    hist = clean.get("history") or []
+    clean["history"] = hist[-MAX_HISTORY:]
+
+    path = _prefs_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(clean, ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8")
+        os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
+    except OSError as exc:
+        return {"ok": False, "reason": str(exc)}
+    return {"ok": True, "prefs": clean}
+
+
+def add_turn(role: str, text: str) -> Dict[str, Any]:
+    """追加一轮对话。"""
+    prefs = load()
+    prefs["history"].append({"role": str(role), "text": str(text)})
+    return save(prefs)
+
+
+def set_constraints(exclude: List[str], include: List[str]) -> Dict[str, Any]:
+    """设定否决 / 要求清单。
+
+    ## 为什么 exclude 是合并、include 是替换
+
+    否决是累加的（「不要 PPT」+「不要飞书」= 两个都不要），
+    需求会变（「我要 xlsx」之后改成「还是要 docx 吧」）——
+    所以 exclude 并集去重，include 直接覆盖。
+    """
+    prefs = load()
+    merged = list(dict.fromkeys(list(prefs.get("exclude") or []) + list(exclude or [])))
+    prefs["exclude"] = merged
+    if include:
+        prefs["include"] = list(dict.fromkeys([str(x) for x in include]))
+    return save(prefs)
+
+
+def constraint_block() -> str:
+    """渲染成提示词片段。没有偏好时返回空串。"""
+    prefs = load()
+    exc = prefs.get("exclude") or []
+    inc = prefs.get("include") or []
+    notes = prefs.get("notes") or ""
+    if not (exc or inc or notes):
+        return ""
+    lines = ["## 用户已确认的偏好（必须遵守，不得推翻）"]
+    if exc:
+        lines.append("**否决（不要再推荐这些领域或包）**：" + "、".join(exc))
+    if inc:
+        lines.append("**明确要求**：" + "、".join(inc))
+    if notes:
+        lines.append("**其他说明**：" + notes)
+    lines.append("建议里**不得**再出现被否决的包；若某个否决让原本的缺口",
+                 )
+    return "\n".join(lines[:-1]) + "\n建议里不得再出现被否决的包；若否决导致原本的缺口无法填补，直接说明「按你的要求不做」。"
+
+
+def digest() -> Dict[str, Any]:
+    """给设置/顾问页看的摘要（历史只回最近 10 条）。"""
+    prefs = load()
+    return {
+        "exclude": prefs.get("exclude") or [],
+        "include": prefs.get("include") or [],
+        "notes": prefs.get("notes") or "",
+        "history": (prefs.get("history") or [])[-10:],
+        "history_count": len(prefs.get("history") or []),
+    }
