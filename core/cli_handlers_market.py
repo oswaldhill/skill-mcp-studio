@@ -1601,7 +1601,15 @@ def _run_ai(args) -> int:
     # ---- 反馈 / 偏好 ----
     if getattr(args, "ai_feedback", None):
         from ai_advisor import apply_feedback
-        r = apply_feedback(args.ai_feedback)
+        # 前端可附上现状摘要（--ai-inv-json），让 AI 回答时能引用真实数据
+        _inv = None
+        _raw_inv = getattr(args, "ai_inv_json", None)
+        if _raw_inv:
+            try:
+                _inv = json.loads(_raw_inv)
+            except json.JSONDecodeError:
+                _inv = None
+        r = apply_feedback(args.ai_feedback, inv=_inv)
         if want_json:
             emit(r)
         else:

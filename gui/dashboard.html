@@ -791,6 +791,69 @@
 
   /* 对话区（2026-12-06）：约束芯片 + 历史轮次 + 输入行。
      芯片用来「证明约束在生效」—— 看不到就会怀疑建议为什么没提 PPT。 */
+  /* ── 聊天界面（2026-12-06，对齐主流 Agent）──────────────
+     结构：消息流（可滚）+ 建议胶囊 + composer（多行输入）。
+     用户气泡靠右、AI 靠左，与 ChatGPT / Claude 一致。 */
+  .adv-thread { display: flex; flex-direction: column; gap: var(--gap-4);
+                max-height: 34vh; min-height: 4.5rem; overflow-y: auto;
+                padding: var(--sp-2) 0; }
+  .adv-thread-empty { color: var(--faint); font-size: var(--fs-xs);
+                      padding: var(--sp-4) 0; }
+  .adv-msg { display: flex; flex-direction: column; gap: var(--gap-1);
+             max-width: 82%; }
+  .adv-msg.me { align-self: flex-end; align-items: flex-end; }
+  .adv-msg.ai { align-self: flex-start; align-items: flex-start; }
+  .adv-msg-meta { display: flex; gap: var(--gap-2); align-items: baseline;
+                  font-size: var(--fs-2xs); color: var(--faint); padding: 0 var(--sp-1); }
+  .adv-msg-who { font-weight: 600; }
+  .adv-msg-at { font-family: var(--mono); font-size: var(--fs-2xs); opacity: .75; }
+  /* 思考占位：整条消息用虚线边框，明确「这不是最终回复」 */
+  .adv-thinking .adv-bubble { border-style: dashed; }
+  .adv-bubble { padding: var(--sp-3) var(--sp-4); border-radius: var(--r-card);
+                font-size: var(--fs-sm); line-height: 1.65; word-break: break-word; }
+  .adv-msg.me .adv-bubble { background: var(--accent-bg); border: 1px solid var(--accent-border);
+                             color: var(--text); border-bottom-right-radius: var(--r-hair); }
+  .adv-msg.ai .adv-bubble { background: var(--panel); border: 1px solid var(--line);
+                             border-bottom-left-radius: var(--r-hair); }
+  .adv-bubble-err { border-color: var(--err); color: var(--err); }
+  .adv-li { display: flex; gap: var(--gap-2); }
+  .adv-li-m { color: var(--muted); flex: 0 0 auto; }
+
+  /* 思考中：三个点依次亮起。这是「反馈」类动画（告诉用户请求在跑），
+     不是为了好看 —— 没有它，等待 10 秒会让人以为卡死。 */
+  .adv-dots { display: flex; gap: var(--gap-1); align-items: center; min-height: 1.2em; }
+  .adv-dots span { width: 5px; height: 5px; border-radius: var(--r-pill);
+                   background: var(--muted); opacity: .35;
+                   animation: adv-dot 1.2s infinite ease-in-out; }
+  .adv-dots span:nth-child(2) { animation-delay: .18s; }
+  .adv-dots span:nth-child(3) { animation-delay: .36s; }
+  @keyframes adv-dot { 0%, 80%, 100% { opacity: .35; } 40% { opacity: 1; } }
+
+
+  .adv-hints { display: flex; flex-wrap: wrap; gap: var(--gap-2);
+               margin-top: var(--sp-3); }
+  .adv-hint { font-size: var(--fs-xs); padding: var(--sp-0a) var(--sp-3);
+              border-radius: var(--r-pill); border: 1px solid var(--line);
+              background: transparent; color: var(--muted); cursor: pointer; }
+  .adv-hint:hover { border-color: var(--accent); color: var(--text); }
+  .adv-hint:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-bg); }
+
+  /* composer：输入框 + 圆形发送按钮（与主流 Agent 一致） */
+  .adv-composer { display: flex; gap: var(--gap-2); align-items: flex-end;
+                  margin-top: var(--sp-3); }
+  .adv-composer textarea { flex: 1 1 auto; min-width: 0; resize: none;
+    padding: var(--sp-2) var(--sp-3); border-radius: var(--r-control);
+    border: 1px solid var(--line); background: var(--bg); color: var(--text);
+    font-family: inherit; font-size: var(--fs-sm); line-height: 1.5;
+    max-height: 9rem; }
+  .adv-composer textarea:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-bg); border-color: var(--accent); }
+  .adv-send { flex: 0 0 auto; width: 2.25rem; height: 2.25rem; padding: 0;
+              display: inline-flex; align-items: center; justify-content: center;
+              border-radius: var(--r-control); }
+  .adv-clear { margin-left: auto; }
+  .adv-chat-note { min-height: 1.1em; }
+  .adv-clear { flex: 0 0 auto; }
+
   /* ── 顾问页固定布局（2026-12-06）──────────────────────
      用户要求「对话的部分应该固定显示在最下面，不应该受上面展示内容的影响」。
 
@@ -838,26 +901,12 @@
                       font-weight: 600; letter-spacing: .08em;
                       text-transform: uppercase; color: var(--muted); }
   .adv-chat-tip { font-size: var(--fs-xs); color: var(--faint); }
-  .adv-turns { max-height: 18vh; overflow-y: auto; }
   .adv-chat { margin-bottom: var(--sp-6); }
   .adv-chips { display: flex; flex-wrap: wrap; gap: var(--gap-2); margin-bottom: var(--sp-4); }
   .adv-chip { font-size: var(--fs-xs); padding: var(--sp-0a) var(--sp-3);
               border-radius: var(--r-pill); border: 1px solid var(--line); }
   .adv-chip.no { color: var(--err); border-color: var(--err); }
   .adv-chip.yes { color: var(--ok); border-color: var(--ok); }
-  .adv-turns { display: flex; flex-direction: column; gap: var(--gap-2);
-               margin-bottom: var(--sp-4); }
-  .adv-turn { display: flex; gap: var(--gap-3); align-items: baseline;
-              font-size: var(--fs-xs); line-height: 1.6; }
-  .adv-turn-r { flex: 0 0 auto; min-width: 2rem; color: var(--faint); }
-  .adv-turn.me .adv-turn-t { color: var(--text); }
-  .adv-turn.ai .adv-turn-t { color: var(--muted); }
-  .adv-chat-row { display: flex; gap: var(--gap-3); align-items: stretch; }
-  .adv-chat-row input { flex: 1 1 auto; min-width: 0; padding: var(--sp-2) var(--sp-3);
-    border-radius: var(--r-control); border: 1px solid var(--line);
-    background: var(--bg); color: var(--text); font-size: var(--fs-sm); }
-  .adv-chat-row input:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-bg); border-color: var(--accent); }
-  .adv-chat-row button { flex: 0 0 auto; white-space: nowrap; }
   .adv-loading { text-align: left; }
   .adv-loading-t { font-size: var(--fs-md); font-weight: 600; margin-bottom: var(--sp-2); }
   .adv-loading-s { font-family: var(--display); font-size: var(--fs-lg); font-weight: 600;
@@ -3019,6 +3068,9 @@
     .upg-row, .upg-done-item { transition: none; }
     .cfm-card .actions button, .actions button, .btn-test, .attach-opt { transition: none; }
     .switch .sw-track { transition: none; }
+    /* 聊天思考占位（2026-12-06）：三点循环动画 */
+    .adv-dots span { animation: none !important; opacity: .7; }
+    .adv-msg, .adv-bubble, .adv-hint { transition: none; }
   }
 </style>
 </head>
@@ -14392,49 +14444,131 @@ let LOADING = false;
      ## 为什么「应用并重新分析」是一个按钮
      反馈要落库 → 再重跑分析，两步必须连着做才有意义。分开会让人
      改完偏好却没重算，看到的还是旧建议。 */
+  /* 聊天界面（2026-12-06 第二次重做）。
+     ## 用户要求
+     > 对话部分应该做得和所有大模型 Agent 一样。
+     ## 对齐主流 Agent（ChatGPT / Claude / Cursor）的六个要素
+     1. **气泡对话**：用户右、AI 左，各有角色标识
+     2. **真实 AI 回复**：不是只抽约束，AI 要说话
+     3. **多行输入**：Enter 发送、Shift+Enter 换行、随内容长高
+     4. **自动滚到底**：新消息出现就滚
+     5. **打字中状态**：等待时显示占位而不是静默
+     6. **清空对话**：一键开始新对话
+     ## 为什么建议胶囊只在空历史时出现
+     有历史时再显示「试试这样说」会显得没在听用户说话。 */
   function chatPanel() {
     const prefs = ADVISOR_PREFS || {};
     const exc = prefs.exclude || [];
     const inc = prefs.include || [];
+    const hist = prefs.history || [];
     const chips = [
       ...exc.map((x) => `<span class="adv-chip no" title="${escapeHtml(t("adv.chipExcludeTip"))}">${escapeHtml(x)}</span>`),
       ...inc.map((x) => `<span class="adv-chip yes" title="${escapeHtml(t("adv.chipIncludeTip"))}">${escapeHtml(x)}</span>`),
     ].join("");
-    const hist = (prefs.history || []).slice(-6).map((h) => {
+
+    const turns = hist.map((h) => {
       const mine = h.role === "user";
-      return `<div class="adv-turn ${mine ? "me" : "ai"}"><span class="adv-turn-r">${mine ? t("adv.you") : "AI"}</span><span class="adv-turn-t">${escapeHtml(h.text || "")}</span></div>`;
+      const who = mine ? t("adv.you") : "AI";
+      const at = h.at ? String(h.at).slice(11, 16) : "";
+      return `<div class="adv-msg ${mine ? "me" : "ai"}">
+        <div class="adv-msg-meta"><span class="adv-msg-who">${escapeHtml(who)}</span>${at ? `<span class="adv-msg-at">${escapeHtml(at)}</span>` : ""}</div>
+        <div class="adv-bubble">${formatChatText(h.text || "")}</div>
+      </div>`;
     }).join("");
+
+    /* 空历史时给建议胶囊 —— 有历史就不给，避免显得没在听 */
+    const hints = hist.length ? "" : `<div class="adv-hints">
+      ${["我不做 PPT", "不用飞书那套", "只关注本地文件"].map((s) =>
+        `<button class="adv-hint" data-action="adv-hint" data-text="${escapeHtml(s)}">${escapeHtml(s)}</button>`).join("")}
+    </div>`;
+
     return `<div class="adv-chat-inner">
       <div class="adv-chat-head">
         <h4 data-i18n="adv.chatTitle">对话</h4>
-        <span class="hint adv-chat-tip" data-i18n="adv.chatHint">说出你的约束，之后的分析都会遵守</span>
+        ${chips ? `<div class="adv-chips">${chips}</div>` : ""}
+        ${hist.length ? `<button class="ghost sm adv-clear" data-action="adv-clear" data-i18n="adv.clear">清空</button>` : ""}
       </div>
-      ${chips ? `<div class="adv-chips">${chips}</div>` : ""}
-      ${hist ? `<div class="adv-turns">${hist}</div>` : ""}
-      <div class="adv-chat-row">
-        <input id="adv-feedback" type="text" placeholder="${escapeHtml(t("adv.chatPlaceholder"))}" autocomplete="off">
-        <button class="btn-soft sm" data-action="advisor-feedback" data-i18n="adv.applyAndRerun">应用并重新分析</button>
+      <div class="adv-thread" id="adv-thread">${turns || `<div class="adv-thread-empty" data-i18n="adv.chatEmpty">说说你的约束或问题，我会据此调整建议</div>`}</div>
+      ${hints}
+      <div class="adv-composer">
+        <textarea id="adv-feedback" rows="1" placeholder="${escapeHtml(t("adv.chatPlaceholder"))}"
+                  autocomplete="off"></textarea>
+        <button class="btn-soft adv-send" data-action="advisor-feedback" aria-label="${escapeHtml(t("adv.send"))}"
+                data-i18n-title="adv.send" title="${escapeHtml(t("adv.send"))}">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>
+        </button>
       </div>
-      <div id="adv-chat-note" class="hint"></div>
+      <div id="adv-chat-note" class="hint adv-chat-note"></div>
     </div>`;
+  }
+
+  /* 聊天文本渲染：只处理换行与简单列表，**不解析 HTML**（XSS 风险）。
+     模型回复里常有 `1. xxx` 列表，直接显示成一行会很难读。 */
+  function formatChatText(raw) {
+    const safe = escapeHtml(String(raw || ""));
+    const lines = safe.split("\n").filter((x) => x.trim() !== "");
+    if (!lines.length) return "";
+    if (lines.length === 1) return lines[0];
+    return lines.map((ln) => {
+      const m = ln.match(/^\s*(\d+[.、]|[-*])\s+(.*)$/);
+      return m ? `<div class="adv-li"><span class="adv-li-m">${escapeHtml(m[1])}</span>${m[2]}</div>`
+               : `<div>${ln}</div>`;
+    }).join("");
   }
 
   function bindAdvisorChat() {
     const inp = $("adv-feedback");
     if (!inp) return;
-    /* 回车即提交 —— 对话输入框的基本肌肉记忆 */
+    /* 多行输入的标准键盘语义（与 ChatGPT / Claude 一致）：
+       · Enter 发送
+       · Shift+Enter 换行
+       中文输入法组词期间不能触发发送 —— 否则打完拼音按 Enter 就会
+       把半成品发出去（`isComposing` 判定）。 */
     inp.addEventListener("keydown", (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
         advisorSendFeedback();
       }
     });
+    /* 随内容长高，最多 6 行。用 scrollHeight 而非固定行数：
+       中英文混排时行高不同，按字符数估算会错。 */
+    const grow = () => {
+      inp.style.height = "auto";
+      const line = 22;
+      const max = line * 6;
+      inp.style.height = Math.min(inp.scrollHeight, max) + "px";
+      inp.style.overflowY = inp.scrollHeight > max ? "auto" : "hidden";
+    };
+    inp.addEventListener("input", grow);
+    grow();
+    scrollChatToEnd();
   }
 
-  /* 推荐结果卡。AI 版与规则版都走这里 —— 差别只在角标与条目内容。
-     ## 为什么必须标出「规则版」
-     规则版只看领域计数与已知缺口，**没有读市场数据**。不标出来，
-     用户会以为这是 AI 的结论。 */
+  /* 清空对话：历史与偏好一起清。
+     ## 为什么不只清历史、保留偏好
+     偏好是「从对话里抽出来的结论」。对话都清了，留着偏好会让用户困惑
+     「我没说过这些它怎么知道的」。要保留就单独在别处管理。 */
+  async function advisorClearChat() {
+    const ok = await confirmModal(t("adv.clearTitle"), t("adv.clearBody"), true, t("adv.clear"));
+    if (!ok) return;
+    await runCli(["--ai-prefs-reset", "--format", "json"]);
+    ADVISOR_PREFS = { exclude: [], include: [], history: [], history_count: 0 };
+    renderAdvisorChat();
+  }
+
+  /* 滚到对话底部。新消息 / 进入页面都要调用。
+     最后一个元素是 composer（输入区），要滚到它可见。 */
+  function scrollChatToEnd(smooth) {
+    const th = $("adv-thread");
+    if (!th) return;
+    try {
+      th.scrollTo({ top: th.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+    } catch (e) {
+      th.scrollTop = th.scrollHeight;
+    }
+  }
+
   function renderAdviseCard(d) {
     const isAi = d.source === "ai";
     const badge = isAi
@@ -14672,6 +14806,7 @@ let LOADING = false;
   }
 
   /* 读偏好（只读，1 秒内）。进顾问页时调用。 */
+  /* 读偏好（只读，1 秒内）。进顾问页时调用。 */
   async function advisorLoadPrefs() {
     const res = await runCli(["--ai-prefs", "--format", "json"]);
     let payload = null;
@@ -14688,32 +14823,50 @@ let LOADING = false;
   async function advisorSendFeedback() {
     const inp = $("adv-feedback");
     const text = ((inp || {}).value || "").trim();
-    const note = $("adv-chat-note");
     if (!text) return;
-    if (note) { note.className = "hint"; note.textContent = t("adv.parsingFeedback"); }
 
-    const res = await runCli(["--ai-feedback", text, "--format", "json"]);
+    /* 乐观渲染：用户气泡 + 思考占位。等 AI 的 5-20 秒里输入框已清空，
+       不先画点东西用户会以为消息丢了。 */
+    const th = $("adv-thread");
+    const emptyEl = th && th.querySelector(".adv-thread-empty");
+    if (emptyEl) emptyEl.remove();
+    if (th) {
+      th.insertAdjacentHTML("beforeend",
+        `<div class="adv-msg me"><div class="adv-msg-meta"><span class="adv-msg-who">${escapeHtml(t("adv.you"))}</span></div>` +
+        `<div class="adv-bubble">${formatChatText(text)}</div></div>` +
+        `<div class="adv-msg ai adv-thinking" id="adv-thinking"><div class="adv-msg-meta"><span class="adv-msg-who">AI</span></div>` +
+        `<div class="adv-bubble adv-dots"><span></span><span></span><span></span></div></div>`);
+      scrollChatToEnd(true);
+    }
+    if (inp) { inp.value = ""; inp.style.height = "auto"; }
+
+    /* 带当前现状摘要 —— AI 才能引用真实数据回答 */
+    const invArg = ADVISOR_INV ? JSON.stringify(ADVISOR_INV).slice(0, 4000) : "";
+    const args = ["--ai-feedback", text, "--format", "json"];
+    if (invArg) args.push("--ai-inv-json", invArg);
+    const res = await runCli(args);
+
     let payload = null;
     try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+    const thinking = $("adv-thinking");
+    if (thinking) thinking.remove();
+
     if (!payload || payload.ok === false) {
-      if (note) { note.className = "hint ai-err"; note.textContent = t("adv.feedbackFail"); }
+      if (th) {
+        th.insertAdjacentHTML("beforeend",
+          `<div class="adv-msg ai"><div class="adv-msg-meta"><span class="adv-msg-who">AI</span></div>` +
+          `<div class="adv-bubble adv-bubble-err">${escapeHtml(t("adv.feedbackFail"))}</div></div>`);
+        scrollChatToEnd(true);
+      }
+      if (inp) inp.value = text;   /* 失败还原，不丢用户输入 */
       return;
     }
+
     ADVISOR_PREFS = payload.prefs || ADVISOR_PREFS;
+    renderAdvisorChat();
 
     const parsed = payload.parsed || {};
     const got = (parsed.exclude || []).length + (parsed.include || []).length;
-    if (note) {
-      note.className = "hint ai-ok";
-      note.textContent = got
-        ? t("adv.feedbackApplied", {
-            list: [...(parsed.exclude || []), ...(parsed.include || [])].join("、"),
-          })
-        : t("adv.feedbackSaved");
-    }
-    if (inp) inp.value = "";
-
-    /* 之前跑过哪种分析就重跑哪种 —— 只重跑一种，避免一次点击调两次 AI。 */
     const last = ADVISOR_RUN && ADVISOR_RUN.organize ? "organize"
                : ADVISOR_RUN && ADVISOR_RUN.advise ? "advise" : null;
     if (last && got) {
@@ -16216,6 +16369,11 @@ document.addEventListener("click", (e) => {
     else if (a === "adv-upgrade") advisorUpgrade(act.dataset.name);
     else if (a === "adv-locate") advisorLocate(act.dataset.name);
     else if (a === "advisor-feedback") advisorSendFeedback();
+    else if (a === "adv-hint") {
+      const inp = $("adv-feedback");
+      if (inp) { inp.value = act.dataset.text || ""; inp.focus(); }
+    }
+    else if (a === "adv-clear") advisorClearChat();
     else if (a === "advisor-settings") { switchPage("settings"); switchSettingsTab("general"); }
     else if (a === "ai-toggle") aiToggleEnabled(act.dataset.enabled !== "1");
     else if (a === "dsh-profile-delete") deleteDshProfile(act.dataset.name);

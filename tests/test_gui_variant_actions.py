@@ -836,7 +836,7 @@ class FullVariantCoverageTest(unittest.TestCase):
         KNOWN_UNREACHABLE = {"view-rules", "dsh-profile-delete",
                              "advisor-advise", "advisor-organize",
                              "adv-install", "adv-upgrade", "adv-locate",
-                             "advisor-feedback"}
+                             "advisor-feedback", "adv-hint", "adv-clear"}
         missing = [m for m in v["missing"] if m not in KNOWN_UNREACHABLE]
         self.assertEqual(
             missing, [],

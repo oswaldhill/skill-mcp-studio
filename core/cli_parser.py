@@ -717,6 +717,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="把用户对建议的反馈抽成结构化偏好并保存（之后的分析会遵守）",
     )
     parser.add_argument(
+        "--ai-inv-json", type=str, default=None, metavar="JSON",
+        help="配合 --ai-feedback：附带当前现状摘要，让 AI 能引用真实数据回答",
+    )
+    parser.add_argument(
         "--ai-prefs", action="store_true",
         help="查看已记录的偏好（否决 / 要求 / 对话历史）",
     )

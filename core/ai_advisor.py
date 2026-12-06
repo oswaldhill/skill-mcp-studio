@@ -527,82 +527,129 @@ def _parse_json(text: str) -> Optional[Dict[str, Any]]:
 # AI 不可用时不做解析，直接把原话记进 notes —— 至少下一轮提示词会带上它，
 # 比静默丢弃好。
 
-_REFINE_SYSTEM = """你是一个偏好抽取器。用户在看 AI 给出的能力配置建议时给出了反馈。
-请从反馈中抽出**结构化偏好**，供后续分析作为强约束。
+_CHAT_SYSTEM = """你是 AI Agent 能力配置顾问，正在和用户对话。
+
+用户在看「该装什么 / 现有怎么整理」的分析结果，可能提出约束、追问或质疑。
+你要：
+1. **先回应他说的话**（确认、解释、或指出他的想法与数据不符之处）
+2. 若他表达了约束，抽成结构化偏好
+3. 回复要短（2-4 句），像人一样，不要复述系统提示
 
 输出严格 JSON，不要 markdown 代码块，不要解释：
 {
-  "exclude": ["用户明确不要的领域或包，如 PPT / 飞书 / React Native"],
-  "include": ["用户明确要的东西，如 本地 Excel 处理"],
-  "notes": "一句话复述用户的意图（若有额外信息）"
+  "reply": "给用户看的话（2-4 句，中文）",
+  "exclude": ["用户明确不要的领域或包"],
+  "include": ["用户明确要的东西"],
+  "notes": "一句话补充（可空）"
 }
 
 规则：
-1. exclude / include 用**简短领域名或包名**，不要把整句话塞进去
-2. 用户只是在提问（没有表达偏好）时，两个数组都为空
-3. 不确定的不要编造，宁可留空"""
+1. reply 必须自然、具体，可以引用现状数据（如「你现在 27 个飞书技能」）
+2. exclude / include 用简短领域名或包名，不要把整句话塞进去
+3. 用户只是提问、没表达偏好时，两个数组都为空，reply 照常回答
+4. 不要编造数据；不确定就说「需要先跑一次分析才好看出来」"""
 
 
-def parse_feedback(text: str) -> Dict[str, Any]:
-    """把用户一句话反馈抽成结构化偏好。
+def _chat_with_user(text: str, inv: Optional[Dict[str, Any]] = None,
+                    history: Optional[List[Dict[str, str]]] = None) -> Dict[str, Any]:
+    """一次调用同时产出「AI 回复」+「结构化偏好」。
 
-    Returns:
-        {"ok": True, "exclude": [...], "include": [...], "notes": str, "source": "ai"|"rules"}
+    ## 为什么合成一次调用而不是两次
+
+    旧实现只抽偏好，用户看不到 AI 说话 —— 不像聊天，像填表单。
+    现在一次调用同时拿回复与偏好：省一半 token/延迟，且回复能与抽取
+    保持一致（回复说「好的，不做 PPT」而 exclude 里却没有，会更糟）。
+
+    ## 为什么带 history
+
+    多轮对话要能追问（「那 xlsx 呢」「为什么不推荐 docx」）。
+    只给最后一句模型无法理解指代。
     """
     from ai_config import chat, is_ready
 
     raw = str(text or "").strip()
     if not raw:
-        return {"ok": False, "reason": "反馈为空", "exclude": [], "include": [], "notes": ""}
+        return {"ok": False, "reason": "消息为空", "reply": "",
+                "exclude": [], "include": [], "notes": ""}
 
     if not is_ready():
-        # 降级：不解析结构，只把原话留给下一轮提示词
-        return {"ok": True, "source": "rules", "exclude": [], "include": [],
-                "notes": raw,
-                "reason": "AI 未配置，反馈只作为文字说明保存"}
+        return {"ok": True, "source": "rules", "reply": "",
+                "exclude": [], "include": [], "notes": raw,
+                "reason": "AI 未配置，只能记下你的约束，无法对话"}
 
-    res = chat([{"role": "system", "content": _REFINE_SYSTEM},
-                {"role": "user", "content": f"用户的反馈：{raw}"}],
-               max_tokens=1024, temperature=0.1)
+    msgs: List[Dict[str, str]] = [{"role": "system", "content": _CHAT_SYSTEM}]
+    for h in (history or [])[-8:]:
+        role = h.get("role")
+        if role in ("user", "assistant") and h.get("text"):
+            msgs.append({"role": role, "content": str(h["text"])[:1200]})
+    ctx = ""
+    if inv:
+        ctx = (f"\n\n【当前现状摘要】技能 {inv.get('skill_count')} 个；"
+               f"领域分布 {dict(list((inv.get('domains') or {}).items())[:8])}；"
+               f"MCP 端点 {len(inv.get('mcp_endpoints') or [])} 个；"
+               f"DSH 插件 {len(inv.get('dsh_plugins') or [])} 个")
+    msgs.append({"role": "user", "content": raw + ctx})
+
+    res = chat(msgs, max_tokens=2048, temperature=0.6)
     if not res.get("ok"):
-        return {"ok": True, "source": "rules", "exclude": [], "include": [],
-                "notes": raw, "reason": f"AI 调用失败（{res.get('reason')}），按文字保存"}
+        return {"ok": True, "source": "rules", "reply": "",
+                "exclude": [], "include": [], "notes": raw,
+                "reason": f"AI 调用失败（{res.get('reason')}）"}
 
     parsed = _parse_json(res.get("text") or "")
     if not parsed:
-        return {"ok": True, "source": "rules", "exclude": [], "include": [],
-                "notes": raw, "reason": "AI 返回非 JSON，按文字保存"}
+        # 模型没给 JSON 但可能有内容 —— 直接当回复用，别丢
+        txt = str(res.get("text") or "").strip()
+        return {"ok": True, "source": "ai-text", "reply": txt,
+                "exclude": [], "include": [], "notes": raw,
+                "reason": "AI 返回非 JSON，已按纯文本回复"}
 
     excl = [str(x).strip() for x in (parsed.get("exclude") or []) if str(x).strip()]
     incl = [str(x).strip() for x in (parsed.get("include") or []) if str(x).strip()]
-    notes = str(parsed.get("notes") or "").strip()
-    return {"ok": True, "source": "ai", "exclude": excl, "include": incl,
-            "notes": notes or raw}
+    return {
+        "ok": True, "source": "ai",
+        "reply": str(parsed.get("reply") or "").strip(),
+        "exclude": excl, "include": incl,
+        "notes": str(parsed.get("notes") or "").strip(),
+    }
 
 
-def apply_feedback(text: str) -> Dict[str, Any]:
-    """解析反馈 → 落偏好 → 记录对话。返回解析结果 + 新摘要。
+def parse_feedback(text: str, inv: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """兼容层：只关心偏好抽取的调用方仍可用。"""
+    r = _chat_with_user(text, inv=inv)
+    return {**r, "source": r.get("source") or "rules"}
 
-    这是「对话 → 更新建议」链路的写入口。前端拿到结果后重跑 advise/organize，
-    新建议就会带上这份约束。
+
+def apply_feedback(text: str, inv: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """对话一轮：产出 AI 回复 → 落偏好 → 记录双方消息。
+
+    返回给前端的结构包含 `reply`，聊天界面直接渲染成 AI 气泡。
     """
-    from ai_prefs import add_turn, constraint_block, digest, set_constraints
+    from ai_prefs import add_turn, constraint_block, digest, load, save, set_constraints
 
-    parsed = parse_feedback(text)
+    prefs_before = load()
+    parsed = _chat_with_user(text, inv=inv, history=prefs_before.get("history") or [])
+
     add_turn("user", text)
+    reply = str(parsed.get("reply") or "").strip()
+    if reply:
+        add_turn("assistant", reply)
 
     if parsed.get("exclude") or parsed.get("include"):
         set_constraints(parsed.get("exclude") or [], parsed.get("include") or [])
     elif parsed.get("notes"):
-        # 只抽到 notes：仍然让它进入约束块（constraint_block 会读 notes）
-        from ai_prefs import load, save
         p = load()
         p["notes"] = parsed["notes"]
         save(p)
 
     return {
         "ok": bool(parsed.get("ok")),
-        "parsed": parsed,
+        "reply": reply,
+        "parsed": {"source": parsed.get("source"),
+                   "exclude": parsed.get("exclude") or [],
+                   "include": parsed.get("include") or [],
+                   "notes": parsed.get("notes") or "",
+                   "reason": parsed.get("reason") or ""},
         "prefs": digest(),
         "constraint": constraint_block(),
     }

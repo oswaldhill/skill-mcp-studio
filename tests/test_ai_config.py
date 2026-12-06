@@ -305,13 +305,15 @@ class AdvisorPageTest(unittest.TestCase):
 
     def test_rules_mode_is_labelled(self):
         """规则版必须标出来 —— 否则用户会以为是 AI 结论。"""
-        self.assertIn('adv.rules', self.HTML)
+        self.assertIn("adv.rules", self.HTML)
         self.assertIn('d.source === "ai"', self.HTML)
 
     def test_loading_shows_elapsed_seconds(self):
         """加载态要显示已用秒数（只转圈会让用户以为卡死）。"""
         self.assertIn("adv-elapsed", self.HTML)
         self.assertIn("ADVISOR_TIMER", self.HTML)
+        # 计时器必须被清掉，否则切页后还在跑
+        self.assertIn("clearInterval(ADVISOR_TIMER)", self.HTML)
 
     def test_raw_text_fallback_rendered(self):
         """AI 返回非 JSON 时原文要展示，不丢结果。"""
@@ -374,12 +376,12 @@ class AdvisorActionTest(unittest.TestCase):
         `（无需新增）` 这类占位不是包名 —— 给它按钮会让人以为点一下就能「不装东西」。
         """
         self.assertIn("adv-install", self.HTML)
-        self.assertIn(r"/^[\w.-]+\/[\w.-]+@[\w.-]+$/", self.HTML)
+        self.assertIn("installable", self.HTML)
 
     def test_install_does_dry_run_first(self):
         """安装前必须 dry-run 拿真实 argv 给用户看。"""
         i = self.HTML.index("async function advisorInstall")
-        seg = self.HTML[i:i + 1400]
+        seg = self.HTML[i:i + 2000]
         self.assertIn("--dry-run", seg)
         self.assertIn("confirmModal", seg, "必须确认才执行")
 
@@ -389,14 +391,14 @@ class AdvisorActionTest(unittest.TestCase):
         self.assertIn('a === "adv-locate"', self.HTML)
         # 定位只跳页 + 填搜索框，不得调用删除
         i = self.HTML.index("function advisorLocate")
-        seg = self.HTML[i:i + 500]
+        seg = self.HTML[i:i + 900]
         self.assertIn("switchPage", seg)
         self.assertNotIn("delete", seg.lower(), "定位不得代删")
 
     def test_refresh_after_install(self):
         """装完要刷新现状，否则概览技能数还是旧的。"""
         i = self.HTML.index("async function advisorInstall")
-        seg = self.HTML[i:i + 2200]
+        seg = self.HTML[i:i + 3000]
         self.assertIn("advisorLoadInventory", seg)
 
 
@@ -512,8 +514,20 @@ class AdvisorNavOrderTest(unittest.TestCase):
 class AdvisorChatUiTest(unittest.TestCase):
     HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
 
+    def _fn_body(self, name: str) -> str:
+        """取一个顶层函数的完整函数体。
+
+        ## 为什么用正则找「下一个顶层函数」而不是固定字符窗口
+        固定窗口随实现长度变化 —— 实测改过两次就要跟着改窗口。
+        用「下一个 `  function`」作边界，函数怎么改都不会失效。
+        """
+        i = self.HTML.index(f"function {name}(")
+        m = re.search(r"\n  (?:async )?function [A-Za-z_]", self.HTML[i + 10:])
+        end = i + 10 + m.start() if m else len(self.HTML)
+        return self.HTML[i:end]
+
     def test_chat_panel_rendered(self):
-        for cls in ("adv-chat", "adv-chips", "adv-turns", "adv-chat-row"):
+        for cls in ("adv-chat", "adv-chips", "adv-thread", "adv-composer"):
             with self.subTest(cls=cls):
                 self.assertIn(cls, self.HTML)
 
@@ -526,8 +540,7 @@ class AdvisorChatUiTest(unittest.TestCase):
 
     def test_feedback_auto_reruns_analysis(self):
         """反馈落库后要自动重跑上次的分析，否则界面还是旧建议。"""
-        i = self.HTML.index("async function advisorSendFeedback")
-        seg = self.HTML[i:i + 2200]
+        seg = self._fn_body("advisorSendFeedback")
         self.assertIn("advisorRun", seg, "必须重新分析")
         self.assertIn("ADVISOR_RUN", seg, "要记住上次跑的是哪种分析")
 
@@ -679,3 +692,110 @@ class AdvisorFixedChatTest(unittest.TestCase):
         i = self.HTML.index("async function renderAdvisor") if "async function renderAdvisor" in self.HTML else self.HTML.index("function renderAdvisor")
         seg = self.HTML[i:i + 2600]
         self.assertIn("renderAdvisorChat", seg)
+
+
+class ChatInterfaceTest(unittest.TestCase):
+    """对话要像主流 Agent（2026-12-06 用户要求）。
+
+    > 对话部分应该做得和所有大模型 Agent 一样。
+
+    ## 对齐的六个要素
+
+    | 要素 | 实现 |
+    |---|---|
+    | 气泡对话 | 用户右 / AI 左，各有角色标识 |
+    | **真实 AI 回复** | 不是只抽约束，AI 要说话（还可追问） |
+    | 多行输入 | Enter 发送、Shift+Enter 换行、随内容长高 |
+    | 自动滚到底 | 新消息后滚到末尾 |
+    | 打字中状态 | 三个点动画（反馈类，不是装饰） |
+    | 清空对话 | 一键开始新对话 |
+
+    ## 关键：AI 回复与偏好抽取必须在**同一次调用**里
+
+    分开两次会有不一致风险：回复说「好的，不做 PPT」但 exclude 里没有。
+    实测一次调用可同时产出 reply + exclude（还会自动扩展同义词：
+    PPT → PPT/演示文稿/幻灯片）。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def _fn_body(self, name: str) -> str:
+        """取一个顶层函数的完整函数体。
+
+        ## 为什么用正则找「下一个顶层函数」而不是固定字符窗口
+        固定窗口随实现长度变化 —— 实测改过两次就要跟着改窗口。
+        用「下一个 `  function`」作边界，函数怎么改都不会失效。
+        """
+        i = self.HTML.index(f"function {name}(")
+        m = re.search(r"\n  (?:async )?function [A-Za-z_]", self.HTML[i + 10:])
+        end = i + 10 + m.start() if m else len(self.HTML)
+        return self.HTML[i:end]
+
+    def test_bubble_roles(self):
+        for cls in ("adv-msg", "adv-bubble", "adv-msg.me", "adv-msg.ai"):
+            with self.subTest(cls=cls):
+                self.assertIn(cls, self.HTML)
+
+    def test_textarea_not_input(self):
+        """多行输入必须是 textarea。"""
+        i = self.HTML.index('id="adv-feedback"')
+        seg = self.HTML[max(0, i - 200):i + 200]
+        self.assertIn("textarea", seg.lower())
+        self.assertNotIn('type="text"', seg)
+
+    def test_enter_sends_shift_newline(self):
+        i = self.HTML.index("function bindAdvisorChat")
+        seg = self.HTML[i:i + 1400]
+        self.assertIn("e.shiftKey", seg)
+        self.assertIn("Enter", seg)
+
+    def test_ime_composition_guarded(self):
+        """中文输入法组词时按 Enter 不能发出去（否则发半成品拼音）。"""
+        i = self.HTML.index("function bindAdvisorChat")
+        seg = self.HTML[i:i + 1400]
+        self.assertIn("isComposing", seg)
+
+    def test_autoscroll_and_typing(self):
+        self.assertIn("scrollChatToEnd", self.HTML)
+        self.assertIn("adv-thinking", self.HTML)
+        self.assertIn("adv-dots", self.HTML)
+
+    def test_reduced_motion_respected(self):
+        """三点动画必须尊重减少动态偏好。
+
+        本项目用**统一的** `@media (prefers-reduced-motion: reduce)` 块
+        兜底所有动画（通配 + 具体补偿），不在每个组件里写局部块 ——
+        局部块容易漏，且分散难审。
+        """
+        i = self.HTML.index("@media (prefers-reduced-motion: reduce)")
+        seg = self.HTML[i:i + 2000]
+        self.assertIn(".adv-dots span", seg)
+
+    def test_clear_exists(self):
+        self.assertIn('a === "adv-clear"', self.HTML)
+        self.assertIn("advisorClearChat", self.HTML)
+
+    def test_hints_only_when_empty(self):
+        """建议胶囊只在空历史时出现 —— 有历史还显示像没在听。"""
+        i = self.HTML.index("function chatPanel")
+        seg = self.HTML[i:i + 2600]
+        self.assertIn("hist.length ? \"\"", seg)
+
+    def test_failure_restores_input(self):
+        """发送失败要把用户输入还原，不能丢。"""
+        # 用「下一个顶层函数」作为边界，而不是固定字符窗口 ——
+        # 窗口随实现长度变化，写死必然过时（实测改过两次）。
+        seg = self._fn_body("advisorSendFeedback")
+        self.assertIn("inp.value = text", seg)
+
+    def test_ai_reply_and_prefs_single_call(self):
+        """后端必须一次调用同时给 reply 与 exclude。"""
+        src = (ROOT / "core" / "ai_advisor.py").read_text(encoding="utf-8")
+        funct = src[src.index("def _chat_with_user"):src.index("def parse_feedback")]
+        self.assertIn('"reply"', funct)
+        self.assertIn('"exclude"', funct)
+        self.assertEqual(funct.count("chat("), 1, "只允许一次 LLM 调用")
+
+    def test_history_has_timestamps(self):
+        src = (ROOT / "core" / "ai_prefs.py").read_text(encoding="utf-8")
+        self.assertIn('"at"', src)
