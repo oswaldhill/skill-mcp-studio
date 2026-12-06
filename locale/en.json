@@ -767,5 +767,6 @@
   "adv.stepSend": "Message received",
   "adv.stepWithCtx": "Attached current install summary",
   "adv.stepNoCtx": "No summary attached (run Read current state for better answers)",
-  "adv.stepWait": "Waiting for the model"
+  "adv.stepWait": "Waiting for the model",
+  "adv.pickOne": "Pick one to start"
 }
