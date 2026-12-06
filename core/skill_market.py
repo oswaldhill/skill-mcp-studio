@@ -1141,6 +1141,7 @@ def check_updates(
             counts[wr["state"]] += 1
             rows.append(dict(row, state=wr["state"], local_version=local,
                              remote_version=None, remote_time=None,
+                             source_form="wellknown",
                              note=f"按 well-known 协议比对：{wr['detail']}"))
             continue
 
@@ -1168,6 +1169,7 @@ def check_updates(
             # 提交时间——用户需求「最新版需要显示最新版本是什么时间或者版本号」）
             rows.append(dict(row, state=state, local_version=local,
                              remote_version=None, remote_time=remote_time,
+                             source_form="github" if owner_repo else "github-unknown",
                              note=reason))
             continue
 
@@ -1207,7 +1209,9 @@ def check_updates(
             state = "current"
         counts[state] += 1
         rows.append(dict(row, state=state, local_version=local,
-                         remote_version=remote, note=reason))
+                         remote_version=remote,
+                         source_form="github" if owner_repo else "unknown",
+                         note=reason))
 
     # ---- 仓库形态来源（v0.31.3）----
     # 上面只处理 lock 有来源登记的技能。实测本机 192 个技能里只有 39 个有登记，

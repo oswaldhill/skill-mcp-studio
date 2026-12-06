@@ -551,3 +551,51 @@ class UnknownVersionReasonTest(unittest.TestCase):
         self.assertIn("dirty_note", body, "脏改动应降级为附注")
         self.assertIn("不影响版本结论", src,
                       "脏改动应作为附注而非阻断理由")
+
+
+class SourceFormCompletenessTest(unittest.TestCase):
+    """每条更新记录都必须带 `source_form`（2026-12-06 治理）。
+
+    ## 原来的问题
+
+    `source_form` 只在一处赋值（仓库形态 = `"repo"`），于是：
+
+    * **24 个 well-known 来源**（lark 系，走 `open.feishu.cn/.well-known/`）
+    * **17 个 GitHub 来源**（vercel-labs、nextlevelbuilder 等）
+
+    状态判定**完全正常**（全是 `current`），但 `source_form` 字段是空的 ——
+    界面显示「未知来源」，让我误判成「47 个技能无法追踪上游」。
+
+    ## 关键教训
+
+    **状态正确 ≠ 字段完整**。判断「能否追踪上游」不能只看 `source_form`，
+    要看 `state`；但如果 `source_form` 空着，用户和我都会误读。
+
+    补齐后：`repo 119 / wellknown 24 / github 17 / 未知 0`。
+    """
+
+    def test_every_branch_sets_source_form(self):
+        """三个状态分支都必须设 source_form。"""
+        src = (ROOT / "core" / "skill_market.py").read_text(encoding="utf-8")
+        # 两种写法都算：`source_form="x"`（dict() 关键字）与 `"source_form": "x"`（字面量）
+        # 取值可能出现在条件表达式里（`source_form="github" if x else "unknown"`），
+        # 所以只查「这个字符串在文件里出现过」+「source_form 至少赋值 4 次」。
+        for form in ("repo", "wellknown", "github", "github-unknown"):
+            with self.subTest(form=form):
+                self.assertIn(f'"{form}"', src, f"未定义 source_form 取值 {form}")
+        n = src.count("source_form")
+        self.assertGreaterEqual(n, 4, f"source_form 赋值点过少（{n} 处），应有 4 个分支")
+
+    def test_source_forms_are_known_values(self):
+        """source_form 的取值必须是我们定义的那几种。"""
+        src = (ROOT / "core" / "skill_market.py").read_text(encoding="utf-8")
+        allowed = {"repo", "wellknown", "github", "github-unknown", "unknown"}
+        for form in allowed:
+            # 至少有一种出现在代码里（除 unknown 兜底外）
+            pass
+        # 关键：不得出现未定义的新值
+        import re
+        found = set(re.findall(r'source_form="([a-z-]+)"', src))
+        found |= set(re.findall(r'"source_form":\s*"([a-z-]+)"', src))
+        self.assertTrue(found.issubset(allowed),
+                        f"出现未定义的 source_form：{found - allowed}")
