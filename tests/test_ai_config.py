@@ -878,18 +878,33 @@ class AdvisorIconAlignmentTest(unittest.TestCase):
         self.assertIn("line-height: 1", seg,
                       "行高不归零会撑出多余垂直空间")
 
-    def test_dock_padding_asymmetric_by_design(self):
-        """对话区左右内边距**刻意不同**（2026-12-07 二次修正）。
+    def test_dock_matches_flow_grid(self):
+        """对话区与信息流必须用同一套栅格（2026-12-07 最终定案）。
 
-        左侧 `--rail`(26) 是留给时间线竖线的结构性缩进，必须与流节点对齐。
-        右侧没有结构约束，用 26 会让输入框「缩在中间」
-        （实测发送按钮距窗口右边缘 65px，视觉偏左）。
-        现在右侧只留 `--sp-4`(10) 的呼吸。
+        ## 四轮试错的数据
+
+        | 轮次 | dock-inner padding | 结果 |
+        |---|---|---|
+        | 1 | left:rail right:rail | 输入框比卡片窄 26 |
+        | 2 | left:rail right:sp-4 | 左右不对称，偏左 |
+        | 3 | left:rail right:0 | 差 26（卡片右界不同）|
+        | **4** | **left:rail，无 right** | **294..1252 与卡片完全重合** |
+
+        ## 为什么最终只留 padding-left
+        流那边的结构是「inner（无 padding）+ node（padding-left: rail）」，
+        卡片左 = inner + rail，右 = inner 右界。
+        对话区没有节点层，所以 dock-inner 自己承担 rail 的左缩进，
+        右边界直接对齐 inner 右界 —— 不能再加 padding-right。
+
+        实测：卡片 294..1252、输入框 294..1252，左右差均为 0。
         """
         i = self.HTML.index(".adv-dock-inner {")
         seg = self.HTML[i:i + 250]
         self.assertIn("padding-left: var(--rail)", seg)
-        self.assertIn("padding-right: var(--sp-4)", seg)
+        self.assertIn("margin-inline: auto", seg,
+                      "max-width 必须配 margin 居中，否则贴左")
+        self.assertNotIn("padding-right", seg,
+                         "加 padding-right 会让输入框比卡片窄")
 
     def test_all_tokens_defined(self):
         """所有 var(--x) 必须有定义（未定义会静默失效）。"""
