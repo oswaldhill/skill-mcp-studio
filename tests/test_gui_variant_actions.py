@@ -833,9 +833,15 @@ class FullVariantCoverageTest(unittest.TestCase):
         # 才渲染（空态没有它们）。测试走的是一次性点击遍历，不会先跑完
         # 「读取现状 → 调 AI → 重渲染」这条链，所以点不到。
         # 这些按钮的渲染与点击路径由 test_ai_config.AdvisorActionTest 覆盖。
+        #
+        # `adv-install-all` / `adv-copy-list`（2026-12-07 新增）同理：
+        # 它们是结果卡片底部的「下一步」，只有在 run.advise / run.organize
+        # 存在时才渲染。渲染路径由 test_ai_config.AdvisorLayoutAuditTest
+        # 的 test_quick_actions_inside_result 覆盖。
         KNOWN_UNREACHABLE = {"view-rules", "dsh-profile-delete",
                              "advisor-advise", "advisor-organize",
                              "adv-install", "adv-upgrade", "adv-locate",
+                             "adv-install-all", "adv-copy-list",
                              "advisor-feedback", "adv-hint", "adv-clear",
                              "adv-copy", "adv-feedback-vote"}
         missing = [m for m in v["missing"] if m not in KNOWN_UNREACHABLE]

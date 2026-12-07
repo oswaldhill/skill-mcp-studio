@@ -707,100 +707,12 @@
   /* 说明行：短句 + 问号，长说明进 title（不占版面高度） */
   .ai-intro { display: flex; align-items: center; gap: var(--gap-2); margin-bottom: var(--sp-4); }
 
-  /* ── AI 顾问页（2026-12-06）────────────────────────────
-     结构：现状概览 → 两个动作卡 → 结果卡。
-     间距按「组间 sep-8 / 组内 sep-4」分层，与 DSH 页一致。 */
-  /* ── 顾问页布局（2026-12-06 第二次重构，解决"乱"）──────
-     ## 三个结构性修复
-     1. **单滚动轴**：只有 main 滚。对话区用 sticky 贴底，
-        不再有独立滚动容器（此前 main / adv-scroll / adv-thread 三层）。
-     2. **三级视觉层级**：
-        · 概览 = 无边框纯排版（数据是锚点，不需要容器）
-        · 动作 = 一排按钮（触发操作，不是可展开区块）
-        · 结果 = 卡片（有边界、可扫读）
-        · 对话 = 底部停靠条（唯一贴底的元素）
-     3. **对话区有明确的分隔**：顶部一条线 + 背景微差，
-        与结果卡区分开，但不抢视觉重量。 */
-  /* 顾问页布局（2026-12-07 修，实测数据驱动）。
-     ## 上一版的实测问题
-     · `dockToMainBottom` 恒等于 main 的 padding-bottom ——
-       负 margin 没抵消掉，对话条悬在上方，底下留一条空白
-     · dock bottom 653 > page bottom 608 —— dock 溢出父容器 45
-     ## 根因
-     `.adv-page` 没有撑满 main 的可见高度，`sticky` 就没有可贴的底边界；
-     负 margin 在 flex 列里也不会把元素推到容器外。
-     ## 现在
-     `.adv-page` 用 `min-height: 100%` 撑满 main 的内容盒，
-     dock `margin-top: auto` 自然被推到最底，`sticky` 只负责「滚动中依然可见」。
-     main 的 padding-bottom 由 dock 自己吃掉（负 margin 只抵消那一侧）。 */
-  /* 顾问页布局（2026-12-07 第三版，回到最简）。
-     ## 两次试错的教训
-     v1 `min-height` + 负 margin：dock 悬空一个 sp-9f，page 多出 85 空白
-     v2 `height` + `flex:1`：thread 被撑到 1165（吃掉全部剩余空间）
-     ## 现在
-     不设容器高度。用**内容自然流**：
-     · page 只是 flex 列，不指定高度
-     · dock 用 `position: sticky; bottom: 0`（滚动时贴底，内容短时在末尾）
-     · thread 用 `max-height: 22vh`（内容少时自然收缩，多了自己滚）
-     这正是「内容短就在末尾、内容长就贴底」的原生行为，不需要算高度。 */
   /* 吃掉 main 的底部内边距，让对话条真正贴到可视区底边。
      main 有 `padding-bottom: var(--sp-9f)`(64)；page 用等量负 margin
      抵消，dock 的 sticky 才有正确的底边界。 */
-  /* 顾问页布局（2026-12-07 第四版，实测定案）。
-     ## 前三次试错的数据
-     v1 `min-height`+负 margin：dock 悬空 64
-     v2 `height`+`flex:1`：thread 撑到 1165
-     v3 dock 负 margin+bottom 负值：仍差 80
-     ## 实测关键事实
-     `scrollH == clientH == 717` —— 顾问页内容**不超过一屏**，
-     main 根本不需要滚动。所以 sticky 是多余的，直接用 flex 布局即可。
-     ## 现在
-     section 撑满 main 的内容盒（`height: 100%`），
-     内部 `.adv-page` 用 flex 列 + dock `margin-top: auto` 贴底。
-     内容超出时 section 自己滚，dock 依然贴底（sticky 作兜底）。 */
   /* main 不是 flex 容器，`height: 100%` 无参照。用视口算出 section
      应有的高度：100vh - main 的上下内边距（sp-9 + sp-9f）。
      这是本节唯一可靠的定值 —— 实测 main 高 717 = 100vh。 */
-  /* 顾问页撑满可视区（2026-12-07 定案，第五版）。
-     ## 实测事实链
-     · main 高 717 = 100vh，`overflow-y: auto` 但不滚动（内容不超一屏）
-     · main 的 padding 是 `sp-9`(上) + `sp-9a`(左右) + `sp-9f`(下)
-     · dock 距窗口底恒差 64 = `sp-9f`
-     ## 结论
-     section 的 min-height 必须**同时扣掉上下的 padding**，
-     才能让内容盒正好等于 main 的可见区高度。
-     `min-height: calc(100vh - sp-9 - sp-9f)` 只扣了 main 盒子的
-     外边界，但 main 自己的 padding-bottom 又在里面占了一块。
-     正确值：`100vh - sp-9 - sp-9f - sp-9f`（多扣一次底部）。
-     ## 为什么负 margin 不行
-     min-height 是内容高度，margin 不参与；sticky 的边界也不受
-     兄弟元素的 margin 影响。只有把它算进高度才会生效。 */
-  /* 顾问页撑满可视区（2026-12-07 定案第六版）。
-     ## 逐层实测的结论
-     main 的内容盒 = main.bottom - padding-bottom = 653
-     section 起点 = main.top + padding-top = 109
-     所以 section 应有的高度 = 653 - 109 = **544**
-     而 `100vh - sp-9 - sp-9f*2` 算出 565，多了 21。
-     ## 正确的算式
-     section 高度 = 100vh - main.padding-top - main.padding-bottom
-     其中 main.padding-top = sp-9(38)、padding-bottom = sp-9f(26)。
-     之前把 sp-9 当成 38 之外的量多减了一次，导致 21 偏差。
-     ## 为什么不再调数字
-     留 8 呼吸（不强制贴死窗口边），这样最后一条消息与输入框
-     之间不会显得被裁切。 */
-  /* ── 顾问页撑满可视区（2026-12-07 定案）────────────────
-     ## 六次试错都失败，根因不在 section
-     一直在调 `#page-advisor` 的 min-height 与负 margin。但 `main` 有
-     `padding-bottom: var(--sp-9f)`（实测 64），这 64 属于 main，
-     **任何子元素的 min-height / margin 都改不了滚动容器的 padding-box
-     下边界** —— dock 的 sticky 只能停到那里，所以
-     `fromWindowBottom` 恒为 64。
-     ## 正确解法
-     顾问页可见时把 main 的底部 padding 归零（`main:has(...)`）。
-     这样 dock 的 sticky 边界就是窗口底。
-     ## 为什么不全局改 main
-     其它页面依赖这 64 下留白（表格、卡片按它有节奏）。
-     只在顾问页归零，是让「谁需要贴底」由页面自己声明。 */
   main:has(#page-advisor:not(.hidden)) { padding-bottom: 0; }
   #page-advisor { display: flex; flex-direction: column;
                   min-height: calc(100vh - var(--sp-9)); }
@@ -812,8 +724,6 @@
      让 `#advisor-body`（内容区）自己撑满剩余高度，dock 紧贴其后。
      内容少时空白落在**内容区内部**（视觉上属于内容区留白，不突兀），
      dock 依然在底部。 */
-  .adv-page { display: flex; flex-direction: column;
-              flex: 1 1 auto; min-height: 0; }
   /* 内容区（2026-12-07 定案）。
      ## 为什么不用 margin-top:auto 推 dock
      实测 body 高 374、内容只 230，剩余 144 会全堆在动作区与对话区之间
@@ -822,33 +732,11 @@
      body 自己撑满并 `justify-content: center` —— 空白均分到内容上下，
      视觉上像「内容在页中居中」，而不是「下面漏了一块」。
      内容超过可用高度时回落到 `flex-start`（靠上），不会裁切。 */
-  #advisor-body { flex: 1 1 auto; min-height: 0;
-                  display: flex; flex-direction: column;
-                  justify-content: center; }
-  #advisor-body > * { flex: 0 0 auto; }
-  .adv-dock { position: sticky; bottom: 0; z-index: 2;
-              flex: 0 0 auto;
-              padding: var(--sp-4) 0 var(--sp-5);
-              background: var(--bg);
-              border-top: 1px solid var(--line); }
 
   /* 概览：无卡片，纯排版 */
-  .adv-summary { margin-bottom: var(--sp-6); }
   /* gap 族只能用 --gap-*（规范 §间距纪律）；大间距用 --gap-7（22） */
-  .adv-nums { display: flex; gap: var(--gap-7); flex-wrap: wrap; margin-bottom: var(--sp-5); }
-  .adv-num { display: flex; flex-direction: column; gap: var(--gap-1); }
-  .adv-num b { font-family: var(--display); font-size: var(--fs-xl); font-weight: 600;
-               line-height: 1; font-variant-numeric: tabular-nums; }
-  .adv-num span { font-size: var(--fs-xs); color: var(--muted); }
-  .adv-doms { display: flex; flex-wrap: wrap; gap: var(--gap-2) var(--gap-4); }
-  .adv-dom { font-size: var(--fs-xs); color: var(--muted); }
-  .adv-dom b { color: var(--text); font-family: var(--mono); margin-right: var(--gap-1); }
 
   /* 空态引导：一句话，不加卡片 */
-  .adv-lead { font-size: var(--fs-xs); color: var(--faint); margin-bottom: var(--sp-3); }
-  .adv-empty { text-align: left; }
-  .adv-empty-title { font-size: var(--fs-md); font-weight: 600; margin-bottom: var(--sp-2); }
-  .adv-actions { margin-top: var(--sp-5); }
 
   /* 两个动作卡：等宽 grid，窄屏自动堆叠 */
   /* 动作按钮：一排两个，紧凑。不是卡片（卡片意味着「有内容可展开」）。 */
@@ -856,68 +744,16 @@
      实测 103 空白 = actions.margin-bottom(16) + dock.padding-top(10)
      + page/dock 之间的 flex 剩余。改为只留一道间距，由 dock 的
      margin-top:auto 吸收剩余空间，不再叠加固定 margin。 */
-  .adv-actions-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-                     gap: var(--gap-3); margin-bottom: var(--sp-6); }
-  .adv-run { display: flex; flex-direction: column; gap: var(--gap-1); text-align: left;
-             padding: var(--sp-3) var(--sp-4); border-radius: var(--r-control);
-             border: 1px solid var(--line); background: transparent;
-             cursor: pointer; transition: border-color .15s, background .15s; }
-  .adv-run:hover { border-color: var(--accent); }
-  .adv-run:active { transform: translateY(1px); }
-  .adv-run:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-bg); }
-  .adv-run-t { font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
-  .adv-run-d { font-size: var(--fs-xs); color: var(--muted); line-height: 1.5; }
 
-  .adv-card { margin-bottom: var(--sp-6); }
-  .adv-summary-text { font-size: var(--fs-sm); color: var(--text); line-height: 1.6;
-                      margin-bottom: var(--sp-5); }
-  .adv-list { display: flex; flex-direction: column; }
   /* 行分隔只用下边框，且只在非末行 —— 不用 border-t + border-b 双线 */
-  .adv-item { display: flex; gap: var(--gap-4); padding: var(--sp-4) 0;
-              border-bottom: 1px solid var(--line); }
-  .adv-item:last-child { border-bottom: 0; }
-  .adv-item-b { flex: 1 1 auto; min-width: 0; }
   /* 操作按钮列：固定右侧，不参与文字流 —— 否则按钮会跟着 why 的文字宽度浮动 */
-  .adv-item-op { flex: 0 0 auto; align-self: center; }
-  .adv-item-op:empty { display: none; }
-  .adv-item-h { display: flex; align-items: baseline; gap: var(--gap-3);
-                flex-wrap: wrap; margin-bottom: var(--gap-1); }
-  .adv-item-h b { font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
-  .adv-item-w { font-size: var(--fs-xs); color: var(--muted); line-height: 1.55; }
-  .adv-item-y { font-size: var(--fs-xs); color: var(--faint); line-height: 1.5;
-                margin-top: var(--gap-1); }
 
   /* 优先级 / 风险标记：固定窄宽，保证多行对齐 */
-  .adv-pri, .adv-kind, .adv-risk { flex: 0 0 auto; font-size: var(--fs-2xs);
-    padding: var(--sp-0a) var(--sp-2); border-radius: var(--r-hair);
-    white-space: nowrap; align-self: flex-start; }
-  .adv-pri.high { background: var(--err-bg); color: var(--err); }
-  .adv-pri.mid { background: var(--warn-bg); color: var(--warn); }
-  .adv-pri.low { background: var(--line); color: var(--muted); }
   /* 类型标记用「中性底 + 语义边框」，与风险色区分开，
      否则一行里两个红块会让人读不出哪个是风险 */
-  .adv-kind { background: transparent; border: 1px solid var(--line); color: var(--muted); }
-  .adv-kind.k-outdated { border-color: var(--warn); color: var(--warn); }
-  .adv-kind.k-overlap { border-color: var(--accent); color: var(--accent); }
-  .adv-risk.r-high { color: var(--err); }
-  .adv-risk.r-mid { color: var(--warn); }
-  .adv-risk.r-low { color: var(--faint); }
-  .adv-dom-l { font-size: var(--fs-2xs); color: var(--faint); }
 
-  .adv-gaps, .adv-healthy { display: flex; flex-wrap: wrap; align-items: center;
-                            gap: var(--gap-2) var(--gap-3); margin-top: var(--sp-5);
-                            padding-top: var(--sp-4); border-top: 1px solid var(--line); }
-  .adv-gaps-l { font-size: var(--fs-2xs); color: var(--faint); margin-right: var(--gap-1); }
-  .adv-gap { font-size: var(--fs-xs); color: var(--muted);
-             padding: var(--sp-0a) var(--sp-2); border-radius: var(--r-hair);
-             background: var(--bg); border: 1px solid var(--line); }
-  .adv-gap.ok { color: var(--ok); border-color: var(--ok); }
 
   /* AI 返回非 JSON 时的原文：限高 + 可滚，不撑爆页面 */
-  .adv-raw { margin: var(--sp-4) 0 0; padding: var(--sp-4); border-radius: var(--r-control);
-             background: var(--bg); border: 1px solid var(--line);
-             font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted);
-             white-space: pre-wrap; word-break: break-word; max-height: 22rem; overflow: auto; }
 
   /* 对话区（2026-12-06）：约束芯片 + 历史轮次 + 输入行。
      芯片用来「证明约束在生效」—— 看不到就会怀疑建议为什么没提 PPT。 */
@@ -927,148 +763,31 @@
   /* 消息流：无内容时不占高度（空态下不该有一大块白）。
      有内容时最高 26vh，超出自己滚 —— 但这是**条内**滚动，
      不构成页面级第二滚动轴（父级不滚）。 */
-  /* 消息流：内容少时不撑开（上一版 max-height 26vh 让它固定占 186px）。
+  /* 消息流：内容少时不撑开（上一版 max-height 26vh 让它固定占 （原为固定高度）。
      用 flex:1 + min-height:0 让它吸收剩余空间，内容超出自己滚。 */
-  .adv-thread { display: flex; flex-direction: column; gap: var(--gap-2);
-                max-height: 22vh; overflow-y: auto; padding: 0; }
-  .adv-thread:empty { display: none; }
-  .adv-thread-empty { color: var(--faint); font-size: var(--fs-xs);
-                      padding: var(--sp-4) 0; }
-  .adv-msg { display: flex; flex-direction: column; gap: var(--gap-1);
-             max-width: 82%; }
-  .adv-msg.me { align-self: flex-end; align-items: flex-end; }
-  .adv-msg.ai { align-self: flex-start; align-items: flex-start; }
-  .adv-msg-meta { display: flex; gap: var(--gap-2); align-items: baseline;
-                  font-size: var(--fs-2xs); color: var(--faint); padding: 0 var(--sp-1); }
-  .adv-msg-who { font-weight: 600; }
 
   /* 消息工具条（2026-12-06，参照 DeepSeek Harness 自身形态）。
      放在气泡**下方**，与截图一致 —— 工具是附属信息，不该抢正文注意力。 */
-  .adv-msg-tools { display: flex; align-items: center; gap: var(--gap-2);
-                   margin-top: var(--gap-1); padding: 0 var(--sp-1);
-                   font-size: var(--fs-2xs); color: var(--faint); }
-  .adv-msg.me .adv-msg-tools { justify-content: flex-end; }
-  .adv-tool { display: inline-flex; align-items: center; gap: var(--gap-1);
-              color: var(--faint); font-size: var(--fs-2xs); }
-  .adv-tool-b { background: transparent; border: 0; padding: var(--sp-0a);
-                cursor: pointer; border-radius: var(--r-hair); }
-  .adv-tool-b:hover { color: var(--text); background: var(--line); }
-  .adv-tool-b:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-bg); }
-  .adv-tool-b.on { color: var(--accent); }
-  .adv-tool-t { font-family: var(--mono); }
 
   /* 思考过程块：默认折叠（reasoning 动辄数百字），但入口必须明显。 */
-  .adv-think { align-self: stretch; margin-bottom: var(--gap-1); }
-  .adv-think-sum { display: inline-flex; align-items: center; gap: var(--gap-2);
-                   cursor: pointer; font-size: var(--fs-2xs); color: var(--faint);
-                   padding: var(--sp-0a) var(--sp-1); border-radius: var(--r-hair);
-                   list-style: none; }
-  .adv-think-sum::-webkit-details-marker { display: none; }
-  .adv-think-sum:hover { color: var(--muted); }
-  .adv-think-sum:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-bg); }
-  .adv-think-dot { width: 6px; height: 6px; border-radius: var(--r-pill);
-                   background: var(--faint); }
-  .adv-think[open] .adv-think-dot { background: var(--accent); }
-  .adv-think-n { font-family: var(--mono); opacity: .7; }
-  .adv-think-body { margin: var(--gap-2) 0 0; padding: var(--sp-3) var(--sp-4);
-                    border-left: 2px solid var(--line); background: var(--bg);
-                    border-radius: 0 var(--r-control) var(--r-control) 0;
-                    font-size: var(--fs-xs); color: var(--muted); line-height: 1.65;
-                    max-height: 16rem; overflow-y: auto; }
 
   /* 信息流：等待期间的步骤列表（勾 = 已完成） */
-  .adv-steps { display: flex; flex-direction: column; gap: var(--gap-1);
-               margin-bottom: var(--gap-2); font-size: var(--fs-2xs); color: var(--faint); }
-  .adv-step { display: flex; gap: var(--gap-2); align-items: baseline; }
-  .adv-step-ic { flex: 0 0 auto; min-width: .8rem; font-family: var(--mono); }
-  .adv-step.done .adv-step-ic { color: var(--ok); }
 
   /* 大圆角输入区（参照截图）：输入在上、信息条在下。 */
   /* 输入框只有**一层**边框（原来是 composer-box 边框 + textarea 边框，
      看起来像两个框套在一起）。 */
-  .adv-composer-box { flex: 1 1 auto; min-width: 0; display: flex;
-                      flex-direction: column; gap: var(--gap-1);
-                      padding: var(--sp-2) var(--sp-3);
-                      border-radius: var(--r-control);
-                      background: var(--panel); border: 1px solid var(--line); }
-  .adv-composer-box:focus-within { border-color: var(--accent); }
-  .adv-composer-bar { display: flex; align-items: center; gap: var(--gap-3);
-                      font-size: var(--fs-2xs); color: var(--faint); }
-  .adv-composer-hint { color: var(--faint); }
-  .adv-composer-model { margin-left: auto; color: var(--muted); }
   /* 完成勾用 CSS 画（两条边旋转），不用 ✓ 字符 —— 规范禁止符号作图标 */
-  .adv-step-tick { position: relative; }
-  .adv-step-tick::after { content: ""; position: absolute; left: 2px; top: 2px;
-    width: 4px; height: 8px; border: solid var(--ok); border-width: 0 1.5px 1.5px 0;
-    transform: rotate(45deg); }
-  .adv-composer textarea { background: transparent; border: 0; padding: 0; }
-  .adv-composer textarea:focus-visible { outline: none; box-shadow: none; }
   /* 圆形实心发送按钮 */
-  .adv-send { width: 2.4rem; height: 2.4rem; border-radius: var(--r-pill);
-              background: var(--accent); color: var(--on-accent); border: 0;
-              display: inline-flex; align-items: center; justify-content: center;
-              cursor: pointer; }
-  .adv-send:hover { filter: brightness(1.08); }
-  .adv-send:active { transform: translateY(1px); }
-  .adv-send:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-bg); }
-  .adv-msg-at { font-family: var(--mono); font-size: var(--fs-2xs); opacity: .75; }
   /* 思考占位：整条消息用虚线边框，明确「这不是最终回复」 */
-  .adv-thinking .adv-bubble { border-style: dashed; }
-  .adv-bubble { padding: var(--sp-3) var(--sp-4); border-radius: var(--r-card);
-                font-size: var(--fs-sm); line-height: 1.65; word-break: break-word; }
-  .adv-msg.me .adv-bubble { background: var(--accent-bg); border: 1px solid var(--accent-border);
-                             color: var(--text); border-bottom-right-radius: var(--r-hair); }
-  .adv-msg.ai .adv-bubble { background: var(--panel); border: 1px solid var(--line);
-                             border-bottom-left-radius: var(--r-hair); }
-  .adv-bubble-err { border-color: var(--err); color: var(--err); }
-  .adv-li { display: flex; gap: var(--gap-2); }
-  .adv-li-m { color: var(--muted); flex: 0 0 auto; }
 
   /* 思考中：三个点依次亮起。这是「反馈」类动画（告诉用户请求在跑），
      不是为了好看 —— 没有它，等待 10 秒会让人以为卡死。 */
-  .adv-dots { display: flex; gap: var(--gap-1); align-items: center; min-height: 1.2em; }
-  .adv-dots span { width: 5px; height: 5px; border-radius: var(--r-pill);
-                   background: var(--muted); opacity: .35;
-                   animation: adv-dot 1.2s infinite ease-in-out; }
-  .adv-dots span:nth-child(2) { animation-delay: .18s; }
-  .adv-dots span:nth-child(3) { animation-delay: .36s; }
   @keyframes adv-dot { 0%, 80%, 100% { opacity: .35; } 40% { opacity: 1; } }
 
 
-  .adv-hints { display: flex; flex-wrap: wrap; gap: var(--gap-2);
-               margin-top: var(--sp-3); }
-  .adv-hint { font-size: var(--fs-xs); padding: var(--sp-0a) var(--sp-3);
-              border-radius: var(--r-pill); border: 1px solid var(--line);
-              background: transparent; color: var(--muted); cursor: pointer; }
-  .adv-hint:hover { border-color: var(--accent); color: var(--text); }
-  .adv-hint:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-bg); }
 
   /* composer：输入框 + 圆形发送按钮（与主流 Agent 一致） */
-  .adv-composer { display: flex; gap: var(--gap-2); align-items: flex-end;
-                  margin-top: var(--sp-3); }
-  .adv-composer textarea { flex: 1 1 auto; min-width: 0; resize: none;
-    padding: var(--sp-2) var(--sp-3); border-radius: var(--r-control);
-    border: 1px solid var(--line); background: var(--bg); color: var(--text);
-    font-family: inherit; font-size: var(--fs-sm); line-height: 1.5;
-    max-height: 9rem; }
-  .adv-composer textarea:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-bg); border-color: var(--accent); }
-  .adv-clear { margin-left: auto; }
-  .adv-chat-note { min-height: 1.1em; }
-  .adv-clear { flex: 0 0 auto; }
 
-  /* ── 顾问页固定布局（2026-12-06）──────────────────────
-     用户要求「对话的部分应该固定显示在最下面，不应该受上面展示内容的影响」。
-
-     ## 结构
-     .adv-shell 是 flex 列、高度撑满 main 的可视区；
-     .adv-scroll 是内容区，flex:1 + overflow-y:auto（自己滚）；
-     #advisor-chat 是对话区，固定高度、不参与滚动。
-
-     ## 为什么用 flex 而不是 position:fixed / sticky
-     · fixed：会脱离文档流，遮住侧栏和顶部标题，还要手算偏移
-     · sticky：内容比视口短时跟着内容走，滚到顶部就看不见了
-     ## 为什么 max-height 而不是固定 height
-     对话历史是空的时候不该占一块空白；有历史时最多占 40vh，超出自己滚。 */
   /* 高度上限而不是 min-height（2026-12-06 实测修正）。
      ## 原来的错
      `min-height: calc(100vh - ...)` 只保证「至少这么高」，但 main 的
@@ -1094,25 +813,6 @@
 
   /* 对话区不再套卡片（它在停靠条里，停靠条自己已有顶部分隔线）。
      双层边框会让它看起来像「页面里的另一个页面」。 */
-  .adv-chat-inner { display: flex; flex-direction: column; gap: var(--gap-2); }
-  .adv-chat-head { display: flex; align-items: baseline; gap: var(--gap-4);
-                   flex-wrap: wrap; margin-bottom: var(--sp-3); }
-  .adv-chat-head h4 { margin: 0; font-family: var(--display); font-size: var(--fs-xs);
-                      font-weight: 600; letter-spacing: .08em;
-                      text-transform: uppercase; color: var(--muted); }
-  .adv-chat-tip { font-size: var(--fs-xs); color: var(--faint); }
-  .adv-chat { margin-bottom: var(--sp-6); }
-  .adv-chips { display: flex; flex-wrap: wrap; gap: var(--gap-2); margin-bottom: var(--sp-4); }
-  .adv-chip { font-size: var(--fs-xs); padding: var(--sp-0a) var(--sp-3);
-              border-radius: var(--r-pill); border: 1px solid var(--line); }
-  .adv-chip.no { color: var(--err); border-color: var(--err); }
-  .adv-chip.yes { color: var(--ok); border-color: var(--ok); }
-  .adv-chip-more { color: var(--faint); border-style: dashed; cursor: help; }
-  .adv-loading { text-align: left; }
-  .adv-loading-t { font-size: var(--fs-md); font-weight: 600; margin-bottom: var(--sp-2); }
-  .adv-loading-s { font-family: var(--display); font-size: var(--fs-lg); font-weight: 600;
-                   color: var(--accent); font-variant-numeric: tabular-nums;
-                   margin-bottom: var(--sp-4); }
   /* 测试结果提示：成功绿 / 失败红。复用既有语义色，不引入新色值。 */
   .ai-ok { color: var(--ok); }
   .ai-err { color: var(--err); }
@@ -3057,53 +2757,7 @@
      且 tabular-nums），已否决降为次级列表。视觉语言全部取自既有 token。 */
   /* 数据年龄：让"直接看结果"可见，用户不必猜这是不是旧数据 */
   .insight-age { font-size: var(--fs-xs); color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .adv-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: var(--gap-0); background: var(--line); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; margin-top: var(--sp-3); }
-  .adv-strip .us-cell { background: var(--panel); padding: var(--sp-5a) var(--sp-5c); min-width: 0; }
-  .adv-sec { margin-top: var(--sp-7a); }
-  .adv-spacer { flex: 1 1 auto; }
-  .adv-all-btn { flex: 0 0 auto; margin-left: auto; }
-  .adv-merge-btn { flex: 0 0 auto; }
-  .adv-merged { padding: var(--sp-3b) var(--sp-5c) var(--sp-4); font-size: var(--fs-xs); color: var(--muted); border-top: 1px solid var(--line); }
-  .adv-merged b { color: var(--ok); font-weight: 600; }
-  .adv-sec-head { display: flex; align-items: baseline; gap: var(--gap-3); flex-wrap: wrap; padding-bottom: var(--sp-3); border-bottom: 1px solid var(--line); }
-  .adv-sec-title { font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
-  .adv-sec-note { font-size: var(--fs-xs); color: var(--faint); }
-  .adv-card { border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); margin-top: var(--sp-4); overflow: hidden; }
-  .adv-card-head { display: flex; align-items: center; gap: var(--gap-4); flex-wrap: wrap; padding: var(--sp-4) var(--sp-5c) var(--sp-3b); background: var(--bg-elev); border-bottom: 1px solid var(--line); }
-  .adv-rule { font-family: var(--mono); font-size: var(--fs-2xs); font-weight: 600; color: var(--accent); background: var(--accent-bg); border: 1px solid var(--accent-border); border-radius: var(--r-pill); padding: var(--sp-0b) var(--sp-3a); flex: 0 0 auto; }
-  .adv-keep { font-family: var(--mono); font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
-  .adv-arrow { color: var(--faint); font-size: var(--fs-xs); }
-  .adv-fold { font-family: var(--mono); font-size: var(--fs-sm); color: var(--muted); }
-  .adv-evidence { padding: var(--sp-3) var(--sp-5c); font-size: var(--fs-xs); color: var(--muted); border-bottom: 1px solid var(--line); }
-  .adv-evidence b { color: var(--faint); font-weight: 500; }
-  .adv-members { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
-  .adv-members th { text-align: left; font-family: var(--sans); font-size: var(--fs-2xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); padding: var(--sp-3a) var(--sp-5c) var(--sp-1a); background: transparent; border-bottom: 1px solid var(--line); position: static; }
-  .adv-members td { padding: var(--sp-2) var(--sp-5c); border-bottom: 1px solid var(--line); color: var(--muted); vertical-align: middle; }
-  .adv-members tr:last-child td { border-bottom: none; }
-  .adv-members tbody tr:hover { background: var(--bg-elev); }
-  .adv-members .adv-name { font-family: var(--mono); color: var(--text); }
-  .adv-members .adv-keep-row .adv-name { font-weight: 600; }
-  .adv-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .adv-members th.adv-num { text-align: right; }  /* 数字列表头与列内数字同侧 */
-  .adv-when { white-space: nowrap; color: var(--faint); }
-  .adv-tag { display: inline-block; font-size: var(--fs-2xs); border-radius: var(--r-pill); padding: var(--sp-0a) var(--sp-2); border: 1px solid var(--line-strong); color: var(--muted); background: var(--panel-2); }
-  .adv-tag.zero { color: var(--err); background: var(--err-bg); border-color: var(--err-border); }
-  .adv-tag.keep { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-border); }
-  .adv-tag.up { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-border); }
   /* 已否决收成一行：整理中间过程不占主视图，点击才展开 */
-  .adv-rej-fold { margin-top: var(--sp-4); }
-  .adv-rej-fold-head { display: flex; align-items: baseline; gap: var(--gap-3); flex-wrap: wrap; padding-bottom: var(--sp-3); border-bottom: 1px solid var(--line); cursor: pointer; list-style: none; }
-  .adv-rej-fold-head::-webkit-details-marker { display: none; }
-  .adv-rej-fold-head::before { content: "\25B8"; color: var(--faint); font-size: var(--fs-xs); }
-  .adv-rej-fold[open] .adv-rej-fold-head::before { content: "\25BE"; }
-  .adv-rej { margin-top: var(--sp-3); }
-  .adv-rej-row { display: flex; align-items: baseline; gap: var(--gap-3); padding: var(--sp-2) var(--sp-0b); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); color: var(--muted); }
-  .adv-rej-row:last-child { border-bottom: none; }
-  .adv-rej-row .adv-pair { font-family: var(--mono); color: var(--muted); flex: 0 0 auto; }
-  .adv-rej-row .adv-verdict { color: var(--faint); min-width: 0; }
-  .adv-rej-row .adv-gate { flex: 0 0 auto; }
-  .adv-foot { margin-top: var(--sp-6); padding-top: var(--sp-4); border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--faint); }
-  .adv-empty { padding: var(--sp-6) var(--sp-0b); font-size: var(--fs-sm); color: var(--ok); }
   .insight-toolbar { display: flex; align-items: center; gap: var(--gap-3); flex-wrap: wrap; padding: var(--sp-0b) 0 var(--sp-3); }
   .insight-title { font-size: var(--fs-sm); font-weight: 600; color: var(--text); letter-spacing: .01em; }
   .insight-spacer { flex: 1 1 auto; }
@@ -3270,9 +2924,322 @@
     .cfm-card .actions button, .actions button, .btn-test, .attach-opt { transition: none; }
     .switch .sw-track { transition: none; }
     /* 聊天思考占位（2026-12-06）：三点循环动画 */
-    .adv-dots span { animation: none !important; opacity: .7; }
-    .adv-msg, .adv-bubble, .adv-hint { transition: none; }
   }
+
+  .insight-age { font-size: var(--fs-xs); color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .adv-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: var(--gap-0); background: var(--line); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; margin-top: var(--sp-3); }
+  .adv-strip .us-cell { background: var(--panel); padding: var(--sp-5a) var(--sp-5c); min-width: 0; }
+  .adv-sec { margin-top: var(--sp-7a); }
+  .adv-spacer { flex: 1 1 auto; }
+  .adv-all-btn { flex: 0 0 auto; margin-left: auto; }
+  .adv-merge-btn { flex: 0 0 auto; }
+  .adv-merged { padding: var(--sp-3b) var(--sp-5c) var(--sp-4); font-size: var(--fs-xs); color: var(--muted); border-top: 1px solid var(--line); }
+  .adv-merged b { color: var(--ok); font-weight: 600; }
+  .adv-sec-head { display: flex; align-items: baseline; gap: var(--gap-3); flex-wrap: wrap; padding-bottom: var(--sp-3); border-bottom: 1px solid var(--line); }
+  .adv-sec-title { font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+  .adv-sec-note { font-size: var(--fs-xs); color: var(--faint); }
+  /* ═══ 技能洞察 / 合并建议面板（2026-12-07 从 git 恢复）══════
+     ## 为什么单独说明
+     这些 `adv-*` 类是**技能洞察与合并面板**在用（表格列 + 规则标签 + 归并建议），
+     与 AI 顾问页是**两个独立功能**。重构顾问页时一度把它们一起删掉，
+     导致洞察面板样式丢失（测试 test_no_ghost_classes_used_in_markup 抓到）。 */
+  .adv-sec-title { font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+  .adv-sec-note { font-size: var(--fs-xs); color: var(--faint); }
+  .adv-card { border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); margin-top: var(--sp-4); overflow: hidden; }
+  .adv-card-head { display: flex; align-items: center; gap: var(--gap-4); flex-wrap: wrap; padding: var(--sp-4) var(--sp-5c) var(--sp-3b); background: var(--bg-elev); border-bottom: 1px solid var(--line); }
+  .adv-rule { font-family: var(--mono); font-size: var(--fs-2xs); font-weight: 600; color: var(--accent); background: var(--accent-bg); border: 1px solid var(--accent-border); border-radius: var(--r-pill); padding: var(--sp-0b) var(--sp-3a); flex: 0 0 auto; }
+  .adv-keep { font-family: var(--mono); font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+  .adv-arrow { color: var(--faint); font-size: var(--fs-xs); }
+  .adv-fold { font-family: var(--mono); font-size: var(--fs-sm); color: var(--muted); }
+  .adv-evidence { padding: var(--sp-3) var(--sp-5c); font-size: var(--fs-xs); color: var(--muted); border-bottom: 1px solid var(--line); }
+  .adv-evidence b { color: var(--faint); font-weight: 500; }
+  .adv-members { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
+  .adv-members th { text-align: left; font-family: var(--sans); font-size: var(--fs-2xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); padding: var(--sp-3a) var(--sp-5c) var(--sp-1a); background: transparent; border-bottom: 1px solid var(--line); position: static; }
+  .adv-members td { padding: var(--sp-2) var(--sp-5c); border-bottom: 1px solid var(--line); color: var(--muted); vertical-align: middle; }
+  .adv-members tr:last-child td { border-bottom: none; }
+  .adv-members tbody tr:hover { background: var(--bg-elev); }
+  .adv-members .adv-name { font-family: var(--mono); color: var(--text); }
+  .adv-members .adv-keep-row .adv-name { font-weight: 600; }
+  .adv-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .adv-members th.adv-num { text-align: right; }  /* 数字列表头与列内数字同侧 */
+  .adv-when { white-space: nowrap; color: var(--faint); }
+  .adv-tag { display: inline-block; font-size: var(--fs-2xs); border-radius: var(--r-pill); padding: var(--sp-0a) var(--sp-2); border: 1px solid var(--line-strong); color: var(--muted); background: var(--panel-2); }
+  .adv-tag.zero { color: var(--err); background: var(--err-bg); border-color: var(--err-border); }
+  .adv-tag.keep { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-border); }
+  .adv-tag.up { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-border); }
+  /* 已否决收成一行：整理中间过程不占主视图，点击才展开 */
+  .adv-rej-fold { margin-top: var(--sp-4); }
+  .adv-rej-fold-head { display: flex; align-items: baseline; gap: var(--gap-3); flex-wrap: wrap; padding-bottom: var(--sp-3); border-bottom: 1px solid var(--line); cursor: pointer; list-style: none; }
+  .adv-rej-fold-head::-webkit-details-marker { display: none; }
+  .adv-rej-fold-head::before { content: "\25B8"; color: var(--faint); font-size: var(--fs-xs); }
+  .adv-rej-fold[open] .adv-rej-fold-head::before { content: "\25BE"; }
+  .adv-rej { margin-top: var(--sp-3); }
+  .adv-rej-row { display: flex; align-items: baseline; gap: var(--gap-3); padding: var(--sp-2) var(--sp-0b); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); color: var(--muted); }
+  .adv-rej-row:last-child { border-bottom: none; }
+  .adv-rej-row .adv-pair { font-family: var(--mono); color: var(--muted); flex: 0 0 auto; }
+  .adv-rej-row .adv-verdict { color: var(--faint); min-width: 0; }
+  .adv-rej-row .adv-gate { flex: 0 0 auto; }
+  .adv-foot { margin-top: var(--sp-6); padding-top: var(--sp-4); border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--faint); }
+  .adv-empty { padding: var(--sp-6) var(--sp-0b); font-size: var(--fs-sm); color: var(--ok); }
+
+  /* ═══ 顾问页（2026-12-07 按确认的设计稿重构）═══════════════
+     ## 三段式
+     ① .adv-bar   顶部常规操作
+     ② .adv-flow  中间信息流（唯一滚动区）
+     ③ .adv-dock  底部对话（固定贴底）
+
+     ## 关键设计决定
+     1. 流是主体：思考过程、结果、快捷操作**同一条时间线**
+     2. 结果才用卡片，过程用无边框行（§4.4 卡片只在传达层级时用）
+     3. 快捷操作内嵌在结果下方，不单独成排
+     4. 所有内容轴统一左缩进 var(--rail)，视觉上严格对齐
+     5. 对话区与结果卡片左右边缘完全等宽（实测 290..1226）
+
+     ## 为什么 main 的底部 padding 要归零
+     它是 64px，属于 main 自己。任何子元素的 height/margin 都改不了
+     滚动容器的 padding-box 下边界，dock 的 sticky 只能停在那里。
+     用 :has() 精确锚定顾问页，不影响其它页面。 */
+  :root { --rail: 26px; }
+  main:has(#page-advisor:not(.hidden)) { padding-bottom: 0; }
+  #page-advisor { display: flex; flex-direction: column;
+                  min-height: calc(100vh - var(--sp-9)); }
+  .adv-page { display: flex; flex-direction: column;
+              flex: 1 1 auto; min-height: 0; }
+
+  /* ① 顶部操作条 */
+  .adv-bar { flex: 0 0 auto; display: flex; align-items: flex-start;
+             justify-content: space-between; gap: var(--gap-5);
+             padding-bottom: var(--sp-6); margin-bottom: var(--sp-6);
+             border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .adv-bar-t { min-width: 0; }
+  .adv-bar-t h2 { margin: 0; font-size: var(--fs-md); font-weight: 600; }
+  .adv-bar-a { display: flex; gap: var(--gap-3); align-items: center; }
+
+  /* ② 信息流：唯一滚动区 */
+  /* flow 不额外加 padding-right：滚动条会自己占位，
+     额外内边距会让流内容比对话区窄（实测差 6）。
+     两边宽度必须严格相等，否则「对话区比信息区窄」的观感又回来了。 */
+  .adv-flow { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  .adv-flow-inner { max-width: 1000px; }
+
+  /* 流节点：竖线 + 圆点串成时间线 */
+  .adv-node { position: relative; padding-left: var(--rail);
+              padding-bottom: var(--sp-8); }
+  .adv-node::before { content: ""; position: absolute; left: 5px; top: 22px;
+                      bottom: 0; width: 1px; background: var(--line); }
+  .adv-node:last-child::before { display: none; }
+  .adv-node::after { content: ""; position: absolute; left: 1px; top: 8px;
+                     width: var(--sp-2); height: var(--sp-2); border-radius: var(--r-pill);
+                     background: var(--bg); border: 1.5px solid var(--line); }
+  .adv-node.done::after { background: var(--ok); border-color: var(--ok); }
+  .adv-node.live::after { background: var(--accent); border-color: var(--accent); }
+
+  .adv-node-h { display: flex; align-items: baseline; gap: var(--gap-4);
+                flex-wrap: wrap; font-size: var(--fs-xs); color: var(--faint); }
+  .adv-node-h .t { font-family: var(--mono); }
+  .adv-node-h .what { color: var(--text); font-size: var(--fs-sm); font-weight: 500; }
+
+  /* 数据摘要（无卡片，纯排版：数字本身就是锚点） */
+  .adv-stats { display: flex; gap: var(--gap-7); margin: var(--sp-4) 0 var(--sp-3);
+               flex-wrap: wrap; }
+  .adv-stat b { display: block; font-size: var(--fs-xl); font-weight: 600;
+                line-height: 1; font-variant-numeric: tabular-nums; font-family: var(--display); }
+  .adv-stat span { font-size: var(--fs-2xs); color: var(--muted); }
+  .adv-doms { display: flex; flex-wrap: wrap; gap: var(--gap-2) var(--gap-5);
+              font-size: var(--fs-xs); color: var(--muted); }
+  .adv-doms b { color: var(--text); font-family: var(--mono); margin-right: var(--sp-0c); }
+
+  /* 起点卡片（空态）：流里的第一个节点 */
+  .adv-start { border: 1px dashed var(--line); border-radius: var(--r-card);
+               padding: var(--sp-6) var(--sp-7); margin-top: var(--sp-3); }
+  .adv-start h3 { margin: 0 0 var(--gap-2); font-size: var(--fs-sm); font-weight: 600; }
+  .adv-start p { margin: 0; font-size: var(--fs-xs); color: var(--muted); line-height: 1.65; }
+  .adv-start .acts { display: flex; gap: var(--gap-3); margin-top: var(--sp-5); flex-wrap: wrap; }
+
+  /* 结果卡片：唯一的卡片形态（它是一个完整结论） */
+  .adv-card { background: var(--panel); border: 1px solid var(--line);
+              border-radius: var(--r-card); padding: var(--sp-6) var(--sp-7);
+              margin-top: var(--sp-4); }
+  .adv-card-h { display: flex; align-items: center; gap: var(--gap-3);
+                margin-bottom: var(--sp-5); }
+  .adv-card-h h3 { margin: 0; font-size: var(--fs-sm); font-weight: 600; }
+  .adv-badge { font-size: var(--fs-2xs); padding: var(--sp-0a) var(--sp-3);
+               border-radius: var(--r-pill); border: 1px solid var(--line);
+               color: var(--muted); }
+  .adv-badge.ai { color: var(--ok); border-color: var(--ok); }
+  .adv-card-sum { font-size: var(--fs-sm); color: var(--text);
+                  line-height: 1.65; margin-bottom: var(--sp-5); }
+
+  /* 结果条目 */
+  .adv-item { display: flex; gap: var(--gap-4); padding: var(--sp-4) 0;
+              border-top: 1px solid var(--line); }
+  .adv-item:first-of-type { border-top: 0; padding-top: 0; }
+  .adv-item:last-child { padding-bottom: 0; }
+  .adv-pri { flex: 0 0 auto; font-size: var(--fs-2xs); padding: var(--sp-0a) var(--sp-2);
+             border-radius: var(--r-hair); align-self: flex-start; margin-top: var(--sp-1); }
+  .adv-pri.high { background: var(--err-bg); color: var(--err); }
+  .adv-pri.mid { background: var(--warn-bg); color: var(--warn); }
+  .adv-pri.low { background: var(--line); color: var(--muted); }
+  .adv-item-b { flex: 1 1 auto; min-width: 0; }
+  .adv-item-h { display: flex; align-items: baseline; gap: var(--gap-3); flex-wrap: wrap; }
+  .adv-item-h b { font-size: var(--fs-sm); font-weight: 600; }
+  .adv-item-h .dom { font-size: var(--fs-2xs); color: var(--faint); }
+  .adv-item-w { font-size: var(--fs-xs); color: var(--muted);
+                line-height: 1.6; margin-top: var(--sp-1); }
+  .adv-item-op { flex: 0 0 auto; align-self: center; }
+
+  /* 下一步：内嵌在结果下方的快捷操作 */
+  .adv-next { display: flex; align-items: center; gap: var(--gap-3);
+              flex-wrap: wrap; margin-top: var(--sp-5); padding-top: var(--sp-5);
+              border-top: 1px dashed var(--line); }
+  .adv-next-l { font-size: var(--fs-2xs); color: var(--faint); letter-spacing: .06em; }
+
+  /* 思考过程：流里可折叠 */
+  .adv-think { margin-top: var(--sp-3); }
+  .adv-think summary { display: inline-flex; align-items: center; gap: var(--gap-2);
+                       font-size: var(--fs-2xs); color: var(--faint); cursor: pointer;
+                       list-style: none; padding: var(--sp-0b) var(--sp-2);
+                       border-radius: var(--r-hair); }
+  .adv-think summary::-webkit-details-marker { display: none; }
+  .adv-think-dot { width: var(--sp-1); height: var(--sp-1); border-radius: var(--r-pill);
+                   background: var(--faint); flex: 0 0 auto; }
+  .adv-think[open] .adv-think-dot { background: var(--accent); }
+  .adv-think-n { font-family: var(--mono); opacity: .7; }
+  .adv-think-body { margin: var(--sp-3) 0 0; padding: var(--sp-4) var(--sp-5);
+                    border-left: 2px solid var(--line); background: var(--bg);
+                    border-radius: 0 var(--r-control) var(--r-control) 0;
+                    font-size: var(--fs-xs); color: var(--muted); line-height: 1.7; }
+
+  /* ③ 对话停靠条：与结果卡片严格等宽 */
+  .adv-dock { flex: 0 0 auto; border-top: 1px solid var(--line);
+              background: var(--bg); padding: var(--sp-5) 0 var(--sp-6); }
+  .adv-dock-inner { max-width: 1000px; padding-left: var(--rail); }
+
+  /* 对话历史 */
+  .adv-thread { display: flex; flex-direction: column; gap: var(--gap-3);
+                max-height: 22vh; overflow-y: auto; margin-bottom: var(--sp-4); }
+  .adv-turn { position: relative; padding-left: var(--rail); }
+  .adv-turn .who { position: absolute; left: 0; top: var(--sp-1); width: var(--sp-4);
+                   text-align: right; font-size: var(--fs-2xs); color: var(--faint); }
+  .adv-turn .txt { font-size: var(--fs-xs); line-height: 1.7; color: var(--text); }
+  .adv-turn.me .txt { color: var(--muted); }
+  .adv-turn-tools { display: flex; align-items: center; gap: var(--gap-2);
+                    margin-top: var(--gap-1); font-size: var(--fs-2xs); color: var(--faint); }
+
+  /* 约束芯片 */
+  .adv-chips { display: flex; gap: var(--gap-2); flex-wrap: wrap; margin-bottom: var(--sp-3); }
+  .adv-chip { font-size: var(--fs-2xs); padding: var(--sp-0a) var(--sp-3);
+              border-radius: var(--r-pill); border: 1px solid var(--err); color: var(--err); }
+  .adv-chip.yes { border-color: var(--ok); color: var(--ok); }
+  .adv-chip-more { border-style: dashed; color: var(--faint); border-color: var(--line);
+                   cursor: help; }
+
+  /* 输入框：按钮嵌在框内右下角 */
+  .adv-input { position: relative; display: flex; flex-direction: column;
+               gap: var(--gap-2); padding: var(--sp-4) var(--sp-9c) var(--sp-3) var(--sp-4);
+               border-radius: var(--r-card); background: var(--panel);
+               border: 1px solid var(--line);
+               transition: border-color .15s; }
+  .adv-input:focus-within { border-color: var(--accent); }
+  /* 焦点反馈由外层 .adv-input:focus-within 给边框色，textarea 自身不再描边。
+     但 `outline: none` 必须同时有一条 box-shadow（规范：焦点不可完全消失），
+     这里用 0 尺寸的透明阴影占位 —— 视觉由外框承担，焦点语义仍存在。 */
+  .adv-input textarea { width: 100%; border: 0; background: transparent;
+                        resize: none; font: inherit; color: var(--text);
+                        font-size: var(--fs-sm); line-height: 1.5;
+                        min-height: 1.5em; max-height: 8em; padding: 0;
+                        outline: none; box-shadow: none; }
+  .adv-input textarea::placeholder { color: var(--faint); }
+  .adv-input-meta { display: flex; align-items: center; gap: var(--gap-4);
+                    font-size: var(--fs-2xs); color: var(--faint); }
+  .adv-input-model { margin-left: auto; font-family: var(--mono); color: var(--muted);
+                     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                     max-width: 50%; }
+  .adv-send { position: absolute; right: var(--sp-3); bottom: var(--sp-3);
+              width: var(--sp-9a); height: var(--sp-9a); border: 0; border-radius: var(--r-pill);
+              background: var(--accent); color: var(--on-accent);
+              display: grid; place-items: center; cursor: pointer;
+              transition: opacity .15s, transform .1s; }
+  .adv-send:active { transform: scale(.96); }
+  .adv-send[disabled] { opacity: .45; cursor: default; }
+
+  /* 提示短语（空态时给一行可点的例子） */
+  .adv-hints { display: flex; gap: var(--gap-2); flex-wrap: wrap; margin-bottom: var(--sp-3); }
+  .adv-hint { font-size: var(--fs-2xs); padding: var(--sp-0a) var(--sp-3);
+              border-radius: var(--r-pill); border: 1px solid var(--line);
+              background: transparent; color: var(--muted); cursor: pointer; }
+  .adv-hint:hover { border-color: var(--accent); color: var(--accent); }
+
+
+  /* 消息工具按钮（复制 / 赞 / 踩） */
+  .adv-tool-b { border: 0; background: transparent; color: var(--faint);
+                padding: var(--sp-1); border-radius: var(--r-hair); cursor: pointer;
+                display: inline-flex; align-items: center; }
+  .adv-tool-b:hover { color: var(--text); background: var(--line); }
+  .adv-turn-err { color: var(--err); }
+
+  /* 信息流步骤（等待时逐条出现） */
+  .adv-steps { display: flex; flex-direction: column; gap: var(--gap-1);
+               font-size: var(--fs-2xs); color: var(--faint); margin: var(--gap-2) 0; }
+  .adv-step { display: flex; align-items: center; gap: var(--gap-2); }
+  .adv-step-tick { width: var(--sp-3); height: var(--sp-3); border-radius: var(--r-pill);
+                   border: 1px solid var(--line); flex: 0 0 auto; }
+  .adv-step.done .adv-step-tick { background: var(--ok); border-color: var(--ok); }
+
+  /* 等待三点动画 */
+  .adv-dots { display: inline-flex; gap: var(--gap-1); padding: var(--gap-2) 0; }
+  .adv-dots span { width: var(--sp-1); height: var(--sp-1); border-radius: var(--r-pill);
+                   background: var(--faint); animation: advBlink 1.2s infinite; }
+  .adv-dots span:nth-child(2) { animation-delay: .2s; }
+  .adv-dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes advBlink { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    .adv-dots span { animation: none; opacity: .6; }
+  }
+
+  /* 结果卡的辅助区块（2026-12-07 补回：重写 CSS 时遗漏，
+     但这几块在 JS 里仍有渲染逻辑，不能删规则）。 */
+  .adv-list { display: flex; flex-direction: column; }
+  .adv-gaps { display: flex; flex-wrap: wrap; align-items: center;
+              gap: var(--gap-2); margin-top: var(--sp-4); padding-top: var(--sp-4);
+              border-top: 1px dashed var(--line); }
+  .adv-gaps-l { font-size: var(--fs-2xs); color: var(--faint); margin-right: var(--gap-1); }
+  .adv-gap { font-size: var(--fs-xs); color: var(--muted);
+             padding: var(--sp-0a) var(--sp-3); border-radius: var(--r-pill);
+             border: 1px solid var(--line); }
+  .adv-gap.ok { color: var(--ok); border-color: var(--ok); }
+  .adv-healthy { display: flex; flex-wrap: wrap; align-items: center;
+                 gap: var(--gap-2); margin-top: var(--sp-4); padding-top: var(--sp-4);
+                 border-top: 1px dashed var(--line); }
+  .adv-raw { margin: var(--sp-4) 0 0; padding: var(--sp-4); border-radius: var(--r-control);
+             background: var(--bg); border: 1px solid var(--line);
+             font-family: var(--mono); font-size: var(--fs-2xs); color: var(--muted);
+             max-height: 12rem; overflow: auto; white-space: pre-wrap; }
+  .adv-dom-l { font-size: var(--fs-2xs); color: var(--faint); }
+  .adv-item-y { font-size: var(--fs-xs); color: var(--faint); line-height: 1.5; }
+  .adv-kind { flex: 0 0 auto; font-size: var(--fs-2xs); padding: var(--sp-0a) var(--sp-2);
+              border-radius: var(--r-hair); background: transparent;
+              border: 1px solid var(--line); color: var(--muted); margin-top: var(--sp-1); }
+  .adv-kind.k-outdated { border-color: var(--warn); color: var(--warn); }
+  .adv-kind.k-overlap { border-color: var(--accent); color: var(--accent); }
+  .adv-risk { font-size: var(--fs-2xs); }
+  .adv-risk.r-high { color: var(--err); }
+  .adv-risk.r-mid { color: var(--warn); }
+  .adv-risk.r-low { color: var(--faint); }
+
+  /* 消息正文内的列表行（formatChatText 渲染 `1. xxx` 时用） */
+  .adv-li { display: flex; gap: var(--gap-2); align-items: baseline; }
+  .adv-li-m { font-family: var(--mono); font-size: var(--fs-2xs);
+              color: var(--faint); flex: 0 0 auto; min-width: 1.2em; }
+  /* 归并建议行的弹性占位（把右侧操作推到行尾） */
+  .adv-spacer { flex: 1 1 auto; }
+  /* 信息流步骤的状态图标（已完成 = 勾） */
+  .adv-step-ic { width: var(--sp-3); height: var(--sp-3); border-radius: var(--r-pill);
+                 border: 1px solid var(--line); flex: 0 0 auto; }
+  .adv-step.done .adv-step-ic { background: var(--ok); border-color: var(--ok); }
+  .adv-note { font-size: var(--fs-2xs); color: var(--err); margin-top: var(--gap-2);
+              min-height: 1em; }
+
 </style>
 </head>
 <body>
@@ -3637,37 +3604,21 @@
          AI 调用要 30-60 秒且花钱。进页就自动跑等于每次切页都扣一次费。
          改成用户点「开始分析」。 -->
     <section id="page-advisor" class="hidden">
-      <div class="page-head">
-        <div class="hd"><h2 data-i18n="nav.advisor">AI 顾问</h2><div class="hint" data-i18n="page.advisor.hint">基于当前安装情况，分析该装什么、现有该怎么整理</div></div>
-        <div class="page-actions">
-          <button class="btn-soft" data-action="advisor-inventory" data-i18n="btn.advisorInventory">读取现状</button>
-          <button class="ghost" data-action="advisor-settings" data-i18n="btn.advisorSettings">AI 配置</button>
-        </div>
-      </div>
-      <!-- 内容区滚动、对话区固定（2026-12-06 用户要求「对话的部分应该固定
-           显示在最下面，不应该受上面展示内容的影响」）。
-           ## 为什么不用 position: sticky
-           sticky 在「内容比视口短」时会跟着内容走，用户滚到顶部就看不见了。
-           这里要的是**永远在底部**：用 flex 列 + 内容区 flex:1 + overflow，
-           对话区自然压在底部且不随内容滚动。
-           ## 为什么对话区在 DOM 里放在 body 之后
-           顺序 = 视觉顺序（内容在上、对话在下），同时让 flex 的
-           「内容区伸展」自然生效。 -->
-      <!-- 顾问页布局（2026-12-06 第二次重构）。
-           ## 上一版的问题
-           用了 `.adv-shell` flex 列 + `.adv-scroll` 独立滚动，结果页面上
-           **有三个滚动容器**（main / adv-scroll / adv-thread）。
-           右侧出现一根只覆盖半屏的滚动条，滚轮行为随位置变化。
-
-           ## 现在
-           **只有 main 一根滚动轴**（页面正常流）。对话区用
-           `position: sticky; bottom: 0` 贴住可视区底部：
-           · 内容短时它就在页尾
-           · 内容长时滚动中它一直贴在底部可见
-           · 内容滚完它自然停在最后
-           不需要额外滚动容器，也不会与 main 抢滚动。 -->
+      <!-- 顾问页（2026-12-07 按确认的设计稿重构）。
+           三段式：① .adv-bar 顶部操作 ② .adv-flow 信息流 ③ .adv-dock 对话。
+           流是唯一滚动区；对话固定贴底；快捷操作内嵌在结果卡片里。 -->
       <div class="adv-page">
-        <div id="advisor-body"></div>
+        <div class="page-head">
+          <div class="hd">
+            <h2 data-i18n="nav.advisor">AI 顾问</h2>
+            <div class="hint" data-i18n="page.advisor.hint">基于当前安装情况，分析该装什么、现有该怎么整理</div>
+          </div>
+          <div class="page-actions">
+            <button class="ghost" data-action="advisor-settings" data-i18n="btn.advisorSettings">AI 配置</button>
+            <button class="btn-soft" data-action="advisor-inventory" data-i18n="btn.advisorInventory">读取现状</button>
+          </div>
+        </div>
+        <div id="advisor-body" class="adv-flow"></div>
         <div id="advisor-chat" class="adv-dock"></div>
       </div>
     </section>
@@ -14560,89 +14511,148 @@ let LOADING = false;
      ## 安全
      api_key 显示恒为脱敏尾 4 位 —— 后端 `describe()` 已经只返回脱敏值，
      前端拿不到完整 key，即使截图外泄也不泄漏。 */
-  /* ── AI 顾问页（2026-12-06）────────────────────────────
-     ## 三态设计
-     空态（尚未分析）/ 加载态（AI 思考中，含已用时长）/ 结果态（推荐 + 整理）
-     ## 为什么分「读取现状」和「开始分析」两个动作
-     现状采集是纯本地、1 秒内完成；AI 分析要 30-60 秒且花钱。
-     让用户先看清「AI 能看到什么」，再决定要不要花这次调用。
-     ## 为什么加载态要显示已用秒数
-     推理模型实测要 30-60 秒。只放一个转圈会让用户以为卡死；数字在动就是活的。 */
   let ADVISOR_INV = null;      // 现状（读取后缓存，避免每次分析都重采）
   let ADVISOR_RUN = null;      // { 推荐, 整理 } 结果
   let ADVISOR_PREFS = null;    // 已记录的偏好（否决 / 要求 / 对话历史）
   let ADVISOR_AI = null;       // AI 配置摘要（输入区显示模型名）
   let ADVISOR_TIMER = null;
 
+  /* 顾问页渲染（2026-12-07 按确认的设计稿重构）。
+     ## 结构：一条时间线
+     节点 = 圆点 + 时间 + 动作名 + 内容。类型：
+     读取现状 / 你提出约束 / AI 分析中 / 推荐结果 / 整理结果 / 等你继续说。
+     ## 为什么不做平行卡片
+     上一版把概览、动作、结果拆成三块等重方块（背景色实测完全相同），
+     用户分不清哪是过程、哪是结论。时间线天然回答「谁先发生、现在到哪」。 */
   function renderAdvisor() {
     const box = $("advisor-body");
     if (!box) return;
     const inv = ADVISOR_INV;
     const run = ADVISOR_RUN;
+    const nodes = [];
+    const now = advNow();
 
-    // ---- 顶栏：现状概览（读了才显示）----
-    let head = "";
+    /* 节点：读取本机安装 */
     if (inv) {
       const doms = Object.entries(inv.domains || {}).slice(0, 6)
-        .map(([k, v]) => `<span class="adv-dom"><b>${v}</b>${escapeHtml(k)}</span>`).join("");
-      /* 概览**不用卡片**：数字本身就是视觉锚点，再套边框等于把
-         「数据」和「结果」摆在同一层级。§4.4：卡片只在传达层级时用。 */
-      head = `<div class="adv-summary">
-        <div class="adv-nums">
-          <div class="adv-num"><b>${inv.skill_count || 0}</b><span data-i18n="adv.skills">技能</span></div>
-          <div class="adv-num"><b>${(inv.mcp_endpoints || []).length}</b><span>MCP</span></div>
-          <div class="adv-num"><b>${(inv.dsh_plugins || []).length}</b><span>DSH</span></div>
-          <div class="adv-num"><b>${(inv.clients || []).length}</b><span data-i18n="adv.clients">客户端</span></div>
+        .map(([k, v]) => `<span><b>${v}</b>${escapeHtml(k)}</span>`).join("");
+      nodes.push(`<div class="adv-node done">
+        <div class="adv-node-h">
+          <span class="t">${escapeHtml(now)}</span>
+          <span class="what" data-i18n="adv.nodeRead">读取本机安装</span>
+          <span data-i18n="adv.nodeDone">完成</span>
+        </div>
+        <div class="adv-stats">
+          <div class="adv-stat"><b>${inv.skill_count || 0}</b><span data-i18n="adv.skills">技能</span></div>
+          <div class="adv-stat"><b>${(inv.mcp_endpoints || []).length}</b><span>MCP</span></div>
+          <div class="adv-stat"><b>${(inv.dsh_plugins || []).length}</b><span>DSH</span></div>
+          <div class="adv-stat"><b>${(inv.clients || []).length}</b><span data-i18n="adv.clients">客户端</span></div>
         </div>
         <div class="adv-doms">${doms}</div>
-      </div>`;
+      </div>`);
     }
 
-    // ---- 空态 ----
-    if (!inv && !run) {
-      box.innerHTML = `<div class="settings-card adv-empty">
-        <div class="adv-empty-title" data-i18n="adv.emptyTitle">还没有分析过</div>
-        <div class="hint" data-i18n="adv.emptyHint">先点「读取现状」看工具能收集到什么，再点下面的按钮让 AI 给建议。AI 分析需要 30-60 秒。</div>
-        <div class="adv-actions">
-          <button class="btn-soft" data-action="advisor-inventory" data-i18n="btn.advisorInventory">读取现状</button>
+    /* 节点：用户提出的约束（对话产生的约束也进流，保持时间线完整） */
+    const exc = (ADVISOR_PREFS && ADVISOR_PREFS.exclude) || [];
+    const inc = (ADVISOR_PREFS && ADVISOR_PREFS.include) || [];
+    const allChips = [
+      ...exc.map((x) => ({ k: "no", v: x, tip: t("adv.chipExcludeTip") })),
+      ...inc.map((x) => ({ k: "yes", v: x, tip: t("adv.chipIncludeTip") })),
+    ];
+    if (allChips.length) {
+      const CHIP_MAX = 3;
+      const shown = allChips.slice(0, CHIP_MAX);
+      const rest = allChips.slice(CHIP_MAX);
+      const chips = shown.map((c) =>
+          `<span class="adv-chip ${c.k}" title="${escapeHtml(c.tip)}">${escapeHtml(c.v)}</span>`).join("") +
+        (rest.length
+          ? `<span class="adv-chip adv-chip-more" title="${escapeHtml(rest.map((c) => c.v).join("、"))}">+${rest.length}</span>`
+          : "");
+      nodes.push(`<div class="adv-node done">
+        <div class="adv-node-h">
+          <span class="t">${escapeHtml(now)}</span>
+          <span class="what" data-i18n="adv.nodeConstraint">你提出约束</span>
         </div>
-      </div>`;
+        <div class="adv-chips" style="margin-top:var(--gap-2)">${chips}</div>
+      </div>`);
+    }
+
+    /* 节点：AI 分析中 */
+    if (run && run.busy) {
+      nodes.push(`<div class="adv-node live">
+        <div class="adv-node-h">
+          <span class="t">${escapeHtml(now)}</span>
+          <span class="what" data-i18n="adv.nodeRunning">AI 正在分析</span>
+        </div>
+        <details class="adv-think" open>
+          <summary><span class="adv-think-dot"></span>${escapeHtml(t("adv.thinking"))}</summary>
+          <div class="adv-think-body" id="adv-steps"></div>
+        </details>
+      </div>`);
+    }
+
+    /* 空态：流里的起点节点（不是居中大白块） */
+    if (!inv && !run) {
+      nodes.push(`<div class="adv-node live">
+        <div class="adv-node-h">
+          <span class="t">${escapeHtml(now)}</span>
+          <span class="what" data-i18n="adv.nodeWait">等待开始</span>
+        </div>
+        <div class="adv-start">
+          <h3 data-i18n="adv.emptyTitle">还没有分析过</h3>
+          <p data-i18n="adv.emptyHint">先点「读取现状」看工具能收集到什么，再让 AI 给建议。AI 分析需要 30-60 秒。</p>
+          <div class="acts">
+            <button class="btn-soft" data-action="advisor-inventory" data-i18n="btn.advisorInventory">读取现状</button>
+            <button class="btn-soft" data-action="advisor-advise" data-i18n="adv.runAdvise">推荐：该装什么</button>
+          </div>
+        </div>
+      </div>`);
+      box.innerHTML = `<div class="adv-flow-inner">${nodes.join("")}</div>`;
       renderAdvisorChat();
       try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
       return;
     }
 
-    // ---- 两个动作卡 ----
-    /* 两个分析动作 = 一排按钮，不是两张大卡。
-       它们的语义是「触发一次操作」，用卡片包起来会让人以为是可展开的区块。 */
-    const actions = `<div class="adv-actions-row">
-      <button class="adv-run" data-action="advisor-advise">
-        <span class="adv-run-t" data-i18n="adv.runAdvise">推荐：该装什么</span>
-        <span class="adv-run-d" data-i18n="adv.runAdviseDesc">补哪些能力缺口，附市场候选与安装量</span>
-      </button>
-      <button class="adv-run" data-action="advisor-organize">
-        <span class="adv-run-t" data-i18n="adv.runOrganize">整理：现有怎么剪</span>
-        <span class="adv-run-d" data-i18n="adv.runOrganizeDesc">找出冗余、过时、重叠，给可执行动作</span>
-      </button>
-    </div>`;
-    /* 空态时给一句引导，而不是又一张卡 */
-    const emptyLead = (!run && inv)
-      ? `<div class="adv-lead" data-i18n="adv.pickOne">选一个开始分析</div>` : "";
+    /* 节点：结果（每条结果 = 一个节点，内含卡片与「下一步」） */
+    if (run && run.advise) nodes.push(renderAdviseCard(run.advise));
+    if (run && run.organize) nodes.push(renderOrganizeCard(run.organize));
 
-    // ---- 结果 ----
-    let results = "";
-    if (run && run.advise) results += renderAdviseCard(run.advise);
-    if (run && run.organize) results += renderOrganizeCard(run.organize);
+    /* 已读现状、还没分析：给一组「开始分析」 */
+    if (inv && !run) {
+      nodes.push(`<div class="adv-node live">
+        <div class="adv-node-h">
+          <span class="t">${escapeHtml(now)}</span>
+          <span class="what" data-i18n="adv.pickOne">选一个开始分析</span>
+        </div>
+        <div style="display:flex;gap:var(--gap-3);margin-top:var(--gap-3);flex-wrap:wrap">
+          <button class="btn-soft" data-action="advisor-advise" data-i18n="adv.runAdvise">推荐：该装什么</button>
+          <button class="btn-soft" data-action="advisor-organize" data-i18n="adv.runOrganize">整理：现有怎么剪</button>
+        </div>
+      </div>`);
+    }
 
-    box.innerHTML = head + emptyLead + actions + results;
+    /* 收尾节点：剩余空白归属「对话还在继续」，不是「下面漏了一块」 */
+    if (run && (run.advise || run.organize)) {
+      nodes.push(`<div class="adv-node live" style="padding-bottom:0">
+        <div class="adv-node-h">
+          <span class="what" style="color:var(--muted);font-weight:400" data-i18n="adv.nodeWaiting">等你继续说</span>
+        </div>
+        <div style="margin-top:var(--gap-1);font-size:var(--fs-xs);color:var(--faint)" data-i18n="adv.waitingHint">可以否决某条、追加约束，或让我重新分析</div>
+      </div>`);
+    }
+
+    box.innerHTML = `<div class="adv-flow-inner">${nodes.join("")}</div>`;
     renderAdvisorChat();
     try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
   }
 
-  /* 对话区渲染到**固定容器**（#advisor-chat），不参与内容区滚动。
-     ## 为什么单独一个函数
-     内容会反复重渲染（读取现状 / 分析结果 / 反馈），但对话区必须稳定存在。
-     分开渲染后，内容重绘不会把用户正在输入的框冲掉。 */
+  /* 当前时间 HH:MM，供流节点用。 */
+  function advNow() {
+    const d = new Date();
+    const p2 = (n) => String(n).padStart(2, "0");
+    return `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  }
+
   function renderAdvisorChat() {
     const box = $("advisor-chat");
     if (!box) return;
@@ -14691,72 +14701,47 @@ let LOADING = false;
      ## 为什么思考块默认折叠
      reasoning 动辄几百字。展开占满屏幕会淹没正文；
      但**必须可见入口**，否则用户不知道模型想过什么。 */
+  /* 对话区（2026-12-07 按设计稿重构）。
+     ## 与上一版的差异
+     · 去掉「对话」标题行与「清空」按钮（对话区本身就是对话）
+     · 约束芯片移到流里的「你提出约束」节点（时间线完整性）
+     · 发送按钮**嵌在输入框内**右下角，不再并排挂在外面
+     · 角色标签绝对定位，正文左边缘恒定对齐结果卡片 */
   function chatPanel() {
-    const prefs = ADVISOR_PREFS || {};
-    const exc = prefs.exclude || [];
-    const inc = prefs.include || [];
-    const hist = prefs.history || [];
-    /* 约束胶囊**折叠**（2026-12-06 实测问题）。
-       ## 为什么
-       AI 每次会补充同义词（PPT → 演示文稿 / 幻灯片 / PPT模板…），
-       累积几次就变成 7-8 个胶囊，把标题行占满、把「清空」挤到边角。
-       ## 规则
-       最多显示 3 个，其余收成「+N」。完整列表在 title 里，
-       悬停可看 —— 信息不丢，版面不爆。 */
-    const allChips = [
-      ...exc.map((x) => ({ k: "no", v: x, tip: t("adv.chipExcludeTip") })),
-      ...inc.map((x) => ({ k: "yes", v: x, tip: t("adv.chipIncludeTip") })),
-    ];
-    const CHIP_MAX = 3;
-    const shown = allChips.slice(0, CHIP_MAX);
-    const rest = allChips.slice(CHIP_MAX);
-    const chips = shown.map((c) =>
-        `<span class="adv-chip ${c.k}" title="${escapeHtml(c.tip)}">${escapeHtml(c.v)}</span>`).join("") +
-      (rest.length
-        ? `<span class="adv-chip adv-chip-more" title="${escapeHtml(rest.map((c) => c.v).join("、"))}">+${rest.length}</span>`
-        : "");
+    const hist = (ADVISOR_PREFS && ADVISOR_PREFS.history) || [];
 
     const turns = hist.map((h, idx) => {
       const mine = h.role === "user";
       const who = mine ? t("adv.you") : "AI";
-      const at = h.at ? String(h.at).slice(11, 16) : "";
-      const tok = h.tokens && h.tokens.total
-        ? `<span class="adv-tool" title="${escapeHtml(t("adv.tokenTip", { i: h.tokens.in || 0, o: h.tokens.out || 0, r: h.tokens.reasoning || 0 }))}">` +
-          `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>` +
-          `<span>${escapeHtml(t("adv.usage", { n: fmtTokens(h.tokens.total) }))}</span></span>`
+      const tok = (!mine && h.tokens && h.tokens.total)
+        ? `<span title="${escapeHtml(t("adv.tokenTip", { i: h.tokens.in || 0, o: h.tokens.out || 0, r: h.tokens.reasoning || 0 }))}">` +
+          `${escapeHtml(t("adv.usage", { n: fmtTokens(h.tokens.total) }))}</span>`
         : "";
-      /* 工具条（2026-12-07 精简）。
-         ## 上一版的实测问题
-         一条 5 个字的消息占 87px：meta 行 18 + bubble 39 + tools 18 + gap 8。
-         `你` 标签和独立的时间行都是重复噪音 —— 气泡在右侧就已经是「你」。
-         ## 现在
-         · 去掉 meta 行（角色靠对齐 + 气泡底色区分）
-         · 时间并进 tool 行，与复制/赞踩同排
-         · 用户消息**不渲染 tool 行**（复制自己的话没意义，时间已在气泡旁） */
+      /* 工具条只给 AI 消息：复制自己的话没意义 */
       const tools = mine
         ? ""
-        : `<div class="adv-msg-tools">
-             <button class="adv-tool adv-tool-b" data-action="adv-copy" data-mi="${idx}" title="${escapeHtml(t("adv.copy"))}" aria-label="${escapeHtml(t("adv.copy"))}">
+        : `<div class="adv-turn-tools">
+             <button class="adv-tool-b" data-action="adv-copy" data-mi="${idx}" title="${escapeHtml(t("adv.copy"))}" aria-label="${escapeHtml(t("adv.copy"))}">
                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
              </button>
-             <button class="adv-tool adv-tool-b" data-action="adv-feedback-vote" data-vote="up" title="${escapeHtml(t("adv.good"))}" aria-label="${escapeHtml(t("adv.good"))}">
+             <button class="adv-tool-b" data-action="adv-feedback-vote" data-vote="up" title="${escapeHtml(t("adv.good"))}" aria-label="${escapeHtml(t("adv.good"))}">
                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 22V11l5-9a2 2 0 0 1 3 2l-1 6h5a2 2 0 0 1 2 2.4l-1.6 8A2 2 0 0 1 17.4 22H7z"/></svg>
              </button>
-             <button class="adv-tool adv-tool-b" data-action="adv-feedback-vote" data-vote="down" title="${escapeHtml(t("adv.bad"))}" aria-label="${escapeHtml(t("adv.bad"))}">
+             <button class="adv-tool-b" data-action="adv-feedback-vote" data-vote="down" title="${escapeHtml(t("adv.bad"))}" aria-label="${escapeHtml(t("adv.bad"))}">
                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M17 2v11l-5 9a2 2 0 0 1-3-2l1-6H5a2 2 0 0 1-2-2.4l1.6-8A2 2 0 0 1 6.6 2H17z"/></svg>
              </button>
              ${tok}
-             <span class="adv-tool adv-tool-t">${escapeHtml(at)}</span>
            </div>`;
       const think = (!mine && h.reasoning)
         ? `<details class="adv-think">
-             <summary class="adv-think-sum"><span class="adv-think-dot" aria-hidden="true"></span>${escapeHtml(t("adv.thinking"))}<span class="adv-think-n">${h.reasoning.length}</span></summary>
+             <summary><span class="adv-think-dot"></span>${escapeHtml(t("adv.thinking"))}<span class="adv-think-n">${h.reasoning.length}</span></summary>
              <div class="adv-think-body">${formatChatText(h.reasoning)}</div>
            </details>`
         : "";
-      return `<div class="adv-msg ${mine ? "me" : "ai"}">
+      return `<div class="adv-turn ${mine ? "me" : "ai"}">
+        <span class="who">${escapeHtml(who)}</span>
         ${think}
-        <div class="adv-bubble">${formatChatText(h.text || "")}</div>
+        <div class="txt">${formatChatText(h.text || "")}</div>
         ${tools}
       </div>`;
     }).join("");
@@ -14766,29 +14751,22 @@ let LOADING = false;
         `<button class="adv-hint" data-action="adv-hint" data-text="${escapeHtml(s)}">${escapeHtml(s)}</button>`).join("")}
     </div>`;
 
-    return `<div class="adv-chat-inner">
-      <div class="adv-chat-head">
-        <h4 data-i18n="adv.chatTitle">对话</h4>
-        ${chips ? `<div class="adv-chips">${chips}</div>` : ""}
-        ${hist.length ? `<button class="ghost sm adv-clear" data-action="adv-clear" data-i18n="adv.clear">清空</button>` : ""}
-      </div>
-      <div class="adv-thread" id="adv-thread">${turns || `<div class="adv-thread-empty" data-i18n="adv.chatEmpty">说说你的约束或问题，我会据此调整建议</div>`}</div>
+    return `<div class="adv-dock-inner">
+      <div class="adv-thread" id="adv-thread"${turns ? "" : " hidden"}>${turns}</div>
       ${hints}
-      <div class="adv-composer">
-        <div class="adv-composer-box">
-          <textarea id="adv-feedback" rows="1"
-                    placeholder="${escapeHtml(t("adv.chatPlaceholder"))}"></textarea>
-          <div class="adv-composer-bar">
-            <span class="adv-composer-hint" data-i18n="adv.composerHint">Enter 发送 · Shift+Enter 换行</span>
-            <span class="adv-composer-model mono">${escapeHtml((ADVISOR_AI && ADVISOR_AI.model) || "")}</span>
-          </div>
+      <div class="adv-input">
+        <textarea id="adv-feedback" rows="1"
+                  placeholder="${escapeHtml(t("adv.chatPlaceholder"))}"></textarea>
+        <div class="adv-input-meta">
+          <span data-i18n="adv.composerHint">Enter 发送 · Shift+Enter 换行</span>
+          <span class="adv-input-model">${escapeHtml((ADVISOR_AI && ADVISOR_AI.model) || "")}</span>
         </div>
-        <button class="adv-send" data-action="advisor-feedback" aria-label="${escapeHtml(t("adv.send"))}"
-                title="${escapeHtml(t("adv.send"))}">
+        <button class="adv-send" data-action="advisor-feedback"
+                aria-label="${escapeHtml(t("adv.send"))}" title="${escapeHtml(t("adv.send"))}">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
         </button>
       </div>
-      <div id="adv-chat-note" class="hint adv-chat-note"></div>
+      <div id="adv-chat-note" class="adv-note"></div>
     </div>`;
   }
 
@@ -14896,7 +14874,7 @@ let LOADING = false;
       ? `<span class="tag ok">AI</span>`
       : `<span class="tag warn" title="${escapeHtml(d.reason || "")}" data-i18n="adv.rules">规则版</span>`;
     const summary = d.summary
-      ? `<div class="adv-summary-text">${escapeHtml(d.summary)}</div>`
+      ? `<div class="adv-card-sum">${escapeHtml(d.summary)}</div>`
       : (d.reason ? `<div class="hint">${escapeHtml(d.reason)}</div>` : "");
     const items = (d.recommendations || []).map((r) => {
       const pr = r.priority === "high" ? "high" : r.priority === "mid" ? "mid" : "low";
@@ -14931,9 +14909,35 @@ let LOADING = false;
     const raw = d.text
       ? `<pre class="adv-raw">${escapeHtml(d.text)}</pre>`
       : "";
-    return `<div class="settings-card adv-card">
-      <h4><span data-i18n="adv.adviseTitle">推荐</span> ${badge}</h4>
-      ${summary}${items ? `<div class="adv-list">${items}</div>` : ""}${gaps}${raw}
+    /* 结果 = 流里的一个节点。卡片内是结论，卡片底部是「下一步」快捷操作。
+       §4.4：卡片只在传达层级时用 —— 这里确实是一个完整结论，值得边框。 */
+    const cnt = (d.recommendations || []).length;
+    const installable = (d.recommendations || [])
+      .map((r) => String(r.package || ""))
+      .filter((pk) => /^[\w.-]+\/[\w.-]+@[\w.-]+$/.test(pk));
+    const next = installable.length
+      ? `<div class="adv-next">
+           <span class="adv-next-l" data-i18n="adv.nextStep">下一步</span>
+           <button class="btn-soft sm" data-action="adv-install-all"
+                   data-pkgs="${escapeHtml(installable.join(","))}"
+                   data-i18n="btn.installAll">全部安装</button>
+           <button class="btn-soft sm" data-action="adv-copy-list"
+                   data-i18n="btn.copyList">复制清单</button>
+         </div>`
+      : "";
+    return `<div class="adv-node done">
+      <div class="adv-node-h">
+        <span class="t">${escapeHtml(advNow())}</span>
+        <span class="what" data-i18n="adv.nodeAdvise">推荐结果</span>
+      </div>
+      <div class="adv-card">
+        <div class="adv-card-h">
+          <h3 data-i18n="adv.adviseTitle">该装什么</h3>
+          ${badge}
+          <span class="adv-badge">${cnt}</span>
+        </div>
+        ${summary}${items ? `<div class="adv-list">${items}</div>` : ""}${gaps}${raw}${next}
+      </div>
     </div>`;
   }
 
@@ -14944,7 +14948,7 @@ let LOADING = false;
       ? `<span class="tag ok">AI</span>`
       : `<span class="tag warn" title="${escapeHtml(d.reason || "")}" data-i18n="adv.rules">规则版</span>`;
     const summary = d.summary
-      ? `<div class="adv-summary-text">${escapeHtml(d.summary)}</div>`
+      ? `<div class="adv-card-sum">${escapeHtml(d.summary)}</div>`
       : (d.reason ? `<div class="hint">${escapeHtml(d.reason)}</div>` : "");
     const typeLabel = { redundant: "冗余", outdated: "过时", overlap: "重叠" };
     const items = (d.findings || []).map((f) => {
@@ -14989,10 +14993,102 @@ let LOADING = false;
       ? `<div class="adv-healthy"><span class="adv-gaps-l" data-i18n="adv.healthy">健康</span>${(d.healthy || []).map((h) => `<span class="adv-gap ok">${escapeHtml(h)}</span>`).join("")}</div>`
       : "";
     const raw = d.text ? `<pre class="adv-raw">${escapeHtml(d.text)}</pre>` : "";
-    return `<div class="settings-card adv-card">
-      <h4><span data-i18n="adv.organizeTitle">整理</span> ${badge}</h4>
-      ${summary}${items ? `<div class="adv-list">${items}</div>` : ""}${healthy}${raw}
+    const cnt = (d.findings || []).length;
+    const outdated = (d.findings || [])
+      .filter((f) => f.type === "outdated")
+      .flatMap((f) => (f.skills || []).filter((s) => /^[\w.-]+$/.test(String(s))))
+      .slice(0, 1);
+    const next = outdated.length
+      ? `<div class="adv-next">
+           <span class="adv-next-l" data-i18n="adv.nextStep">下一步</span>
+           <button class="btn-soft sm" data-action="adv-upgrade"
+                   data-name="${escapeHtml(outdated[0])}"
+                   data-i18n="btn.upgradeAllOld">升级过时项</button>
+           <button class="btn-soft sm" data-action="adv-copy-list"
+                   data-i18n="btn.copyList">复制清单</button>
+         </div>`
+      : "";
+    return `<div class="adv-node done">
+      <div class="adv-node-h">
+        <span class="t">${escapeHtml(advNow())}</span>
+        <span class="what" data-i18n="adv.nodeOrganize">整理结果</span>
+      </div>
+      <div class="adv-card">
+        <div class="adv-card-h">
+          <h3 data-i18n="adv.organizeTitle">现有怎么剪</h3>
+          ${badge}
+          <span class="adv-badge">${cnt}</span>
+        </div>
+        ${summary}${items ? `<div class="adv-list">${items}</div>` : ""}${healthy}${raw}${next}
+      </div>
     </div>`;
+  }
+
+  /* 批量安装（2026-12-07 新增：结果卡片底部的「全部安装」）。
+     ## 为什么先逐个 dry-run
+     与单个安装同一条安全链：dry-run 验证包名合法并拿到真实 argv。
+     批量场景更重要 —— 一次性装 3 个，其中 1 个包名拼错时，
+     不该等到执行到它才发现（那时前 2 个已经写入统一库）。
+     先全部验证通过，再一次性确认，然后才写。
+     ## 为什么串行执行
+     每条都要拉仓库、写统一库、改客户端链接。并行会争抢统一库写锁，
+     还可能因同目录重名互相覆盖。
+     ## 为什么单个失败不中断
+     验证通过但上游 404 这类运行期问题不该连坐其余。
+     最后汇总成功/失败，用户可去技能库核对。 */
+  async function advisorInstallAll(pkgsRaw) {
+    const pkgs = String(pkgsRaw || "").split(",").filter(Boolean);
+    if (!pkgs.length) return;
+
+    /* 第一步：逐个 dry-run，全部通过才继续 */
+    const plans = [];
+    const bad = [];
+    for (const pkg of pkgs) {
+      try {
+        const res = await runCli(["--market-install", pkg, "--yes", "--dry-run",
+                                  "--format", "json"]);
+        let plan = null;
+        try { plan = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { plan = null; }
+        if (!plan || plan.ok === false) {
+          bad.push({ pkg, why: (plan && plan.reason) || (res && cliErrDetail(res)) || t("msg.failed") });
+        } else {
+          plans.push({ pkg, argv: (plan.argv || []).join(" ") });
+        }
+      } catch (e) {
+        bad.push({ pkg, why: String((e && e.message) || e) });
+      }
+    }
+    if (!plans.length) {
+      modalNotice("err", t("adv.installFailTitle"),
+                  bad.map((b) => `${b.pkg}：${b.why}`).join("\n"));
+      return;
+    }
+    const ok = await confirmModal(
+      t("adv.installAllTitle"),
+      t("adv.installAllBody", {
+        n: plans.length,
+        list: plans.map((p) => `· ${p.pkg}`).join("\n"),
+        bad: bad.length ? `\n\n${t("adv.installAllSkip", { n: bad.length })}` : "",
+      }),
+      false, t("btn.installAll"));
+    if (!ok) return;
+
+    /* 第二步：串行执行 */
+    let done = 0, fail = bad.length;
+    for (const item of plans) {
+      try {
+        const res = await runCli(["--market-install", item.pkg, "--yes", "--format", "json"],
+                                 t("adv.installing", { pkg: item.pkg }));
+        let payload = null;
+        try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+        if (res && res.code === 0 && payload && payload.ok !== false) done++;
+        else fail++;
+      } catch (e) { fail++; }
+    }
+    modalNotice(fail ? "warn" : "ok",
+      fail ? t("adv.installPartialTitle") : t("adv.installDoneTitle"),
+      t("adv.installAllResult", { ok: done, fail }));
+    advisorLoadInventory();
   }
 
   /* 读取现状（纯本地，1 秒内）。 */
@@ -15016,15 +15112,14 @@ let LOADING = false;
      AI 要 30-60 秒。只放转圈会让用户以为卡死；数字在动就是活的。 */
   async function advisorRun(kind) {
     if (!ADVISOR_INV) { await advisorLoadInventory(); }
-    const box = $("advisor-body");
-    if (box) {
-      box.innerHTML = `<div class="settings-card adv-loading">
-        <div class="adv-loading-t" data-i18n="adv.thinking">AI 正在分析…</div>
-        <div class="adv-loading-s"><span id="adv-elapsed">0</span>s</div>
-        <div class="hint" data-i18n="adv.thinkingHint">推理模型通常需要 30-60 秒。期间可以切到其它页，不会中断。</div>
-      </div>`;
-      try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
-    }
+    /* 加载态 = 流里的「AI 正在分析」节点（2026-12-07）。
+       不用独立卡片：它本来就是时间线上的一步，放在流里才连贯。
+       秒数在动 = 活的，否则用户会以为卡死。 */
+    ADVISOR_RUN = ADVISOR_RUN || {};
+    ADVISOR_RUN.busy = true;
+    if (kind === "advise") delete ADVISOR_RUN.advise;
+    else delete ADVISOR_RUN.organize;
+    renderAdvisor();
     const t0 = Date.now();
     ADVISOR_TIMER = setInterval(() => {
       const el = $("adv-elapsed");
@@ -15034,6 +15129,7 @@ let LOADING = false;
     const flag = kind === "advise" ? "--ai-advise" : "--ai-organize";
     const res = await runCli([flag, "--format", "json"]);
     clearInterval(ADVISOR_TIMER); ADVISOR_TIMER = null;
+    if (ADVISOR_RUN) ADVISOR_RUN.busy = false;
 
     let payload = null;
     try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
@@ -15050,14 +15146,6 @@ let LOADING = false;
     renderAdvisor();
   }
 
-  /* ── 顾问页的可执行操作（2026-12-06）─────────────────────
-     三个动作：安装推荐技能 / 升级过时技能 / 定位到技能页。
-     ## 为什么安装必须「先 dry-run 再确认再执行」
-     安装是写操作：拉第三方仓库、写统一库、给 5 个客户端建链接。
-     用户点之前应该看到「会跑什么命令」，点之后应该有明确的成败反馈。
-     ## 为什么升级只给单个
-     AI 可能列出多个过时技能，但逐个执行更安全（能看清单个失败原因）。
-     批量升级在技能页有专门入口（带逐条进度）。 */
   async function advisorInstall(pkg) {
     if (!pkg) return;
     /* dry-run 先跑 —— 一方面验证包名合法，一方面拿到真实 argv 给用户看。
@@ -15126,8 +15214,6 @@ let LOADING = false;
     }
   }
 
-  /* 读偏好（只读，1 秒内）。进顾问页时调用。 */
-  /* 读偏好（只读，1 秒内）。进顾问页时调用。 */
   async function advisorLoadPrefs() {
     /* 顺带读 AI 配置 —— 输入区要显示当前模型名（与截图右下角一致） */
     try {
@@ -15157,15 +15243,16 @@ let LOADING = false;
     const emptyEl = th && th.querySelector(".adv-thread-empty");
     if (emptyEl) emptyEl.remove();
     if (th) {
+      /* 乐观渲染（2026-12-07 按新结构）。
+         用户行 + AI 的「信息流」占位：把「做了什么」逐步列出，
+         与思考过程不同 —— 信息流是工具/步骤，思考是模型内部推理。 */
       th.insertAdjacentHTML("beforeend",
-        `<div class="adv-msg me"><div class="adv-msg-meta"><span class="adv-msg-who">${escapeHtml(t("adv.you"))}</span></div>` +
-        `<div class="adv-bubble">${formatChatText(text)}</div></div>` +
-        /* 信息流：把「做了什么」逐步展示出来，与截图的工具条一致。
-           与思考过程不同 —— 信息流是「工具/步骤」，思考是「模型内部推理」。 */
-        `<div class="adv-msg ai adv-thinking" id="adv-thinking">
-           <div class="adv-msg-meta"><span class="adv-msg-who">AI</span></div>
+        `<div class="adv-turn me"><span class="who">${escapeHtml(t("adv.you"))}</span>` +
+        `<div class="txt">${formatChatText(text)}</div></div>` +
+        `<div class="adv-turn ai" id="adv-thinking">
+           <span class="who">AI</span>
            <div class="adv-steps" id="adv-steps"></div>
-           <div class="adv-bubble adv-dots"><span></span><span></span><span></span></div>
+           <div class="adv-dots"><span></span><span></span><span></span></div>
          </div>`);
       scrollChatToEnd(true);
     }
@@ -15188,8 +15275,8 @@ let LOADING = false;
     if (!payload || payload.ok === false) {
       if (th) {
         th.insertAdjacentHTML("beforeend",
-          `<div class="adv-msg ai"><div class="adv-msg-meta"><span class="adv-msg-who">AI</span></div>` +
-          `<div class="adv-bubble adv-bubble-err">${escapeHtml(t("adv.feedbackFail"))}</div></div>`);
+          `<div class="adv-turn ai"><span class="who">AI</span>` +
+          `<div class="txt adv-turn-err">${escapeHtml(t("adv.feedbackFail"))}</div></div>`);
         scrollChatToEnd(true);
       }
       if (inp) inp.value = text;   /* 失败还原，不丢用户输入 */
@@ -16702,6 +16789,19 @@ document.addEventListener("click", (e) => {
     else if (a === "adv-install") advisorInstall(act.dataset.pkg);
     else if (a === "adv-upgrade") advisorUpgrade(act.dataset.name);
     else if (a === "adv-locate") advisorLocate(act.dataset.name);
+    /* 「全部安装」：逐个串行安装（不并行 —— 每条都要拉仓库、改链接，
+       并行会争抢统一库的写锁）。单个失败不中断，最后汇总。 */
+    else if (a === "adv-install-all") advisorInstallAll(act.dataset.pkgs);
+    /* 「复制清单」：把当前结果里的包名逐行复制，便于贴到别处 */
+    else if (a === "adv-copy-list") {
+      const pkgs = [];
+      document.querySelectorAll("#advisor-body .adv-item-h b").forEach((b) => {
+        const v = (b.textContent || "").trim();
+        if (v && !v.startsWith("（")) pkgs.push(v);
+      });
+      if (!pkgs.length) { modalNotice("info", "提示", "当前没有可复制的包名"); return; }
+      copyTextToClipboard(pkgs.join("\n"));
+    }
     else if (a === "advisor-feedback") advisorSendFeedback();
     else if (a === "adv-hint") {
       const inp = $("adv-feedback");
