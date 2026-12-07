@@ -108,6 +108,24 @@ def add_turn(role: str, text: str, at: str = "",
         entry["reasoning"] = str(reasoning)
     if tokens:
         entry["tokens"] = dict(tokens)
+    # 去重（2026-12-07）：连续两条完全相同的用户消息只保留一条。
+    #
+    # ## 为什么需要在后端兜底
+    # 前端加了防重复提交，但历史可能已被污染（实测出现过两条一模一样的
+    # 用户消息，第二条没有对应的 AI 回复）。前端标志只能挡住并发，
+    # 挡不住「失败后用户重新发送同一句话」—— 那种情况用户确实想重试。
+    # ## 判据
+    # 只对**相邻**且 role 相同、text 完全相同的条目去重。
+    # 保留**新的**（覆盖旧的）：重试时用户期望的是最新这次的时间戳。
+    hist = prefs.get("history") or []
+    if hist:
+        last = hist[-1]
+        if (str(last.get("role")) == entry["role"]
+                and str(last.get("text")).strip() == entry["text"].strip()):
+            hist[-1] = entry
+            prefs["history"] = hist
+            return save(prefs)
+
     prefs["history"].append(entry)
     return save(prefs)
 

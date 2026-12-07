@@ -1186,3 +1186,75 @@ class AdvisorNodeStructureTest(unittest.TestCase):
             seg = self.HTML[start:close]
             self.assertNotIn('<button', seg,
                              "标题行内不应有按钮，按钮应在独立容器里")
+
+
+class AdvisorAutoAnalyzeTest(unittest.TestCase):
+    """发消息后必须自动跑分析（2026-12-07 用户反馈「发送的信息好像没有生效」）。
+
+    ## 实测到的问题
+
+    | 现象 | 实测 |
+    |---|---|
+    | 用户消息已存 | `prefs.history` 有那条消息 |
+    | 上方信息流无变化 | `ADVISOR_RUN` 为空，旧逻辑只调 `renderAdvisor()` |
+    | 历史出现重复 | 同一句话出现 2 次（无防重复提交）|
+
+    ## 用户的真实意图
+    用户说「帮我检查所有 ui 相关 skills，给建议，怎么整理，哪些过时了」，
+    AI 回复「需要先跑一次分析」—— 但用户要的是**结果**，不该再手动点一次。
+
+    ## 修复
+    1. 抽出约束（exclude / include 非空）→ 自动跑
+    2. 用户表达分析意图（检查/整理/建议/过时/更新…）→ 自动跑
+    3. 前端 `ADVISOR_SENDING` 标志防重复提交
+    4. 后端 `add_turn` 相邻去重兜底
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+    PREFS = (ROOT / "core" / "ai_prefs.py").read_text(encoding="utf-8")
+
+    def test_auto_analyze_on_constraint(self):
+        """抽出约束时必须自动跑分析。"""
+        i = self.HTML.index("const wantsAnalysis")
+        seg = self.HTML[i:i + 600]
+        self.assertIn("if (got || wantsAnalysis)", seg,
+                      "旧逻辑只在 got 时跑，用户表达意图时不跑")
+
+    def test_auto_analyze_on_intent(self):
+        """用户表达分析意图时也要跑。"""
+        i = self.HTML.index("const wantsAnalysis")
+        seg = self.HTML[i:i + 300]
+        self.assertIn("检查", seg)
+        self.assertIn("整理", seg)
+        self.assertIn("过时", seg)
+
+    def test_organize_preference(self):
+        """含「整理/过时」类词时优先跑 organize。"""
+        i = self.HTML.index("const prefersOrganize")
+        seg = self.HTML[i:i + 200]
+        self.assertIn("organize", seg)
+
+    def test_send_guard(self):
+        """必须有防重复提交标志。"""
+        self.assertIn("ADVISOR_SENDING", self.HTML)
+        # 入口处检查
+        i = self.HTML.index("async function advisorSendFeedback")
+        seg = self.HTML[i:i + 500]
+        self.assertIn("if (ADVISOR_SENDING) return", seg)
+
+    def test_send_guard_released(self):
+        """所有返回路径都要释放标志（否则后续消息发不出去）。"""
+        i = self.HTML.index("async function advisorSendFeedback")
+        j = self.HTML.index("async function loadAiStatus")
+        body = self.HTML[i:j]
+        sets = body.count("ADVISOR_SENDING = false")
+        self.assertGreaterEqual(sets, 2,
+                                "失败分支和成功分支都要释放")
+
+    def test_backend_dedup(self):
+        """后端加相邻去重兜底（防止历史被重复消息污染）。"""
+        self.assertIn("去重", self.PREFS)
+        i = self.PREFS.index("def add_turn")
+        seg = self.PREFS[i:i + 1800]
+        self.assertIn("hist[-1] = entry", seg,
+                      "相邻重复时用新条目覆盖旧条目")
