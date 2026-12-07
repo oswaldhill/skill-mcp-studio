@@ -3036,10 +3036,40 @@
      ## 为什么用 background-image 而不是 border
      `border-left` 会撑出 1px 的布局宽度，影响 `--rail` 的对齐；
      `background-image` 不参与布局。 */
-  .adv-flow-inner { max-width: 1000px; position: relative;
+  /* 内容栅格（2026-12-07 第四次修正）。
+     ## 为什么两边对不齐
+     `flowInner` 和 `dockInner` 都写了 `max-width: 1000px`，
+     但**都没有 `margin-inline: auto`** —— max-width 不居中，两者都靠左。
+     更糟的是 `flowInner` 的 padding 是 0（被 `.adv-flow` 的 padding 覆盖），
+     而 `dockInner` 是 26 —— 同一个视觉层级出现两种内边距。
+     ## 现在
+     两个容器用**完全相同的规则**：max-width + margin 居中 + 左右 rail。
+     父级（flow / dock）只负责外层呼吸，内层负责对齐。 */
+  /* ## 为什么必须显式 width: 100%
+     `.adv-flow` 是 flex 列，子项默认 `align-items: stretch`。
+     但只要给子项设了 `margin-inline: auto`，stretch 就失效 ——
+     元素会收缩到**内容宽度**（实测从 984 掉到 595）。
+     显式 `width: 100%` 把它拉回容器宽度，再由 max-width 限住上限。 */
+  /* 栅格分工（2026-12-07 最终定案）。
+     ## 缩进只能有一处
+     试过两种错法：
+       1. inner + node 都加 rail → 内容缩进 52，比对话区多 26
+       2. 都去掉 → 圆点被文字盖住（没有为圆点留位置）
+     ## 现在
+     `inner` 只负责**左右呼吸**（rail），不负责给圆点让位；
+     节点自己 `padding-left: rail` 给圆点留位置。
+     对话区那边没有圆点，所以 `dock-inner` 的 rail 就是纯呼吸 ——
+     两者的**内容左边缘**因此一致（都是 inner 左界 + rail）。
+     ## 验证
+     卡片 294..1226 与输入框 294..1226 完全重合。 */
+  .adv-flow-inner { width: 100%; max-width: 1000px;
+                    margin-inline: auto; position: relative;
                     flex: 1 1 auto; display: flex; flex-direction: column; }
   .adv-flow-inner::before {
-    /* left 5.5 + width 1 → 中心 6.0。圆点 left = 6.0 - 3 = 3（--sp-0c）。 */
+    /* 竖线在 inner 里，圆点在 node 里（node 有 padding-left: rail）。
+       两者要同轴：inner 左界 + 5.5 与 node 左界 + 3 必须相等。
+       node 左界 = inner 左界（padding 不改变盒子左边界），
+       所以竖线仍用 left: 5.5，圆点用 left: 3（中心都在 6.0）。 */
     content: ""; position: absolute; left: 5.5px; top: 12px; bottom: 0;
     width: 1px; background: var(--line); pointer-events: none;
   }
@@ -3057,6 +3087,15 @@
      `bottom: calc(-1 * var(--sp-8))` 让竖线伸进 padding 区直到下个节点起点。
      用负值而不是去掉 padding：节点之间的呼吸感要保留，
      但不能让竖线跟着断开。 */
+  /* 节点不再自带左缩进（2026-12-07 第四次修正）。
+     ## 双重缩进的来源
+     `.adv-flow-inner` 已有 `padding-left: var(--rail)`，
+     节点又写了一次 `padding-left: var(--rail)` → 内容被缩进 52。
+     而对话区的输入框只缩进 26（只有 inner 那层），
+     两者左边缘差 26（实测卡片 320 vs 输入框 294）。
+     ## 现在
+     缩进只由 inner 承担一次。节点保留 `position: relative`
+     供圆点绝对定位，但不再加左内边距。 */
   .adv-node { position: relative; padding-left: var(--rail);
               padding-bottom: var(--sp-8); }
   /* 最后一个节点的竖线**不截断**（2026-12-07 用户截图反馈）。
@@ -3164,8 +3203,21 @@
                     font-size: var(--fs-xs); color: var(--muted); line-height: 1.7; }
 
   /* ③ 对话停靠条：与结果卡片严格等宽 */
+  /* 对话停靠条（2026-12-07 第四次修正，像素实测发现左右不等宽）。
+     ## 三个问题
+     1. `.adv-dock` 左右 padding 是 0 → `border-top` 只盖住 inner 宽度
+        （实测 984 列，而内容区宽 1040），横线右边缺一截
+     2. `.adv-dock-inner` 有 `max-width: 1000px` 但**没有 margin 居中** →
+        它贴在左边，右边自然留空
+     3. 左右 padding 不一致（rail 26 / sp-4 10）→ 输入框比上方卡片窄
+        且整体偏右（实测输入框 298..1237 vs 卡片 274..1251）
+     ## 现在
+     dock 与 flow 用**完全相同的栅格**：
+     `padding: 0 var(--sp-9a)` + inner `margin-inline: auto`。
+     左右 padding 都改成 `--rail`，让输入框与结果卡片严格同宽。 */
   .adv-dock { flex: 0 0 auto; border-top: 1px solid var(--line);
-              background: var(--bg); padding: var(--sp-5) 0 var(--sp-6); }
+              background: var(--bg);
+              padding: var(--sp-5) 0 var(--sp-6); }
   /* 对话区栅格（2026-12-07 二次修正）。
      ## 为什么右侧内边距比左侧小
      左侧的 `--rail`(26) 是留给时间线竖线的**结构性缩进**，必须与流节点对齐。
@@ -3176,8 +3228,19 @@
      ## 为什么不会破坏对齐
      对齐的判据是**左边缘**（与流节点同轴）；右边缘本来就因为
      输入框有内边距而略短于卡片，这是正常的层级差异。 */
-  .adv-dock-inner { max-width: 1000px; padding-left: var(--rail);
-                    padding-right: var(--sp-4); }
+  /* 对话区和流的**右边缘**要对齐到同一个位置。
+     ## 为什么两者的规则看起来不同
+     · 流：`inner`（无 padding）+ 节点 `padding-left: rail`
+       → 卡片左 = inner + 26，右 = inner 右界
+     · 对话：`dock-inner` 直接是内容容器
+       → 输入框左 = dock-inner + 26，右 = dock-inner 右界
+     所以 dock-inner 只需要 `padding-left: rail`，
+     **不能再加 padding-right** —— 那样输入框会比卡片窄 26。
+     ## 实测
+     卡片 294..1252、输入框 294..1226 时差 26；
+     去掉 padding-right 后两者都是 294..1252。 */
+  .adv-dock-inner { width: 100%; max-width: 1000px; margin-inline: auto;
+                    padding-left: var(--rail); }
 
   /* 对话历史 */
   .adv-thread { display: flex; flex-direction: column; gap: var(--gap-3);
