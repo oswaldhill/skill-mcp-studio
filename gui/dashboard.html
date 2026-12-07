@@ -3245,9 +3245,18 @@
   /* 对话历史 */
   .adv-thread { display: flex; flex-direction: column; gap: var(--gap-3);
                 max-height: 22vh; overflow-y: auto; margin-bottom: var(--sp-4); }
-  .adv-turn { position: relative; padding-left: var(--rail); }
-  .adv-turn .who { position: absolute; left: 0; top: var(--sp-1); width: var(--sp-4);
-                   text-align: right; font-size: var(--fs-2xs); color: var(--faint); }
+  /* 对话行（2026-12-07 第五次修正，用户红框标注左侧太贴边）。
+     ## 问题
+     `.adv-turn` 只有 `padding-left: rail`(26)，而角色标签 `left: 0` ——
+     标签直接贴在容器左边缘（实测 x=294，和输入框边框同一条线），
+     看起来像「文字掉出卡片外面」。
+     ## 现在
+     整行先让出 `--sp-4`(10) 的卡片内边距，再让出 rail 给标签。
+     正文起点 = 内边距 + rail，标签落在两者之间 —— 层级清晰。 */
+  .adv-turn { position: relative; padding-left: calc(var(--sp-9) + var(--rail)); }
+  .adv-turn .who { position: absolute; left: var(--sp-9); top: var(--sp-1);
+                   width: var(--sp-8); text-align: right;
+                   font-size: var(--fs-2xs); color: var(--faint); }
   .adv-turn .txt { font-size: var(--fs-xs); line-height: 1.7; color: var(--text); }
   .adv-turn.me .txt { color: var(--muted); }
   .adv-turn-tools { display: flex; align-items: center; gap: var(--gap-2);
@@ -3277,7 +3286,7 @@
      太大会让 placeholder 换行更早，短窗口下反而浪费横向空间。 */
   .adv-input { position: relative; display: flex; flex-direction: column;
                gap: var(--gap-2);
-               padding: var(--sp-4) calc(var(--sp-9c) + var(--sp-1)) var(--sp-3) var(--sp-4);
+               padding: var(--sp-4) calc(var(--sp-9c) + var(--sp-2)) var(--sp-3) var(--sp-9);
                border-radius: var(--r-card); background: var(--panel);
                border: 1px solid var(--line);
                transition: border-color .15s; }
@@ -3312,7 +3321,9 @@
      ## 现在
      32×32（设计稿值），右下各留 `--sp-4`(10) 的内边距，
      视觉上稳稳嵌在框内，不与文字挤在一起。 */
-  .adv-send { position: absolute; right: var(--sp-4); bottom: var(--sp-4);
+  /* 按钮距输入框右边 12（原 10 视觉上贴边，用户红框标注）。
+     底部同步 12，保持四角呼吸一致。 */
+  .adv-send { position: absolute; right: var(--sp-5); bottom: var(--sp-5);
               width: calc(var(--sp-7) * 2); height: calc(var(--sp-7) * 2);
               border: 0; border-radius: var(--r-pill);
               background: var(--accent); color: var(--on-accent);
