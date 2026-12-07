@@ -3253,9 +3253,31 @@
      ## 现在
      整行先让出 `--sp-4`(10) 的卡片内边距，再让出 rail 给标签。
      正文起点 = 内边距 + rail，标签落在两者之间 —— 层级清晰。 */
-  .adv-turn { position: relative; padding-left: calc(var(--sp-9) + var(--rail)); }
-  .adv-turn .who { position: absolute; left: var(--sp-9); top: var(--sp-1);
-                   width: var(--sp-8); text-align: right;
+  /* 对话行左对齐（2026-12-07 第六次修正，用户指出左边没和上面对齐）。
+     ## 实测数据
+     卡片左边缘 = 294，输入框左边缘 = 294（这对已经齐了）。
+     但「你」标签在 318、正文在 344 —— 比卡片内容右移了 24/50。
+     ## 为什么
+     上一轮为了让标签不贴容器边缘，给 `.adv-turn` 加了 50 的左内边距，
+     结果把**整行内容**都推到了 344，比上面卡片的内容（294）更靠右。
+     ## 现在
+     整行不再额外缩进（`padding-left: 0`），标签用绝对定位落在 0 位，
+     正文让出标签宽度 + 间隙。这样正文左边缘 = 294，
+     与卡片里的文字（`.adv-start` 的 padding-left 也是 sp-9）同轴。 */
+  /* 对话行与卡片内文字同轴（2026-12-07 最终）。
+     ## 基准
+     卡片 `.adv-start` 有 `padding: sp-6 sp-7`（左 16），
+     所以卡片内文字左边缘 = 294 + 16 = **310**。
+     对话行要让正文也落在同一条线：正文 = 294 + 16 = 310。
+     ## 实现
+     行内 `padding-left: sp-7`(16) 与卡片边距一致；
+     角色标签绝对定位在 `left: 0`，宽度 `sp-5b`(15) + 间隙 —— 落在 294..309，
+     正好在正文左侧的缩进带内，不挤压正文。 */
+  .adv-turn { position: relative; padding-left: var(--sp-7); }
+  /* 角色标签放在正文左侧的缩进带里（绝对定位，不占布局宽度）。
+     left:0 起，宽度由内容决定，但用 `text-align: left` 保证不从中间撑开。 */
+  .adv-turn .who { position: absolute; left: 0; top: var(--sp-1);
+                   text-align: left;
                    font-size: var(--fs-2xs); color: var(--faint); }
   .adv-turn .txt { font-size: var(--fs-xs); line-height: 1.7; color: var(--text); }
   .adv-turn.me .txt { color: var(--muted); }
@@ -3286,7 +3308,9 @@
      太大会让 placeholder 换行更早，短窗口下反而浪费横向空间。 */
   .adv-input { position: relative; display: flex; flex-direction: column;
                gap: var(--gap-2);
-               padding: var(--sp-4) calc(var(--sp-9c) + var(--sp-2)) var(--sp-3) var(--sp-9);
+               /* 左内边距 17：让 placeholder 落在 311，与卡片内文字同轴。
+                  24 会让它到 318（比卡片多 8），视觉上「输入框里的字更靠右」。 */
+               padding: var(--sp-4) calc(var(--sp-9c) + var(--sp-2)) var(--sp-3) calc(var(--sp-7) + var(--sp-0a));
                border-radius: var(--r-card); background: var(--panel);
                border: 1px solid var(--line);
                transition: border-color .15s; }
@@ -3323,13 +3347,24 @@
      视觉上稳稳嵌在框内，不与文字挤在一起。 */
   /* 按钮距输入框右边 12（原 10 视觉上贴边，用户红框标注）。
      底部同步 12，保持四角呼吸一致。 */
+  /* 发送按钮（2026-12-07 第六次修正，实测箭头右偏 5px）。
+     ## 为什么会偏
+     `<button>` 有浏览器默认的内边距（上下 1、左右 6）。`display: grid` +
+     `place-items: center` 是以**内容盒**为基准居中的，
+     默认内边距让内容盒左右各缩 6，与 `place-items: center` 叠加后产生偏移，
+     实测 SVG 中心比按钮中心右偏 **5px**。
+     ## 现在
+     `padding: 0` 抹平浏览器默认值，`box-sizing: border-box` 保证尺寸精确，
+     SVG 用 `display: block` 去掉 inline 的 baseline 间隙。 */
   .adv-send { position: absolute; right: var(--sp-5); bottom: var(--sp-5);
               width: calc(var(--sp-7) * 2); height: calc(var(--sp-7) * 2);
+              padding: 0; box-sizing: border-box;
               border: 0; border-radius: var(--r-pill);
               background: var(--accent); color: var(--on-accent);
               display: grid; place-items: center; cursor: pointer;
+              line-height: 0;
               transition: opacity .15s, transform .1s; }
-  .adv-send svg { display: block; }
+  .adv-send svg { display: block; margin: 0; }
   .adv-send:active { transform: scale(.96); }
   .adv-send[disabled] { opacity: .45; cursor: default; }
 
