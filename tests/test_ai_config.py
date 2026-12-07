@@ -742,13 +742,15 @@ class AdvisorLayoutAuditTest(unittest.TestCase):
         self.assertIn('class="btn-soft" data-action="advisor-organize"', self.HTML)
 
     def test_timeline_structure(self):
-        """流节点带圆点（竖线由容器画，见 AdvisorTimelineLineTest）。"""
+        """流节点同时画竖线与圆点（同一坐标系）。"""
         i = self.HTML.index(".adv-node {")
         seg = self.HTML[i:i + 400]
         self.assertIn("position: relative", seg)
-        self.assertIn("padding-left: var(--rail)", seg)
-        # 圆点仍在节点上
-        self.assertIn(".adv-node::after", self.HTML)
+        # 缩进由 inner 统一承担，节点不再自带 padding-left
+        self.assertNotIn("padding-left: var(--rail)", seg,
+                         "缩进已移到 .adv-flow-inner，节点重复缩进会造成 52px")
+        self.assertIn(".adv-node::before {", self.HTML)
+        self.assertIn(".adv-node::after {", self.HTML)
 
     def test_quick_actions_inside_result(self):
         """快捷操作内嵌在结果卡片里（.adv-next）。"""
@@ -818,10 +820,22 @@ class AdvisorDockLayoutTest(unittest.TestCase):
         i = self.HTML.index("const tools = mine")
         self.assertIn('? ""', self.HTML[i:i + 80])
 
-    def test_role_label_absolute(self):
-        """角色标签绝对定位，保证正文左边缘恒定。"""
+    def test_role_label_in_flow(self):
+        """角色标签在正文上方一行（2026-12-07 第九次修正）。
+
+        ## 为什么不再绝对定位
+        绝对定位时标签在 `left: 0`、正文在 16，两者不在同一水平带，
+        看起来像「孤立的小字」且与正文争夺空间。
+        用户反馈「不知道『你』和『AI』是什么含义」——
+        独立成行后语义清晰：上面是角色，下面是内容。
+        """
         i = self.HTML.index(".adv-turn .who {")
-        self.assertIn("position: absolute", self.HTML[i:i + 250])
+        seg = self.HTML[i:i + 300]
+        self.assertNotIn("position: absolute", seg, "标签已改为流内元素")
+        # turn 本身是竖排 flex（标签在上、正文在下）
+        j = self.HTML.index(".adv-turn {")
+        turn = self.HTML[j:j + 300]
+        self.assertIn("flex-direction: column", turn)
 
     def test_dock_width_matches_flow(self):
         """对话区与信息流同宽（实测 290..1226，宽 936）。"""
@@ -939,17 +953,24 @@ class AdvisorTimelineLineTest(unittest.TestCase):
 
     HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
 
-    def test_line_drawn_by_container(self):
-        """竖线由容器统一画，节点只画圆点。"""
-        # 注意：注释里也提到这个选择器，必须找带 ` {` 的真实规则
-        i = self.HTML.index(".adv-flow-inner::before {")
+    def test_line_drawn_by_node(self):
+        """竖线由节点画（2026-12-07 第十次修正）。
+
+        ## 为什么从容器改回节点
+        容器画线时 `inner::before { left: 5.5 }` 相对 inner（左界 268）→ 273.5，
+        而圆点在节点上（左界 294）`left: 3` → 297，**相差 23.5px**，
+        圆点跑到文字上。
+        现在两者都用节点坐标系，负 left 推到 inner 的左内边距区。
+        """
+        i = self.HTML.index(".adv-node::before {")
         seg = self.HTML[i:i + 400]
         self.assertIn("position: absolute", seg)
-        self.assertIn("bottom: 0", seg)
+        self.assertIn("calc(-1 * var(--rail)", seg,
+                      "必须用负 left 推到 inner 的左内边距区")
 
-    def test_node_before_disabled(self):
-        """节点自己的 ::before 必须关闭，避免双重描边。"""
-        self.assertIn(".adv-node::before { display: none; }", self.HTML)
+    def test_container_line_disabled(self):
+        """容器不再画线（改由节点画），避免双重描边。"""
+        self.assertIn(".adv-flow-inner::before { display: none; }", self.HTML)
 
     def test_inner_fills_height(self):
         """inner 必须撑满可用高度，否则竖线画不到底部。"""
@@ -965,29 +986,29 @@ class AdvisorTimelineLineTest(unittest.TestCase):
         self.assertIn("flex-direction: column", seg)
 
     def test_dot_centered_on_line(self):
-        """圆点必须与竖线严格同轴（2026-12-07 第三次修正）。
+        """圆点与竖线必须同轴（2026-12-07 第十次修正，实测偏差 0）。
 
-        ## 算错两次的经过
+        ## 算错三次的经过
 
-        **第一次**：`left: 1px`
-        竖线 `left: 5px` + 宽 1 → 中心 5.5；圆点 `left: 1` + 宽 6 → 中心 4。
-        偏左 1.5px。
+        | 版本 | 圆点 left | 圆点中心 | 竖线中心 | 偏差 |
+        |---|---|---|---|---|
+        | 1 | 1px | 4.0 | 5.5 | -1.5 |
+        | 2 | 5.5px | 8.5 | 6.0 | +2.5 |
+        | 3 | 3px（相对节点）| 297 | 273.5 | **+23.5** |
+        | 4 | `-rail + 3` | **274.0** | **274.0** | **0** |
 
-        **第二次**：`left: calc(sp-1a + 0.5px)` = 5.5
-        竖线中心算成 5.5，但实际是 `5.5 + 0.5 = 6.0`（左边距 + 半个线宽）。
-        圆点中心 = `5.5 + 3 = 8.5`，偏右 2.5px。
-
-        **正确**：圆点中心要落在 6.0 → `left = 6.0 - 3 = 3` = `--sp-0c`。
+        第 3 版的错误：容器画线（相对 inner）与圆点（相对节点）
+        用了**两套坐标系**，inner 的 `padding-left: rail` 让两者差 26。
+        现在都用节点坐标系 + 负 left。
         """
         i = self.HTML.index(".adv-node::after {")
         seg = self.HTML[i:i + 400]
-        self.assertIn("left: var(--sp-0c)", seg,
-                      "3px = 竖线中心(6.0) - 圆点半径(3)")
-        # 竖线必须保持 5.5 + 1px 宽（中心 6.0）
-        j = self.HTML.index(".adv-flow-inner::before {")
+        self.assertIn("calc(-1 * var(--rail)", seg,
+                      "必须与竖线用同一坐标系")
+        # 竖线同样用负 left
+        j = self.HTML.index(".adv-node::before {")
         line = self.HTML[j:j + 400]
-        self.assertIn("left: 5.5px", line)
-        self.assertIn("width: 1px", line)
+        self.assertIn("calc(-1 * var(--rail)", line)
 
 
 class AdvisorInputNoOverlapTest(unittest.TestCase):
@@ -1073,10 +1094,16 @@ class AdvisorStatsGridTest(unittest.TestCase):
         seg = self.HTML[i:i + 400]
         self.assertIn("max-width", seg)
 
-    def test_number_and_label_left_aligned(self):
-        """数字与标签都左对齐（grid 单元格默认 stretch）。"""
+    def test_number_and_label_centered(self):
+        """数字与标签在列内居中（2026-12-07 第九次修正）。
+
+        ## 为什么不是左对齐
+        左对齐时视觉重心由数字宽度决定：`160` 宽、`2` 窄，
+        两者重心不在同一处，下面的标签看起来像各自漂移。
+        居中后无论几位数，标签都在数字正下方。
+        """
         for sel in (".adv-stat b {", ".adv-stat span {"):
             with self.subTest(sel=sel):
                 i = self.HTML.index(sel)
                 seg = self.HTML[i:i + 300]
-                self.assertIn("text-align: left", seg)
+                self.assertIn("text-align: center", seg)

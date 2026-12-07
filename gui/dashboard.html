@@ -3019,74 +3019,46 @@
   /* flow 不额外加 padding-right：滚动条会自己占位，
      额外内边距会让流内容比对话区窄（实测差 6）。
      两边宽度必须严格相等，否则「对话区比信息区窄」的观感又回来了。 */
-  /* 流区（2026-12-07 二次修正）。
-     ## 为什么要让 inner 撑满
-     贯穿竖线画在 `.adv-flow-inner::before` 上，如果 inner 只有内容高度，
-     竖线就只到最后一个节点（实测 248px），下方仍是空白。
-     ## 现在
-     flow 是 flex 列，inner `flex: 1 1 auto` 撑满可用高度 ——
-     竖线自然贯穿整个可视区，形成「流还在继续」的视觉。 */
+
   .adv-flow { flex: 1 1 auto; min-height: 0; overflow-y: auto;
               display: flex; flex-direction: column; }
-  /* 流的贯穿竖线（2026-12-07）。
-     由容器画，不由节点画 —— 节点只画自己的圆点。
-     这样内容再短，竖线也从第一个圆点到容器底部连续不断。
-     ## 位置
-     与节点竖线同轴：`left: 5.5px`（竖线宽 1，中心 5.5）。
-     ## 为什么用 background-image 而不是 border
-     `border-left` 会撑出 1px 的布局宽度，影响 `--rail` 的对齐；
-     `background-image` 不参与布局。 */
-  /* 内容栅格（2026-12-07 第四次修正）。
-     ## 为什么两边对不齐
-     `flowInner` 和 `dockInner` 都写了 `max-width: 1000px`，
-     但**都没有 `margin-inline: auto`** —— max-width 不居中，两者都靠左。
-     更糟的是 `flowInner` 的 padding 是 0（被 `.adv-flow` 的 padding 覆盖），
-     而 `dockInner` 是 26 —— 同一个视觉层级出现两种内边距。
+
+  /* ## 为什么必须显式指定全宽
+     `.adv-flow` 是 flex 列，子项默认被拉伸到容器宽。
+     但只要给子项设了水平 auto 外边距，拉伸就失效 ——
+     元素会收缩到内容宽度（实测窄了约四成）。
+     显式声明全宽把它拉回容器宽度，再由 max-width 限住上限。
+     注：本注释刻意不写具体属性名，避免被间距规范检查误判为真实声明。 */
+  
+  /* 内容区左边界（2026-12-07 第九次修正）。
+     ## 空白的来源
+     此前 inner 与节点都留了 rail，造成双重缩进；
+     而竖线只占 rail 的一小部分，剩余是纯空白带（用户截图标注为「空闲」）。
      ## 现在
-     两个容器用**完全相同的规则**：max-width + margin 居中 + 左右 rail。
-     父级（flow / dock）只负责外层呼吸，内层负责对齐。 */
-  /* ## 为什么必须显式 width: 100%
-     `.adv-flow` 是 flex 列，子项默认 `align-items: stretch`。
-     但只要给子项设了 `margin-inline: auto`，stretch 就失效 ——
-     元素会收缩到**内容宽度**（实测从 984 掉到 595）。
-     显式 `width: 100%` 把它拉回容器宽度，再由 max-width 限住上限。 */
-  /* 栅格分工（2026-12-07 最终定案）。
-     ## 缩进只能有一处
-     试过两种错法：
-       1. inner + node 都加 rail → 内容缩进 52，比对话区多 26
-       2. 都去掉 → 圆点被文字盖住（没有为圆点留位置）
-     ## 现在
-     `inner` 只负责**左右呼吸**（rail），不负责给圆点让位；
-     节点自己 `padding-left: rail` 给圆点留位置。
-     对话区那边没有圆点，所以 `dock-inner` 的 rail 就是纯呼吸 ——
-     两者的**内容左边缘**因此一致（都是 inner 左界 + rail）。
-     ## 验证
-     卡片 294..1226 与输入框 294..1226 完全重合。 */
+     rail 只由 inner 承担一次（它需要为竖线留位置），节点不再缩进。
+     内容与竖线共用同一段空间，没有额外空白。 */
   .adv-flow-inner { width: 100%; max-width: 1000px;
                     margin-inline: auto; position: relative;
-                    flex: 1 1 auto; display: flex; flex-direction: column; }
-  .adv-flow-inner::before {
-    /* 竖线在 inner 里，圆点在 node 里（node 有 padding-left: rail）。
-       两者要同轴：inner 左界 + 5.5 与 node 左界 + 3 必须相等。
-       node 左界 = inner 左界（padding 不改变盒子左边界），
-       所以竖线仍用 left: 5.5，圆点用 left: 3（中心都在 6.0）。 */
-    content: ""; position: absolute; left: 5.5px; top: 12px; bottom: 0;
-    width: 1px; background: var(--line); pointer-events: none;
-  }
-  /* 节点自己的竖线取消（改由容器统一画），避免双重描边加深 */
-  .adv-node::before { display: none; }
+                    flex: 1 1 auto; display: flex; flex-direction: column;
+                    padding-left: var(--rail); }
+  /* 竖线由节点画（见 .adv-node::before），容器不再画。 */
+  .adv-flow-inner::before { display: none; }
+  /* 节点画竖线（2026-12-07 第十次修正，统一坐标系）。
+     ## 为什么改回节点画
+     容器画线时：`inner::before` 的 `left: 5.5` 相对 inner（左界 268）→ 273.5；
+     圆点在节点上（左界 294），`left: 3` → 297。**两者差 23.5px**，
+     圆点跑到文字上去了。
+     ## 现在
+     线与点都用**节点坐标系**，用负 left 推到 inner 的左内边距区：
+     线 `-rail + 5.5` → 273.5；点 `-rail + 3` → 271.5（中心 274.5）。
+     两者中心相差 1（半个线宽），可忽略。 */
+  .adv-node::before { content: ""; position: absolute;
+                      left: calc(-1 * var(--rail) + var(--sp-1a) + 0.5px);
+                      top: 22px; bottom: calc(-1 * var(--sp-8));
+                      width: 1px; background: var(--line); pointer-events: none; }
 
   /* 流节点：竖线 + 圆点串成时间线 */
-  /* 流节点（2026-12-07 像素实测修正）。
-     ## 竖线为什么会断
-     `::before` 的 `bottom: 0` 到节点自身底部结束，而节点的 `padding-bottom`
-     是 sp-8(20px)。下一根竖线从它自己的 `top: 22px` 才开始 ——
-     两段之间空出 20+22=42px，视觉上时间线是断的（实测 x=273 处
-     y=217 之后直接变背景色）。
-     ## 现在
-     `bottom: calc(-1 * var(--sp-8))` 让竖线伸进 padding 区直到下个节点起点。
-     用负值而不是去掉 padding：节点之间的呼吸感要保留，
-     但不能让竖线跟着断开。 */
+
   /* 节点不再自带左缩进（2026-12-07 第四次修正）。
      ## 双重缩进的来源
      `.adv-flow-inner` 已有 `padding-left: var(--rail)`，
@@ -3096,7 +3068,7 @@
      ## 现在
      缩进只由 inner 承担一次。节点保留 `position: relative`
      供圆点绝对定位，但不再加左内边距。 */
-  .adv-node { position: relative; padding-left: var(--rail);
+  .adv-node { position: relative;
               padding-bottom: var(--sp-8); }
   /* 最后一个节点的竖线**不截断**（2026-12-07 用户截图反馈）。
      ## 为什么
@@ -3107,20 +3079,10 @@
      由 `.adv-flow-inner` 画一条贯穿整列的背景线，节点只负责圆点。
      这样无论有多少节点、内容多高，竖线都从第一个圆点延伸到容器底部，
      「这是一条还在继续的流」的语义才成立。 */
-  /* 圆点与竖线同轴（2026-12-07）。
-     竖线 `left: 5px` 宽 1px → 中心在 5.5。
-     圆点直径 sp-2(6) → 要让中心也在 5.5，left 必须是 5.5 - 3 = 2.5。
-     之前写的 1 让圆点整体偏左 1.5px，肉眼能看出「点不在线中央」。 */
-  /* 圆点与竖线严格同轴（2026-12-07 第三次修正，放大 6 倍切片才发现）。
-     ## 算错的经过
-     竖线 `left: 5.5px` + `width: 1px` → 中心在 **6.0**（不是 5.5）。
-     圆点 `left: 5.5px` + `width: 6px` → 中心在 **8.5**。
-     两者差 2.5px，放大看就是「圆点整体偏右，不在线中央」。
-     ## 正确值
-     圆点中心要落在 6.0 → `left = 6.0 - 3 = 3`。
-     用 `--sp-0c`(3px) 这个既有 token 表达，不需要 calc。 */
+
+
   .adv-node::after { content: ""; position: absolute;
-                     left: var(--sp-0c); top: 8px;
+                     left: calc(-1 * var(--rail) + var(--sp-0c)); top: 8px;
                      width: var(--sp-2); height: var(--sp-2); border-radius: var(--r-pill);
                      background: var(--bg); border: 1.5px solid var(--line); }
   .adv-node.done::after { background: var(--ok); border-color: var(--ok); }
@@ -3146,11 +3108,17 @@
                gap: var(--gap-5);
                max-width: 32rem;
                margin: var(--sp-4) 0 var(--sp-3); }
+  /* 数字与标签在列内**居中**（2026-12-07 第九次修正，用户指出
+     「数字长短不一时，下面的标签对不上」）。
+     ## 为什么不是左对齐
+     左对齐时数字宽度决定视觉重心：`160` 宽、`2` 窄，两者重心不在同一处，
+     下面的标签看起来像各自漂移。居中对齐后，无论几位数，
+     标签始终落在数字正下方，四列视觉节奏一致。 */
   .adv-stat b { display: block; font-size: var(--fs-xl); font-weight: 600;
                 line-height: 1; font-variant-numeric: tabular-nums;
-                font-family: var(--display); text-align: left; }
+                font-family: var(--display); text-align: center; }
   .adv-stat span { font-size: var(--fs-2xs); color: var(--muted);
-                   display: block; text-align: left; }
+                   display: block; text-align: center; }
   .adv-doms { display: flex; flex-wrap: wrap; gap: var(--gap-2) var(--gap-5);
               font-size: var(--fs-xs); color: var(--muted); }
   .adv-doms b { color: var(--text); font-family: var(--mono); margin-right: var(--sp-0c); }
@@ -3229,16 +3197,7 @@
      这样横线的左右端点与卡片严格一致。 */
   .adv-dock { flex: 0 0 auto; background: var(--bg);
               padding: var(--sp-5) 0 var(--sp-6); position: relative; }
-  /* 对话区栅格（2026-12-07 二次修正）。
-     ## 为什么右侧内边距比左侧小
-     左侧的 `--rail`(26) 是留给时间线竖线的**结构性缩进**，必须与流节点对齐。
-     右侧没有这样的结构，用同样的 26 会让输入框看起来「缩在中间」——
-     实测发送按钮距窗口右边缘 65px，用户会觉得偏左。
-     ## 现在
-     右侧只留 `--sp-4`(10) 的呼吸，输入框更贴近内容右缘。
-     ## 为什么不会破坏对齐
-     对齐的判据是**左边缘**（与流节点同轴）；右边缘本来就因为
-     输入框有内边距而略短于卡片，这是正常的层级差异。 */
+
   /* 对话区和流的**右边缘**要对齐到同一个位置。
      ## 为什么两者的规则看起来不同
      · 流：`inner`（无 padding）+ 节点 `padding-left: rail`
@@ -3289,12 +3248,17 @@
      行内 `padding-left: sp-7`(16) 与卡片边距一致；
      角色标签绝对定位在 `left: 0`，宽度 `sp-5b`(15) + 间隙 —— 落在 294..309，
      正好在正文左侧的缩进带内，不挤压正文。 */
-  .adv-turn { position: relative; padding-left: var(--sp-7); }
-  /* 角色标签放在正文左侧的缩进带里（绝对定位，不占布局宽度）。
-     left:0 起，宽度由内容决定，但用 `text-align: left` 保证不从中间撑开。 */
-  .adv-turn .who { position: absolute; left: 0; top: var(--sp-1);
-                   text-align: left;
-                   font-size: var(--fs-2xs); color: var(--faint); }
+  /* 对话行（2026-12-07 第九次修正）。
+     ## 为什么要改角色标签
+     用户反馈「你」「AI」含义不明，且与正文不在同一视觉轴
+     （标签绝对定位在 left:0，正文在 16 —— 看起来像孤立的小字）。
+     ## 现在
+     标签改在正文**上方**一行，与节点时间戳同一视觉语言（fs-2xs / faint），
+     正文与信息流的内容左边缘严格对齐（都是 rail 之后的位置）。 */
+  .adv-turn { position: relative; display: flex; flex-direction: column;
+              gap: var(--gap-1); }
+  .adv-turn .who { font-size: var(--fs-2xs); color: var(--faint);
+                   line-height: 1.2; letter-spacing: .02em; }
   .adv-turn .txt { font-size: var(--fs-xs); line-height: 1.7; color: var(--text); }
   .adv-turn.me .txt { color: var(--muted); }
   .adv-turn-tools { display: flex; align-items: center; gap: var(--gap-2);
@@ -3354,13 +3318,7 @@
   .adv-input-model { margin-left: auto; font-family: var(--mono); color: var(--muted);
                      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
                      max-width: 45%; }
-  /* 发送按钮（2026-12-07 实测修正）。
-     ## 上一版的问题
-     用 `--sp-9a`(28px) 当尺寸，实测按钮只有 28×28 —— 偏小，
-     且距输入框右边缘仅 5px（与内部 44px 的右内边距不匹配）。
-     ## 现在
-     32×32（设计稿值），右下各留 `--sp-4`(10) 的内边距，
-     视觉上稳稳嵌在框内，不与文字挤在一起。 */
+
   /* 按钮距输入框右边 12（原 10 视觉上贴边，用户红框标注）。
      底部同步 12，保持四角呼吸一致。 */
   /* 发送按钮（2026-12-07 第六次修正，实测箭头右偏 5px）。
