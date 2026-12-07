@@ -3203,21 +3203,18 @@
                     font-size: var(--fs-xs); color: var(--muted); line-height: 1.7; }
 
   /* ③ 对话停靠条：与结果卡片严格等宽 */
-  /* 对话停靠条（2026-12-07 第四次修正，像素实测发现左右不等宽）。
-     ## 三个问题
-     1. `.adv-dock` 左右 padding 是 0 → `border-top` 只盖住 inner 宽度
-        （实测 984 列，而内容区宽 1040），横线右边缺一截
-     2. `.adv-dock-inner` 有 `max-width: 1000px` 但**没有 margin 居中** →
-        它贴在左边，右边自然留空
-     3. 左右 padding 不一致（rail 26 / sp-4 10）→ 输入框比上方卡片窄
-        且整体偏右（实测输入框 298..1237 vs 卡片 274..1251）
+  /* 对话区顶部分隔线（2026-12-07 第七次修正，用户指出「缺一段」）。
+     ## 问题
+     `border-top` 画在 `.adv-dock` 上，而 dock 是满宽（main 宽度）。
+     卡片在 `.adv-flow-inner` 内（`max-width: 1000px` 居中 + `--rail` 缩进），
+     左边缘是 294；而横线从 268 开始 —— **横线比卡片左边缘多出 26px**。
+     视觉上就是「上面内容的左边界比横线短了一截」。
      ## 现在
-     dock 与 flow 用**完全相同的栅格**：
-     `padding: 0 var(--sp-9a)` + inner `margin-inline: auto`。
-     左右 padding 都改成 `--rail`，让输入框与结果卡片严格同宽。 */
-  .adv-dock { flex: 0 0 auto; border-top: 1px solid var(--line);
-              background: var(--bg);
-              padding: var(--sp-5) 0 var(--sp-6); }
+     横线改由内层容器画，与内容同宽：
+     `.adv-dock` 不再有条 border，改用 `.adv-dock-inner::before`。
+     这样横线的左右端点与卡片严格一致。 */
+  .adv-dock { flex: 0 0 auto; background: var(--bg);
+              padding: var(--sp-5) 0 var(--sp-6); position: relative; }
   /* 对话区栅格（2026-12-07 二次修正）。
      ## 为什么右侧内边距比左侧小
      左侧的 `--rail`(26) 是留给时间线竖线的**结构性缩进**，必须与流节点对齐。
@@ -3240,7 +3237,12 @@
      卡片 294..1252、输入框 294..1226 时差 26；
      去掉 padding-right 后两者都是 294..1252。 */
   .adv-dock-inner { width: 100%; max-width: 1000px; margin-inline: auto;
-                    padding-left: var(--rail); }
+                    padding-left: var(--rail); position: relative; }
+  /* 横线：跨 inner 全宽（含左右 padding），与上方内容的视觉边界对齐 */
+  .adv-dock-inner::before {
+    content: ""; position: absolute; left: 0; right: 0; top: calc(-1 * var(--sp-5));
+    height: 1px; background: var(--line); pointer-events: none;
+  }
 
   /* 对话历史 */
   .adv-thread { display: flex; flex-direction: column; gap: var(--gap-3);
