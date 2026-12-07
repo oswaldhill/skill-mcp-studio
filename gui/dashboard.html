@@ -2999,7 +2999,14 @@
      它是 64px，属于 main 自己。任何子元素的 height/margin 都改不了
      滚动容器的 padding-box 下边界，dock 的 sticky 只能停在那里。
      用 :has() 精确锚定顾问页，不影响其它页面。 */
-  :root { --rail: 26px; }
+  /* 时间线轨道宽度（2026-12-07 第十一次修正）。
+     ## 空隙从哪来
+     竖线画在轨道的左端（5.5），内容从轨道右端（26）开始 ——
+     中间 20.5 是纯空白，用户截图标注为「线和输入框之间的空隙」。
+     ## 现在
+     轨道收到 14：竖线在 5.5，内容从 14 开始，中间只剩 8.5（够容纳圆点半径 3 + 呼吸）。
+     对话区与信息流共用同一个值，两者左边缘仍然对齐。 */
+  :root { --rail: 14px; }
   main:has(#page-advisor:not(.hidden)) { padding-bottom: 0; }
   #page-advisor { display: flex; flex-direction: column;
                   min-height: calc(100vh - var(--sp-9)); }
@@ -3055,7 +3062,7 @@
   .adv-node::before { content: ""; position: absolute;
                       left: calc(-1 * var(--rail) + var(--sp-1a) + 0.5px);
                       top: 22px; bottom: calc(-1 * var(--sp-8));
-                      width: 1px; background: var(--line); pointer-events: none; }
+                      width: 1px; background: var(--line-strong); pointer-events: none; }
 
   /* 流节点：竖线 + 圆点串成时间线 */
 
@@ -3255,15 +3262,32 @@
      ## 现在
      标签改在正文**上方**一行，与节点时间戳同一视觉语言（fs-2xs / faint），
      正文与信息流的内容左边缘严格对齐（都是 rail 之后的位置）。 */
-  .adv-turn { position: relative; display: flex; flex-direction: column;
-              gap: var(--gap-1); }
-  .adv-turn .who { font-size: var(--fs-2xs); color: var(--faint);
-                   line-height: 1.2; letter-spacing: .02em; }
-  .adv-turn .txt { font-size: var(--fs-xs); line-height: 1.7; color: var(--text); }
-  .adv-turn.me .txt { color: var(--muted); }
+  /* 对话气泡（2026-12-07 第十一次修正）。
+     ## 设计依据
+     主流 Agent（ChatGPT / Claude / DSH）都用「位置 + 底色」区分说话方，
+     不用文字标签。用户消息在右、有浅底；AI 消息在左、无底。
+     ## 为什么去掉标签
+     每条消息上方重复一个「你」或「AI」，信息量为零（位置已经说明了），
+     却打断阅读节奏 —— 用户原话「显得很突兀」。
+     ## 宽度约束
+     气泡最多占 85%，避免长消息铺满后看不出是「一方在说话」。 */
+  .adv-turn { display: flex; flex-direction: column; gap: var(--gap-1);
+              max-width: 85%; }
+  .adv-turn .bubble { font-size: var(--fs-xs); line-height: 1.7; color: var(--text); }
+  /* 用户消息：右对齐 + 浅底气泡 */
+  .adv-turn.me { align-self: flex-end; align-items: flex-end; }
+  .adv-turn.me .bubble {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--r-card) var(--r-card) var(--r-hair) var(--r-card);
+    padding: var(--sp-3) var(--sp-4); color: var(--muted);
+  }
+  /* AI 消息：左对齐 + 无底 */
+  .adv-turn.ai { align-self: flex-start; }
+  .adv-turn-err { color: var(--err); }
   .adv-turn-tools { display: flex; align-items: center; gap: var(--gap-2);
                     margin-top: var(--gap-1); font-size: var(--fs-2xs);
                     color: var(--faint); line-height: 1; }
+  .adv-turn.me .adv-turn-tools { justify-content: flex-end; }
   /* 用量与时间文字与图标同高，避免文字下沉 */
   .adv-turn-tools > span { display: inline-flex; align-items: center; height: var(--sp-8); }
 
@@ -14940,10 +14964,18 @@ let LOADING = false;
              <div class="adv-think-body">${formatChatText(h.reasoning)}</div>
            </details>`
         : "";
+      /* 对话气泡（2026-12-07 第十一次修正，用户反馈「你/AI 标签突兀」）。
+         ## 为什么去掉文字标签
+         「你」「AI」是抽象的角色名词，重复出现在每条消息上方，
+         既不增加信息（位置和对齐已经表明角色），又打断阅读节奏。
+         ## 现在
+         用主流 Agent 的**位置 + 底色**区分：
+         · 用户消息：右对齐 + 浅底气泡
+         · AI 消息：左对齐 + 无底色，直接正文
+         一眼就能看出谁说的，不需要标签。 */
       return `<div class="adv-turn ${mine ? "me" : "ai"}">
-        <span class="who">${escapeHtml(who)}</span>
         ${think}
-        <div class="txt">${formatChatText(h.text || "")}</div>
+        <div class="bubble">${formatChatText(h.text || "")}</div>
         ${tools}
       </div>`;
     }).join("");
@@ -15449,10 +15481,8 @@ let LOADING = false;
          用户行 + AI 的「信息流」占位：把「做了什么」逐步列出，
          与思考过程不同 —— 信息流是工具/步骤，思考是模型内部推理。 */
       th.insertAdjacentHTML("beforeend",
-        `<div class="adv-turn me"><span class="who">${escapeHtml(t("adv.you"))}</span>` +
-        `<div class="txt">${formatChatText(text)}</div></div>` +
+        `<div class="adv-turn me"><div class="bubble">${formatChatText(text)}</div></div>` +
         `<div class="adv-turn ai" id="adv-thinking">
-           <span class="who">AI</span>
            <div class="adv-steps" id="adv-steps"></div>
            <div class="adv-dots"><span></span><span></span><span></span></div>
          </div>`);
@@ -15477,8 +15507,8 @@ let LOADING = false;
     if (!payload || payload.ok === false) {
       if (th) {
         th.insertAdjacentHTML("beforeend",
-          `<div class="adv-turn ai"><span class="who">AI</span>` +
-          `<div class="txt adv-turn-err">${escapeHtml(t("adv.feedbackFail"))}</div></div>`);
+          `<div class="adv-turn ai">` +
+          `<div class="bubble adv-turn-err">${escapeHtml(t("adv.feedbackFail"))}</div></div>`);
         scrollChatToEnd(true);
       }
       if (inp) inp.value = text;   /* 失败还原，不丢用户输入 */

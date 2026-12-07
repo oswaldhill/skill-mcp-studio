@@ -820,22 +820,37 @@ class AdvisorDockLayoutTest(unittest.TestCase):
         i = self.HTML.index("const tools = mine")
         self.assertIn('? ""', self.HTML[i:i + 80])
 
-    def test_role_label_in_flow(self):
-        """角色标签在正文上方一行（2026-12-07 第九次修正）。
+    def test_role_label_removed(self):
+        """角色文字标签已移除，改用位置 + 底色区分（2026-12-07 第十一次修正）。
 
-        ## 为什么不再绝对定位
-        绝对定位时标签在 `left: 0`、正文在 16，两者不在同一水平带，
-        看起来像「孤立的小字」且与正文争夺空间。
-        用户反馈「不知道『你』和『AI』是什么含义」——
-        独立成行后语义清晰：上面是角色，下面是内容。
+        ## 演进
+
+        | 版本 | 做法 | 用户反馈 |
+        |---|---|---|
+        | 1 | 绝对定位在 left:0 | 与正文不在同一水平带，「孤立的小字」|
+        | 2 | 独立成一行 | 「不知道『你』和『AI』是什么含义」|
+        | **3** | **删除标签，用气泡形态** | — |
+
+        ## 为什么删掉
+        每条消息上方重复一个「你」或「AI」，信息量为零 ——
+        位置（左/右）和底色（有/无）已经表明角色。用户原话「显得很突兀」。
+
+        ## 现在
+        用户消息：右对齐 + 浅底气泡
+        AI 消息：左对齐 + 无底色
+        这是主流 Agent（ChatGPT / Claude / DSH）的通行形态。
         """
-        i = self.HTML.index(".adv-turn .who {")
-        seg = self.HTML[i:i + 300]
-        self.assertNotIn("position: absolute", seg, "标签已改为流内元素")
-        # turn 本身是竖排 flex（标签在上、正文在下）
-        j = self.HTML.index(".adv-turn {")
-        turn = self.HTML[j:j + 300]
-        self.assertIn("flex-direction: column", turn)
+        # 不再有 who 标签
+        self.assertNotIn('class="who"', self.HTML, "角色文字标签已移除")
+        # 改用 bubble
+        self.assertIn('class="bubble"', self.HTML, "消息改用气泡容器")
+        # 用户/AI 的差异由 CSS 承担
+        i = self.HTML.index(".adv-turn.me {")
+        seg = self.HTML[i:i + 150]
+        self.assertIn("align-self: flex-end", seg, "用户消息右对齐")
+        j = self.HTML.index(".adv-turn.ai {")
+        seg2 = self.HTML[j:j + 150]
+        self.assertIn("align-self: flex-start", seg2, "AI 消息左对齐")
 
     def test_dock_width_matches_flow(self):
         """对话区与信息流同宽（实测 290..1226，宽 936）。"""
