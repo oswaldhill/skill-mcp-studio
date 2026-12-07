@@ -713,9 +713,19 @@
   /* main 不是 flex 容器，`height: 100%` 无参照。用视口算出 section
      应有的高度：100vh - main 的上下内边距（sp-9 + sp-9f）。
      这是本节唯一可靠的定值 —— 实测 main 高 717 = 100vh。 */
-  main:has(#page-advisor:not(.hidden)) { padding-bottom: 0; }
+  /* 顾问页高度（2026-12-07 第十七次修正）。
+     ## 为什么用 height 而不是 min-height
+     `min-height` 只保证「至少这么高」，内容超出时会继续撑大 ——
+     而 `.adv-scroll` 的 `flex: 1 1 auto` 需要一个**确定的可分配空间**
+     才能正确计算出「剩下多少给我滚」。用 `min-height` 时它拿不到上限，
+     结果整页溢出（实测 scroll 高 972 > 视口 717）。
+     ## 现在
+     `height` 钉死可用高度，内部 flex 才能正确分配：
+     页头固定、scroll 吸收剩余、输入框固定。 */
   #page-advisor { display: flex; flex-direction: column;
-                  min-height: calc(100vh - var(--sp-9)); }
+                  height: calc(100vh - var(--sp-9)); min-height: 0; }
+
+  main:has(#page-advisor:not(.hidden)) { padding-bottom: 0; }
   /* 布局（2026-12-07 定案）。
      ## 为什么不用 dock 的 margin-top:auto
      它把剩余空间全堆在动作区与对话区之间（实测 201），
@@ -3008,10 +3018,30 @@
      对话区与信息流共用同一个值，两者左边缘仍然对齐。 */
   :root { --rail: 14px; }
   main:has(#page-advisor:not(.hidden)) { padding-bottom: 0; }
-  #page-advisor { display: flex; flex-direction: column;
-                  min-height: calc(100vh - var(--sp-9)); }
+  /* 顾问页布局（2026-12-07 第十七次修正，用户要求「合在一起都能滚」）。
+     ## 三段：固定页头 / 滚动内容 / 固定输入框
+     只有中间那段滚 —— 信息流与对话历史在同一个滚动轴里，
+     不再被切成「上面一块、下面一块」。 */
   .adv-page { display: flex; flex-direction: column;
               flex: 1 1 auto; min-height: 0; }
+  /* 单一滚动区：信息流 + 对话历史 */
+  /* 单一滚动区（2026-12-07 第十七次修正）。
+     ## 为什么需要底部留白
+     滚到最底时，最后一条消息紧贴滚动区下沿，与固定输入框只隔 0px ——
+     视觉上像被压住（实测「检查 UI 相关 skills」只露出半截）。
+     `padding-bottom` 让内容可以再往下多滚一点，最后一条完整露出。 */
+  .adv-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto;
+                display: flex; flex-direction: column;
+                padding-bottom: var(--sp-4); }
+  /* 输入框固定槽：不参与滚动 */
+  /* 输入框固定槽（唯一贴底元素）。
+     顶部分隔线让它与滚动内容有清晰的边界 —— 内容是流动的，输入框是固定的。 */
+  .adv-composer-slot { flex: 0 0 auto; position: relative;
+                       padding: var(--sp-4) 0 var(--sp-5); background: var(--bg); }
+  .adv-composer-slot::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0;
+    height: 1px; background: var(--line); pointer-events: none;
+  }
 
   /* ① 顶部操作条 */
   .adv-bar { flex: 0 0 auto; display: flex; align-items: flex-start;
@@ -3027,8 +3057,9 @@
      额外内边距会让流内容比对话区窄（实测差 6）。
      两边宽度必须严格相等，否则「对话区比信息区窄」的观感又回来了。 */
 
-  .adv-flow { flex: 1 1 auto; min-height: 0; overflow-y: auto;
-              display: flex; flex-direction: column; }
+  /* 信息流不再自己滚 —— 它在 `.adv-scroll` 里，与对话历史共用滚动轴。 */
+  .adv-flow { display: flex; flex-direction: column;
+              flex: 0 0 auto; }
 
   /* ## 为什么必须显式指定全宽
      `.adv-flow` 是 flex 列，子项默认被拉伸到容器宽。
@@ -3227,8 +3258,8 @@
      横线改由内层容器画，与内容同宽：
      `.adv-dock` 不再有条 border，改用 `.adv-dock-inner::before`。
      这样横线的左右端点与卡片严格一致。 */
-  .adv-dock { flex: 0 0 auto; background: var(--bg);
-              padding: var(--sp-5) 0 var(--sp-6); position: relative; }
+  /* 对话历史容器：在滚动区内，与信息流连续。 */
+  .adv-dock { flex: 0 0 auto; padding: var(--sp-5) 0 var(--sp-4); }
 
   /* 对话区和流的**右边缘**要对齐到同一个位置。
      ## 为什么两者的规则看起来不同
@@ -3244,14 +3275,10 @@
   .adv-dock-inner { width: 100%; max-width: 1000px; margin-inline: auto;
                     padding-left: var(--rail); position: relative; }
   /* 横线：跨 inner 全宽（含左右 padding），与上方内容的视觉边界对齐 */
-  .adv-dock-inner::before {
-    content: ""; position: absolute; left: 0; right: 0; top: calc(-1 * var(--sp-5));
-    height: 1px; background: var(--line); pointer-events: none;
-  }
 
   /* 对话历史 */
-  .adv-thread { display: flex; flex-direction: column; gap: var(--gap-3);
-                max-height: 22vh; overflow-y: auto; margin-bottom: var(--sp-4); }
+  /* 对话历史：不再限高/独立滚动 —— 它跟随整页滚动。 */
+  .adv-thread { display: flex; flex-direction: column; gap: var(--gap-3); }
   /* 对话行（2026-12-07 第五次修正，用户红框标注左侧太贴边）。
      ## 问题
      `.adv-turn` 只有 `padding-left: rail`(26)，而角色标签 `left: 0` ——
@@ -3843,9 +3870,17 @@
          AI 调用要 30-60 秒且花钱。进页就自动跑等于每次切页都扣一次费。
          改成用户点「开始分析」。 -->
     <section id="page-advisor" class="hidden">
-      <!-- 顾问页（2026-12-07 按确认的设计稿重构）。
-           三段式：① .adv-bar 顶部操作 ② .adv-flow 信息流 ③ .adv-dock 对话。
-           流是唯一滚动区；对话固定贴底；快捷操作内嵌在结果卡片里。 -->
+      <!-- 顾问页（2026-12-07 第十七次修正，用户要求「合在一起都能滚」）。
+           ## 上一版为什么被切两半
+           结构是「固定页头 + 独立滚动的信息流 + 固定贴底的对话」，
+           信息流内容不足时下半截留大片空白，对话区又单独滚动，
+           视觉上像两个不相干的区块（用户用红箭头标了那道分界线）。
+
+           ## 现在
+           **信息流 + 对话历史共用一个滚动容器**，从页头下方一直滚到底；
+           只有输入框（`.adv-composer-bar`）固定贴底。
+           对话与信息在同一根轴上，语义上也更正确：
+           「你说的话」和「它的分析」本来就是同一条时间线。 -->
       <div class="adv-page">
         <div class="page-head">
           <div class="hd">
@@ -3857,8 +3892,13 @@
             <button class="btn-soft" data-action="advisor-inventory" data-i18n="btn.advisorInventory">读取现状</button>
           </div>
         </div>
-        <div id="advisor-body" class="adv-flow"></div>
-        <div id="advisor-chat" class="adv-dock"></div>
+        <!-- 单一滚动轴：信息流 + 对话历史 -->
+        <div class="adv-scroll" id="advisor-scroll">
+          <div id="advisor-body" class="adv-flow"></div>
+          <div id="advisor-chat" class="adv-dock"></div>
+        </div>
+        <!-- 输入框固定贴底（唯一不滚的部分） -->
+        <div id="advisor-composer-slot" class="adv-composer-slot"></div>
       </div>
     </section>
 
@@ -14915,7 +14955,10 @@ let LOADING = false;
     const active = document.activeElement;
     const typing = active && active.id === "adv-feedback" && String(active.value || "").length > 0;
     if (typing) return;
-    box.innerHTML = chatPanel();
+    const parts = chatPanel();
+    box.innerHTML = `<div class="adv-dock-inner">${parts.history}</div>`;
+    const slot = $("advisor-composer-slot");
+    if (slot) slot.innerHTML = `<div class="adv-dock-inner">${parts.composer}</div>`;
     bindAdvisorChat();
     try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
   }
@@ -15014,10 +15057,15 @@ let LOADING = false;
         `<button class="adv-hint" data-action="adv-hint" data-text="${escapeHtml(s)}">${escapeHtml(s)}</button>`).join("")}
     </div>`;
 
-    return `<div class="adv-dock-inner">
-      <div class="adv-thread" id="adv-thread"${turns ? "" : " hidden"}>${turns}</div>
-      ${hints}
-      <div class="adv-input">
+    /* 两段独立返回（2026-12-07 第十七次修正）。
+       ## 为什么拆开
+       用户要求「合在一起都能滚」：对话历史应与信息流共用滚动轴。
+       但输入框必须固定贴底（否则滚到底才能打字）。
+       所以 `chatPanel` 返回 `{ history, composer }` 两段，
+       分别挂到滚动区和固定槽。 */
+    return {
+      history: `<div class="adv-thread" id="adv-thread"${turns ? "" : " hidden"}>${turns}</div>${hints}`,
+      composer: `<div class="adv-input">
         <textarea id="adv-feedback" rows="1"
                   placeholder="${escapeHtml(t("adv.chatPlaceholder"))}"></textarea>
         <div class="adv-input-meta">
@@ -15029,8 +15077,8 @@ let LOADING = false;
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
         </button>
       </div>
-      <div id="adv-chat-note" class="adv-note"></div>
-    </div>`;
+      <div id="adv-chat-note" class="adv-note"></div>`,
+    };
   }
 
   /* 信息流追加一步。已完成的步骤显示为勾，进行中显示为转圈。

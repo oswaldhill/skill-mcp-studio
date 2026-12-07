@@ -646,14 +646,36 @@ class AdvisorFixedChatTest(unittest.TestCase):
             with self.subTest(cls=cls):
                 self.assertIn(cls, self.HTML)
 
-    def test_flow_is_the_only_scroller(self):
-        """流是唯一滚动区（其它两块 flex: 0 0 auto）。"""
-        i = self.HTML.index(".adv-flow {")
-        seg = self.HTML[i:i + 200]
+    def test_single_scroll_axis(self):
+        """信息流与对话历史共用**一个**滚动容器（2026-12-07 第十七次修正）。
+
+        ## 用户要求
+        > 这里不应该分成上下两列分开，应该是合在一起的，直接都可以滚动
+
+        ## 演进
+
+        | 版本 | 滚动容器 | 问题 |
+        |---|---|---|
+        | v1 | 3 个（main / adv-scroll / adv-thread）| 滚动条只覆盖半屏 |
+        | v2 | 2 个（adv-flow / adv-thread）| 信息流与对话被切成两块 |
+        | **v3** | **1 个（adv-scroll）** | — |
+
+        v3 把信息流与对话历史放进同一个 `.adv-scroll`，
+        只有输入框（`.adv-composer-slot`）固定贴底。
+        """
+        # .adv-scroll 是唯一滚动容器
+        i = self.HTML.index(".adv-scroll {")
+        seg = self.HTML[i:i + 300]
         self.assertIn("overflow-y: auto", seg)
-        i2 = self.HTML.index(".adv-dock {")
-        seg2 = self.HTML[i2:i2 + 200]
-        self.assertIn("flex: 0 0 auto", seg2)
+        # 信息流不再自己滚
+        j = self.HTML.index(".adv-flow {")
+        seg2 = self.HTML[j:j + 200]
+        self.assertNotIn("overflow-y: auto", seg2,
+                         "信息流应在 .adv-scroll 内，不自己滚")
+        # 输入框槽固定
+        k = self.HTML.index(".adv-composer-slot {")
+        seg3 = self.HTML[k:k + 250]
+        self.assertIn("flex: 0 0 auto", seg3)
 
     def test_chat_is_separate_container(self):
         """对话容器与内容容器是**兄弟**，不是父子。"""
@@ -706,10 +728,19 @@ class AdvisorLayoutAuditTest(unittest.TestCase):
 
     HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
 
-    def test_no_nested_scroll_container(self):
-        """不得再有 .adv-scroll（页面级第二滚动轴）。"""
-        # 只查 CSS 规则，不查注释 —— 注释里说明「为什么废弃」是合法的
-        self.assertNotRegex(self.HTML, r"\n\s*\.adv-scroll\s*\{")
+    def test_no_double_nesting(self):
+        """滚动容器不得嵌套（2026-12-07 第十七次修正后的不变量）。
+
+        `.adv-scroll` 现在是**唯一**滚动区，它的子元素
+        （`.adv-flow` / `.adv-dock` / `.adv-thread`）都不能再设 overflow-y。
+        """
+        for cls in (".adv-flow {", ".adv-dock {", ".adv-thread {"):
+            with self.subTest(cls=cls):
+                i = self.HTML.index(cls)
+                seg = self.HTML[i:i + 300]
+                self.assertNotIn("overflow-y: auto", seg,
+                                 f"{cls} 不应自己滚，交给 .adv-scroll")
+        # .adv-shell 是已废弃的旧布局，不得回来
         self.assertNotRegex(self.HTML, r"\n\s*\.adv-shell\s*\{")
 
     def test_chat_is_dock(self):
