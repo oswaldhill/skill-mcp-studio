@@ -832,3 +832,62 @@ class AdvisorDockLayoutTest(unittest.TestCase):
     def test_no_legacy_narrow_rule(self):
         """旧的 860px 限制必须消失（它是「对话区明显更窄」的直接原因）。"""
         self.assertNotIn("max-width: 860px", self.HTML)
+
+
+class AdvisorIconAlignmentTest(unittest.TestCase):
+    """图标与按钮的对齐（2026-12-07 用户反馈「按钮图标什么都有错位」）。
+
+    ## 实测到的三个错位
+
+    | 元素 | 问题 | 实测值 |
+    |---|---|---|
+    | 发送按钮 | 用了 `--sp-9a`(28) 当尺寸 | 28×28（应为 32）|
+    | 发送按钮 | 距输入框右边缘仅 5px | 与内部 44px 内边距不匹配 |
+    | 消息工具图标 | `inline-flex` 无尺寸约束 | SVG 与文字基线不齐 |
+    | 输入框 | 只有 `padding-left: rail` | 左 26 / 右 0，整体偏右 |
+
+    ## 修法
+    · 按钮 32×32（`calc(var(--sp-7) * 2)`），右下各留 `--sp-4`
+    · 工具按钮固定 20×20，`align-items/justify-content: center`
+    · dock-inner 左右都用 `--rail`，输入框左右内边距对称
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_send_button_is_32(self):
+        """发送按钮必须是 32×32（设计稿值），不能用 sp-9a 的 28。"""
+        i = self.HTML.index(".adv-send {")
+        seg = self.HTML[i:i + 500]
+        self.assertIn("calc(var(--sp-7) * 2)", seg,
+                      "32px = sp-7(16) * 2")
+        self.assertNotIn("var(--sp-9a)", seg,
+                         "sp-9a 是 28，偏小")
+
+    def test_send_svg_display_block(self):
+        """SVG 默认是 inline，会带 baseline 间隙导致视觉偏移。"""
+        self.assertIn(".adv-send svg { display: block; }", self.HTML)
+
+    def test_tool_button_fixed_size(self):
+        """工具按钮固定尺寸并居中 SVG，避免基线错位。"""
+        i = self.HTML.index(".adv-tool-b {")
+        seg = self.HTML[i:i + 500]
+        self.assertIn("justify-content: center", seg,
+                      "必须水平居中，否则图标偏一侧")
+        self.assertIn("align-items: center", seg)
+        self.assertIn("line-height: 1", seg,
+                      "行高不归零会撑出多余垂直空间")
+
+    def test_dock_padding_symmetric(self):
+        """对话容器左右内边距必须等量（只加左边会整体偏右）。"""
+        i = self.HTML.index(".adv-dock-inner {")
+        seg = self.HTML[i:i + 200]
+        self.assertIn("padding-left: var(--rail)", seg)
+        self.assertIn("padding-right: var(--rail)", seg)
+
+    def test_all_tokens_defined(self):
+        """所有 var(--x) 必须有定义（未定义会静默失效）。"""
+        import re
+        defined = set(re.findall(r"--([a-z0-9-]+)\s*:", self.HTML))
+        used = set(re.findall(r"var\(--([a-z0-9-]+)\)", self.HTML))
+        missing = sorted(used - defined)
+        self.assertEqual(missing, [], f"未定义的 token：{missing}")

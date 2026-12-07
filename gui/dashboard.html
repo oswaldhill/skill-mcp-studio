@@ -3113,7 +3113,16 @@
   /* ③ 对话停靠条：与结果卡片严格等宽 */
   .adv-dock { flex: 0 0 auto; border-top: 1px solid var(--line);
               background: var(--bg); padding: var(--sp-5) 0 var(--sp-6); }
-  .adv-dock-inner { max-width: 1000px; padding-left: var(--rail); }
+  /* 左右对称（2026-12-07 实测修正）。
+     ## 问题
+     只加了 `padding-left: var(--rail)`，右侧为 0 ——
+     输入框左边距 26、右边距 0，视觉上整体偏右。
+     ## 现在
+     右侧补等量的 rail。这样对话区与流里的结果卡片**左右都同轴**：
+     结果卡片左边缘 = col + 26，右边缘 = col 右界。
+     对话区的输入框同样是 col + 26 .. col 右界。 */
+  .adv-dock-inner { max-width: 1000px; padding-left: var(--rail);
+                    padding-right: var(--rail); }
 
   /* 对话历史 */
   .adv-thread { display: flex; flex-direction: column; gap: var(--gap-3);
@@ -3124,7 +3133,10 @@
   .adv-turn .txt { font-size: var(--fs-xs); line-height: 1.7; color: var(--text); }
   .adv-turn.me .txt { color: var(--muted); }
   .adv-turn-tools { display: flex; align-items: center; gap: var(--gap-2);
-                    margin-top: var(--gap-1); font-size: var(--fs-2xs); color: var(--faint); }
+                    margin-top: var(--gap-1); font-size: var(--fs-2xs);
+                    color: var(--faint); line-height: 1; }
+  /* 用量与时间文字与图标同高，避免文字下沉 */
+  .adv-turn-tools > span { display: inline-flex; align-items: center; height: var(--sp-8); }
 
   /* 约束芯片 */
   .adv-chips { display: flex; gap: var(--gap-2); flex-wrap: wrap; margin-bottom: var(--sp-3); }
@@ -3155,11 +3167,20 @@
   .adv-input-model { margin-left: auto; font-family: var(--mono); color: var(--muted);
                      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
                      max-width: 50%; }
-  .adv-send { position: absolute; right: var(--sp-3); bottom: var(--sp-3);
-              width: var(--sp-9a); height: var(--sp-9a); border: 0; border-radius: var(--r-pill);
+  /* 发送按钮（2026-12-07 实测修正）。
+     ## 上一版的问题
+     用 `--sp-9a`(28px) 当尺寸，实测按钮只有 28×28 —— 偏小，
+     且距输入框右边缘仅 5px（与内部 44px 的右内边距不匹配）。
+     ## 现在
+     32×32（设计稿值），右下各留 `--sp-4`(10) 的内边距，
+     视觉上稳稳嵌在框内，不与文字挤在一起。 */
+  .adv-send { position: absolute; right: var(--sp-4); bottom: var(--sp-4);
+              width: calc(var(--sp-7) * 2); height: calc(var(--sp-7) * 2);
+              border: 0; border-radius: var(--r-pill);
               background: var(--accent); color: var(--on-accent);
               display: grid; place-items: center; cursor: pointer;
               transition: opacity .15s, transform .1s; }
+  .adv-send svg { display: block; }
   .adv-send:active { transform: scale(.96); }
   .adv-send[disabled] { opacity: .45; cursor: default; }
 
@@ -3172,9 +3193,20 @@
 
 
   /* 消息工具按钮（复制 / 赞 / 踩） */
+  /* 消息工具按钮（2026-12-07 实测修正）。
+     ## 图标错位的原因
+     `inline-flex` + 无尺寸约束：SVG 按自身 `width=13` 排，文字按行高排，
+     两者的基线不在一条线上，视觉上图标比文字低一截。
+     ## 现在
+     固定 20×20 的点击区，`align-items/justify-content: center` 把 SVG 居中，
+     整条工具行用 `align-items: center` 统一基线。 */
   .adv-tool-b { border: 0; background: transparent; color: var(--faint);
-                padding: var(--sp-1); border-radius: var(--r-hair); cursor: pointer;
-                display: inline-flex; align-items: center; }
+                padding: 0; width: var(--sp-8); height: var(--sp-8);
+                border-radius: var(--r-hair); cursor: pointer;
+                display: inline-flex; align-items: center; justify-content: center;
+                line-height: 1; }
+  .adv-tool-b svg { display: block; }
+  .adv-tool-b:hover { color: var(--text); background: var(--line); }
   .adv-tool-b:hover { color: var(--text); background: var(--line); }
   .adv-turn-err { color: var(--err); }
 
@@ -14568,10 +14600,12 @@ let LOADING = false;
         (rest.length
           ? `<span class="adv-chip adv-chip-more" title="${escapeHtml(rest.map((c) => c.v).join("、"))}">+${rest.length}</span>`
           : "");
+      /* 约束节点不标「现在」的时间戳（2026-12-07 实测）。
+         芯片来自持久化历史 —— 它们可能是上次会话就提出的，
+         标当前时间会让人以为「刚刚才加」。用「已生效」这个状态词替代。 */
       nodes.push(`<div class="adv-node done">
         <div class="adv-node-h">
-          <span class="t">${escapeHtml(now)}</span>
-          <span class="what" data-i18n="adv.nodeConstraint">你提出约束</span>
+          <span class="what" data-i18n="adv.nodeConstraint">已生效的约束</span>
         </div>
         <div class="adv-chips" style="margin-top:var(--gap-2)">${chips}</div>
       </div>`);
@@ -14591,16 +14625,26 @@ let LOADING = false;
       </div>`);
     }
 
-    /* 空态：流里的起点节点（不是居中大白块） */
+    /* 空态：流里的起点节点（不是居中大白块）。
+       ## 措辞要区分两种情况（2026-12-07 实测问题）
+       约束来自**持久化的历史**（上次会话说过「不做 PPT」），而 inventory 是
+       **本次会话**的内存态。所以可能出现「有约束但没读现状」——
+       此时说「等待开始」是自相矛盾的（它已经记住了你的约束）。
+       正确措辞：「已记住 N 条约束，待读取现状」。 */
     if (!inv && !run) {
+      const hasPrefs = allChips.length > 0;
+      const title = hasPrefs ? t("adv.resumeTitle") : t("adv.emptyTitle");
+      const hint = hasPrefs
+        ? t("adv.resumeHint", { n: allChips.length })
+        : t("adv.emptyHint");
       nodes.push(`<div class="adv-node live">
         <div class="adv-node-h">
           <span class="t">${escapeHtml(now)}</span>
-          <span class="what" data-i18n="adv.nodeWait">等待开始</span>
+          <span class="what">${escapeHtml(hasPrefs ? t("adv.nodeResume") : t("adv.nodeWait"))}</span>
         </div>
         <div class="adv-start">
-          <h3 data-i18n="adv.emptyTitle">还没有分析过</h3>
-          <p data-i18n="adv.emptyHint">先点「读取现状」看工具能收集到什么，再让 AI 给建议。AI 分析需要 30-60 秒。</p>
+          <h3>${escapeHtml(title)}</h3>
+          <p>${escapeHtml(hint)}</p>
           <div class="acts">
             <button class="btn-soft" data-action="advisor-inventory" data-i18n="btn.advisorInventory">读取现状</button>
             <button class="btn-soft" data-action="advisor-advise" data-i18n="adv.runAdvise">推荐：该装什么</button>
