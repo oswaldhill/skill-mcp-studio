@@ -290,7 +290,11 @@ class AdvisorPageTest(unittest.TestCase):
 
     def test_three_states_implemented(self):
         """空态 / 加载态 / 结果态三者都要有。"""
-        for cls in ("adv-empty", "adv-loading", "adv-card"):
+        # 三态（2026-12-07 重构后）：
+        #   空态 = .adv-start（流里的起点节点）
+        #   加载 = .adv-node.live + .adv-think（分析中节点）
+        #   结果 = .adv-card（唯一卡片形态）
+        for cls in ("adv-start", "adv-node", "adv-card"):
             with self.subTest(cls=cls):
                 self.assertIn(cls, self.HTML)
 
@@ -527,16 +531,20 @@ class AdvisorChatUiTest(unittest.TestCase):
         return self.HTML[i:end]
 
     def test_chat_panel_rendered(self):
-        for cls in ("adv-chat", "adv-chips", "adv-thread", "adv-composer"):
+        for cls in ("adv-dock", "adv-chips", "adv-thread", "adv-input"):
             with self.subTest(cls=cls):
                 self.assertIn(cls, self.HTML)
 
     def test_constraints_visible_as_chips(self):
-        """已记录的约束必须可见 —— 否则用户会怀疑建议为什么没提某样东西。"""
-        i = self.HTML.index("function chatPanel")
-        seg = self.HTML[i:i + 900]
+        """已记录的约束必须可见 —— 否则用户会怀疑建议为什么没提某样东西。
+
+        2026-12-07 重构：芯片从对话区**移到流里的「你提出约束」节点**。
+        理由：约束是对话产生的结果，放在时间线上才能看出「它是什么时候生效的」。
+        """
+        i = self.HTML.index("function renderAdvisor")
+        seg = self.HTML[i:i + 9000]
         self.assertIn("adv-chip", seg)
-        self.assertIn("prefs.exclude", seg)
+        self.assertIn("ADVISOR_PREFS.exclude", seg.replace("ADVISOR_PREFS && ", ""))
 
     def test_feedback_auto_reruns_analysis(self):
         """反馈落库后要自动重跑上次的分析，否则界面还是旧建议。"""
@@ -616,44 +624,49 @@ class AdvisorFixedChatTest(unittest.TestCase):
 
     > 对话的部分应该固定显示在最下面，不应该受上面展示内容的影响。
 
-    ## 实现演进（两版）
+    ## 实现演进（三版）
 
     **v1**：flex 列 + 内容区 `overflow-y: auto` + 对话区 `margin-top: auto`。
-    问题：页面上出现**三个滚动容器**（main / adv-scroll / adv-thread），
-    右侧滚动条只覆盖半屏，滚轮行为随位置变化 —— 用户反馈「有点乱」。
+    问题：页面上出现**三个滚动容器**（main / adv-scroll / adv-thread）。
 
-    **v2（当前）**：只有 main 一根滚动轴，对话区 `position: sticky; bottom: 0`。
-    内容短时在页尾，内容长时贴着视口底，内容滚完自然停在最后。
+    **v2**：`main:has(#page-advisor)` 归零底部 padding + dock `sticky`。
+    解决贴底，但内容少时空白堆积。
+
+    **v3（当前，按确认的设计稿）**：`.adv-page` flex 列，
+    `.adv-flow` 是唯一滚动区（`flex:1 + overflow-y:auto`），
+    `.adv-dock` 是 `flex: 0 0 auto` 的固定底部块。
+    这是最朴素的 flex 三段式 —— 不依赖 sticky 或负 margin，
+    因为 `.adv-page` 的最小高度由 `#page-advisor` 撑满视口保证。
     """
 
     HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
 
-    def test_dock_layout_exists(self):
-        for cls in ("adv-page", "adv-dock"):
+    def test_three_part_layout_exists(self):
+        for cls in ("adv-page", "adv-bar", "adv-flow", "adv-dock"):
             with self.subTest(cls=cls):
                 self.assertIn(cls, self.HTML)
+
+    def test_flow_is_the_only_scroller(self):
+        """流是唯一滚动区（其它两块 flex: 0 0 auto）。"""
+        i = self.HTML.index(".adv-flow {")
+        seg = self.HTML[i:i + 200]
+        self.assertIn("overflow-y: auto", seg)
+        i2 = self.HTML.index(".adv-dock {")
+        seg2 = self.HTML[i2:i2 + 200]
+        self.assertIn("flex: 0 0 auto", seg2)
 
     def test_chat_is_separate_container(self):
         """对话容器与内容容器是**兄弟**，不是父子。"""
         self.assertIn('id="advisor-chat"', self.HTML)
         i = self.HTML.index('id="advisor-body"')
         seg = self.HTML[i:i + 600]
-        body_close = seg.index("</div>")
-        chat_at = seg.index("advisor-chat")
-        self.assertLess(body_close, chat_at,
+        self.assertLess(seg.index("</div>"), seg.index("advisor-chat"),
                         "advisor-chat 必须在 advisor-body 闭合之后（兄弟关系）")
 
-    def test_dock_pinned_to_bottom(self):
-        """对话条 sticky 贴底，不需要独立滚动容器。"""
-        i = self.HTML.index(".adv-dock {")
-        seg = self.HTML[i:i + 500]
-        self.assertIn("position: sticky", seg)
-        self.assertIn("bottom: 0", seg)
-
-    def test_no_page_level_second_scroll(self):
-        """不得再有页面级第二滚动轴（用户反馈「乱」的根因）。"""
-        self.assertNotRegex(self.HTML, r"\n\s*\.adv-shell\s*\{")
-        self.assertNotRegex(self.HTML, r"\n\s*\.adv-scroll\s*\{")
+    def test_main_padding_zeroed(self):
+        """顾问页可见时 main 的底部 padding 归零 —— 贴底的前提。"""
+        self.assertIn("main:has(#page-advisor:not(.hidden)) { padding-bottom: 0; }",
+                      self.HTML)
 
     def test_chat_render_is_standalone(self):
         self.assertIn("function renderAdvisorChat", self.HTML)
@@ -668,7 +681,8 @@ class AdvisorFixedChatTest(unittest.TestCase):
     def test_chat_in_empty_state(self):
         """空态也要有对话入口。"""
         i = self.HTML.index("function renderAdvisor")
-        seg = self.HTML[i:i + 3000]
+        # 窗口要覆盖到函数末尾（空态分支在中间，整函数约 5000 字符）
+        seg = self.HTML[i:i + 9000]
         self.assertIn("renderAdvisorChat", seg)
 
 
@@ -677,18 +691,15 @@ class AdvisorLayoutAuditTest(unittest.TestCase):
 
     ## 实测发现的四个结构问题
 
-    1. **三个滚动容器**：main / .adv-scroll / .adv-thread 各滚一次，
-       右侧出现只覆盖半屏的滚动条，滚轮行为随位置变化。
-    2. **等重方块**：概览卡、结果卡、对话卡背景色完全相同
-       `rgb(19,19,23)`，用户分不清层级。
-    3. **比例失衡**：视口 717px 里内容区 132px（24%）、对话区 409px（73%）。
-    4. **约束胶囊爆炸**：AI 每次补同义词，累积到 7 个近义词，
-       把标题行占满。
+    1. **三个滚动容器**：main / .adv-scroll / .adv-thread 各滚一次。
+    2. **等重方块**：概览卡、结果卡、对话卡背景色完全相同 `rgb(19,19,23)`。
+    3. **比例失衡**：视口 717px 里内容区 132（24%）、对话区 409（73%）。
+    4. **约束胶囊爆炸**：AI 每次补同义词，累积到 7 个近义词。
 
-    ## 修复
+    ## 修复（2026-12-07 按确认的设计稿定案）
 
-    · 单滚动轴：对话区改 sticky 贴底，不再有独立滚动容器
-    · 三级层级：概览无边框 / 动作按钮组 / 结果卡 / 对话停靠条
+    · 单滚动轴：`.adv-flow` 是唯一滚动区
+    · 三级层级：概览无边框 / 动作按钮 / 结果卡片 / 对话停靠条
     · 胶囊折叠：最多 3 个 + 「+N」
     · 提示词要求归一化（一个概念一个词）
     """
@@ -697,22 +708,22 @@ class AdvisorLayoutAuditTest(unittest.TestCase):
 
     def test_no_nested_scroll_container(self):
         """不得再有 .adv-scroll（页面级第二滚动轴）。"""
-        # 只查**CSS 规则**，不查注释 —— 注释里说明「为什么废弃」是合法的
-        self.assertNotRegex(self.HTML, r"\n\s*\.adv-scroll\s*\{",
-                            "已改为单滚动轴，不应再有内容区独立滚动容器")
+        # 只查 CSS 规则，不查注释 —— 注释里说明「为什么废弃」是合法的
+        self.assertNotRegex(self.HTML, r"\n\s*\.adv-scroll\s*\{")
+        self.assertNotRegex(self.HTML, r"\n\s*\.adv-shell\s*\{")
 
-    def test_chat_is_sticky_dock(self):
-        """对话区用 sticky 贴底。"""
+    def test_chat_is_dock(self):
+        """对话区是 flex 列里的固定底部块。"""
         i = self.HTML.index(".adv-dock {")
-        seg = self.HTML[i:i + 400]
-        self.assertIn("position: sticky", seg)
-        self.assertIn("bottom: 0", seg)
+        seg = self.HTML[i:i + 300]
+        self.assertIn("flex: 0 0 auto", seg)
 
     def test_summary_has_no_card(self):
-        """概览不用 settings-card（数据是锚点，不需要容器）。"""
-        i = self.HTML.index("head = `")
-        seg = self.HTML[i:i + 200]
-        self.assertNotIn("settings-card", seg)
+        """概览不用卡片（数据即锚点）。"""
+        i = self.HTML.index("adv-stats")
+        seg = self.HTML[max(0, i - 600):i + 200]
+        self.assertIn("adv-node", seg,
+                      "概览应在流节点内，不是独立的 settings-card")
 
     def test_chips_are_collapsed(self):
         """约束胶囊最多 3 个，其余折成 +N。"""
@@ -725,21 +736,41 @@ class AdvisorLayoutAuditTest(unittest.TestCase):
         self.assertIn("归一化", src)
         self.assertIn("不要堆同义词", src)
 
-    def test_action_is_button_not_card(self):
-        """两个分析动作是按钮，不是卡片。"""
-        i = self.HTML.index(".adv-run {")
+    def test_actions_are_buttons(self):
+        """分析动作是按钮，不是卡片。"""
+        self.assertIn('class="btn-soft" data-action="advisor-advise"', self.HTML)
+        self.assertIn('class="btn-soft" data-action="advisor-organize"', self.HTML)
+
+    def test_timeline_structure(self):
+        """流节点带竖线与圆点（时间线语义）。"""
+        i = self.HTML.index(".adv-node {")
         seg = self.HTML[i:i + 400]
-        self.assertIn("background: transparent", seg)
+        self.assertIn("position: relative", seg)
+        self.assertIn("::before", self.HTML[i:i + 800])
+        self.assertIn("::after", self.HTML[i:i + 800])
+
+    def test_quick_actions_inside_result(self):
+        """快捷操作内嵌在结果卡片里（.adv-next）。"""
+        self.assertIn(".adv-next {", self.HTML)
+        i = self.HTML.index(".adv-next {")
+        seg = self.HTML[i:i + 300]
+        self.assertIn("border-top: 1px dashed", seg)
+
+    def test_send_button_inside_input(self):
+        """发送按钮绝对定位在输入框内（用户明确要求）。"""
+        i = self.HTML.index(".adv-send {")
+        seg = self.HTML[i:i + 300]
+        self.assertIn("position: absolute", seg)
+        self.assertIn("right:", seg)
+        self.assertIn("bottom:", seg)
 
 
 class AdvisorDockLayoutTest(unittest.TestCase):
-    """对话栏必须真正贴到窗口底部（2026-12-07 用户第二次反馈）。
+    """对话栏贴底 + 消息紧凑（2026-12-07 用户两轮反馈的定案）。
 
-    > 对话栏没有放在最底下，然后上面还有很多间距是不正常的
+    ## 贴底：六次试错的数据（全部实测）
 
-    ## 六次试错的数据（全部实测）
-
-    | 版本 | 做法 | `fromWindowBottom` |
+    | 版本 | 做法 | dock 距窗口底 |
     |---|---|---|
     | v1 | `min-height` + page 负 margin | 64 |
     | v2 | `height` + `flex:1` | thread 撑到 1165 |
@@ -750,49 +781,54 @@ class AdvisorDockLayoutTest(unittest.TestCase):
     | **v7** | **`main:has(...)` 归零底部 padding** | **0** |
 
     ## 根因
-
     `main` 有 `padding-bottom: var(--sp-9f)`（实测 64）。这 64 属于 main
     自己，**任何子元素的 min-height / margin 都改不了滚动容器的
-    padding-box 下边界** —— dock 的 sticky 只能停到那里。
+    padding-box 下边界**。用 `:has()` 精确锚定顾问页归零，不影响其它页面。
 
-    ## 另一个独立问题：消息高度
-
+    ## 消息高度
     一条 5 个字的消息曾占 87：meta 行 18 + bubble 39 + tools 18 + gap 8。
-    `你` 标签与独立时间行都是重复噪音（气泡在右侧就是「你」）。
+    「你」标签与独立时间行都是重复噪音，已去除。
+
+    ## 宽度（用户第三次反馈）
+    对话区曾比结果卡窄 102~128（残留 `.composer-inner{max-width:860px}`
+    + 多层缩进叠加）。现在两者严格等宽，实测同为 936。
     """
 
     HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
 
     def test_main_padding_zeroed_for_advisor(self):
-        """顾问页可见时 main 的底部 padding 归零 —— 这是贴底的唯一解。"""
+        """顾问页可见时 main 的底部 padding 归零 —— 贴底的唯一解。"""
         self.assertIn("main:has(#page-advisor:not(.hidden))", self.HTML)
         i = self.HTML.index("main:has(#page-advisor")
-        seg = self.HTML[i:i + 120]
-        self.assertIn("padding-bottom: 0", seg)
+        self.assertIn("padding-bottom: 0", self.HTML[i:i + 120])
 
-    def test_dock_sticky_without_auto_margin(self):
-        """dock 不用 margin-top:auto —— 它会把空白全堆在中段（实测 201）。"""
+    def test_dock_is_fixed_height_block(self):
+        """dock 用 flex:0 0 auto —— 不抢空间、不被压缩。"""
         i = self.HTML.index(".adv-dock {")
-        seg = self.HTML[i:i + 400]
-        self.assertIn("position: sticky", seg)
-        self.assertNotIn("margin-top: auto", seg)
+        self.assertIn("flex: 0 0 auto", self.HTML[i:i + 300])
 
     def test_message_has_no_meta_row(self):
-        """消息不再有独立 meta 行（角色靠对齐 + 气泡底色区分）。"""
-        i = self.HTML.index("function chatPanel")
-        m = re.search(r"\n  (?:async )?function [A-Za-z_]", self.HTML[i + 10:])
-        seg = self.HTML[i:i + 10 + (m.start() if m else len(self.HTML))]
-        self.assertNotIn('class="adv-msg-meta"', seg,
-                         "消息模板不应再有 meta 行")
+        """消息不再有独立 meta 行（角色靠绝对定位标签区分）。"""
+        self.assertIn('class="adv-turn', self.HTML)
+        self.assertNotIn('class="adv-msg-meta"', self.HTML)
 
     def test_user_message_has_no_tool_row(self):
-        """用户消息不渲染工具条（复制自己的话没意义，时间已并入）。"""
+        """用户消息不渲染工具条。"""
         i = self.HTML.index("const tools = mine")
-        seg = self.HTML[i:i + 80]
-        self.assertIn('? ""', seg)
+        self.assertIn('? ""', self.HTML[i:i + 80])
 
-    def test_content_centered_in_body(self):
-        """内容区居中，让剩余空白均分到上下而非全堆下方。"""
-        i = self.HTML.index("#advisor-body {")
-        seg = self.HTML[i:i + 300]
-        self.assertIn("justify-content: center", seg)
+    def test_role_label_absolute(self):
+        """角色标签绝对定位，保证正文左边缘恒定。"""
+        i = self.HTML.index(".adv-turn .who {")
+        self.assertIn("position: absolute", self.HTML[i:i + 250])
+
+    def test_dock_width_matches_flow(self):
+        """对话区与信息流同宽（实测 290..1226，宽 936）。"""
+        for cls in ("adv-flow-inner", "adv-dock-inner"):
+            with self.subTest(cls=cls):
+                i = self.HTML.index(f".{cls} {{")
+                self.assertIn("max-width: 1000px", self.HTML[i:i + 200])
+
+    def test_no_legacy_narrow_rule(self):
+        """旧的 860px 限制必须消失（它是「对话区明显更窄」的直接原因）。"""
+        self.assertNotIn("max-width: 860px", self.HTML)
