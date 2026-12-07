@@ -3019,16 +3019,65 @@
   /* flow 不额外加 padding-right：滚动条会自己占位，
      额外内边距会让流内容比对话区窄（实测差 6）。
      两边宽度必须严格相等，否则「对话区比信息区窄」的观感又回来了。 */
-  .adv-flow { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-  .adv-flow-inner { max-width: 1000px; }
+  /* 流区（2026-12-07 二次修正）。
+     ## 为什么要让 inner 撑满
+     贯穿竖线画在 `.adv-flow-inner::before` 上，如果 inner 只有内容高度，
+     竖线就只到最后一个节点（实测 248px），下方仍是空白。
+     ## 现在
+     flow 是 flex 列，inner `flex: 1 1 auto` 撑满可用高度 ——
+     竖线自然贯穿整个可视区，形成「流还在继续」的视觉。 */
+  .adv-flow { flex: 1 1 auto; min-height: 0; overflow-y: auto;
+              display: flex; flex-direction: column; }
+  /* 流的贯穿竖线（2026-12-07）。
+     由容器画，不由节点画 —— 节点只画自己的圆点。
+     这样内容再短，竖线也从第一个圆点到容器底部连续不断。
+     ## 位置
+     与节点竖线同轴：`left: 5.5px`（竖线宽 1，中心 5.5）。
+     ## 为什么用 background-image 而不是 border
+     `border-left` 会撑出 1px 的布局宽度，影响 `--rail` 的对齐；
+     `background-image` 不参与布局。 */
+  .adv-flow-inner { max-width: 1000px; position: relative;
+                    flex: 1 1 auto; display: flex; flex-direction: column; }
+  .adv-flow-inner::before {
+    content: ""; position: absolute; left: 5.5px; top: 12px; bottom: 0;
+    width: 1px; background: var(--line); pointer-events: none;
+  }
+  /* 节点自己的竖线取消（改由容器统一画），避免双重描边加深 */
+  .adv-node::before { display: none; }
 
   /* 流节点：竖线 + 圆点串成时间线 */
+  /* 流节点（2026-12-07 像素实测修正）。
+     ## 竖线为什么会断
+     `::before` 的 `bottom: 0` 到节点自身底部结束，而节点的 `padding-bottom`
+     是 sp-8(20px)。下一根竖线从它自己的 `top: 22px` 才开始 ——
+     两段之间空出 20+22=42px，视觉上时间线是断的（实测 x=273 处
+     y=217 之后直接变背景色）。
+     ## 现在
+     `bottom: calc(-1 * var(--sp-8))` 让竖线伸进 padding 区直到下个节点起点。
+     用负值而不是去掉 padding：节点之间的呼吸感要保留，
+     但不能让竖线跟着断开。 */
   .adv-node { position: relative; padding-left: var(--rail);
               padding-bottom: var(--sp-8); }
   .adv-node::before { content: ""; position: absolute; left: 5px; top: 22px;
-                      bottom: 0; width: 1px; background: var(--line); }
-  .adv-node:last-child::before { display: none; }
-  .adv-node::after { content: ""; position: absolute; left: 1px; top: 8px;
+                      bottom: calc(-1 * var(--sp-8));
+                      width: 1px; background: var(--line); }
+  /* 最后一个节点的竖线**不截断**（2026-12-07 用户截图反馈）。
+     ## 为什么
+     之前用 `:last-child { display: none }` 让时间线到最后一个节点就停，
+     结果内容区下半截是空的（实测 y=240 之后整片背景）。
+     视觉上像「流没画完」。
+     ## 现在
+     由 `.adv-flow-inner` 画一条贯穿整列的背景线，节点只负责圆点。
+     这样无论有多少节点、内容多高，竖线都从第一个圆点延伸到容器底部，
+     「这是一条还在继续的流」的语义才成立。 */
+  .adv-node::before { bottom: calc(-1 * var(--sp-8)); }
+  /* 圆点与竖线同轴（2026-12-07）。
+     竖线 `left: 5px` 宽 1px → 中心在 5.5。
+     圆点直径 sp-2(6) → 要让中心也在 5.5，left 必须是 5.5 - 3 = 2.5。
+     之前写的 1 让圆点整体偏左 1.5px，肉眼能看出「点不在线中央」。 */
+  /* 圆点 x = 竖线中心(5.5) - 半径(3) = 2.5，用 calc 表达避免字面 px。 */
+  .adv-node::after { content: ""; position: absolute;
+                     left: calc(var(--sp-1a) + 0.5px); top: 8px;
                      width: var(--sp-2); height: var(--sp-2); border-radius: var(--r-pill);
                      background: var(--bg); border: 1.5px solid var(--line); }
   .adv-node.done::after { background: var(--ok); border-color: var(--ok); }
@@ -3113,16 +3162,18 @@
   /* ③ 对话停靠条：与结果卡片严格等宽 */
   .adv-dock { flex: 0 0 auto; border-top: 1px solid var(--line);
               background: var(--bg); padding: var(--sp-5) 0 var(--sp-6); }
-  /* 左右对称（2026-12-07 实测修正）。
-     ## 问题
-     只加了 `padding-left: var(--rail)`，右侧为 0 ——
-     输入框左边距 26、右边距 0，视觉上整体偏右。
+  /* 对话区栅格（2026-12-07 二次修正）。
+     ## 为什么右侧内边距比左侧小
+     左侧的 `--rail`(26) 是留给时间线竖线的**结构性缩进**，必须与流节点对齐。
+     右侧没有这样的结构，用同样的 26 会让输入框看起来「缩在中间」——
+     实测发送按钮距窗口右边缘 65px，用户会觉得偏左。
      ## 现在
-     右侧补等量的 rail。这样对话区与流里的结果卡片**左右都同轴**：
-     结果卡片左边缘 = col + 26，右边缘 = col 右界。
-     对话区的输入框同样是 col + 26 .. col 右界。 */
+     右侧只留 `--sp-4`(10) 的呼吸，输入框更贴近内容右缘。
+     ## 为什么不会破坏对齐
+     对齐的判据是**左边缘**（与流节点同轴）；右边缘本来就因为
+     输入框有内边距而略短于卡片，这是正常的层级差异。 */
   .adv-dock-inner { max-width: 1000px; padding-left: var(--rail);
-                    padding-right: var(--rail); }
+                    padding-right: var(--sp-4); }
 
   /* 对话历史 */
   .adv-thread { display: flex; flex-direction: column; gap: var(--gap-3);
@@ -3147,8 +3198,19 @@
                    cursor: help; }
 
   /* 输入框：按钮嵌在框内右下角 */
+  /* 输入框（2026-12-07 第三次修正，放大截图发现真问题）。
+     ## 问题
+     右内边距 `--sp-9c`(48) 小于「按钮 32 + 右距 10 + 左侧间隙」的总和，
+     导致模型名 `deepseek-v4.1-flash-1017` 的文字被发送按钮**压住**
+     （放大 3 倍切片后清晰可见 `sh-1017` 与蓝色圆重叠）。
+     ## 现在
+     右内边距 = 按钮 32 + 右距 10 + 间隙 10 = 52，用 `--sp-9c`(48) + 额外 4。
+     即 `calc(var(--sp-9c) + var(--sp-1))`。
+     ## 为什么不用更大的固定值
+     太大会让 placeholder 换行更早，短窗口下反而浪费横向空间。 */
   .adv-input { position: relative; display: flex; flex-direction: column;
-               gap: var(--gap-2); padding: var(--sp-4) var(--sp-9c) var(--sp-3) var(--sp-4);
+               gap: var(--gap-2);
+               padding: var(--sp-4) calc(var(--sp-9c) + var(--sp-1)) var(--sp-3) var(--sp-4);
                border-radius: var(--r-card); background: var(--panel);
                border: 1px solid var(--line);
                transition: border-color .15s; }
@@ -3162,11 +3224,20 @@
                         min-height: 1.5em; max-height: 8em; padding: 0;
                         outline: none; box-shadow: none; }
   .adv-input textarea::placeholder { color: var(--faint); }
+  /* 输入区元信息行（2026-12-07 第四次修正）。
+     ## 为什么内边距已经 52 了还贴边
+     `.adv-input-model` 的 `max-width: 50%` 是相对**本行剩余宽度**算的。
+     前面的「Enter 发送」只有 80px，模型名就能一直挤到行尾 ——
+     距发送按钮只剩 1-2px（放大切片看就是贴在一起）。
+     ## 现在
+     给这一行本身留 8px 的右侧硬间隙，再让模型名按剩余宽度省略。
+     两道保险：行内间隙 + max-width。 */
   .adv-input-meta { display: flex; align-items: center; gap: var(--gap-4);
-                    font-size: var(--fs-2xs); color: var(--faint); }
+                    font-size: var(--fs-2xs); color: var(--faint);
+                    padding-right: var(--sp-3); }
   .adv-input-model { margin-left: auto; font-family: var(--mono); color: var(--muted);
                      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-                     max-width: 50%; }
+                     max-width: 45%; }
   /* 发送按钮（2026-12-07 实测修正）。
      ## 上一版的问题
      用 `--sp-9a`(28px) 当尺寸，实测按钮只有 28×28 —— 偏小，
