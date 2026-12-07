@@ -1000,31 +1000,39 @@ class AdvisorTimelineLineTest(unittest.TestCase):
         self.assertIn("display: flex", seg)
         self.assertIn("flex-direction: column", seg)
 
-    def test_dot_centered_on_line(self):
-        """圆点与竖线必须同轴（2026-12-07 第十次修正，实测偏差 0）。
+    def test_dot_is_flex_child(self):
+        """圆点必须是标题行的 flex 子元素（2026-12-07 第十四次修正）。
 
-        ## 算错三次的经过
+        ## 为什么不用伪元素
+        伪元素 `::after` 只能靠 `top: Npx` 定位，与文字中心永远差
+        半像素到两像素 —— 用户连续两轮反馈「没垂直居中」：
 
-        | 版本 | 圆点 left | 圆点中心 | 竖线中心 | 偏差 |
-        |---|---|---|---|---|
-        | 1 | 1px | 4.0 | 5.5 | -1.5 |
-        | 2 | 5.5px | 8.5 | 6.0 | +2.5 |
-        | 3 | 3px（相对节点）| 297 | 273.5 | **+23.5** |
-        | 4 | `-rail + 3` | **274.0** | **274.0** | **0** |
+        | 版本 | 做法 | 垂直偏差 |
+        |---|---|---|
+        | 1 | `::after { top: 8px }` | 0.4px |
+        | 2 | `::after { top: sp-4; translateY(-50%) }` | 0.4px |
+        | **3** | **`.dot` flex 子项** | **0.00px** |
 
-        第 3 版的错误：容器画线（相对 inner）与圆点（相对节点）
-        用了**两套坐标系**，inner 的 `padding-left: rail` 让两者差 26。
-        现在都用节点坐标系 + 负 left。
+        ## 为什么 flex 能精确到 0
+        圆点是 `.adv-node-h` 的真实子元素，垂直位置由父级
+        `align-items: center` 计算 —— 和文字用同一个排版算法，不存在偏差。
         """
-        i = self.HTML.index(".adv-node::after {")
+        # HTML：每个节点标题行都有 dot
+        self.assertIn('<span class="dot"', self.HTML)
+        self.assertEqual(self.HTML.count('class="dot"'),
+                         self.HTML.count('<div class="adv-node-h">'),
+                         "每个标题行都要有圆点")
+        # CSS：伪元素圆点已关闭，改由 .dot 承担
+        self.assertIn(".adv-node::after { display: none; }", self.HTML)
+        i = self.HTML.index(".adv-node-h .dot {")
         seg = self.HTML[i:i + 400]
-        self.assertIn("calc(-1 * var(--rail)", seg,
-                      "必须与竖线用同一坐标系")
-        # 竖线同样用负 left
-        j = self.HTML.index(".adv-node::before {")
-        line = self.HTML[j:j + 400]
-        self.assertIn("calc(-1 * var(--rail)", line)
-
+        self.assertIn("flex: 0 0 auto", seg, "防止被压缩")
+        self.assertIn("calc(-1 * var(--rail)", seg, "推到时间线轨道上")
+        # 父级必须 center 对齐
+        j = self.HTML.index(".adv-node-h {")
+        row = self.HTML[j:j + 200]
+        self.assertIn("align-items: center", row,
+                      "baseline 会让圆点与文字基线错位")
 
 class AdvisorInputNoOverlapTest(unittest.TestCase):
     """输入框内文字不能与发送按钮重叠（2026-12-07 放大 3 倍截图发现）。
