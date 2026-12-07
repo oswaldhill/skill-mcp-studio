@@ -3039,6 +3039,7 @@
   .adv-flow-inner { max-width: 1000px; position: relative;
                     flex: 1 1 auto; display: flex; flex-direction: column; }
   .adv-flow-inner::before {
+    /* left 5.5 + width 1 → 中心 6.0。圆点 left = 6.0 - 3 = 3（--sp-0c）。 */
     content: ""; position: absolute; left: 5.5px; top: 12px; bottom: 0;
     width: 1px; background: var(--line); pointer-events: none;
   }
@@ -3058,9 +3059,6 @@
      但不能让竖线跟着断开。 */
   .adv-node { position: relative; padding-left: var(--rail);
               padding-bottom: var(--sp-8); }
-  .adv-node::before { content: ""; position: absolute; left: 5px; top: 22px;
-                      bottom: calc(-1 * var(--sp-8));
-                      width: 1px; background: var(--line); }
   /* 最后一个节点的竖线**不截断**（2026-12-07 用户截图反馈）。
      ## 为什么
      之前用 `:last-child { display: none }` 让时间线到最后一个节点就停，
@@ -3070,14 +3068,20 @@
      由 `.adv-flow-inner` 画一条贯穿整列的背景线，节点只负责圆点。
      这样无论有多少节点、内容多高，竖线都从第一个圆点延伸到容器底部，
      「这是一条还在继续的流」的语义才成立。 */
-  .adv-node::before { bottom: calc(-1 * var(--sp-8)); }
   /* 圆点与竖线同轴（2026-12-07）。
      竖线 `left: 5px` 宽 1px → 中心在 5.5。
      圆点直径 sp-2(6) → 要让中心也在 5.5，left 必须是 5.5 - 3 = 2.5。
      之前写的 1 让圆点整体偏左 1.5px，肉眼能看出「点不在线中央」。 */
-  /* 圆点 x = 竖线中心(5.5) - 半径(3) = 2.5，用 calc 表达避免字面 px。 */
+  /* 圆点与竖线严格同轴（2026-12-07 第三次修正，放大 6 倍切片才发现）。
+     ## 算错的经过
+     竖线 `left: 5.5px` + `width: 1px` → 中心在 **6.0**（不是 5.5）。
+     圆点 `left: 5.5px` + `width: 6px` → 中心在 **8.5**。
+     两者差 2.5px，放大看就是「圆点整体偏右，不在线中央」。
+     ## 正确值
+     圆点中心要落在 6.0 → `left = 6.0 - 3 = 3`。
+     用 `--sp-0c`(3px) 这个既有 token 表达，不需要 calc。 */
   .adv-node::after { content: ""; position: absolute;
-                     left: calc(var(--sp-1a) + 0.5px); top: 8px;
+                     left: var(--sp-0c); top: 8px;
                      width: var(--sp-2); height: var(--sp-2); border-radius: var(--r-pill);
                      background: var(--bg); border: 1.5px solid var(--line); }
   .adv-node.done::after { background: var(--ok); border-color: var(--ok); }

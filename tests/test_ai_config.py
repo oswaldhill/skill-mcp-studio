@@ -950,18 +950,29 @@ class AdvisorTimelineLineTest(unittest.TestCase):
         self.assertIn("flex-direction: column", seg)
 
     def test_dot_centered_on_line(self):
-        """圆点必须与竖线同轴。
+        """圆点必须与竖线严格同轴（2026-12-07 第三次修正）。
 
-        竖线 `left: 5px` 宽 1 → 中心 5.5。
-        圆点直径 `--sp-2`(6) → left 必须是 5.5 - 3 = 2.5。
-        因为规范禁止字面 px，写成 `calc(var(--sp-1a) + 0.5px)`。
+        ## 算错两次的经过
+
+        **第一次**：`left: 1px`
+        竖线 `left: 5px` + 宽 1 → 中心 5.5；圆点 `left: 1` + 宽 6 → 中心 4。
+        偏左 1.5px。
+
+        **第二次**：`left: calc(sp-1a + 0.5px)` = 5.5
+        竖线中心算成 5.5，但实际是 `5.5 + 0.5 = 6.0`（左边距 + 半个线宽）。
+        圆点中心 = `5.5 + 3 = 8.5`，偏右 2.5px。
+
+        **正确**：圆点中心要落在 6.0 → `left = 6.0 - 3 = 3` = `--sp-0c`。
         """
         i = self.HTML.index(".adv-node::after {")
         seg = self.HTML[i:i + 400]
-        self.assertIn("calc(var(--sp-1a)", seg,
-                      "2.5 = sp-1a(5) - 半径(3) + 半线宽(0.5)")
-        self.assertNotIn("left: 1px", seg,
-                         "原实现 left:1 让圆点偏左 1.5px")
+        self.assertIn("left: var(--sp-0c)", seg,
+                      "3px = 竖线中心(6.0) - 圆点半径(3)")
+        # 竖线必须保持 5.5 + 1px 宽（中心 6.0）
+        j = self.HTML.index(".adv-flow-inner::before {")
+        line = self.HTML[j:j + 400]
+        self.assertIn("left: 5.5px", line)
+        self.assertIn("width: 1px", line)
 
 
 class AdvisorInputNoOverlapTest(unittest.TestCase):
