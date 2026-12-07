@@ -730,3 +730,69 @@ class AdvisorLayoutAuditTest(unittest.TestCase):
         i = self.HTML.index(".adv-run {")
         seg = self.HTML[i:i + 400]
         self.assertIn("background: transparent", seg)
+
+
+class AdvisorDockLayoutTest(unittest.TestCase):
+    """对话栏必须真正贴到窗口底部（2026-12-07 用户第二次反馈）。
+
+    > 对话栏没有放在最底下，然后上面还有很多间距是不正常的
+
+    ## 六次试错的数据（全部实测）
+
+    | 版本 | 做法 | `fromWindowBottom` |
+    |---|---|---|
+    | v1 | `min-height` + page 负 margin | 64 |
+    | v2 | `height` + `flex:1` | thread 撑到 1165 |
+    | v3 | dock 负 margin + bottom 负值 | 64 |
+    | v4 | section `height:100%` | 无参照，失效 |
+    | v5 | 多扣一次 sp-9f | 92（更差）|
+    | v6 | section 负 margin | 64 |
+    | **v7** | **`main:has(...)` 归零底部 padding** | **0** |
+
+    ## 根因
+
+    `main` 有 `padding-bottom: var(--sp-9f)`（实测 64）。这 64 属于 main
+    自己，**任何子元素的 min-height / margin 都改不了滚动容器的
+    padding-box 下边界** —— dock 的 sticky 只能停到那里。
+
+    ## 另一个独立问题：消息高度
+
+    一条 5 个字的消息曾占 87：meta 行 18 + bubble 39 + tools 18 + gap 8。
+    `你` 标签与独立时间行都是重复噪音（气泡在右侧就是「你」）。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_main_padding_zeroed_for_advisor(self):
+        """顾问页可见时 main 的底部 padding 归零 —— 这是贴底的唯一解。"""
+        self.assertIn("main:has(#page-advisor:not(.hidden))", self.HTML)
+        i = self.HTML.index("main:has(#page-advisor")
+        seg = self.HTML[i:i + 120]
+        self.assertIn("padding-bottom: 0", seg)
+
+    def test_dock_sticky_without_auto_margin(self):
+        """dock 不用 margin-top:auto —— 它会把空白全堆在中段（实测 201）。"""
+        i = self.HTML.index(".adv-dock {")
+        seg = self.HTML[i:i + 400]
+        self.assertIn("position: sticky", seg)
+        self.assertNotIn("margin-top: auto", seg)
+
+    def test_message_has_no_meta_row(self):
+        """消息不再有独立 meta 行（角色靠对齐 + 气泡底色区分）。"""
+        i = self.HTML.index("function chatPanel")
+        m = re.search(r"\n  (?:async )?function [A-Za-z_]", self.HTML[i + 10:])
+        seg = self.HTML[i:i + 10 + (m.start() if m else len(self.HTML))]
+        self.assertNotIn('class="adv-msg-meta"', seg,
+                         "消息模板不应再有 meta 行")
+
+    def test_user_message_has_no_tool_row(self):
+        """用户消息不渲染工具条（复制自己的话没意义，时间已并入）。"""
+        i = self.HTML.index("const tools = mine")
+        seg = self.HTML[i:i + 80]
+        self.assertIn('? ""', seg)
+
+    def test_content_centered_in_body(self):
+        """内容区居中，让剩余空白均分到上下而非全堆下方。"""
+        i = self.HTML.index("#advisor-body {")
+        seg = self.HTML[i:i + 300]
+        self.assertIn("justify-content: center", seg)

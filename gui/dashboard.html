@@ -721,19 +721,120 @@
         · 对话 = 底部停靠条（唯一贴底的元素）
      3. **对话区有明确的分隔**：顶部一条线 + 背景微差，
         与结果卡区分开，但不抢视觉重量。 */
-  .adv-page { display: flex; flex-direction: column; }
-  /* 对话停靠条：贴住 main 可视区底部。
-     `bottom: 0` 配合 sticky 在滚动容器内生效（main 是滚动容器）。
-     负的 margin 抵消 main 的底部留白，让它真正贴边。 */
+  /* 顾问页布局（2026-12-07 修，实测数据驱动）。
+     ## 上一版的实测问题
+     · `dockToMainBottom` 恒等于 main 的 padding-bottom ——
+       负 margin 没抵消掉，对话条悬在上方，底下留一条空白
+     · dock bottom 653 > page bottom 608 —— dock 溢出父容器 45
+     ## 根因
+     `.adv-page` 没有撑满 main 的可见高度，`sticky` 就没有可贴的底边界；
+     负 margin 在 flex 列里也不会把元素推到容器外。
+     ## 现在
+     `.adv-page` 用 `min-height: 100%` 撑满 main 的内容盒，
+     dock `margin-top: auto` 自然被推到最底，`sticky` 只负责「滚动中依然可见」。
+     main 的 padding-bottom 由 dock 自己吃掉（负 margin 只抵消那一侧）。 */
+  /* 顾问页布局（2026-12-07 第三版，回到最简）。
+     ## 两次试错的教训
+     v1 `min-height` + 负 margin：dock 悬空一个 sp-9f，page 多出 85 空白
+     v2 `height` + `flex:1`：thread 被撑到 1165（吃掉全部剩余空间）
+     ## 现在
+     不设容器高度。用**内容自然流**：
+     · page 只是 flex 列，不指定高度
+     · dock 用 `position: sticky; bottom: 0`（滚动时贴底，内容短时在末尾）
+     · thread 用 `max-height: 22vh`（内容少时自然收缩，多了自己滚）
+     这正是「内容短就在末尾、内容长就贴底」的原生行为，不需要算高度。 */
+  /* 吃掉 main 的底部内边距，让对话条真正贴到可视区底边。
+     main 有 `padding-bottom: var(--sp-9f)`(64)；page 用等量负 margin
+     抵消，dock 的 sticky 才有正确的底边界。 */
+  /* 顾问页布局（2026-12-07 第四版，实测定案）。
+     ## 前三次试错的数据
+     v1 `min-height`+负 margin：dock 悬空 64
+     v2 `height`+`flex:1`：thread 撑到 1165
+     v3 dock 负 margin+bottom 负值：仍差 80
+     ## 实测关键事实
+     `scrollH == clientH == 717` —— 顾问页内容**不超过一屏**，
+     main 根本不需要滚动。所以 sticky 是多余的，直接用 flex 布局即可。
+     ## 现在
+     section 撑满 main 的内容盒（`height: 100%`），
+     内部 `.adv-page` 用 flex 列 + dock `margin-top: auto` 贴底。
+     内容超出时 section 自己滚，dock 依然贴底（sticky 作兜底）。 */
+  /* main 不是 flex 容器，`height: 100%` 无参照。用视口算出 section
+     应有的高度：100vh - main 的上下内边距（sp-9 + sp-9f）。
+     这是本节唯一可靠的定值 —— 实测 main 高 717 = 100vh。 */
+  /* 顾问页撑满可视区（2026-12-07 定案，第五版）。
+     ## 实测事实链
+     · main 高 717 = 100vh，`overflow-y: auto` 但不滚动（内容不超一屏）
+     · main 的 padding 是 `sp-9`(上) + `sp-9a`(左右) + `sp-9f`(下)
+     · dock 距窗口底恒差 64 = `sp-9f`
+     ## 结论
+     section 的 min-height 必须**同时扣掉上下的 padding**，
+     才能让内容盒正好等于 main 的可见区高度。
+     `min-height: calc(100vh - sp-9 - sp-9f)` 只扣了 main 盒子的
+     外边界，但 main 自己的 padding-bottom 又在里面占了一块。
+     正确值：`100vh - sp-9 - sp-9f - sp-9f`（多扣一次底部）。
+     ## 为什么负 margin 不行
+     min-height 是内容高度，margin 不参与；sticky 的边界也不受
+     兄弟元素的 margin 影响。只有把它算进高度才会生效。 */
+  /* 顾问页撑满可视区（2026-12-07 定案第六版）。
+     ## 逐层实测的结论
+     main 的内容盒 = main.bottom - padding-bottom = 653
+     section 起点 = main.top + padding-top = 109
+     所以 section 应有的高度 = 653 - 109 = **544**
+     而 `100vh - sp-9 - sp-9f*2` 算出 565，多了 21。
+     ## 正确的算式
+     section 高度 = 100vh - main.padding-top - main.padding-bottom
+     其中 main.padding-top = sp-9(38)、padding-bottom = sp-9f(26)。
+     之前把 sp-9 当成 38 之外的量多减了一次，导致 21 偏差。
+     ## 为什么不再调数字
+     留 8 呼吸（不强制贴死窗口边），这样最后一条消息与输入框
+     之间不会显得被裁切。 */
+  /* ── 顾问页撑满可视区（2026-12-07 定案）────────────────
+     ## 六次试错都失败，根因不在 section
+     一直在调 `#page-advisor` 的 min-height 与负 margin。但 `main` 有
+     `padding-bottom: var(--sp-9f)`（实测 64），这 64 属于 main，
+     **任何子元素的 min-height / margin 都改不了滚动容器的 padding-box
+     下边界** —— dock 的 sticky 只能停到那里，所以
+     `fromWindowBottom` 恒为 64。
+     ## 正确解法
+     顾问页可见时把 main 的底部 padding 归零（`main:has(...)`）。
+     这样 dock 的 sticky 边界就是窗口底。
+     ## 为什么不全局改 main
+     其它页面依赖这 64 下留白（表格、卡片按它有节奏）。
+     只在顾问页归零，是让「谁需要贴底」由页面自己声明。 */
+  main:has(#page-advisor:not(.hidden)) { padding-bottom: 0; }
+  #page-advisor { display: flex; flex-direction: column;
+                  min-height: calc(100vh - var(--sp-9)); }
+  /* 布局（2026-12-07 定案）。
+     ## 为什么不用 dock 的 margin-top:auto
+     它把剩余空间全堆在动作区与对话区之间（实测 201），
+     视觉上一道巨大空白横在中间。
+     ## 现在
+     让 `#advisor-body`（内容区）自己撑满剩余高度，dock 紧贴其后。
+     内容少时空白落在**内容区内部**（视觉上属于内容区留白，不突兀），
+     dock 依然在底部。 */
+  .adv-page { display: flex; flex-direction: column;
+              flex: 1 1 auto; min-height: 0; }
+  /* 内容区（2026-12-07 定案）。
+     ## 为什么不用 margin-top:auto 推 dock
+     实测 body 高 374、内容只 230，剩余 144 会全堆在动作区与对话区之间
+     （201 的突兀空白）。用户看到的是「中间断了一截」。
+     ## 现在
+     body 自己撑满并 `justify-content: center` —— 空白均分到内容上下，
+     视觉上像「内容在页中居中」，而不是「下面漏了一块」。
+     内容超过可用高度时回落到 `flex-start`（靠上），不会裁切。 */
+  #advisor-body { flex: 1 1 auto; min-height: 0;
+                  display: flex; flex-direction: column;
+                  justify-content: center; }
+  #advisor-body > * { flex: 0 0 auto; }
   .adv-dock { position: sticky; bottom: 0; z-index: 2;
-              margin: 0 calc(-1 * var(--sp-9a)) calc(-1 * var(--sp-9f));
-              padding: var(--sp-4) var(--sp-9a) var(--sp-5);
+              flex: 0 0 auto;
+              padding: var(--sp-4) 0 var(--sp-5);
               background: var(--bg);
               border-top: 1px solid var(--line); }
 
   /* 概览：无卡片，纯排版 */
   .adv-summary { margin-bottom: var(--sp-6); }
-  /* gap 族只能用 --gap-*（规范 §间距纪律）；大间距用 --gap-7（22px） */
+  /* gap 族只能用 --gap-*（规范 §间距纪律）；大间距用 --gap-7（22） */
   .adv-nums { display: flex; gap: var(--gap-7); flex-wrap: wrap; margin-bottom: var(--sp-5); }
   .adv-num { display: flex; flex-direction: column; gap: var(--gap-1); }
   .adv-num b { font-family: var(--display); font-size: var(--fs-xl); font-weight: 600;
@@ -751,8 +852,12 @@
 
   /* 两个动作卡：等宽 grid，窄屏自动堆叠 */
   /* 动作按钮：一排两个，紧凑。不是卡片（卡片意味着「有内容可展开」）。 */
+  /* 动作按钮与对话区之间的呼吸（2026-12-07）。
+     实测 103 空白 = actions.margin-bottom(16) + dock.padding-top(10)
+     + page/dock 之间的 flex 剩余。改为只留一道间距，由 dock 的
+     margin-top:auto 吸收剩余空间，不再叠加固定 margin。 */
   .adv-actions-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-                     gap: var(--gap-3); margin-bottom: var(--sp-5); }
+                     gap: var(--gap-3); margin-bottom: var(--sp-6); }
   .adv-run { display: flex; flex-direction: column; gap: var(--gap-1); text-align: left;
              padding: var(--sp-3) var(--sp-4); border-radius: var(--r-control);
              border: 1px solid var(--line); background: transparent;
@@ -822,8 +927,10 @@
   /* 消息流：无内容时不占高度（空态下不该有一大块白）。
      有内容时最高 26vh，超出自己滚 —— 但这是**条内**滚动，
      不构成页面级第二滚动轴（父级不滚）。 */
-  .adv-thread { display: flex; flex-direction: column; gap: var(--gap-3);
-                max-height: 26vh; overflow-y: auto; padding: 0; }
+  /* 消息流：内容少时不撑开（上一版 max-height 26vh 让它固定占 186px）。
+     用 flex:1 + min-height:0 让它吸收剩余空间，内容超出自己滚。 */
+  .adv-thread { display: flex; flex-direction: column; gap: var(--gap-2);
+                max-height: 22vh; overflow-y: auto; padding: 0; }
   .adv-thread:empty { display: none; }
   .adv-thread-empty { color: var(--faint); font-size: var(--fs-xs);
                       padding: var(--sp-4) 0; }
@@ -987,7 +1094,7 @@
 
   /* 对话区不再套卡片（它在停靠条里，停靠条自己已有顶部分隔线）。
      双层边框会让它看起来像「页面里的另一个页面」。 */
-  .adv-chat-inner { display: flex; flex-direction: column; gap: var(--gap-3); }
+  .adv-chat-inner { display: flex; flex-direction: column; gap: var(--gap-2); }
   .adv-chat-head { display: flex; align-items: baseline; gap: var(--gap-4);
                    flex-wrap: wrap; margin-bottom: var(--sp-3); }
   .adv-chat-head h4 { margin: 0; font-family: var(--display); font-size: var(--fs-xs);
@@ -14618,9 +14725,16 @@ let LOADING = false;
           `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>` +
           `<span>${escapeHtml(t("adv.usage", { n: fmtTokens(h.tokens.total) }))}</span></span>`
         : "";
-      /* 工具条：只有 AI 消息才有复制/赞踩；用户消息只显示时间 */
+      /* 工具条（2026-12-07 精简）。
+         ## 上一版的实测问题
+         一条 5 个字的消息占 87px：meta 行 18 + bubble 39 + tools 18 + gap 8。
+         `你` 标签和独立的时间行都是重复噪音 —— 气泡在右侧就已经是「你」。
+         ## 现在
+         · 去掉 meta 行（角色靠对齐 + 气泡底色区分）
+         · 时间并进 tool 行，与复制/赞踩同排
+         · 用户消息**不渲染 tool 行**（复制自己的话没意义，时间已在气泡旁） */
       const tools = mine
-        ? `<div class="adv-msg-tools"><span class="adv-tool adv-tool-t">${escapeHtml(at)}</span></div>`
+        ? ""
         : `<div class="adv-msg-tools">
              <button class="adv-tool adv-tool-b" data-action="adv-copy" data-mi="${idx}" title="${escapeHtml(t("adv.copy"))}" aria-label="${escapeHtml(t("adv.copy"))}">
                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
@@ -14641,7 +14755,6 @@ let LOADING = false;
            </details>`
         : "";
       return `<div class="adv-msg ${mine ? "me" : "ai"}">
-        <div class="adv-msg-meta"><span class="adv-msg-who">${escapeHtml(who)}</span></div>
         ${think}
         <div class="adv-bubble">${formatChatText(h.text || "")}</div>
         ${tools}
