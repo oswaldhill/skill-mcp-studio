@@ -1011,8 +1011,9 @@ class AdvisorInputNoOverlapTest(unittest.TestCase):
         """右内边距要容得下按钮 + 间隙。"""
         i = self.HTML.index(".adv-input {")
         seg = self.HTML[i:i + 600]
-        self.assertIn("calc(var(--sp-9c) + var(--sp-1))", seg,
-                      "52px = 48 + 4，容得下按钮 32 + 右距 10 + 间隙 10")
+        # 54 = 48 + 6：按钮 32 + 右距 12 + 间隙 10
+        self.assertIn("calc(var(--sp-9c) + var(--sp-2))", seg,
+                      "54px = 48 + 6，容得下按钮 32 + 右距 12 + 间隙 10")
 
     def test_meta_row_has_hard_gap(self):
         """元信息行必须有右侧硬间隙。"""
