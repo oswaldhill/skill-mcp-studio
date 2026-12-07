@@ -14755,6 +14755,8 @@ let LOADING = false;
   let ADVISOR_PREFS = null;    // 已记录的偏好（否决 / 要求 / 对话历史）
   let ADVISOR_AI = null;       // AI 配置摘要（输入区显示模型名）
   let ADVISOR_TIMER = null;
+  /* 发送中标志：防重复提交（同一时刻只允许一次 AI 调用在飞行中）。 */
+  let ADVISOR_SENDING = false;
 
   /* 顾问页渲染（2026-12-07 按确认的设计稿重构）。
      ## 结构：一条时间线
@@ -15494,9 +15496,19 @@ let LOADING = false;
      ## 之前没跑过任何分析时
      只落偏好 + 重绘对话区，不强行触发 AI（用户可能只是先声明约束）。 */
   async function advisorSendFeedback() {
+    /* 防重复提交（2026-12-07 第十六次修正）。
+       ## 为什么需要
+       实测发现 prefs.history 里出现两条完全相同的用户消息 ——
+       用户按了两次 Enter（或连点按钮），两次都完整执行了一遍：
+       两次乐观渲染、两次 AI 调用、两条历史。
+       ## 现在
+       用一个模块级标志挡住并发调用。第一次还在等 AI 时，
+       第二次直接返回，不重复渲染也不重复计费。 */
+    if (ADVISOR_SENDING) return;
     const inp = $("adv-feedback");
     const text = ((inp || {}).value || "").trim();
     if (!text) return;
+    ADVISOR_SENDING = true;
 
     /* 乐观渲染：用户气泡 + 思考占位。等 AI 的 5-20 秒里输入框已清空，
        不先画点东西用户会以为消息丢了。 */
@@ -15539,21 +15551,51 @@ let LOADING = false;
         scrollChatToEnd(true);
       }
       if (inp) inp.value = text;   /* 失败还原，不丢用户输入 */
+      ADVISOR_SENDING = false;
       return;
     }
 
     ADVISOR_PREFS = payload.prefs || ADVISOR_PREFS;
     renderAdvisorChat();
 
+    /* 发完消息后自动跑分析（2026-12-07 第十六次修正）。
+       ## 用户反馈
+       「我下面发送的信息好像没有生效 上面没有更新」
+       实测：消息存进了历史（prefs.history），但上方信息流没有变化 ——
+       因为当时 `ADVISOR_RUN` 为空（还没跑过分析），
+       旧逻辑只调 `renderAdvisor()`，不会触发分析。
+
+       ## 用户的真实意图
+       用户在对话里说「帮我检查所有 UI 相关 skills，给建议」，
+       期望的是**看到结果**，不是被告知「需要先跑分析」。
+
+       ## 现在
+       只要 AI 从这条消息里抽出了约束（exclude / include 非空），就自动跑：
+       · 已有分析结果 → 重跑同一类（保持视图不变）
+       · 没有 → 默认跑「整理」（用户的诉求多是"该怎么整理/哪些过时"）
+       如果只是闲聊（没抽到约束），仍只重渲染，不浪费一次调用。 */
+    /* 什么情况下自动跑分析（2026-12-07 第十六次修正）。
+       ## 两个触发条件
+       1. AI 抽出约束（exclude / include 非空）—— 约束变了，旧结果失效
+       2. 用户**表达了分析意图**（含「检查 / 整理 / 建议 / 过时 / 更新」等词）——
+          实测用户说「帮我检查所有 UI 相关 skills，给建议，怎么整理，哪些过时了」
+          时 AI 只回复「需要先跑一次分析」，但**用户要的是结果**，
+          不该让他再手动点一次按钮。
+       ## 选哪一类分析
+       含「整理 / 过时 / 冗余 / 重叠」→ organize；否则 → advise。
+       已有结果时优先沿用上次那一类（保持视图不变）。 */
     const parsed = payload.parsed || {};
     const got = (parsed.exclude || []).length + (parsed.include || []).length;
+    const wantsAnalysis = /检查|整理|分析|建议|过时|更新|冗余|重叠|梳理|盘点/i.test(text);
+    const prefersOrganize = /整理|过时|冗余|重叠|梳理|盘点/i.test(text);
     const last = ADVISOR_RUN && ADVISOR_RUN.organize ? "organize"
                : ADVISOR_RUN && ADVISOR_RUN.advise ? "advise" : null;
-    if (last && got) {
-      await advisorRun(last);
+    if (got || wantsAnalysis) {
+      await advisorRun(last || (prefersOrganize ? "organize" : "advise"));
     } else {
       renderAdvisor();
     }
+    ADVISOR_SENDING = false;
   }
 
   async function loadAiStatus() {
