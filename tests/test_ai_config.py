@@ -1027,3 +1027,56 @@ class AdvisorInputNoOverlapTest(unittest.TestCase):
         seg = self.HTML[i:i + 300]
         self.assertIn("max-width: 45%", seg)
         self.assertIn("text-overflow: ellipsis", seg)
+
+
+class AdvisorStatsGridTest(unittest.TestCase):
+    """数据摘要必须等宽排列（2026-12-07 用户指出「数字多时显得奇怪」）。
+
+    ## 问题
+    `.adv-stats` 原本是 `display: flex` + 固定 `gap`。
+    间距本身均匀（实测 22/22/23px），但**每列宽度由内容决定**：
+
+    | 列 | 宽度 |
+    |---|---|
+    | 160 技能 | 58px |
+    | 2 MCP | 24px |
+    | 3 DSH | 23px |
+    | 5 客户端 | 33px |
+
+    视觉上像「160 占了一大块，后面几个挤在一起」。
+
+    ## 修复
+    `grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr))` ——
+    每列至少 5rem 且等宽，无论数字 1 位还是 4 位。
+    实测四列全部 116px，起点间距均匀（294 → 426 → 558 → 690）。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_stats_use_grid(self):
+        """必须用 grid 而非 flex（flex 的列宽随内容变化）。"""
+        i = self.HTML.index(".adv-stats {")
+        seg = self.HTML[i:i + 400]
+        self.assertIn("display: grid", seg)
+        self.assertNotIn("display: flex", seg)
+
+    def test_stats_columns_equal_width(self):
+        """列宽必须用 1fr（等分），不能用 auto / max-content。"""
+        i = self.HTML.index(".adv-stats {")
+        seg = self.HTML[i:i + 400]
+        self.assertIn("minmax(5rem, 1fr)", seg,
+                      "auto-fit + minmax(..., 1fr) 保证等宽且自动列数")
+
+    def test_stats_has_max_width(self):
+        """超宽屏下列不能被拉得过散。"""
+        i = self.HTML.index(".adv-stats {")
+        seg = self.HTML[i:i + 400]
+        self.assertIn("max-width", seg)
+
+    def test_number_and_label_left_aligned(self):
+        """数字与标签都左对齐（grid 单元格默认 stretch）。"""
+        for sel in (".adv-stat b {", ".adv-stat span {"):
+            with self.subTest(sel=sel):
+                i = self.HTML.index(sel)
+                seg = self.HTML[i:i + 300]
+                self.assertIn("text-align: left", seg)
