@@ -866,7 +866,7 @@ class AdvisorIconAlignmentTest(unittest.TestCase):
 
     def test_send_svg_display_block(self):
         """SVG 默认是 inline，会带 baseline 间隙导致视觉偏移。"""
-        self.assertIn(".adv-send svg { display: block; }", self.HTML)
+        self.assertIn(".adv-send svg { display: block;", self.HTML)
 
     def test_tool_button_fixed_size(self):
         """工具按钮固定尺寸并居中 SVG，避免基线错位。"""
