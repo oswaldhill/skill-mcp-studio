@@ -14779,7 +14779,7 @@ let LOADING = false;
         <div class="adv-node-h">
           <span class="dot" aria-hidden="true"></span><span class="t">${escapeHtml(now)}</span>
           <span class="what" data-i18n="adv.nodeRead">读取本机安装</span>
-          <span data-i18n="adv.nodeDone">完成</span>
+          <span data-i18n="adv.nodeDone">完成</span></div>
         
         <div class="adv-stats">
           <div class="adv-stat"><b>${inv.skill_count || 0}</b><span data-i18n="adv.skills">技能</span></div>
@@ -14849,7 +14849,7 @@ let LOADING = false;
       nodes.push(`<div class="adv-node live">
         <div class="adv-node-h">
           <span class="dot" aria-hidden="true"></span><span class="t">${escapeHtml(now)}</span>
-          <span class="what">${escapeHtml(hasPrefs ? t("adv.nodeResume") : t("adv.nodeWait"))}</span>
+          <span class="what">${escapeHtml(hasPrefs ? t("adv.nodeResume") : t("adv.nodeWait"))}</span></div>
         
         <div class="adv-start">
           <h3>${escapeHtml(title)}</h3>
@@ -14875,7 +14875,7 @@ let LOADING = false;
       nodes.push(`<div class="adv-node live">
         <div class="adv-node-h">
           <span class="dot" aria-hidden="true"></span><span class="t">${escapeHtml(now)}</span>
-          <span class="what" data-i18n="adv.pickOne">选一个开始分析</span>
+          <span class="what" data-i18n="adv.pickOne">选一个开始分析</span></div>
         
         <div style="display:flex;gap:var(--gap-3);margin-top:var(--gap-3);flex-wrap:wrap">
           <button class="btn-soft" data-action="advisor-advise" data-i18n="adv.runAdvise">推荐：该装什么</button>
@@ -14888,7 +14888,7 @@ let LOADING = false;
     if (run && (run.advise || run.organize)) {
       nodes.push(`<div class="adv-node live" style="padding-bottom:0">
         <div class="adv-node-h">
-          <span class="dot" aria-hidden="true"></span><span class="what" style="color:var(--muted);font-weight:400" data-i18n="adv.nodeWaiting">等你继续说</span>
+          <span class="dot" aria-hidden="true"></span><span class="what" style="color:var(--muted);font-weight:400" data-i18n="adv.nodeWaiting">等你继续说</span></div>
         
         <div style="margin-top:var(--gap-1);font-size:var(--fs-xs);color:var(--faint)" data-i18n="adv.waitingHint">可以否决某条、追加约束，或让我重新分析</div>
       </div>`);
@@ -15189,7 +15189,7 @@ let LOADING = false;
     return `<div class="adv-node done">
       <div class="adv-node-h">
           <span class="dot" aria-hidden="true"></span><span class="t">${escapeHtml(advNow())}</span>
-        <span class="what" data-i18n="adv.nodeAdvise">推荐结果</span>
+        <span class="what" data-i18n="adv.nodeAdvise">推荐结果</span></div>
       
       <div class="adv-card">
         <div class="adv-card-h">
@@ -15272,7 +15272,7 @@ let LOADING = false;
     return `<div class="adv-node done">
       <div class="adv-node-h">
           <span class="dot" aria-hidden="true"></span><span class="t">${escapeHtml(advNow())}</span>
-        <span class="what" data-i18n="adv.nodeOrganize">整理结果</span>
+        <span class="what" data-i18n="adv.nodeOrganize">整理结果</span></div>
       
       <div class="adv-card">
         <div class="adv-card-h">
