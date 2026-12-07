@@ -1130,3 +1130,59 @@ class AdvisorStatsGridTest(unittest.TestCase):
                 i = self.HTML.index(sel)
                 seg = self.HTML[i:i + 300]
                 self.assertIn("text-align: center", seg)
+
+
+class AdvisorNodeStructureTest(unittest.TestCase):
+    """节点标题行必须正确闭合（2026-12-07 正则误伤事故）。
+
+    ## 事故经过
+    批量给 8 个 `.adv-node-h` 插入圆点时，用了非贪婪正则：
+
+    ```python
+    re.subn(r'<div class="adv-node-h">\s*(.*?)</div>', fix, t, flags=re.S)
+    ```
+
+    `(.*?)` 非贪婪匹配到**第一个** `</div>`，但替换函数返回的是
+    `<div class="adv-node-h">...` **不含** `</div>` ——
+    于是 6 处标题行的闭合标签被吃掉，后面的按钮容器被嵌进了标题行。
+
+    ## 症状
+    用户看到「选一个开始分析」文字和「推荐/整理」按钮挤在同一行，
+    垂直方向错位（按钮高度远大于行内文字）。
+
+    ## 防回归
+    断言每个 `.adv-node-h` 在遇到下一个 `<div` 之前必须有 `</div>`。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_all_node_header_closed(self):
+        """每个 adv-node-h 必须在下一个 <div 之前闭合。"""
+        import re
+        unclosed = []
+        for m in re.finditer(r'<div class="adv-node-h">', self.HTML):
+            start = m.end()
+            nxt = self.HTML.find('<div', start)
+            close = self.HTML.find('</div>', start)
+            if nxt != -1 and (close == -1 or nxt < close):
+                line = self.HTML[:m.start()].count('\n') + 1
+                unclosed.append(line)
+        self.assertEqual(unclosed, [],
+                         f"这些行号的 adv-node-h 未闭合：{unclosed}")
+
+    def test_every_node_header_has_dot(self):
+        """每个标题行都要有圆点（不能漏）。"""
+        headers = self.HTML.count('<div class="adv-node-h">')
+        dots = self.HTML.count('class="dot"')
+        self.assertEqual(headers, dots,
+                         f"标题行 {headers} 个，圆点 {dots} 个，数量不符")
+
+    def test_buttons_not_inside_header(self):
+        """按钮不能出现在标题行内部（会与文字同行错位）。"""
+        import re
+        for m in re.finditer(r'<div class="adv-node-h">', self.HTML):
+            start = m.end()
+            close = self.HTML.find('</div>', start)
+            seg = self.HTML[start:close]
+            self.assertNotIn('<button', seg,
+                             "标题行内不应有按钮，按钮应在独立容器里")
