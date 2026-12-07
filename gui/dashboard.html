@@ -3132,11 +3132,25 @@
   .adv-node-h .what { color: var(--text); font-size: var(--fs-sm); font-weight: 500; }
 
   /* 数据摘要（无卡片，纯排版：数字本身就是锚点） */
-  .adv-stats { display: flex; gap: var(--gap-7); margin: var(--sp-4) 0 var(--sp-3);
-               flex-wrap: wrap; }
+  /* 数据摘要栅格（2026-12-07 第八次修正，用户指出数字多时布局怪异）。
+     ## 为什么用 grid 而不是 flex
+     flex + 固定 gap 时，每列宽度由内容决定（实测「160」58px、「2」24px、
+     「3」23px）。间距虽然均匀（22/22/23），但**列宽差异大**，
+     视觉上像「160 占了一大块，后面几个挤在一起」。
+     ## 现在
+     `repeat(auto-fit, minmax(5rem, 1fr))` —— 每列至少 5rem 且等宽，
+     无论数字是 1 位还是 4 位，四列宽度一致；列数变化时也一样。
+     `max-width` 防止超宽屏下列被拉得过于分散。 */
+  .adv-stats { display: grid;
+               grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
+               gap: var(--gap-5);
+               max-width: 32rem;
+               margin: var(--sp-4) 0 var(--sp-3); }
   .adv-stat b { display: block; font-size: var(--fs-xl); font-weight: 600;
-                line-height: 1; font-variant-numeric: tabular-nums; font-family: var(--display); }
-  .adv-stat span { font-size: var(--fs-2xs); color: var(--muted); }
+                line-height: 1; font-variant-numeric: tabular-nums;
+                font-family: var(--display); text-align: left; }
+  .adv-stat span { font-size: var(--fs-2xs); color: var(--muted);
+                   display: block; text-align: left; }
   .adv-doms { display: flex; flex-wrap: wrap; gap: var(--gap-2) var(--gap-5);
               font-size: var(--fs-xs); color: var(--muted); }
   .adv-doms b { color: var(--text); font-family: var(--mono); margin-right: var(--sp-0c); }
