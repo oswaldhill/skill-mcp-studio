@@ -3088,15 +3088,40 @@
      「这是一条还在继续的流」的语义才成立。 */
 
 
-  .adv-node::after { content: ""; position: absolute;
-                     left: calc(-1 * var(--rail) + var(--sp-0c)); top: 8px;
-                     width: var(--sp-2); height: var(--sp-2); border-radius: var(--r-pill);
-                     background: var(--bg); border: 1.5px solid var(--line); }
-  .adv-node.done::after { background: var(--ok); border-color: var(--ok); }
-  .adv-node.live::after { background: var(--accent); border-color: var(--accent); }
+  /* 圆点改为标题行的真实 flex 子元素（2026-12-07 第十四次修正）。
+     ## 为什么要换实现
+     伪元素 `::after` 只能靠 `top: Npx` 定位，与文字中心永远差半像素到两像素 ——
+     用户连提两轮「没垂直居中」。
+     ## 现在
+     圆点是 `.adv-node-h` 的第一个 flex 子项，垂直位置由 `align-items: center` 保证，
+     不依赖任何硬编码数值。用负 `margin-left` 把它拉到时间线轨道上，
+     不占正文的排版空间。`flex: 0 0 auto` 防止被压缩。 */
+  .adv-node::after { display: none; }
 
-  .adv-node-h { display: flex; align-items: baseline; gap: var(--gap-4);
+  /* 标题行（2026-12-07 第十四次修正，用户指出圆点与文字没垂直居中）。
+     ## 为什么会偏
+     `align-items: baseline` 让所有条目按**文字基线**对齐 ——
+     时间戳用等宽字体、动作名用普通字体、状态词更小，三者的基线
+     在视觉上并不一致（等宽字体的基线比正文低约 1px）。
+     圆点是硬编码 `top: 8px` 的绝对定位，与「视觉中心」无关。
+     ## 现在
+     标题行改 `center`，让三个文字条目按盒中心对齐；
+     圆点用 `top: 50%` + 负 margin 精确落在同一中心线上。
+     这样无论字号如何变化，圆点始终在行的垂直中心。 */
+  .adv-node-h { display: flex; align-items: center; gap: var(--gap-4);
                 flex-wrap: wrap; font-size: var(--fs-xs); color: var(--faint); }
+  /* 节点圆点：flex 子项，垂直居中由父级 align-items 保证。
+     `margin-left: calc(-1 * rail + 3)` 把它推到时间线轨道上（与竖线同轴），
+     `margin-right` 靠父级 gap 提供（gap-4 已足够呼吸）。 */
+  .adv-node-h .dot {
+    flex: 0 0 auto;
+    width: var(--sp-2); height: var(--sp-2);
+    border-radius: var(--r-pill);
+    background: var(--bg); border: 1.5px solid var(--line);
+    margin-left: calc(-1 * var(--rail) + var(--sp-0c));
+  }
+  .adv-node.done .adv-node-h .dot { background: var(--ok); border-color: var(--ok); }
+  .adv-node.live .adv-node-h .dot { background: var(--accent); border-color: var(--accent); }
   .adv-node-h .t { font-family: var(--mono); }
   .adv-node-h .what { color: var(--text); font-size: var(--fs-sm); font-weight: 500; }
 
@@ -14752,10 +14777,10 @@ let LOADING = false;
         .map(([k, v]) => `<span><b>${v}</b>${escapeHtml(k)}</span>`).join("");
       nodes.push(`<div class="adv-node done">
         <div class="adv-node-h">
-          <span class="t">${escapeHtml(now)}</span>
+          <span class="dot" aria-hidden="true"></span><span class="t">${escapeHtml(now)}</span>
           <span class="what" data-i18n="adv.nodeRead">读取本机安装</span>
           <span data-i18n="adv.nodeDone">完成</span>
-        </div>
+        
         <div class="adv-stats">
           <div class="adv-stat"><b>${inv.skill_count || 0}</b><span data-i18n="adv.skills">技能</span></div>
           <div class="adv-stat"><b>${(inv.mcp_endpoints || []).length}</b><span>MCP</span></div>
@@ -14787,6 +14812,7 @@ let LOADING = false;
          标当前时间会让人以为「刚刚才加」。用「已生效」这个状态词替代。 */
       nodes.push(`<div class="adv-node done">
         <div class="adv-node-h">
+          <span class="dot" aria-hidden="true"></span>
           <span class="what" data-i18n="adv.nodeConstraint">已生效的约束</span>
         </div>
         <div class="adv-chips" style="margin-top:var(--gap-2)">${chips}</div>
@@ -14797,6 +14823,7 @@ let LOADING = false;
     if (run && run.busy) {
       nodes.push(`<div class="adv-node live">
         <div class="adv-node-h">
+          <span class="dot" aria-hidden="true"></span>
           <span class="t">${escapeHtml(now)}</span>
           <span class="what" data-i18n="adv.nodeRunning">AI 正在分析</span>
         </div>
@@ -14821,9 +14848,9 @@ let LOADING = false;
         : t("adv.emptyHint");
       nodes.push(`<div class="adv-node live">
         <div class="adv-node-h">
-          <span class="t">${escapeHtml(now)}</span>
+          <span class="dot" aria-hidden="true"></span><span class="t">${escapeHtml(now)}</span>
           <span class="what">${escapeHtml(hasPrefs ? t("adv.nodeResume") : t("adv.nodeWait"))}</span>
-        </div>
+        
         <div class="adv-start">
           <h3>${escapeHtml(title)}</h3>
           <p>${escapeHtml(hint)}</p>
@@ -14847,9 +14874,9 @@ let LOADING = false;
     if (inv && !run) {
       nodes.push(`<div class="adv-node live">
         <div class="adv-node-h">
-          <span class="t">${escapeHtml(now)}</span>
+          <span class="dot" aria-hidden="true"></span><span class="t">${escapeHtml(now)}</span>
           <span class="what" data-i18n="adv.pickOne">选一个开始分析</span>
-        </div>
+        
         <div style="display:flex;gap:var(--gap-3);margin-top:var(--gap-3);flex-wrap:wrap">
           <button class="btn-soft" data-action="advisor-advise" data-i18n="adv.runAdvise">推荐：该装什么</button>
           <button class="btn-soft" data-action="advisor-organize" data-i18n="adv.runOrganize">整理：现有怎么剪</button>
@@ -14861,8 +14888,8 @@ let LOADING = false;
     if (run && (run.advise || run.organize)) {
       nodes.push(`<div class="adv-node live" style="padding-bottom:0">
         <div class="adv-node-h">
-          <span class="what" style="color:var(--muted);font-weight:400" data-i18n="adv.nodeWaiting">等你继续说</span>
-        </div>
+          <span class="dot" aria-hidden="true"></span><span class="what" style="color:var(--muted);font-weight:400" data-i18n="adv.nodeWaiting">等你继续说</span>
+        
         <div style="margin-top:var(--gap-1);font-size:var(--fs-xs);color:var(--faint)" data-i18n="adv.waitingHint">可以否决某条、追加约束，或让我重新分析</div>
       </div>`);
     }
@@ -15161,9 +15188,9 @@ let LOADING = false;
       : "";
     return `<div class="adv-node done">
       <div class="adv-node-h">
-        <span class="t">${escapeHtml(advNow())}</span>
+          <span class="dot" aria-hidden="true"></span><span class="t">${escapeHtml(advNow())}</span>
         <span class="what" data-i18n="adv.nodeAdvise">推荐结果</span>
-      </div>
+      
       <div class="adv-card">
         <div class="adv-card-h">
           <h3 data-i18n="adv.adviseTitle">该装什么</h3>
@@ -15244,9 +15271,9 @@ let LOADING = false;
       : "";
     return `<div class="adv-node done">
       <div class="adv-node-h">
-        <span class="t">${escapeHtml(advNow())}</span>
+          <span class="dot" aria-hidden="true"></span><span class="t">${escapeHtml(advNow())}</span>
         <span class="what" data-i18n="adv.nodeOrganize">整理结果</span>
-      </div>
+      
       <div class="adv-card">
         <div class="adv-card-h">
           <h3 data-i18n="adv.organizeTitle">现有怎么剪</h3>
