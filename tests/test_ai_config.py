@@ -742,12 +742,13 @@ class AdvisorLayoutAuditTest(unittest.TestCase):
         self.assertIn('class="btn-soft" data-action="advisor-organize"', self.HTML)
 
     def test_timeline_structure(self):
-        """流节点带竖线与圆点（时间线语义）。"""
+        """流节点带圆点（竖线由容器画，见 AdvisorTimelineLineTest）。"""
         i = self.HTML.index(".adv-node {")
         seg = self.HTML[i:i + 400]
         self.assertIn("position: relative", seg)
-        self.assertIn("::before", self.HTML[i:i + 800])
-        self.assertIn("::after", self.HTML[i:i + 800])
+        self.assertIn("padding-left: var(--rail)", seg)
+        # 圆点仍在节点上
+        self.assertIn(".adv-node::after", self.HTML)
 
     def test_quick_actions_inside_result(self):
         """快捷操作内嵌在结果卡片里（.adv-next）。"""
@@ -877,12 +878,18 @@ class AdvisorIconAlignmentTest(unittest.TestCase):
         self.assertIn("line-height: 1", seg,
                       "行高不归零会撑出多余垂直空间")
 
-    def test_dock_padding_symmetric(self):
-        """对话容器左右内边距必须等量（只加左边会整体偏右）。"""
+    def test_dock_padding_asymmetric_by_design(self):
+        """对话区左右内边距**刻意不同**（2026-12-07 二次修正）。
+
+        左侧 `--rail`(26) 是留给时间线竖线的结构性缩进，必须与流节点对齐。
+        右侧没有结构约束，用 26 会让输入框「缩在中间」
+        （实测发送按钮距窗口右边缘 65px，视觉偏左）。
+        现在右侧只留 `--sp-4`(10) 的呼吸。
+        """
         i = self.HTML.index(".adv-dock-inner {")
-        seg = self.HTML[i:i + 200]
+        seg = self.HTML[i:i + 250]
         self.assertIn("padding-left: var(--rail)", seg)
-        self.assertIn("padding-right: var(--rail)", seg)
+        self.assertIn("padding-right: var(--sp-4)", seg)
 
     def test_all_tokens_defined(self):
         """所有 var(--x) 必须有定义（未定义会静默失效）。"""
@@ -891,3 +898,105 @@ class AdvisorIconAlignmentTest(unittest.TestCase):
         used = set(re.findall(r"var\(--([a-z0-9-]+)\)", self.HTML))
         missing = sorted(used - defined)
         self.assertEqual(missing, [], f"未定义的 token：{missing}")
+
+
+class AdvisorTimelineLineTest(unittest.TestCase):
+    """时间线竖线必须贯穿整个流（2026-12-07 用户放大截图标注）。
+
+    ## 两轮实测发现的问题
+
+    **第一轮**：竖线在两节点之间断开
+    `::before { bottom: 0 }` 到节点底部结束，而 `padding-bottom` 是 20px，
+    下一个节点的竖线从 `top: 22px` 开始 —— 中间空 42px。
+    像素实测 x=273 处 y=217 之后直接变背景色。
+
+    **第二轮**：修了断线但仍不贯穿
+    改成容器画线后，容器只有内容高度（248px），
+    下方大片空白仍无线条 —— 用户红框高 602px，说明期望贯穿整个内容区。
+
+    ## 最终方案
+    竖线由 `.adv-flow-inner::before` 画，且 inner 用 `flex: 1 1 auto`
+    撑满可用高度。实测连续 488 行（y=149..636）。
+
+    另外修了圆点偏心：竖线 left:5 宽 1 → 中心 5.5，
+    圆点直径 6 → left 必须是 2.5（原来写 1，偏左 1.5px）。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_line_drawn_by_container(self):
+        """竖线由容器统一画，节点只画圆点。"""
+        # 注意：注释里也提到这个选择器，必须找带 ` {` 的真实规则
+        i = self.HTML.index(".adv-flow-inner::before {")
+        seg = self.HTML[i:i + 400]
+        self.assertIn("position: absolute", seg)
+        self.assertIn("bottom: 0", seg)
+
+    def test_node_before_disabled(self):
+        """节点自己的 ::before 必须关闭，避免双重描边。"""
+        self.assertIn(".adv-node::before { display: none; }", self.HTML)
+
+    def test_inner_fills_height(self):
+        """inner 必须撑满可用高度，否则竖线画不到底部。"""
+        i = self.HTML.index(".adv-flow-inner {")
+        seg = self.HTML[i:i + 350]
+        self.assertIn("flex: 1 1 auto", seg)
+
+    def test_flow_is_flex_column(self):
+        """flow 必须是 flex 列，inner 的 flex:1 才生效。"""
+        i = self.HTML.index(".adv-flow {")
+        seg = self.HTML[i:i + 350]
+        self.assertIn("display: flex", seg)
+        self.assertIn("flex-direction: column", seg)
+
+    def test_dot_centered_on_line(self):
+        """圆点必须与竖线同轴。
+
+        竖线 `left: 5px` 宽 1 → 中心 5.5。
+        圆点直径 `--sp-2`(6) → left 必须是 5.5 - 3 = 2.5。
+        因为规范禁止字面 px，写成 `calc(var(--sp-1a) + 0.5px)`。
+        """
+        i = self.HTML.index(".adv-node::after {")
+        seg = self.HTML[i:i + 400]
+        self.assertIn("calc(var(--sp-1a)", seg,
+                      "2.5 = sp-1a(5) - 半径(3) + 半线宽(0.5)")
+        self.assertNotIn("left: 1px", seg,
+                         "原实现 left:1 让圆点偏左 1.5px")
+
+
+class AdvisorInputNoOverlapTest(unittest.TestCase):
+    """输入框内文字不能与发送按钮重叠（2026-12-07 放大 3 倍截图发现）。
+
+    ## 问题
+    `padding-right: --sp-9c`(48) < 按钮 32 + 右距 10 + 间隙，
+    模型名 `deepseek-v4.1-flash-1017` 被按钮压住（放大图可见 `sh-1017` 与蓝圆重叠）。
+
+    ## 两轮修复
+    1. 右内边距 48 → 52（`calc(sp-9c + sp-1)`）—— 仍只剩 1-2px 间隙
+    2. `meta` 行加 8px 硬间隙 + 模型名 `max-width` 45% —— 实测间隙 18px
+
+    为什么第一轮不够：`max-width: 50%` 是相对**本行剩余宽度**算的，
+    前面文字短时模型名能一直挤到行尾。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_input_right_padding_fits_button(self):
+        """右内边距要容得下按钮 + 间隙。"""
+        i = self.HTML.index(".adv-input {")
+        seg = self.HTML[i:i + 600]
+        self.assertIn("calc(var(--sp-9c) + var(--sp-1))", seg,
+                      "52px = 48 + 4，容得下按钮 32 + 右距 10 + 间隙 10")
+
+    def test_meta_row_has_hard_gap(self):
+        """元信息行必须有右侧硬间隙。"""
+        i = self.HTML.index(".adv-input-meta {")
+        seg = self.HTML[i:i + 300]
+        self.assertIn("padding-right", seg)
+
+    def test_model_name_narrowed(self):
+        """模型名收窄到 45%，给省略号留余量。"""
+        i = self.HTML.index(".adv-input-model {")
+        seg = self.HTML[i:i + 300]
+        self.assertIn("max-width: 45%", seg)
+        self.assertIn("text-overflow: ellipsis", seg)
