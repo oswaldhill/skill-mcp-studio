@@ -1,8 +1,8 @@
 # Skill MCP Studio
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.54.0-blue" alt="version">
-  <img src="https://img.shields.io/badge/build-233-lightgrey" alt="build">
+  <img src="https://img.shields.io/badge/version-v0.55.0-blue" alt="version">
+  <img src="https://img.shields.io/badge/build-234-lightgrey" alt="build">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-%3E%3D3.11-3776AB" alt="python">
   <img src="https://img.shields.io/github/actions/workflow/status/oswaldhill/skill-mcp-studio/build-macos.yml?branch=develop&label=CI%20(macOS)" alt="CI">
@@ -164,7 +164,7 @@ cleanup / commit / push / 修复。
 
 ## 常用命令速查
 
-> 下表是**按主题分组的常用项**，不是全量清单。完整参数（当前 <!--stats:cli-options-->220<!--/stats--> 个）见
+> 下表是**按主题分组的常用项**，不是全量清单。完整参数（当前 <!--stats:cli-options-->222<!--/stats--> 个）见
 > `python3 scan.py --help`；每个参数的权威说明以 argparse 的 help 文本与代码为准。
 
 **只读审计**

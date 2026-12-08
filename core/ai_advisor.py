@@ -651,13 +651,14 @@ def _inventory_context(inv: Optional[Dict[str, Any]], focus_hint: str = "") -> s
     # ## 计算
     # 输入预算的 40% 留给清单（剩下给系统提示、历史、用户消息）。
     # 每条技能约 100 字符（名字 + 领域 + 60 字描述）。
-    from model_specs import get_spec as _get_spec2
+    from model_specs import discover as _discover2
     from ai_config import load_config as _load_cfg2
     try:
         _c2 = _load_cfg2()
-        _s2 = _get_spec2(str(_c2.get("model") or ""),
-                         override_ctx=_c2.get("context_window"),
-                         override_out=_c2.get("max_output_tokens"))
+        _s2 = _discover2(str(_c2.get("base_url") or ""),
+                         str(_c2.get("api_key") or ""),
+                         str(_c2.get("model") or ""),
+                         allow_probe=False)
         _budget_chars = int(_s2.estimate_chars() * 0.4)
         TOTAL_BUDGET = max(200, _budget_chars // 100)
         LIMIT_PER_DOMAIN = TOTAL_BUDGET
@@ -739,14 +740,15 @@ def _chat_with_user(text: str, inv: Optional[Dict[str, Any]] = None,
     # 从 model_specs 读上下文窗口，按 60% 给输入预算，
     # 再从**最近往最早**填充历史，直到接近预算为止。
     # 这样：小窗口模型自动少带，大窗口模型自动多带。
-    from model_specs import get_spec as _get_spec
+    from model_specs import discover as _discover
     from ai_config import load_config as _load_cfg
     try:
         _cfg = _load_cfg()
-        _spec = _get_spec(
+        _spec = _discover(
+            str(_cfg.get("base_url") or ""),
+            str(_cfg.get("api_key") or ""),
             str(_cfg.get("model") or ""),
-            override_ctx=_cfg.get("context_window"),
-            override_out=_cfg.get("max_output_tokens"),
+            allow_probe=False,
         )
         hist_char_budget = _spec.estimate_chars()
     except Exception:
