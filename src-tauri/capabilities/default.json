@@ -26,6 +26,7 @@
     "allow-read-scan-progress",
     "allow-open-url",
     "allow-home-dir",
-    "allow-show-main-window"
+    "allow-show-main-window",
+    "allow-diagnose-env"
   ]
 }
