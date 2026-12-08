@@ -15579,7 +15579,19 @@ let LOADING = false;
     if (inp) { inp.value = ""; inp.style.height = "auto"; }
 
     /* 带当前现状摘要 —— AI 才能引用真实数据回答 */
-    const invArg = ADVISOR_INV ? JSON.stringify(ADVISOR_INV).slice(0, 4000) : "";
+    /* 现状摘要要传给 AI（2026-12-08 第十七次修正）。
+       ## 上一版的致命问题
+       旧实现把 160 个技能的 JSON（实测 53990 字符）切成前四千字符，成了非法 JSON，
+       后端 `json.loads` 失败 → 模型拿到的清单是空的 →
+       它连续 4 轮回复「我拿不到你的技能清单」，让用户自己去点按钮。
+
+       这正是用户质问「你为什么没有读取自己所有信息的能力」的真实原因。
+
+       ## 现在
+       不截断 —— 完整传给后端，由 `core/ai_advisor._inventory_context`
+       做有预算的压缩（按领域分组、focus 领域完整列出）。
+       CLI 参数走 argv，几十 KB 完全在系统限制内（实测 macOS ARG_MAX 1MB）。 */
+    const invArg = ADVISOR_INV ? JSON.stringify(ADVISOR_INV) : "";
     const args = ["--ai-feedback", text, "--format", "json"];
     if (invArg) args.push("--ai-inv-json", invArg);
     advStep(invArg ? t("adv.stepWithCtx") : t("adv.stepNoCtx"));
@@ -15632,14 +15644,46 @@ let LOADING = false;
        ## 选哪一类分析
        含「整理 / 过时 / 冗余 / 重叠」→ organize；否则 → advise。
        已有结果时优先沿用上次那一类（保持视图不变）。 */
+    /* 消费 AI 的 action（2026-12-08 第十七次修正）。
+       ## 优先级
+       1. AI 明确要求的 action（它看过清单，比前端关键词更准）
+       2. 前端兜底的关键词识别（防止模型漏设 action）
+       3. 都没有 → 只重渲染
+
+       ## 为什么以 AI 的为准
+       前端的关键词表只能猜；AI 拿到完整清单后，能判断
+       「用户要的是整理还是推荐」。实测它会对
+       「帮我看看 UI 相关的 skills，哪些过时了」正确给出 organize。 */
     const parsed = payload.parsed || {};
     const got = (parsed.exclude || []).length + (parsed.include || []).length;
-    const wantsAnalysis = /检查|整理|分析|建议|过时|更新|冗余|重叠|梳理|盘点/i.test(text);
-    const prefersOrganize = /整理|过时|冗余|重叠|梳理|盘点/i.test(text);
-    const last = ADVISOR_RUN && ADVISOR_RUN.organize ? "organize"
-               : ADVISOR_RUN && ADVISOR_RUN.advise ? "advise" : null;
-    if (got || wantsAnalysis) {
-      await advisorRun(last || (prefersOrganize ? "organize" : "advise"));
+    const aiAction = String(parsed.action || "none");
+
+    let runKind = null;
+    if (aiAction === "organize" || aiAction === "advise") {
+      runKind = aiAction;
+    } else if (aiAction === "inventory") {
+      /* inventory 不是终点（2026-12-08）。
+         ## 为什么读完还要继续分析
+         模型对「看看有哪些」会返回 inventory —— 语义上没错，
+         但用户点进对话是想看**分析结果**，不是想再看一遍数字摘要。
+         所以读完现状后，按用户话里的意图继续跑一类分析：
+         含「过时/整理/重叠」→ organize，否则 → advise。 */
+      await advisorLoadInventory();
+      const wantsOrganize = /过时|整理|冗余|重叠|梳理|盘点/i.test(text);
+      runKind = wantsOrganize ? "organize" : "advise";
+    } else {
+      /* 兜底：关键词识别 */
+      const wantsAnalysis = /检查|整理|分析|建议|过时|更新|冗余|重叠|梳理|盘点/i.test(text);
+      const prefersOrganize = /整理|过时|冗余|重叠|梳理|盘点/i.test(text);
+      if (got || wantsAnalysis) {
+        runKind = (ADVISOR_RUN && ADVISOR_RUN.organize) ? "organize"
+                : (ADVISOR_RUN && ADVISOR_RUN.advise) ? "advise"
+                : (prefersOrganize ? "organize" : "advise");
+      }
+    }
+
+    if (runKind) {
+      await advisorRun(runKind);
     } else {
       renderAdvisor();
     }

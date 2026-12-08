@@ -1289,3 +1289,102 @@ class AdvisorAutoAnalyzeTest(unittest.TestCase):
         seg = self.PREFS[i:i + 1800]
         self.assertIn("hist[-1] = entry", seg,
                       "相邻重复时用新条目覆盖旧条目")
+
+
+class AdvisorInventoryPassthroughTest(unittest.TestCase):
+    """AI 必须能读到完整技能清单（2026-12-08 用户质问「你为什么没有读取自己所有信息的能力」）。
+
+    ## 用户实测的 5 轮对话
+
+    AI 连续回复：
+    · 「我拿不到你的技能清单」
+    · 「我这一层没有可调用的分析执行能力」
+    · 「你那边点一次分析」
+    · 「我确实没法替你检查」
+    · 「请你跑一下试试」
+
+    而系统明明有 `--ai-inventory` / `--ai-organize` / `--ai-advise`。
+
+    ## 根因（三处叠加）
+
+    **① 前端截断导致 JSON 非法**
+
+    ```js
+    const invArg = ADVISOR_INV ? JSON.stringify(ADVISOR_INV).slice(0, 4000) : "";
+    ```
+
+    实测 inventory JSON 是 **53990 字符**，截掉 92% 后不是合法 JSON，
+    后端 `json.loads` 失败 → 模型拿到的清单是空的。
+
+    **② prompt 没有能力声明**
+
+    `_CHAT_SYSTEM` 只给汇总数字（「技能 160 个；领域分布…」），
+    没告诉模型「你能读清单、能触发分析」。
+
+    **③ prompt 反而鼓励推诿**
+
+    规则第 4 条写着「不确定就说『需要先跑一次分析才好看出来』」——
+    等于教模型把问题推给用户。
+
+    ## 修复
+
+    · 去掉 `slice(0, 4000)`，完整传给后端
+    · 新增 `_inventory_context()`：按领域分组、focus 领域完整列出、
+      总预算 200 条（实测 13584 字符、160 个真实包名）
+    · 重写 system prompt：声明能力 + 明确禁止「拿不到清单」这类表述
+    · 新增 `action` 协议：模型用 `action` 字段请前端触发分析
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+    SRC = (ROOT / "core" / "ai_advisor.py").read_text(encoding="utf-8")
+
+    def test_no_inventory_truncation(self):
+        """前端不得截断 inventory JSON（截断会产生非法 JSON）。"""
+        self.assertNotIn("slice(0, 4000)", self.HTML,
+                         "53990 字符的清单被截断后无法解析")
+        # 直接完整传递
+        i = self.HTML.index("const invArg = ADVISOR_INV")
+        seg = self.HTML[i:i + 120]
+        self.assertNotIn("slice", seg)
+
+    def test_inventory_context_exists(self):
+        """必须把完整清单喂给模型。"""
+        self.assertIn("def _inventory_context", self.SRC)
+        i = self.SRC.index("def _inventory_context")
+        seg = self.SRC[i:i + 3000]
+        # 按领域分组 + focus 优先 + 预算上限
+        self.assertIn("grouped", seg)
+        self.assertIn("focus", seg)
+        self.assertIn("TOTAL_BUDGET", seg)
+
+    def test_prompt_declares_capability(self):
+        """prompt 必须明确告诉模型「你能读清单」。"""
+        self.assertIn("本机技能清单", self.SRC)
+        self.assertIn("绝对不要说", self.SRC,
+                      "要明确禁止「拿不到清单」这类推诿表述")
+
+    def test_action_protocol(self):
+        """必须有 action 协议让对话能触发分析。"""
+        self.assertIn('"action"', self.SRC)
+        # 白名单校验
+        i = self.SRC.index('act not in (')
+        seg = self.SRC[i:i + 120]
+        for k in ("none", "inventory", "advise", "organize"):
+            with self.subTest(k=k):
+                self.assertIn(k, seg)
+
+    def test_action_passthrough(self):
+        """action 必须透传到前端（不能只在内部解析）。"""
+        i = self.SRC.index('"parsed": {')
+        seg = self.SRC[i:i + 600]
+        self.assertIn('"action":', seg)
+        self.assertIn('"action_arg":', seg)
+
+    def test_frontend_consumes_action(self):
+        """前端必须消费 action 并触发对应分析。"""
+        self.assertIn("aiAction", self.HTML)
+        i = self.HTML.index("const aiAction")
+        seg = self.HTML[i:i + 1600]
+        self.assertIn('"organize"', seg)
+        self.assertIn('"advise"', seg)
+        self.assertIn('"inventory"', seg)
