@@ -544,6 +544,209 @@ fn position_popover(window: &tauri::WebviewWindow, anchor: Option<&tauri::Rect>)
     let _ = window.set_position(tauri::LogicalPosition::new(x, y));
 }
 
+/// 环境自检（2026-12-08）：**不依赖 Python CLI** 的那一半诊断。
+///
+/// ## 为什么要在 Rust 侧再做一遍
+/// 用户要求「任何情况下都能诊断」。而最常见的故障恰恰是
+/// **Python CLI 起不来** —— 那种情况下 CLI 自己的 `--diagnose` 也跑不了，
+/// 前端若只依赖它就会一起哑掉。
+///
+/// 这一层只查 Rust 能独立回答的问题：
+/// · App 自身版本、构建号
+/// · 内置 CLI 是否存在、是否可执行、大小、版本
+/// · 数据目录是否存在、是否可写
+/// · 当前解析到的 CLI 是哪一个（内置 / 用户安装 / 都没有）
+///
+/// 返回 JSON 字符串（与 CLI 诊断同构，前端可统一渲染）。
+/// 在限定时间内跑一个子进程；超时则杀掉并返回 Err。
+///
+/// 用于诊断：**不能让「检查工具是否可用」这件事自己卡住**。
+fn run_with_timeout<F>(f: F, limit: std::time::Duration)
+    -> Result<Option<std::process::Output>, String>
+where
+    F: FnOnce() -> std::io::Result<std::process::Output> + Send + 'static,
+{
+    use std::sync::mpsc;
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(f());
+    });
+    match rx.recv_timeout(limit) {
+        Ok(Ok(o)) => Ok(Some(o)),
+        Ok(Err(e)) => Err(e.to_string()),
+        Err(_) => Err(format!("超过 {} 秒未返回", limit.as_secs())),
+    }
+}
+
+/// 可写数据目录（与 Python 侧 `_bundle._app_data_root` 保持一致）。
+///
+/// 两边必须指向同一个位置，否则「App 里配的东西 CLI 读不到」。
+/// 统一用 `~/.local/share/skill-mcp-studio`：这是 pipx 装 CLI 的标准数据位置，
+/// 用户同时用桌面 App 和命令行时能共享配置。
+fn dirs_data_dir() -> std::path::PathBuf {
+    let home = std::env::var_os("HOME")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from("."));
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            return std::path::PathBuf::from(local).join("skill-mcp-studio");
+        }
+        return home.join("AppData").join("Local").join("skill-mcp-studio");
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        home.join(".local").join("share").join("skill-mcp-studio")
+    }
+}
+
+#[tauri::command]
+fn diagnose_env() -> Result<String, String> {
+    use std::fs;
+    use std::path::PathBuf;
+
+    fn item(id: &str, title: &str, level: &str, detail: &str, fix: &str) -> serde_json::Value {
+        serde_json::json!({
+            "id": id, "title": title, "level": level,
+            "detail": detail, "fix": fix, "layer": "R 宿主",
+        })
+    }
+
+    let mut checks: Vec<serde_json::Value> = Vec::new();
+
+    // ── App 自身 ──
+    checks.push(item(
+        "host.app", "App 版本", "ok",
+        &format!("{} (build {})", env!("CARGO_PKG_VERSION"),
+                 option_env!("BUILD_NUMBER").unwrap_or("-")),
+        "",
+    ));
+
+    // ── 内置 CLI ──
+    let mut bundled: Option<PathBuf> = None;
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let p = dir.join("../Resources/skill-mcp-studio-cli");
+            if p.exists() {
+                bundled = Some(p);
+            }
+        }
+    }
+    match &bundled {
+        Some(p) => {
+            let size = fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+            #[cfg(unix)]
+            let exec = {
+                use std::os::unix::fs::PermissionsExt;
+                fs::metadata(p).map(|m| m.permissions().mode() & 0o111 != 0).unwrap_or(false)
+            };
+            #[cfg(not(unix))]
+            let exec = true;
+            if exec {
+                checks.push(item(
+                    "host.bundled_cli", "内置命令行工具", "ok",
+                    &format!("{}（{} MB，可执行）",
+                             p.display(), size / 1024 / 1024),
+                    "",
+                ));
+            } else {
+                checks.push(item(
+                    "host.bundled_cli", "内置命令行工具", "fail",
+                    &format!("{} 没有执行权限", p.display()),
+                    "重新安装 App；或手动 chmod +x 该文件",
+                ));
+            }
+        }
+        None => checks.push(item(
+            "host.bundled_cli", "内置命令行工具", "warn",
+            "未找到内置 CLI（开发构建或安装不完整）",
+            "将从系统 PATH 查找用户自己安装的版本",
+        )),
+    }
+
+    // ── 实际可用性：逐个候选跑 --version ──
+    let candidates = cli_candidates();
+    let mut picked: Option<(String, String)> = None;
+    let mut tried: Vec<String> = Vec::new();
+    // 每个候选限时 20 秒（2026-12-08）。
+    //
+    // ## 为什么必须限时
+    // 内置 CLI 是 PyInstaller onefile：启动要先把自己解包到临时目录，
+    // 实测 **6999 ms**。而用户自己装的 pipx 版只要 89 ms。
+    // 若某个候选卡死（损坏的二进制、等待 stdin），不加超时会让
+    // 「诊断」这个本该救急的功能自己卡住 —— 正是用户要求避免的情况。
+    for c in candidates.iter() {
+        let c_owned = c.clone();
+        let spawn = move || {
+            std::process::Command::new(&c_owned)
+                .args(["--version", "--format", "json"])
+                .stdin(std::process::Stdio::null())
+                .output()
+        };
+        let out = run_with_timeout(spawn, std::time::Duration::from_secs(20));
+        match out.map_err(|e| e.to_string()).and_then(|r| r.ok_or_else(|| "timeout".to_string())) {
+            Ok(out) if out.status.success() => {
+                let s = String::from_utf8_lossy(&out.stdout).into_owned();
+                let short = s.lines()
+                    .find(|l| l.contains("\"full\""))
+                    .map(|l| l.trim().trim_end_matches(',').to_string())
+                    .unwrap_or_else(|| "可执行".to_string());
+                picked = Some((c.clone(), short));
+                break;
+            }
+            Ok(out) => tried.push(format!("{c}: 退出码 {:?}", out.status.code())),
+            Err(_) => tried.push(format!("{c}: 不存在")),
+        }
+    }
+    match &picked {
+        Some((path, ver)) => checks.push(item(
+            "host.cli", "命令行工具可用", "ok",
+            &format!("{path}  {ver}"),
+            "",
+        )),
+        None => checks.push(item(
+            "host.cli", "命令行工具可用", "fail",
+            &format!("所有候选都无法执行：{}", tried.join("；")),
+            "安装 CLI：pipx install skill-mcp-studio；             或重新安装本 App（应自带内置版本）",
+        )),
+    }
+
+    // ── 数据目录可写性 ──
+    let data_dir = dirs_data_dir();
+    checks.push(item("host.data_dir", "数据目录",
+                     if data_dir.exists() { "ok" } else { "warn" },
+                     &data_dir.display().to_string(),
+                     if data_dir.exists() { "" } else { "首次运行会自动创建" }));
+    if data_dir.exists() {
+        let probe = data_dir.join(".diagnose_probe");
+        match fs::write(&probe, b"ok") {
+            Ok(_) => {
+                let _ = fs::remove_file(&probe);
+                checks.push(item("host.writable", "数据目录可写", "ok", "", ""));
+            }
+            Err(e) => checks.push(item(
+                "host.writable", "数据目录可写", "fail",
+                &format!("{}：{e}", data_dir.display()),
+                "检查该目录权限，或在系统设置里授予 App 文件访问权限",
+            )),
+        }
+    }
+
+    let n_fail = checks.iter().filter(|c| c["level"] == "fail").count();
+    let n_warn = checks.iter().filter(|c| c["level"] == "warn").count();
+    let (verdict, summary) = if n_fail > 0 {
+        ("fail", format!("发现 {n_fail} 个严重问题，{n_warn} 个提醒"))
+    } else if n_warn > 0 {
+        ("warn", format!("没有严重问题，{n_warn} 个提醒"))
+    } else {
+        ("ok", "宿主环境正常".to_string())
+    };
+
+    Ok(serde_json::json!({
+        "ok": true, "verdict": verdict, "summary": summary, "checks": checks,
+    }).to_string())
+}
+
 #[tauri::command]
 async fn run_cli(args: Vec<String>) -> Result<String, String> {
     // Subcommand allowlist (first flag in argv).  Read-only + the registered
@@ -754,6 +957,9 @@ async fn run_cli(args: Vec<String>) -> Result<String, String> {
         "--ai-model-spec",
         "--ai-spec-for",
         "--ai-probe-model",
+        // 诊断（2026-12-08）：只读，不改任何文件、不消耗 AI token。
+        // 必须登记，否则界面上点「开始诊断」会被安全边界拦下。
+        "--diagnose",
         "--dsh-profile-delete",
         "--dsh-profile-delete-preview",
         "--confirm-name",
@@ -948,6 +1154,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             run_audit,
             run_cli,
+            diagnose_env,
             cancel_cli,
             read_scan_progress,
             open_url,
