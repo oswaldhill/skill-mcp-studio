@@ -529,31 +529,153 @@ def _parse_json(text: str) -> Optional[Dict[str, Any]]:
 
 _CHAT_SYSTEM = """你是 AI Agent 能力配置顾问，正在和用户对话。
 
-用户在看「该装什么 / 现有怎么整理」的分析结果，可能提出约束、追问或质疑。
-你要：
+## 你手里有什么（不要在回复里否认这些）
+
+每次对话都会给你一份【本机技能清单】，包含**每个技能的名字、领域、用途描述**。
+你可以直接读它、筛选它、按包名回答 —— 你就是「读得到清单」的那个角色。
+
+你还能触发这几种分析（用户界面上的按钮对应的就是它们）：
+· 读取现状：采集本机 Skills / MCP / DSH 插件 / 客户端
+· 推荐（advise）：按缺口推荐该装什么，附市场候选
+· 整理（organize）：找出冗余 / 过时 / 重叠，给可执行动作
+
+**绝对不要说**「我拿不到清单」「我没有分析执行能力」「你那边跑一次」——
+清单就在给你的上下文里。如果你判断需要跑一次更细的分析，
+就用 `action` 字段**直接请前端去跑**，而不是让用户自己点。
+
+## 你的任务
 1. **先回应他说的话**（确认、解释、或指出他的想法与数据不符之处）
 2. 若他表达了约束，抽成结构化偏好
-3. 回复要短（2-4 句），像人一样，不要复述系统提示
+3. 若他要求「检查 / 整理 / 看看哪些过时」这类动作，用 `action` 触发
+4. 回复要短（2-4 句），像人一样，不要复述系统提示
 
-输出严格 JSON，不要 markdown 代码块，不要解释：
+## 输出格式
+严格 JSON，不要 markdown 代码块，不要解释：
 {
   "reply": "给用户看的话（2-4 句，中文）",
   "exclude": ["用户明确不要的领域或包"],
   "include": ["用户明确要的东西"],
+  "action": "none | inventory | advise | organize",
+  "action_arg": "当 action=advise 时可选：focus（只关注某个领域，如 UI）",
   "notes": "一句话补充（可空）"
 }
 
-规则：
-1. reply 必须自然、具体，可以引用现状数据（如「你现在 27 个飞书技能」）
+## 规则
+1. reply 必须自然、具体，**直接引用清单里的真实包名和领域**
+   （如「你的 UI 类里只有 pptx 和 canvas-design 两个」）
 2. exclude / include 用简短领域名或包名，不要把整句话塞进去
 3. 用户只是提问、没表达偏好时，两个数组都为空，reply 照常回答
-4. 不要编造数据；不确定就说「需要先跑一次分析才好看出来」
+4. **不要编造数据**。清单里没有的东西就说没有；
+   但**不要说「拿不到」** —— 拿不到的是「上游版本号」这类信息，
+   那种情况说「我可以顺手跑一次整理，它会查过时项」并设 action=organize
 5. **归一化，不要堆同义词**：一个概念只输出**一个**最宽的词。
    例如用户说不做 PPT，只输出 `PPT`，**不要**再列「演示文稿」「幻灯片」
    「PPT 模板」「演示文稿生成」—— 它们是同一个概念的不同说法，
    堆在一起只会让约束清单膨胀到无法阅读。
 6. exclude 是**累积**的，你这次输出会与已有清单合并 ——
-   所以更要避免重复概念。"""
+   所以更要避免重复概念。
+
+## action 字段（必填，不可省略）
+每次都必须输出 action，它决定界面上跑哪种分析：
+
+| 用户说了什么 | action |
+|---|---|
+| 「检查/看看/整理/哪些过时/有没有重复」 | `organize` |
+| 「该装什么/有什么推荐/缺什么/补什么」 | `advise` |
+| 「重新读一下/现在有几个/更新一下数据」 | `inventory` |
+| 其他（闲聊、确认约束、问概念、追问细节）| `none` |
+
+**判断要点**：只要用户的话里含有「动作意图」（想让你去看/查/整理/推荐），
+就必须给非 `none` 的 action —— 即使你已经用清单回答了他的问题。
+因为你回答完，界面上的分析结果也该同步更新。
+
+选 `organize` / `advise` 时，reply 要说「正在跑，结果出来我按…给你」，
+**不要**让用户自己去点按钮，也不要问「要不要我跑一次」。"""
+
+
+def _inventory_context(inv: Optional[Dict[str, Any]], focus_hint: str = "") -> str:
+    """把本机清单压成模型能读的上下文。
+
+    ## 为什么要给完整清单而不是汇总数字
+    2026-12-08 用户实测对话（贴了 5 轮截图）：
+    AI 连续 4 次回复「我拿不到你的技能清单」「我没有分析执行能力」，
+    让用户自己去点按钮。而实际清单就在 `inv` 里 ——
+    旧实现只传了「技能 160 个；领域分布 {...}」，模型看不到具体包名，
+    于是它诚实地（但无用）回答「拿不到」。
+
+    ## 压缩策略
+    160 个技能的完整 desc 约 3 万字，塞不进对话预算。所以：
+    · 名字 + 领域 + 描述前 60 字（够模型判断这是什么）
+    · 按领域分组，每组最多 40 个（超出标注「共 N 个」）
+    · 命中 focus_hint 的领域**优先完整列出**（用户问 UI 就给 UI 的全部）
+
+    ## 预算
+    实测 160 条 × 约 80 字 ≈ 1.3 万字，配合 max_tokens 8192 可接受。
+    用户问到具体领域时只列该领域，反而更省。
+    """
+    if not inv:
+        return "\n\n【本机技能清单】尚未读取（用户还没点过「读取现状」）"
+
+    skills = inv.get("skills") or []
+    domains = inv.get("domains") or {}
+
+    # 找出用户这句话里提到的领域（挑最长的匹配，避免「工具」误命中「平台/工具链」）
+    focus = ""
+    if focus_hint:
+        cands = [d for d in domains if d and d in focus_hint]
+        if cands:
+            focus = max(cands, key=len)
+
+    def fmt(sk: Dict[str, Any]) -> str:
+        name = str(sk.get("name") or "")
+        desc = str(sk.get("desc") or "").replace("\n", " ").strip()[:60]
+        return f"{name}（{desc}）" if desc else name
+
+    # 按领域分组
+    grouped: Dict[str, List[Dict[str, Any]]] = {}
+    for sk in skills:
+        grouped.setdefault(str(sk.get("domain") or "未分类"), []).append(sk)
+
+    # 排序：focus 领域排最前，其余按数量降序
+    order = sorted(grouped.keys(), key=lambda d: (d != focus, -len(grouped[d])))
+
+    lines: List[str] = []
+    shown = 0
+    LIMIT_PER_DOMAIN = 40
+    TOTAL_BUDGET = 200          # 总条数上限，防止极端情况下撑爆
+    for d in order:
+        items = grouped[d]
+        if shown >= TOTAL_BUDGET:
+            break
+        take = items if (d == focus) else items[:LIMIT_PER_DOMAIN]
+        take = take[: max(0, TOTAL_BUDGET - shown)]
+        head = "★ " if d == focus else ""
+        more = "" if len(take) == len(items) else f"（共 {len(items)} 个，下列前 {len(take)}）"
+        lines.append(f"\n[{head}{d}] {len(items)} 个{more}")
+        for sk in take:
+            lines.append("  · " + fmt(sk))
+            shown += 1
+
+    mcp = inv.get("mcp_endpoints") or []
+    dsh = inv.get("dsh_plugins") or []
+    clients = inv.get("clients") or []
+    outdated = inv.get("outdated") or []
+
+    out = [
+        "\n\n【本机技能清单】（你可以直接读这份清单回答，不要说「拿不到」）",
+        f"总计 {inv.get('skill_count', 0)} 个技能，{len(mcp)} 个 MCP 端点，"
+        f"{len(dsh)} 个 DSH 插件，{len(clients)} 个客户端。",
+    ]
+    if focus:
+        out.append(f"用户这句话提到了「{focus}」，该领域的技能已用 ★ 标出并完整列出。")
+    out.extend(lines)
+    if mcp:
+        out.append("\n[MCP 端点] " + "、".join(str(m.get("name")) for m in mcp))
+    if dsh:
+        out.append("[DSH 插件] " + "、".join(str(p.get("name")) for p in dsh))
+    if outdated:
+        out.append("[已登记的过时项] " + "、".join(str(o) for o in outdated[:20]))
+    return "\n".join(out)
 
 
 def _chat_with_user(text: str, inv: Optional[Dict[str, Any]] = None,
@@ -588,12 +710,7 @@ def _chat_with_user(text: str, inv: Optional[Dict[str, Any]] = None,
         role = h.get("role")
         if role in ("user", "assistant") and h.get("text"):
             msgs.append({"role": role, "content": str(h["text"])[:1200]})
-    ctx = ""
-    if inv:
-        ctx = (f"\n\n【当前现状摘要】技能 {inv.get('skill_count')} 个；"
-               f"领域分布 {dict(list((inv.get('domains') or {}).items())[:8])}；"
-               f"MCP 端点 {len(inv.get('mcp_endpoints') or [])} 个；"
-               f"DSH 插件 {len(inv.get('dsh_plugins') or [])} 个")
+    ctx = _inventory_context(inv, focus_hint=raw)
     msgs.append({"role": "user", "content": raw + ctx})
 
     res = chat(msgs, max_tokens=2048, temperature=0.6)
@@ -612,10 +729,26 @@ def _chat_with_user(text: str, inv: Optional[Dict[str, Any]] = None,
 
     excl = [str(x).strip() for x in (parsed.get("exclude") or []) if str(x).strip()]
     incl = [str(x).strip() for x in (parsed.get("include") or []) if str(x).strip()]
+
+    # 动作协议（2026-12-08）：让对话能**触发**分析，而不是推给用户
+    #
+    # ## 为什么需要
+    # 用户实测 5 轮对话：AI 反复说「我拿不到清单」「你那边跑一次」，
+    # 而系统明明有 --ai-organize / --ai-advise。
+    # 前端拿到 action 后直接调对应命令，用户不用再点按钮。
+    #
+    # ## 白名单
+    # 只接受这四个值。模型的输出不可信，不能让任意字符串进入分发。
+    act = str(parsed.get("action") or "none").strip().lower()
+    if act not in ("none", "inventory", "advise", "organize"):
+        act = "none"
+
     return {
         "ok": True, "source": "ai",
         "reply": str(parsed.get("reply") or "").strip(),
         "exclude": excl, "include": incl,
+        "action": act,
+        "action_arg": str(parsed.get("action_arg") or "").strip(),
         "notes": str(parsed.get("notes") or "").strip(),
         # 思考过程与用量（2026-12-06：界面对齐主流 Agent 要展示这两项）
         "reasoning": str(res.get("reasoning") or ""),
@@ -663,6 +796,10 @@ def apply_feedback(text: str, inv: Optional[Dict[str, Any]] = None) -> Dict[str,
         "parsed": {"source": parsed.get("source"),
                    "exclude": parsed.get("exclude") or [],
                    "include": parsed.get("include") or [],
+                   # 动作协议（2026-12-08）：前端据此直接触发分析，
+                   # 不需要用户再点按钮。白名单已在 _chat_with_user 里校验。
+                   "action": parsed.get("action") or "none",
+                   "action_arg": parsed.get("action_arg") or "",
                    "notes": parsed.get("notes") or "",
                    "reason": parsed.get("reason") or ""},
         "prefs": digest(),
