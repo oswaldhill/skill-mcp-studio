@@ -815,5 +815,9 @@
   "set.aiBadJson": "后端返回的不是合法 JSON，可能是 CLI 报错",
   "set.aiEmptyList": "端点没有返回任何模型，可手工填写模型名",
   "btn.copy": "复制",
-  "btn.openDocs": "查看安装文档"
+  "btn.openDocs": "查看安装文档",
+  "diag.title": "诊断",
+  "diag.note": "一键检查环境、内置工具、配置、本机探测与 AI 接入。不消耗 token，不改任何文件。",
+  "diag.run": "开始诊断",
+  "diag.copy": "复制报告"
 }

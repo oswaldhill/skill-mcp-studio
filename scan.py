@@ -2464,6 +2464,30 @@ def _dispatch_early(args, config, config_path):
     # 与技能市场（npx skills find）完全不同，故独立出口。
     # MCP 服务市场（2026-12-02）：数据源是官方 registry（分页 API）。
     # AI 接入（2026-12-06）：配置 / 自检 / 推荐 / 整理。
+    # 诊断（2026-12-08）：不依赖任何业务子系统，独立出口。
+    if getattr(args, "diagnose", False):
+        from diagnostics import run as _run_diag
+        result = _run_diag()
+        if getattr(args, "format", None) == "json":
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        else:
+            marks = {"ok": "✓", "warn": "!", "fail": "✗"}
+            for c in result["checks"]:
+                mark = marks.get(c["level"], "?")
+                line = f"  {mark} [{c['layer']}] {c['title']}"
+                if c["detail"]:
+                    line += f"：{c['detail']}"
+                print(line)
+                if c["fix"]:
+                    print(f"      → {c['fix']}")
+            print()
+            print(f"  结论：{result['summary']}")
+            fa = result.get("first_action")
+            if fa and fa.get("fix"):
+                print(f"  先修：{fa['title']} —— {fa['fix']}")
+        # 有 fail 时返回非零，便于脚本判断
+        return 1 if result["verdict"] == "fail" else 0
+
     if (getattr(args, "ai_vote", None) is not None
             or getattr(args, "ai_feedback", None) is not None
             or any(getattr(args, k, None) is not None and getattr(args, k, None) is not False

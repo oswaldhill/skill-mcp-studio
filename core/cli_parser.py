@@ -737,6 +737,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="只采集本机现状（不调用 AI），用于排查或给推荐做预热",
     )
     parser.add_argument(
+        "--diagnose", action="store_true",
+        help="诊断当前环境与配置：分层检查环境 / 资源 / 配置 / 业务 / AI，"
+             "给出结论与首修项。不消耗 AI token，不修改任何文件",
+    )
+    parser.add_argument(
         "--ai-model-spec", action="store_true",
         help="查看当前模型的容量规格（上下文 / 最大输出）。"
              "规格来源：内置厂商表 → 缓存 → 模型名推断 → 探测；"

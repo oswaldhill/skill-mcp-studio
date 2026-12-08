@@ -815,5 +815,9 @@
   "set.aiBadJson": "Backend returned invalid JSON; the CLI may have errored",
   "set.aiEmptyList": "Endpoint returned no models; enter the name manually",
   "btn.copy": "Copy",
-  "btn.openDocs": "View docs"
+  "btn.openDocs": "View docs",
+  "diag.title": "Diagnostics",
+  "diag.note": "Check environment, bundled tools, config, local scan and AI in one go. No tokens used, no files changed.",
+  "diag.run": "Run diagnostics",
+  "diag.copy": "Copy report"
 }

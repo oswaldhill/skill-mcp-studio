@@ -739,6 +739,39 @@
                    margin-top: var(--sp-2); color: var(--faint); }
 
   /* 命令行工具自检行（2026-12-08）。 */
+  /* ── 诊断卡片（2026-12-08）──────────────────────────────────────
+     用户要求「任何情况下都能快速诊断」。列表要能一眼扫出问题，
+     所以用「标记 + 层级 + 标题 + 详情」四列定宽布局，
+     而不是一段自由文本。 */
+  .diag-body { margin-top: var(--sp-4); }
+  .diag-running { font-size: var(--fs-xs); color: var(--faint); padding: var(--sp-4) 0; }
+  .diag-summary { display: flex; align-items: center; justify-content: space-between;
+                  gap: var(--gap-4); font-size: var(--fs-sm);
+                  padding: var(--sp-3) var(--sp-4); border-radius: var(--r-control);
+                  border: 1px solid var(--line); margin-bottom: var(--sp-3); }
+  .diag-summary.diag-ok { border-color: var(--ok); color: var(--ok); }
+  .diag-summary.diag-warn { border-color: var(--warn); color: var(--warn); }
+  .diag-summary.diag-fail { border-color: var(--err); color: var(--err); }
+  .diag-time { font-size: var(--fs-2xs); color: var(--faint); font-family: var(--mono); }
+  .diag-first { font-size: var(--fs-xs); line-height: 1.7; color: var(--text);
+                background: var(--panel); border: 1px solid var(--line);
+                border-radius: var(--r-control); padding: var(--sp-3) var(--sp-4);
+                margin-bottom: var(--sp-3); }
+  .diag-list { display: flex; flex-direction: column; gap: var(--gap-1); }
+  .diag-item { display: grid;
+               grid-template-columns: 1.1rem 5.5rem 9rem 1fr;
+               align-items: baseline; gap: var(--gap-3);
+               font-size: var(--fs-2xs); line-height: 1.7;
+               padding: var(--sp-1) 0; }
+  .diag-mark { font-family: var(--mono); font-weight: 600; }
+  .diag-item.diag-ok .diag-mark { color: var(--ok); }
+  .diag-item.diag-warn .diag-mark { color: var(--warn); }
+  .diag-item.diag-fail .diag-mark { color: var(--err); }
+  .diag-layer { color: var(--faint); }
+  .diag-title { color: var(--text); }
+  .diag-detail { color: var(--muted); word-break: break-word; }
+  .diag-fix { grid-column: 4; color: var(--accent); }
+
   .ai-cli-row { display: flex; align-items: center; gap: var(--gap-3);
                 margin-top: var(--sp-5); padding-top: var(--sp-4);
                 border-top: 1px solid var(--line); font-size: var(--fs-2xs); }
@@ -8776,8 +8809,27 @@ const SMS = (() => {
         <div id="settings-endpoints" style="margin-top:var(--sp-4)"></div>
       </div>${credCard}`;
 
+      /* 诊断卡片（2026-12-08 用户要求「任何情况下都能快速诊断」）。
+         ## 三层数据源，任一层挂了还有下一层
+         1. Rust `diagnose_env` —— 不依赖 Python，能查内置 CLI 与权限
+         2. CLI `--diagnose`    —— 能查配置、业务探测、AI 规格
+         3. 前端自查            —— 能查 DOM 容器、i18n、JS 报错
+         三层全部失败时，至少还能把「哪一层失败」告诉用户。 */
+      const _diagnoseCard = `
+        <div class="card">
+          <h4 data-i18n="diag.title">诊断</h4>
+          <div class="card-link">
+            <div class="grow note" data-i18n="diag.note">
+              一键检查环境、内置工具、配置、本机探测与 AI 接入。不消耗 token，不改任何文件。
+            </div>
+            <button class="btn-soft" data-action="diag-run" data-i18n="diag.run">开始诊断</button>
+            <button class="ghost" data-action="diag-copy" data-i18n="diag.copy">复制报告</button>
+          </div>
+          <div id="diag-body" class="diag-body"></div>
+        </div>`;
+
       el.innerHTML =
-        `<div class="settings-tab-panel" data-panel="general">${appearanceCard}${aiCard}${patrolCard}${languageCard}${configPortCard}${_aboutCard}</div>` +
+        `<div class="settings-tab-panel" data-panel="general">${_diagnoseCard}${appearanceCard}${aiCard}${patrolCard}${languageCard}${configPortCard}${_aboutCard}</div>` +
         `<div class="settings-tab-panel hidden" data-panel="skill">${gitSourcesCard}${usageCard}${marketSourcesCard}${backupCard}${githubTokenCard}${webdavCard}</div>` +
         `<div class="settings-tab-panel hidden" data-panel="agents">${sharedRulesCard()}${_autoDiscoverCard}${agentsCard}</div>` +
         `<div class="settings-tab-panel hidden" data-panel="mcp">${mcpCard}</div>`;
@@ -11933,6 +11985,28 @@ document.querySelectorAll("#settings-tabs .settings-tab").forEach((btn) => {
 });
 
 // ---------------- Tauri bridge ----------------
+/* JS 运行期错误留档（2026-12-08）。
+   诊断功能要能回答「界面为什么空白」—— 而模板字符串语法错、
+   null 引用这类问题只在运行期暴露，控制台用户看不到。
+   这里只留最近 8 条，且**自己绝不抛错**（否则会递归）。 */
+/* 不挂 window：命名空间预算要求所有内部状态留在 IIFE 里。 */
+let _JS_ERRORS = [];
+window.addEventListener("error", (e) => {
+  try {
+    const msg = (e && (e.message || (e.error && e.error.message))) || "unknown";
+    _JS_ERRORS.push(String(msg).slice(0, 200));
+    if (_JS_ERRORS.length > 8) _JS_ERRORS.shift();
+  } catch (_) { /* 埋点本身不能失败 */ }
+});
+window.addEventListener("unhandledrejection", (e) => {
+  try {
+    const r = e && e.reason;
+    const msg = (r && (r.message || r)) || "unknown";
+    _JS_ERRORS.push("rejection: " + String(msg).slice(0, 180));
+    if (_JS_ERRORS.length > 8) _JS_ERRORS.shift();
+  } catch (_) { /* 同上 */ }
+});
+
 const tauriInvoke = window.__TAURI__ && (
   (window.__TAURI__.core && window.__TAURI__.core.invoke) || window.__TAURI__.invoke
 );
@@ -16487,6 +16561,217 @@ let LOADING = false;
     await loadAiStatus();
   }
 
+  /* ── 诊断执行（2026-12-08）───────────────────────────────────────
+     ## 三层容错
+     · catchHost：Rust `diagnose_env`（不依赖 Python）
+     · catchCli ：CLI `--diagnose`（需要 CLI 能跑）
+     · catchUi  ：前端自查（永远能跑）
+
+     任一层抛异常都记成一条 fail，**绝不中断**其余两层 ——
+     否则「诊断功能本身坏了」就成了最难查的问题。
+
+     ## 为什么要 catchUi
+     真实踩过：模板字符串里一个多余反引号让整张卡片不渲染，
+     界面空白但 CLI 完全正常。那种故障只有前端自查能发现。 */
+  function _diagItem(level, layer, title, detail, fix) {
+    return { level: level, layer: layer, title: title,
+             detail: detail || "", fix: fix || "" };
+  }
+
+  async function diagCollectHost() {
+    const out = [];
+    try {
+      if (!tauriInvoke) {
+        out.push(_diagItem("warn", "R 宿主", "宿主通道",
+          "浏览器预览模式，无法调用 Rust 侧", "在桌面 App 中运行"));
+        return out;
+      }
+      const raw = await tauriInvoke("diagnose_env");
+      const d = JSON.parse(String(raw || "{}"));
+      for (const c of (d.checks || [])) {
+        out.push(_diagItem(c.level, c.layer || "R 宿主", c.title, c.detail, c.fix));
+      }
+    } catch (e) {
+      out.push(_diagItem("fail", "R 宿主", "宿主自检失败", String(e),
+        "重新安装 App"));
+    }
+    return out;
+  }
+
+  async function diagCollectCli() {
+    const out = [];
+    try {
+      const res = await runCli(["--diagnose", "--format", "json"]);
+      if (!res) {
+        out.push(_diagItem("fail", "P 诊断", "命令行诊断",
+          "CLI 未返回结果（未安装或无法执行）",
+          "安装 CLI：pipx install skill-mcp-studio；或重装本 App"));
+        return out;
+      }
+      if (res.code !== 0 && !(res.stdout || "").trim()) {
+        out.push(_diagItem("fail", "P 诊断", "命令行诊断",
+          `退出码 ${res.code}：${(res.stderr || "").slice(0, 200)}`,
+          "查看上面的宿主层结论"));
+        return out;
+      }
+      const d = JSON.parse(stripAnsi(res.stdout || "{}"));
+      for (const c of (d.checks || [])) {
+        out.push(_diagItem(c.level, c.layer || "P 诊断", c.title, c.detail, c.fix));
+      }
+    } catch (e) {
+      out.push(_diagItem("fail", "P 诊断", "命令行诊断",
+        "无法解析 CLI 输出：" + String(e), "把这份报告反馈给我们"));
+    }
+    return out;
+  }
+
+  function diagCollectUi() {
+    const out = [];
+    try {
+      /* 关键容器是否齐全 —— 缺一个就会出现「某页空白」。 */
+      const need = ["agents-list", "skills-list", "mcp-clients", "dsh-body",
+                    "ai-body", "advisor-body", "advisor-chat"];
+      const missing = need.filter((id) => !document.getElementById(id));
+      if (missing.length) {
+        out.push(_diagItem("fail", "W 界面", "页面容器",
+          "缺少：" + missing.join("、"),
+          "重启 App；若仍缺少，说明前端资源损坏，请重装"));
+      } else {
+        out.push(_diagItem("ok", "W 界面", "页面容器", "全部就位", ""));
+      }
+
+      /* i18n：语言包没加载会让界面变裸键名（真实踩过）。 */
+      const nMsg = Object.keys(I18N.messages || {}).length;
+      const nBuiltin = Object.keys(I18N_BUILTIN || {}).length;
+      if (nMsg > 100) {
+        out.push(_diagItem("ok", "W 界面", "语言包",
+          `${nMsg} 个键（${I18N.code || "zh"}）`, ""));
+      } else if (nBuiltin > 100) {
+        out.push(_diagItem("warn", "W 界面", "语言包",
+          `完整包未加载（${nMsg} 键），正在用内置兜底（${nBuiltin} 键）`,
+          "检查 CLI 是否可用；兜底只覆盖界面骨架"));
+      } else {
+        out.push(_diagItem("fail", "W 界面", "语言包",
+          `仅 ${nMsg} 个键，且内置兜底也没了`,
+          "重装 App"));
+      }
+
+      /* JS 运行期错误：catch 到的最近几条（如果有埋点）。 */
+      const jsErrs = (_JS_ERRORS || []).slice(-3);
+      if (jsErrs.length) {
+        out.push(_diagItem("warn", "W 界面", "脚本错误",
+          jsErrs.join(" | ").slice(0, 300), "把这份报告反馈给我们"));
+      }
+
+      /* 页面渲染是否成功（主内容区非空）。 */
+      const main = document.querySelector("main");
+      const empty = main && main.textContent.trim().length < 20;
+      out.push(_diagItem(empty ? "fail" : "ok", "W 界面", "主内容区",
+        empty ? "内容为空，可能渲染失败" : "已渲染",
+        empty ? "切换一次页面或重启 App" : ""));
+    } catch (e) {
+      out.push(_diagItem("fail", "W 界面", "界面自查失败", String(e), ""));
+    }
+    return out;
+  }
+
+  /* 给任意 Promise 加超时（2026-12-08）。
+     ## 为什么必须加
+     内置 CLI 是 PyInstaller onefile，启动要解包，实测 **7 秒**；
+     若某个候选二进制损坏或等待 stdin，会无限挂起。
+     诊断是「救急」功能，它自己卡住比不诊断更糟 ——
+     所以每一层都有硬超时，超时按 fail 记录并继续。 */
+  function withTimeout(promise, ms, label) {
+    return Promise.race([
+      promise,
+      new Promise((resolve) => setTimeout(
+        () => resolve([_diagItem("fail", label, "超时",
+          `超过 ${Math.round(ms / 1000)} 秒未返回`,
+          "该项检查卡住了，请把这份报告反馈给我们")]),
+        ms)),
+    ]);
+  }
+
+  async function diagRun() {
+    const box = $("diag-body");
+    if (!box) return;
+    box.innerHTML = `<div class="diag-running">正在诊断…（内置工具首次启动需数秒）</div>`;
+
+    /* 三层并发：任一层慢/挂都不拖住其余 */
+    const [host, cli, ui] = await Promise.all([
+      withTimeout(
+        diagCollectHost().catch((e) => [_diagItem("fail", "R 宿主", "宿主层异常", String(e), "")]),
+        30000, "R 宿主"),
+      withTimeout(
+        diagCollectCli().catch((e) => [_diagItem("fail", "P 诊断", "CLI 层异常", String(e), "")]),
+        40000, "P 诊断"),
+      withTimeout(
+        Promise.resolve().then(diagCollectUi)
+          .catch((e) => [_diagItem("fail", "W 界面", "前端层异常", String(e), "")]),
+        8000, "W 界面"),
+    ]);
+
+    const all = [...host, ...cli, ...ui];
+    const nF = all.filter((c) => c.level === "fail").length;
+    const nW = all.filter((c) => c.level === "warn").length;
+    const verdict = nF ? "fail" : (nW ? "warn" : "ok");
+    const summary = nF ? `${nF} 个严重问题，${nW} 个提醒`
+                  : (nW ? `没有严重问题，${nW} 个提醒` : "全部正常");
+
+    _DIAG_LAST = { verdict, summary, checks: all, at: new Date().toISOString() };
+
+    /* 用文字标记而不是符号：项目规定界面不用 emoji / 装饰性符号，
+       文字在小字号下反而更清楚。 */
+    const marks = { ok: "OK", warn: "注意", fail: "错误" };
+    const first = all.find((c) => c.level === "fail") || all.find((c) => c.level === "warn");
+    box.innerHTML = `
+      <div class="diag-summary diag-${verdict}">
+        <b>${escapeHtml(summary)}</b>
+        <span class="diag-time">${new Date().toLocaleTimeString("zh-CN")}</span>
+      </div>
+      ${first && first.fix ? `<div class="diag-first">
+        <b>先修：</b>${escapeHtml(first.title)}，${escapeHtml(first.fix)}
+      </div>` : ""}
+      <div class="diag-list">
+        ${all.map((c) => `
+          <div class="diag-item diag-${c.level}">
+            <span class="diag-mark">${marks[c.level] || "?"}</span>
+            <span class="diag-layer">${escapeHtml(c.layer)}</span>
+            <span class="diag-title">${escapeHtml(c.title)}</span>
+            <span class="diag-detail">${escapeHtml(c.detail)}</span>
+            ${c.fix ? `<span class="diag-fix">→ ${escapeHtml(c.fix)}</span>` : ""}
+          </div>`).join("")}
+      </div>`;
+  }
+
+  /* 复制诊断报告：用户求助时把它贴出来即可，比口头描述准确得多。 */
+  async function diagCopy() {
+    const d = _DIAG_LAST;
+    if (!d) { showBanner("info", "请先点「开始诊断」"); return; }
+    const lines = [
+      `Skill MCP Studio 诊断报告`,
+      `时间：${d.at}`,
+      `结论：${d.summary}`,
+      `版本：${((SNAP || {}).app || {}).full || "?"}`,
+      "",
+    ];
+    for (const c of d.checks) {
+      const mark = { ok: "OK  ", warn: "WARN", fail: "FAIL" }[c.level] || "????";
+      lines.push(`[${mark}] ${c.layer} / ${c.title}: ${c.detail}`);
+      if (c.fix) lines.push(`         修复建议: ${c.fix}`);
+    }
+    const text = lines.join("\n");
+    try {
+      await copyTextToClipboard(text);
+      showBanner("ok", "诊断报告已复制到剪贴板");
+    } catch (e) {
+      showBanner("err", "复制失败：" + e);
+    }
+  }
+
+  /* 最近一次诊断结果（供复制用）。 */
+  let _DIAG_LAST = null;
+
   async function loadAiStatus() {
     const box = $("ai-body");
     if (!box) return;
@@ -18064,6 +18349,8 @@ document.addEventListener("click", (e) => {
     else if (a === "dsh-manage-profiles") openDshProfileManager();
     else if (a === "ai-save") aiSaveConfig(true);
     else if (a === "ai-probe") aiProbeSpec();
+    else if (a === "diag-run") diagRun();
+    else if (a === "diag-copy") diagCopy();
     else if (a === "ai-refresh-spec") aiRefreshSpec();
     else if (a === "ai-test") aiTestConnection();
     else if (a === "ai-load-models") aiLoadModels();
@@ -18273,7 +18560,7 @@ let LAST_DIFF = null;
 // 无端点、无客户端挂载、无探活结论——真实数据由桌面壳注入的 --management 快照提供。
 const SAMPLE_MGMT = {
   kind: "management", active_profile: "",
-  app: { name: "Skill MCP Studio", version: "0.57.0", build: 237, build_number: 237, semver_ok: true, full: "v0.57.0 (build 237)" },
+  app: { name: "Skill MCP Studio", version: "0.58.0", build: 238, build_number: 238, semver_ok: true, full: "v0.58.0 (build 238)" },
   settings: {
     active_profile: "",
     unified_skills_dir: "~/.skills-manager/skills",
