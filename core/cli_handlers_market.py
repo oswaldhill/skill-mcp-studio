@@ -1613,11 +1613,26 @@ def _run_ai(args) -> int:
         spec_builtin = get_spec(model)
         guessed = guess_from_name(model)
         final = _discover(base_url, api_key, model, allow_probe=False)
+        # 用 `final`（已走完四级发现链）而不是 `_describe(model)`。
+        #
+        # ## 为什么
+        # `_describe()` 内部只查内置表与配置覆盖，**不走名称推断** ——
+        # 于是 `--ai-spec-for llama-3.1-128k` 会报 32K（UNKNOWN），
+        # 而 `discover()` 明明能正确推断出 128K。
+        # 两者不一致会让设置页显示错误容量。
         payload = {
             "ok": True,
             "model": model,
             "base_url": base_url,
-            "spec": _describe(model),
+            "spec": {
+                "model": model,
+                "context_window": final.context_window,
+                "max_output": final.max_output,
+                "output_budget": final.pick_output_budget(),
+                "input_budget": final.pick_input_budget(),
+                "source": final.source,
+                "note": final.note,
+            },
             "resolved_by": final.source,
             "sources": {
                 "builtin": None if spec_builtin is UNKNOWN
