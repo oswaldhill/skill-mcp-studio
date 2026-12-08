@@ -722,6 +722,12 @@ async fn run_cli(args: Vec<String>) -> Result<String, String> {
         "--ai-prefs",
         "--ai-prefs-reset",
         "--ai-inventory",
+        // 模型容量规格（2026-12-08）：设置页切换模型时预览规格 + 探测上限。
+        // `--ai-spec-for` 是 `--ai-model-spec` 的取值参数，两者都要登记，
+        // 否则从界面一点就被安全边界拦下。
+        "--ai-model-spec",
+        "--ai-spec-for",
+        "--ai-probe-model",
         "--dsh-profile-delete",
         "--dsh-profile-delete-preview",
         "--confirm-name",
