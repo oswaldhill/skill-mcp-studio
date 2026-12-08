@@ -641,8 +641,29 @@ def _inventory_context(inv: Optional[Dict[str, Any]], focus_hint: str = "") -> s
 
     lines: List[str] = []
     shown = 0
-    LIMIT_PER_DOMAIN = 40
-    TOTAL_BUDGET = 200          # 总条数上限，防止极端情况下撑爆
+    # 预算按模型上下文算（2026-12-08）。
+    #
+    # ## 为什么不写死条数
+    # 上一版写死 200 条 —— 那是按「1 万 token」的旧假设拍的。
+    # 实际模型 1M 上下文，160 个技能连预算的零头都用不到。
+    # 改成按规格算后，装 1000 个技能也能全列出来。
+    #
+    # ## 计算
+    # 输入预算的 40% 留给清单（剩下给系统提示、历史、用户消息）。
+    # 每条技能约 100 字符（名字 + 领域 + 60 字描述）。
+    from model_specs import get_spec as _get_spec2
+    from ai_config import load_config as _load_cfg2
+    try:
+        _c2 = _load_cfg2()
+        _s2 = _get_spec2(str(_c2.get("model") or ""),
+                         override_ctx=_c2.get("context_window"),
+                         override_out=_c2.get("max_output_tokens"))
+        _budget_chars = int(_s2.estimate_chars() * 0.4)
+        TOTAL_BUDGET = max(200, _budget_chars // 100)
+        LIMIT_PER_DOMAIN = TOTAL_BUDGET
+    except Exception:
+        TOTAL_BUDGET = 200
+        LIMIT_PER_DOMAIN = 40
     for d in order:
         items = grouped[d]
         if shown >= TOTAL_BUDGET:
@@ -706,10 +727,45 @@ def _chat_with_user(text: str, inv: Optional[Dict[str, Any]] = None,
                 "reason": "AI 未配置，只能记下你的约束，无法对话"}
 
     msgs: List[Dict[str, str]] = [{"role": "system", "content": _CHAT_SYSTEM}]
-    for h in (history or [])[-8:]:
+
+    # 历史预算按模型规格算（2026-12-08 第十八次修正）。
+    #
+    # ## 上一版的问题
+    # 硬编码 `history[-8:]` + `text[:1200]`，是我拍的保守值，
+    # 与模型真实能力差了几个数量级 —— 实测当前模型上下文 1M，
+    # 而我只用了约 1 万 token（8 轮 × 1200 字符）。
+    #
+    # ## 现在
+    # 从 model_specs 读上下文窗口，按 60% 给输入预算，
+    # 再从**最近往最早**填充历史，直到接近预算为止。
+    # 这样：小窗口模型自动少带，大窗口模型自动多带。
+    from model_specs import get_spec as _get_spec
+    from ai_config import load_config as _load_cfg
+    try:
+        _cfg = _load_cfg()
+        _spec = _get_spec(
+            str(_cfg.get("model") or ""),
+            override_ctx=_cfg.get("context_window"),
+            override_out=_cfg.get("max_output_tokens"),
+        )
+        hist_char_budget = _spec.estimate_chars()
+    except Exception:
+        hist_char_budget = 24_000     # 保守回退（约 12K token）
+
+    used = len(_CHAT_SYSTEM) + len(str(text or ""))
+    # 从最近往前累加，超出预算就停 —— 保留最近的对话（更相关）
+    picked: List[Dict[str, str]] = []
+    for h in reversed(list(history or [])):
         role = h.get("role")
-        if role in ("user", "assistant") and h.get("text"):
-            msgs.append({"role": role, "content": str(h["text"])[:1200]})
+        txt = str(h.get("text") or "")
+        if role not in ("user", "assistant") or not txt:
+            continue
+        if used + len(txt) > hist_char_budget and picked:
+            break
+        picked.append({"role": role, "content": txt})
+        used += len(txt)
+    for h in reversed(picked):
+        msgs.append(h)
     ctx = _inventory_context(inv, focus_hint=raw)
     msgs.append({"role": "user", "content": raw + ctx})
 

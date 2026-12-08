@@ -72,7 +72,10 @@ def save_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
 
     只接受白名单字段，避免前端塞任意键进配置文件。
     """
-    allowed = {"enabled", "base_url", "api_key", "model", "max_tokens", "temperature"}
+    # context_window / max_output_tokens：让用户能给「规格表里没有的模型」
+    # 显式声明容量（2026-12-08）。规格表见 core/model_specs.py。
+    allowed = {"enabled", "base_url", "api_key", "model", "max_tokens",
+               "temperature", "context_window", "max_output_tokens"}
     clean = {k: v for k, v in (cfg or {}).items() if k in allowed}
 
     # base_url / model 空值时回落默认，避免调用时拼出非法 URL
@@ -94,7 +97,22 @@ def save_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
     # 8192 而非 4096（2026-12-06 实测）：推理模型做「160 技能冗余分析」
     # 这类复杂任务时，reasoning_tokens 实测可达 4830 —— 4096 会全被思考吃光，
     # 正文一个 token 都不剩，表现为「AI 返回空文本」。
-    clean.setdefault("max_tokens", 8192)
+    # 输出预算按模型规格算（2026-12-08）。
+    #
+    # ## 上一版的问题
+    # 硬编码 8192 —— 当时是为「4096 被思考链吃光」做的补丁。
+    # 但当前模型最大输出 384K，8192 只是它的 2%。
+    #
+    # ## 现在
+    # 从 model_specs 取规格，按 `pick_output_budget()` 给预算
+    # （推理场景 16K，且不超过模型上限的 1/8）。
+    # 用户显式配置 max_tokens 时优先用配置值。
+    try:
+        from model_specs import get_spec as _gs
+        _spec = _gs(str(clean.get("model") or ""))
+        clean.setdefault("max_tokens", _spec.pick_output_budget())
+    except Exception:
+        clean.setdefault("max_tokens", 8192)
     clean.setdefault("temperature", 0.3)
 
     path = _config_path()
@@ -310,9 +328,14 @@ def test_connection() -> Dict[str, Any]:
 
 
 def describe() -> Dict[str, Any]:
-    """给设置页用的现状描述（密钥脱敏）。"""
+    """给设置页用的现状描述（密钥脱敏）。
+
+    含模型容量规格（2026-12-08）：上下文窗口、输出上限、输入/输出预算。
+    这些值从 `model_specs` 读，不是拍脑袋的常量 ——
+    设置页把它们显示出来，用户才能判断「当前配置是否用满了模型能力」。
+    """
     cfg = load_config()
-    return {
+    out: Dict[str, Any] = {
         "configured": bool(cfg.get("api_key")),
         "enabled": bool(cfg.get("enabled")),
         "base_url": cfg.get("base_url") or DEFAULT_BASE_URL,
@@ -323,3 +346,15 @@ def describe() -> Dict[str, Any]:
         "default_base_url": DEFAULT_BASE_URL,
         "default_model": DEFAULT_MODEL,
     }
+    try:
+        from model_specs import describe as _describe_spec
+        out["spec"] = _describe_spec(
+            str(cfg.get("model") or ""),
+            override_ctx=cfg.get("context_window"),
+            override_out=cfg.get("max_output_tokens"),
+        )
+        out["max_tokens"] = int(cfg.get("max_tokens") or 0)
+    except Exception as e:
+        out["spec"] = None
+        out["spec_error"] = str(e)
+    return out
