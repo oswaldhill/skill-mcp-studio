@@ -810,5 +810,8 @@
   "set.aiSpecOutputPlaceholder": "auto if empty",
   "set.aiSpecRefreshing": "Reading capacity…",
   "set.aiSpecRefresh": "Refresh",
-  "set.aiSpecProbeKnown": "Known model; probe only to confirm the real usable limit"
+  "set.aiSpecProbeKnown": "Known model; probe only to confirm the real usable limit",
+  "set.aiNoCli": "Backend not reachable (browser preview); use the desktop app",
+  "set.aiBadJson": "Backend returned invalid JSON; the CLI may have errored",
+  "set.aiEmptyList": "Endpoint returned no models; enter the name manually"
 }

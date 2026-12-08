@@ -1388,3 +1388,79 @@ class AdvisorInventoryPassthroughTest(unittest.TestCase):
         self.assertIn('"organize"', seg)
         self.assertIn('"advise"', seg)
         self.assertIn('"inventory"', seg)
+
+
+class AdvisorSettingsModelRowTest(unittest.TestCase):
+    """设置页模型行与容量规格（2026-12-08 用户反馈「这个下拉作用是什么」）。
+
+    ## 用户看到的三个问题
+
+    1. 模型行有个空的「（选择或手填）」下拉 —— 点「拉取」前没有任何选项
+    2. 它和输入框职责重叠，不知道该用哪个
+    3. 拉取后界面没有任何反馈（实测：拉取成功但胶囊列表立刻被冲掉）
+
+    ## 根因链（四个叠加）
+
+    | # | 问题 | 根因 |
+    |---|---|---|
+    | 1 | 空下拉 | `<select>` + `<input>` 两个控件都能选模型 |
+    | 2 | 拉取后空白 | `aiSaveConfig()` 末尾 `loadAiStatus()` 重建整卡 |
+    | 3 | 界面仍空白 | `aiLoadModels()` 末尾**又调了一次** `loadAiStatus()` |
+    | 4 | 失败无提示 | `t("set.aiModelsFail", {reason: undefined})` 渲染为空 |
+
+    ## 实测修复后
+
+    ```
+    点「拉取」→ 胶囊 23 个 + datalist 23 个 + 可见
+    点胶囊    → 输入框值变成 deepseek-v4-flash-0731
+    ```
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_no_empty_select(self):
+        """模型行不能有空的下拉框。"""
+        self.assertNotIn('id="ai-model-select"', self.HTML,
+                         "空 <select> 会让用户以为控件坏了")
+
+    def test_has_datalist(self):
+        """用 datalist 做原生自动补全。"""
+        self.assertIn('id="ai-model-options"', self.HTML)
+        self.assertIn("<datalist", self.HTML)
+
+    def test_has_picks_slot(self):
+        """拉取结果要有专门的胶囊容器。"""
+        self.assertIn('id="ai-model-picks"', self.HTML)
+
+    def test_load_models_does_not_redraw(self):
+        """aiLoadModels 末尾不能调 loadAiStatus（会冲掉刚渲染的胶囊）。"""
+        i = self.HTML.index("async function aiLoadModels")
+        j = self.HTML.index("async function aiTestConnection")
+        body = self.HTML[i:j]
+        self.assertNotIn("await loadAiStatus()", body,
+                         "重绘会清空 #ai-model-picks，实测拉取后界面空白")
+
+    def test_save_config_default_no_redraw(self):
+        """aiSaveConfig 默认不重绘，只有显式 true 才重绘。"""
+        i = self.HTML.index("async function aiSaveConfig")
+        j = self.HTML.index("async function aiLoadModels")
+        body = self.HTML[i:j]
+        self.assertIn("if (reload === true)", body,
+                      "默认值必须是「不重绘」")
+
+    def test_fail_reason_diagnosable(self):
+        """拉取失败要给可诊断原因，不能只写「失败」。"""
+        i = self.HTML.index("set.aiModelsFail")
+        seg = self.HTML[i - 400:i + 200]
+        # 三种情况都要区分
+        self.assertIn("set.aiNoCli", seg)
+        self.assertIn("set.aiBadJson", seg)
+        self.assertIn("set.aiEmptyList", seg)
+
+    def test_pick_click_fills_input(self):
+        """点胶囊必须把模型名填进输入框。"""
+        i = self.HTML.index('picks.querySelectorAll("[data-pick]")')
+        seg = self.HTML[i:i + 700]
+        self.assertIn('inp.value = btn.dataset.pick', seg)
+        # 填入后要刷新规格
+        self.assertIn("aiRefreshSpec", seg)
