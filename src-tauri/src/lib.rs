@@ -147,8 +147,9 @@ fn cli_candidates() -> Vec<String> {
 /// spawned or was killed by a signal.
 fn spawn(args: &[String]) -> Result<(Option<i32>, String, String), String> {
     let mut attempts: Vec<String> = Vec::new();
+    let effective = with_user_config(args);
     for cli in cli_candidates() {
-        let output = match Command::new(&cli).args(args).output() {
+        let output = match Command::new(&cli).args(&effective).output() {
             Ok(output) => output,
             Err(e) => {
                 attempts.push(format!("{cli}: {e}"));
@@ -212,9 +213,13 @@ fn kill_child(pid: u32) {
 /// 并返回是否被取消。
 fn spawn_cancellable(args: &[String]) -> Result<(Option<i32>, String, String, bool), String> {
     let mut attempts: Vec<String> = Vec::new();
+    // 必须在这里也注入 —— `run_cli` 走的是本函数，不是 `spawn()`。
+    // 上一版只改了 `spawn()`，于是界面实际调用仍不带 `--config`，
+    // 用户看到「MCP 0」（端点住在用户配置里，CLI 却读了代码内默认配置）。
+    let effective = with_user_config(args);
     for cli in cli_candidates() {
         let mut cmd = Command::new(&cli);
-        cmd.args(args).stdout(Stdio::piped()).stderr(Stdio::piped());
+        cmd.args(&effective).stdout(Stdio::piped()).stderr(Stdio::piped());
         #[cfg(unix)]
         {
             use std::os::unix::process::CommandExt;
@@ -558,6 +563,37 @@ fn position_popover(window: &tauri::WebviewWindow, anchor: Option<&tauri::Rect>)
 /// · 当前解析到的 CLI 是哪一个（内置 / 用户安装 / 都没有）
 ///
 /// 返回 JSON 字符串（与 CLI 诊断同构，前端可统一渲染）。
+/// 给 CLI 参数注入 `--config <用户配置>`（2026-12-08）。
+///
+/// ## 为什么必须注入
+/// 打包后 CLI 的默认配置路径是「代码目录旁的 config.yaml」，而打包产物里
+/// 没有那个文件 —— 于是 CLI 退回**代码内硬编码的默认配置**，实测表现：
+///
+/// | 调用方式 | 探测到的 agents |
+/// |---|---|
+/// | 不传 `--config`（默认）| **4**（且是 `.agents` / `.vscode` 这类垃圾名）|
+/// | 传 `--config <用户配置>` | **13** |
+/// | 源码模式的系统 CLI | **23** |
+///
+/// 用户看到「IDE / Agent 0」「MCP 0」就是这个原因 —— 配置文件在
+/// `~/.local/share/skill-mcp-studio/`，但没人告诉 CLI 去那儿读。
+///
+/// ## 规则
+/// · 用户已显式传 `--config` → 尊重，不覆盖
+/// · 配置文件不存在（首次运行）→ 不注入，让 CLI 自己播种默认配置
+fn with_user_config(args: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = args.to_vec();
+    if args.iter().any(|a| a == "--config") {
+        return out;
+    }
+    let cfg = dirs_data_dir().join("config.yaml");
+    if cfg.exists() {
+        out.push("--config".to_string());
+        out.push(cfg.to_string_lossy().into_owned());
+    }
+    out
+}
+
 /// 在限定时间内跑一个子进程；超时则杀掉并返回 Err。
 ///
 /// 用于诊断：**不能让「检查工具是否可用」这件事自己卡住**。
