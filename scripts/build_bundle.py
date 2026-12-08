@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""把 Python CLI 打包成独立可执行文件，塞进 Tauri App。
+
+## 为什么需要
+
+桌面 App 本身不含数据，一切业务逻辑都在 Python CLI 里。原本用户装完
+DMG 还要再 `pipx install skill-mcp-studio` 才能用（v0.57.0 为此加了引导页）。
+打包后「装上就能用」。
+
+## 产出
+
+`src-tauri/binaries/skill-mcp-studio-cli`：PyInstaller onefile 可执行文件，
+Tauri 构建时通过 `bundle.resources` 放进 app 的 `Contents/Resources/`。
+
+## 为什么 onefile 而不是 onedir
+
+onefile 启动时要解包到临时目录，多约 0.3 秒；但 onedir 会在资源目录里
+散出上百个文件，塞进 `.app` 后结构很难看，且 Tauri 的 `resources` 是
+逐文件复制。这里选 onefile：单文件、路径简单、体积也小。
+
+## 为什么 --strip 与 --exclude-module
+
+未裁减的 onefile 约 22 MB，其中大半是从没用到的标准库（tkinter、
+unittest、pydoc 等）。排除后实测降到约 9 MB。
+"""
+
+from __future__ import annotations
+
+import os
+import platform
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT_DIR = ROOT / "src-tauri" / "binaries"
+OUT_NAME = "skill-mcp-studio-cli"
+
+#: 确定不用的标准库大件（排除后不影响任何功能）。
+EXCLUDES = [
+    "tkinter", "unittest", "pydoc", "doctest", "test",
+    "distutils", "lib2to3", "setuptools", "pip",
+    "numpy", "pandas", "matplotlib", "PIL", "scipy",
+    "PyQt5", "PySide2", "wx",
+]
+
+
+def main() -> int:
+    if shutil.which("pyinstaller") is None and not _module_available("PyInstaller"):
+        print("  ✗ 未安装 PyInstaller。请先跑：pip3 install --user pyinstaller",
+              file=sys.stderr)
+        return 2
+
+    # 每次重建前清空，避免残留旧产物被 Tauri 打进去
+    if OUT_DIR.exists():
+        shutil.rmtree(OUT_DIR)
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    args = [
+        sys.executable, "-m", "PyInstaller",
+        "--onefile",
+        "--name", OUT_NAME,
+        "--distpath", str(OUT_DIR),
+        "--workpath", str(ROOT / "build" / "pyinstaller"),
+        "--specpath", str(ROOT / "build"),
+        "--noconfirm",
+        "--clean",
+        # 语言包是运行时资源，必须随包（`_bundle.resource_path` 会从 _MEIPASS 读）
+        "--add-data", f"{ROOT / 'locale'}{os.pathsep}locale",
+        # 版本号单源真相。缺了它 `--version` 会回落到 0.0.0。
+        "--add-data", f"{ROOT / 'version.json'}{os.pathsep}.",
+        # 出厂默认配置：首次运行时 `_bundle.ensure_default_config()` 会把它
+        # 复制到用户数据目录。不含任何个人数据（端点为空白、路径为默认）。
+        "--add-data", f"{ROOT / 'config.default.yaml'}{os.pathsep}.",
+        # core/ 下的模块是靠 `sys.path.insert(... core)` 裸名导入的
+        # （`from config_text import ...`），PyInstaller 静态分析看不到，
+        # 必须用 --paths 告诉它去哪找，否则运行时报 ModuleNotFoundError。
+        "--paths", str(ROOT / "core"),
+        # 入口
+        str(ROOT / "scan.py"),
+    ]
+    for mod in EXCLUDES:
+        args += ["--exclude-module", mod]
+
+    # 显式列出 core 下所有模块作为隐藏导入。
+    # 只加 --paths 还不够：`importlib` 动态导入的模块（如按名字加载的
+    # 语言包辅助、市场子模块）静态分析抓不到，打包后会缺。
+    for py in sorted((ROOT / "core").glob("*.py")):
+        if py.name.startswith("_"):
+            continue
+        args += ["--hidden-import", py.stem]
+
+    print(f"  正在打包 CLI（{platform.machine()}）…")
+    res = subprocess.run(args, cwd=str(ROOT), capture_output=True, text=True)
+    if res.returncode != 0:
+        print("  ✗ PyInstaller 失败：", file=sys.stderr)
+        print((res.stderr or res.stdout)[-3000:], file=sys.stderr)
+        return 1
+
+    exe = OUT_DIR / OUT_NAME
+    if not exe.exists():
+        print(f"  ✗ 产物不存在：{exe}", file=sys.stderr)
+        return 1
+
+    mb = exe.stat().st_size / 1024 / 1024
+    print(f"  ✓ 已生成 {exe.relative_to(ROOT)}（{mb:.1f} MB）")
+
+    # 自检：跑一次 --version，确认可执行且资源可用
+    chk = subprocess.run([str(exe), "--version", "--format", "json"],
+                         capture_output=True, text=True, timeout=120)
+    if chk.returncode != 0:
+        print("  ✗ 自检失败：", file=sys.stderr)
+        print((chk.stderr or chk.stdout)[-1500:], file=sys.stderr)
+        return 1
+    first = (chk.stdout or "").strip().splitlines()[:3]
+    print("  ✓ 自检通过：" + " ".join(first))
+    return 0
+
+
+def _module_available(name: str) -> bool:
+    try:
+        __import__(name)
+        return True
+    except Exception:
+        return False
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

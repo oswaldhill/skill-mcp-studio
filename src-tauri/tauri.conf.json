@@ -27,7 +27,10 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app"],
+    "targets": [
+      "app",
+      "dmg"
+    ],
     "macOS": {
       "signingIdentity": "oswaldhill Local Development"
     },
@@ -37,6 +40,9 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "resources": {
+      "binaries/skill-mcp-studio-cli": "skill-mcp-studio-cli"
+    }
   }
 }

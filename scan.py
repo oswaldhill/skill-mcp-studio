@@ -3091,9 +3091,22 @@ def main() -> int:
         print(f"  ❌ 配置加载失败: {e}")
         return 2
     unified_dir = args.unified_dir or config.get("unified_skills_dir", "~/.skills")
-    config_path = args.config or os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "config.yaml"
-    )
+    # 配置路径（2026-12-08）：
+    # · 显式 --config 优先
+    # · 打包后落在用户数据目录（写进临时解包目录会退出即丢）
+    # · 源码运行仍是项目根的 config.yaml，行为不变
+    if args.config:
+        config_path = args.config
+    else:
+        try:
+            from _bundle import ensure_default_config, is_frozen, data_dir
+            ensure_default_config()
+            config_path = (str(data_dir("config.yaml")) if is_frozen()
+                           else os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                             "config.yaml"))
+        except Exception:
+            config_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                       "config.yaml")
 
     # 阶段一 endpoint profile 抽象：解析 --profile / active_profile，选择目标端点。
     if args.list_profiles:

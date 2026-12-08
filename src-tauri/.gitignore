@@ -1,0 +1,4 @@
+
+
+# PyInstaller 打包的可执行文件（scripts/build_bundle.py 生成）
+binaries/

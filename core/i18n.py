@@ -52,11 +52,19 @@ def _root() -> str:
 
 
 def builtin_dir() -> str:
-    return os.path.join(_root(), "locale")
+    """内置语言包目录。
+
+    打包后它随 App 一起解包到 `_MEIPASS`（只读），必须走 `resource_path`；
+    源码运行时会解析回项目根目录，行为不变。
+    """
+    from _bundle import resource_path
+    return str(resource_path("locale"))
 
 
 def custom_dir() -> str:
-    return os.path.join(_root(), "data", "locales")
+    """用户自定义语言包目录（可写，打包后落在用户数据目录）。"""
+    from _bundle import data_dir
+    return str(data_dir("locales"))
 
 
 class LocaleError(ValueError):

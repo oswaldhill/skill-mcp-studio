@@ -284,9 +284,8 @@ def guess_from_name(model: str) -> Optional[ModelSpec]:
 
 def _cache_path():
     """缓存放 data/ 下，与其它本机状态一致。"""
-    from pathlib import Path
-    root = Path(__file__).resolve().parents[1]
-    return root / "data" / "model_specs_cache.json"
+    from _bundle import data_dir
+    return data_dir("model_specs_cache.json")
 
 
 def _load_cache() -> Dict[str, Dict[str, Any]]:
