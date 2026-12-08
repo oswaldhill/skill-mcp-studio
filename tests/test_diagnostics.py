@@ -155,11 +155,64 @@ class DiagnosticsThreeLayerTest(unittest.TestCase):
         # 但不得污染 window
         self.assertNotIn("window.__DSH_JS_ERRORS", self.HTML)
 
-    def test_no_emoji_marks(self):
-        """状态标记用文字，不用 ✓ ✗（项目规范）。"""
-        self.assertIn('{ ok: "OK", warn: "注意", fail: "错误" }', self.HTML)
+    def test_status_uses_dots_not_text(self):
+        """状态用固定尺寸圆点，不用文字标记。
+
+        ## 演进
+
+        | 版本 | 做法 | 结果 |
+        |---|---|---|
+        | 1 | `✓ / ! / ✗` 符号 | 违反项目「不用装饰性符号」规范 |
+        | 2 | `OK / 注意 / 错误` 文字 | **列宽 1.1rem 装不下两个中文字，被挤成两行** |
+        | 3 | 0.5rem 圆点 + 父级着色 | 尺寸固定，永不换行 |
+
+        第 2 版是用户截图直接指出的问题。
+        """
+        self.assertIn("diag-dot", self.HTML)
+        # 圆点尺寸固定
+        i = self.HTML.index(".diag-dot {")
+        seg = self.HTML[i:i + 200]
+        self.assertIn("width: 0.5rem", seg)
+        self.assertIn("border-radius: var(--r-pill)", seg)
 
     def test_report_copyable(self):
         """报告要能一键复制 —— 用户求助时比口头描述准确。"""
         self.assertIn("diagCopy", self.HTML)
         self.assertIn("诊断报告已复制到剪贴板", self.HTML)
+
+
+class DiagnosticsLayoutTest(unittest.TestCase):
+    """诊断结果的排版（2026-12-08 用户第二次反馈「布局不严谨」）。
+
+    ## 用户指出的问题
+
+    1. 诊断卡片与下方「外观」卡片没有间隔
+    2. 13 项平铺，层级名重复十几次，扫视成本高
+    3. 修复建议跨列飘在下面，与所属项对不齐
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_uses_settings_card_class(self):
+        """必须用 `.settings-card`（自带底部间距），不是通用 `.card`。"""
+        i = self.HTML.index("const _diagnoseCard")
+        seg = self.HTML[i:i + 200]
+        self.assertIn('class="settings-card"', seg,
+                      "用 .card 会紧贴下一个卡片（用户实际反馈过）")
+
+    def test_results_grouped_by_layer(self):
+        """结果按层分组渲染，而不是平铺。"""
+        self.assertIn("diag-group", self.HTML)
+        self.assertIn("groups", self.HTML)
+        # 组内有排序：fail 优先
+        self.assertIn("rank", self.HTML)
+
+    def test_two_line_row_layout(self):
+        """单项是「主行 + 修复行」两行，修复建议与所属项对齐。"""
+        i = self.HTML.index(".diag-row {")
+        seg = self.HTML[i:i + 400]
+        self.assertIn("grid-template-columns", seg)
+        # fix 跨到第三列（与 val 同列）
+        j = self.HTML.index(".diag-fix {")
+        seg2 = self.HTML[j:j + 200]
+        self.assertIn("grid-column: 3", seg2)

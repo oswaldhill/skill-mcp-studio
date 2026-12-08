@@ -615,12 +615,7 @@ fn diagnose_env() -> Result<String, String> {
     let mut checks: Vec<serde_json::Value> = Vec::new();
 
     // ── App 自身 ──
-    checks.push(item(
-        "host.app", "App 版本", "ok",
-        &format!("{} (build {})", env!("CARGO_PKG_VERSION"),
-                 option_env!("BUILD_NUMBER").unwrap_or("-")),
-        "",
-    ));
+
 
     // ── 内置 CLI ──
     let mut bundled: Option<PathBuf> = None;
@@ -686,10 +681,17 @@ fn diagnose_env() -> Result<String, String> {
         let out = run_with_timeout(spawn, std::time::Duration::from_secs(20));
         match out.map_err(|e| e.to_string()).and_then(|r| r.ok_or_else(|| "timeout".to_string())) {
             Ok(out) if out.status.success() => {
+                // 从 `--version` 的 JSON 里只取 `full` 的值，不要整行原文。
+                // 上一版直接把 `  "full": "v0.58.0 (build 238)"` 塞进界面，
+                // 用户看到带引号和花括号的片段，像调试输出（实测截图）。
                 let s = String::from_utf8_lossy(&out.stdout).into_owned();
-                let short = s.lines()
-                    .find(|l| l.contains("\"full\""))
-                    .map(|l| l.trim().trim_end_matches(',').to_string())
+                let short = s
+                    .lines()
+                    .find_map(|l| {
+                        let l = l.trim();
+                        let rest = l.strip_prefix("\"full\":")?;
+                        Some(rest.trim().trim_end_matches(',').trim_matches('"').to_string())
+                    })
                     .unwrap_or_else(|| "可执行".to_string());
                 picked = Some((c.clone(), short));
                 break;
@@ -698,6 +700,15 @@ fn diagnose_env() -> Result<String, String> {
             Err(_) => tried.push(format!("{c}: 不存在")),
         }
     }
+    // App 版本：优先用 CLI 报的完整版本（含 build 号），
+    // 因为 `version.json` 是单源真相，而 `CARGO_PKG_VERSION` 只有语义版本。
+    let picked_version: Option<String> = picked.as_ref().map(|(_, v)| v.clone());
+    checks.insert(0, item(
+        "host.app", "App 版本", "ok",
+        &picked_version.clone().unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string()),
+        "",
+    ));
+
     match &picked {
         Some((path, ver)) => checks.push(item(
             "host.cli", "命令行工具可用", "ok",

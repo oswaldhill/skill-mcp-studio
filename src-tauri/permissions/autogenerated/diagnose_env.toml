@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-diagnose-env"
+description = "Enables the diagnose_env command without any pre-configured scope."
+commands.allow = ["diagnose_env"]
+
+[[permission]]
+identifier = "deny-diagnose-env"
+description = "Denies the diagnose_env command without any pre-configured scope."
+commands.deny = ["diagnose_env"]
