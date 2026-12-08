@@ -123,6 +123,16 @@ MOCK_IPC = """<script>
         if (flag === "--click-log") {
           return Promise.resolve(JSON.stringify({ code: 0, stdout: "", stderr: "" }));
         }
+        // `--ai-set` 只写 data/ai_config.json（本机配置，与客户端文件无关）。
+        // 探针里放行是为了测「拉取模型列表」与「预览规格」——
+        // 它们的前置步骤是 aiSaveConfig()（拿 API Key），
+        // 若这里一律失败，那两个功能就永远测不到真实路径。
+        // 探针跑在临时 HOME 下，不会污染用户配置。
+        if (flag === "--ai-set") {
+          return Promise.resolve(JSON.stringify({
+            code: 0, stdout: JSON.stringify({ ok: true, config: {} }), stderr: ""
+          }));
+        }
         if (flag === "--set-language") {
           return Promise.resolve(JSON.stringify({
             code: 0, stdout: JSON.stringify({ language: args[1] }), stderr: ""
@@ -299,6 +309,14 @@ _READ_COMMANDS = {
     "--ai-status": ["--ai-status", "--format", "json"],
     # AI 偏好（2026-12-06）：顾问页对话区读它渲染约束芯片
     "--ai-prefs": ["--ai-prefs", "--format", "json"],
+    # 模型列表（2026-12-08）：设置页「拉取」按钮读它渲染胶囊 + datalist。
+    # 前端传的 argv 是 [--ai-models, --format, json]，按 mock 的 key 规则
+    # （flag + 第一个非连字符参数）只有 flag 能命中，所以键就是裸 flag。
+    "--ai-models": ["--ai-models", "--format", "json"],
+    # 模型容量规格（2026-12-08）：设置页渲染「容量规格」区块 +
+    # 切换模型时预览。同上，键为裸 flag。
+    "--ai-model-spec": ["--ai-model-spec", "--format", "json"],
+    "--ai-inventory": ["--ai-inventory", "--format", "json"],
     # DSH profile 删除预检（2026-12-05）：每个 profile 一项，供管理弹框取插件数/大小
     "--dsh-profile-delete-preview desktop": [
         "--dsh-profile-delete-preview", "desktop", "--format", "json"],

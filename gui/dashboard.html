@@ -15969,7 +15969,14 @@ let LOADING = false;
     args.push("--ai-set", JSON.stringify(patch), "--format", "json");
     const res = await runCli(args);
     const ok = res && res.code === 0;
-    if (reload !== false) await loadAiStatus();
+    /* 默认**不重绘**整张卡片（2026-12-08）。
+       ## 为什么改默认值
+       重绘会重建整个 `#ai-body`，把调用方刚渲染的东西（模型胶囊、
+       容量规格）一起冲掉 —— 实测点「拉取」后界面空白，就是这个原因。
+       ## 现在
+       只有用户显式点「保存」时才重绘（`aiSaveConfig(true)`）。
+       内部调用方（拉取 / 测试连接 / 探测）一律传 false 或省略。 */
+    if (reload === true) await loadAiStatus();
     return ok;
   }
 
@@ -15982,13 +15989,23 @@ let LOADING = false;
      不是所有 OpenAI 兼容端点都实现 `/models`（Ollama 部分版本、自定义网关）。
      拉不到时用户仍能手填，不能因此把配置卡死。 */
   async function aiLoadModels() {
-    const out = $("ai-test-result");
-    if (out) { out.className = "hint"; out.textContent = t("set.aiLoadingModels"); }
-    const saved = await aiSaveConfig(false);
-    if (!saved) {
-      if (out) { out.className = "hint ai-err"; out.textContent = t("set.aiSaveFail"); }
-      return;
-    }
+    /* 拿结果区节点（2026-12-08）。
+       保存已改为**默认不重绘**（见 aiSaveConfig），所以这里取一次即可；
+       保留 `pickOut()` 是为了将来若重绘，调用点不用再改。 */
+    const pickOut = () => $("ai-test-result");
+    const o0 = pickOut();
+    if (o0) { o0.className = "hint"; o0.textContent = t("set.aiLoadingModels"); }
+    /* 保存失败不阻断拉取（2026-12-08）。
+       ## 上一版的问题
+       保存是为拿 API Key —— 后端只从配置文件读。
+       但保存失败时（config 读取异常、权限问题）整个拉取就废了，
+       用户只看到「保存失败」，却不知道其实是拉取被阻断了。
+       ## 现在
+       保存失败只提示、继续尝试拉取：若后端已有可用 key 就能成功；
+       若 key 真的缺失，`--ai-models` 自己会返回明确的错误原因，
+       那个原因比笼统的「保存失败」有用得多。 */
+    await aiSaveConfig(false);
+    const out = pickOut();
     const res = await runCli(["--ai-models", "--format", "json"]);
     let payload = null;
     try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
@@ -17590,7 +17607,7 @@ let LAST_DIFF = null;
 // 无端点、无客户端挂载、无探活结论——真实数据由桌面壳注入的 --management 快照提供。
 const SAMPLE_MGMT = {
   kind: "management", active_profile: "",
-  app: { name: "Skill MCP Studio", version: "0.55.0", build: 234, build_number: 234, semver_ok: true, full: "v0.55.0 (build 234)" },
+  app: { name: "Skill MCP Studio", version: "0.56.0", build: 235, build_number: 235, semver_ok: true, full: "v0.56.0 (build 235)" },
   settings: {
     active_profile: "",
     unified_skills_dir: "~/.skills-manager/skills",
