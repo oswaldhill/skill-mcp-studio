@@ -52,6 +52,10 @@ REQUEST_TIMEOUT = 120
 
 
 def _config_path() -> Path:
+    # 打包后必须写到用户数据目录，否则写进临时解包目录、退出即丢。
+    from _bundle import data_dir
+    if CONFIG_RELPATH and CONFIG_RELPATH[0] == "data":
+        return data_dir(*CONFIG_RELPATH[1:])
     return Path(__file__).resolve().parents[1].joinpath(*CONFIG_RELPATH)
 
 

@@ -808,7 +808,8 @@ def _github_token() -> str:
     if env:
         return env.strip()
     try:
-        path = Path(__file__).resolve().parents[1] / "data" / "github_token"
+        from _bundle import data_dir as _dd
+        path = _dd("github_token")
         return path.read_text(encoding="utf-8").strip()
     except OSError:
         return ""
@@ -1324,7 +1325,8 @@ def _recount(rows: List[Dict[str, Any]]) -> Dict[str, int]:
 
 def _check_cache_path() -> "Path":
     # 缓存与 skill_versions.json 同目录（仓库 data/，gitignored）
-    return Path(__file__).resolve().parents[1] / "data" / "market_check_cache.json"
+    from _bundle import data_dir as _dd2
+    return _dd2("market_check_cache.json")
 
 
 def invalidate_check_cache() -> bool:

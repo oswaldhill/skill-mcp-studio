@@ -44,6 +44,10 @@ MAX_HISTORY = 60
 
 
 def _prefs_path() -> Path:
+    # 打包后写到用户数据目录（与 ai_config 同理）。
+    from _bundle import data_dir
+    if PREFS_RELPATH and PREFS_RELPATH[0] == "data":
+        return data_dir(*PREFS_RELPATH[1:])
     return Path(__file__).resolve().parents[1].joinpath(*PREFS_RELPATH)
 
 

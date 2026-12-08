@@ -16,7 +16,13 @@ import os
 from typing import Any, Dict
 
 _REPO_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-_VERSION_PATH = os.path.join(_REPO_ROOT, "version.json")
+# 打包后 `version.json` 随资源一起解包到 `_MEIPASS`，必须走 resource_path，
+# 否则读不到 → 版本显示 0.0.0（实测踩过）。
+try:
+    from _bundle import resource_path as _rp
+    _VERSION_PATH = str(_rp("version.json"))
+except Exception:
+    _VERSION_PATH = os.path.join(_REPO_ROOT, "version.json")
 
 _FALLBACK_VERSION = "0.0.0"
 

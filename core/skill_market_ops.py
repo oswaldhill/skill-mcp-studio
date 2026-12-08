@@ -543,7 +543,8 @@ def _backup_root() -> Path:
     位置：``<repo>/data/skill_backups/<技能名>/<时间戳>/``。放 data/ 下是因为
     它已被 .gitignore 覆盖、且与项目其他备份（``*.bak-<时间戳>``）同一区域。
     """
-    return Path(__file__).resolve().parents[1] / "data" / "skill_backups"
+    from _bundle import data_dir as _dd3
+    return _dd3("skill_backups")
 
 
 #: 每个技能保留的备份份数上限（内容不同的历史版本）。
@@ -828,7 +829,8 @@ def _record_versions(plan: Dict[str, Any]) -> int:
         return 0
     from skill_state import read_skill_meta
     meta = read_skill_meta(str(_skills_dir()), names)
-    vpath = Path(__file__).resolve().parents[1] / "data" / "skill_versions.json"
+    from _bundle import data_dir as _dd4
+    vpath = _dd4("skill_versions.json")
     records: Dict[str, Any] = {}
     if vpath.is_file():
         try:

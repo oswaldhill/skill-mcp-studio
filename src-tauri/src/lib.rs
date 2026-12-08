@@ -66,8 +66,34 @@ fn cli_candidates() -> Vec<String> {
     let name = "skill-mcp-studio";
     let mut candidates: Vec<String> = Vec::new();
 
-    // 先裸名（依赖 PATH）：finde通过 PATH 定位已安装 CLI（pipx/pip 均会把
-    // scripts 目录加入用户 PATH）。
+    // ── 内置 CLI 优先（2026-12-08）─────────────────────────────────
+    //
+    // App 打包时把 Python CLI 压成单文件放进 `Contents/Resources/`，
+    // 这样用户装上就能用，不需要再 `pipx install`。
+    //
+    // 为什么排在最前：内置的是**和本 App 同版本**构建的产物，行为可预期；
+    // 用户自己装的 pipx 版本可能落后甚至不兼容。若内置缺失（开发时的
+    // `cargo tauri dev`），自动落到下面几个候选路径。
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            // macOS: Contents/MacOS/app → Contents/Resources/
+            let bundled = dir.join("../Resources/skill-mcp-studio-cli");
+            if bundled.exists() {
+                if let Some(s) = bundled.to_str() {
+                    candidates.push(s.to_string());
+                }
+            }
+            // 开发态：target/release/app 旁边的 binaries/
+            let dev = dir.join("skill-mcp-studio-cli");
+            if dev.exists() {
+                if let Some(s) = dev.to_str() {
+                    candidates.push(s.to_string());
+                }
+            }
+        }
+    }
+
+    // 其次裸名（依赖 PATH）：pipx/pip 均会把 scripts 目录加入用户 PATH。
     candidates.push(name.to_string());
 
     #[cfg(target_os = "windows")]
