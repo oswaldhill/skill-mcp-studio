@@ -3123,8 +3123,10 @@ def main() -> int:
         config_path = args.config
     else:
         try:
-            from _bundle import ensure_default_config, is_frozen, data_dir
+            from _bundle import (ensure_default_config, is_frozen, data_dir,
+                                 seed_mainstream_clients)
             ensure_default_config()
+            seed_mainstream_clients()
             config_path = (str(data_dir("config.yaml")) if is_frozen()
                            else os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                              "config.yaml"))

@@ -135,3 +135,52 @@ def ensure_default_config() -> None:
         shutil.copy2(src, target)
     except OSError:
         pass
+
+
+# ── 首次运行：注册主流客户端 ──────────────────────────────────────────
+#
+# ## 为什么需要
+# 打包后 `data/discovered_tools.yaml`（已发现客户端）是空的 ——
+# 它是**用户数据**，不能打包进 App。
+#
+# 而 `config.yaml` 只有 10 个 tools、7 个 mcp_tools。于是新用户装上 App
+# 看到的是：
+#
+# | 场景 | IDE / Agent |
+# |---|---|
+# | 老用户（pipx 装过，有 discovered 文件）| 23 |
+# | **新用户（刚装 App）** | **4**（且是 `.agents` / `.vscode` 这类垃圾名）|
+#
+# 用户直接反馈「Agent 和 MCP 都应该是有的，为什么你没有检测到」。
+#
+# ## 做法
+# 首次启动时从 `mainstream_registry.MAINSTREAM_TOOLS`（19 个主流 IDE/Agent）
+# 批量注册到 discovered 持久化。用户之后可在界面里增删。
+#
+# ## 为什么只做一次
+# 用 `discovered_tools.yaml` 是否存在作判据。用户如果刻意删掉某个客户端，
+# 下次启动不会被强行加回来。
+
+_SEEDED_CLIENTS = False
+
+
+def seed_mainstream_clients() -> None:
+    """首次运行注册主流客户端（幂等）。"""
+    global _SEEDED_CLIENTS
+    if _SEEDED_CLIENTS or not is_frozen():
+        return
+    _SEEDED_CLIENTS = True
+
+    try:
+        target = data_dir("discovered_tools.yaml")
+    except OSError:
+        return
+    if target.exists():
+        return
+
+    try:
+        from config_store import add_default_clients
+        add_default_clients(dry_run=False)
+    except Exception:
+        # 播种失败不该让程序起不来；用户仍可在界面里手动「添加 IDE / API」
+        pass
