@@ -743,6 +743,11 @@ def build_parser() -> argparse.ArgumentParser:
              "换到表里没有的新模型时用 --ai-probe-model 探测",
     )
     parser.add_argument(
+        "--ai-spec-for", type=str, default=None, metavar="MODEL",
+        help="配合 --ai-model-spec：查询**指定模型**（不必先保存为当前模型）。"
+             "设置页切换模型时用它即时预览容量，不影响已保存配置",
+    )
+    parser.add_argument(
         "--ai-probe-model", action="store_true",
         help="主动探测当前模型的上下文上限（会消耗 token，需显式触发）。"
              "递增大输入找到可用上限，结果写入 data/model_specs_cache.json",

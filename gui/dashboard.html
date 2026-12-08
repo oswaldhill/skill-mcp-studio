@@ -692,6 +692,34 @@
                     border: 1px solid var(--line); background: var(--bg);
                     color: var(--text); font-size: var(--fs-sm); }
   .ai-field input:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-bg); border-color: var(--accent); }
+  /* ── 容量规格区块（2026-12-08）────────────────────────────────
+     集成在 AI 配置卡里，跟随「模型」字段（同一张卡、同一行栅格）。
+     ## 为什么是三个小格而不是一行文字
+     「上下文 / 最大输出 / 当前预算」是三个独立数值，
+     并排等宽读起来像规格表；一行文字读起来像备注，用户不会注意。 */
+  .ai-spec { border-top: 1px solid var(--line); padding-top: var(--sp-5); }
+  .ai-spec-head { display: flex; align-items: center; gap: var(--gap-3);
+                  flex-wrap: wrap; margin-bottom: var(--sp-3); }
+  .ai-spec-title { font-size: var(--fs-xs); color: var(--muted); font-weight: 600; }
+  .ai-spec-from { font-size: var(--fs-2xs); padding: var(--sp-0b) var(--sp-2);
+                  border-radius: var(--r-pill); border: 1px solid var(--line);
+                  color: var(--faint); }
+  .ai-spec-from.uniq-ok { color: var(--ok); border-color: var(--ok); }
+  .ai-spec-from.uniq-warn { color: var(--warn); border-color: var(--warn); }
+  .ai-spec-grid { display: grid; grid-template-columns: repeat(3, 1fr);
+                  gap: var(--gap-4); max-width: 30rem; }
+  .ai-spec-cell { display: flex; flex-direction: column; gap: var(--gap-0); }
+  .ai-spec-k { font-size: var(--fs-2xs); color: var(--faint); }
+  .ai-spec-v { font-size: var(--fs-sm); color: var(--text); font-weight: 600;
+               font-variant-numeric: tabular-nums; }
+  .ai-spec-hint { font-size: var(--fs-2xs); color: var(--faint);
+                  margin-top: var(--gap-3); line-height: 1.6; max-width: 40rem; }
+  .ai-spec-manual { display: flex; gap: var(--gap-4); margin-top: var(--gap-4);
+                    flex-wrap: wrap; }
+  .ai-spec-mini { display: flex; flex-direction: column; gap: var(--gap-0);
+                  font-size: var(--fs-2xs); color: var(--faint); }
+  .ai-spec-mini input { width: 9rem; }
+
   .ai-actions { display: flex; gap: var(--gap-3); flex-wrap: wrap; }
   /* 模型行：下拉 + 输入框 + 拉取按钮。
      下拉与输入框**同时存在**：下拉负责「帮你填」，输入框是唯一事实来源
@@ -15690,6 +15718,138 @@ let LOADING = false;
     ADVISOR_SENDING = false;
   }
 
+  /* 容量规格区块（2026-12-08 用户要求：把发现流程集成进设置与切换）。
+     ## 为什么需要独立渲染函数
+     · 设置页首次加载要显示（数据在 `--ai-status` 的 spec 里）
+     · 切换模型后要刷新（走 `--ai-model-spec --ai-spec-for <model>`）
+     · 探测完成后要刷新（走 `--ai-probe-model`）
+     三处共用同一段 HTML，所以抽成函数。
+
+     ## 规格来源要显示给用户
+     「厂商官方 / 已探测 / 名称推断 / 未知」这四种可信度差别很大 ——
+     用户看到「名称推断」就知道该去核对文档，看到「厂商官方」就放心。 */
+  function aiSpecBlock(d, opts) {
+    const o = opts || {};
+    const spec = (d && d.spec) || {};
+    const ctx = spec.context_window || 0;
+    const out = spec.max_output || 0;
+    const src = String(spec.source || "");
+    const known = !!spec.context_window;
+
+    /* 来源 → (标签文案, 样式) */
+    let fromKey = "set.aiSpecFromUnknown";
+    let fromCls = "uniq-warn";
+    if (/官方|docs/i.test(src)) { fromKey = "set.aiSpecFromBuiltin"; fromCls = "uniq-ok"; }
+    else if (/缓存|probed|cached/i.test(src)) { fromKey = "set.aiSpecFromCache"; fromCls = "uniq-ok"; }
+    else if (/推断|inferred/i.test(src)) { fromKey = "set.aiSpecFromGuess"; fromCls = "uniq-warn"; }
+
+    const fmt = (n) => n ? n.toLocaleString("en-US") : "?";
+    const hint = (src.includes("推断"))
+      ? t("set.aiSpecGuessHint")
+      : (!known ? t("set.aiSpecUnknownHint") : "");
+
+    return `
+      <div class="ai-spec-head">
+        <span class="ai-spec-title" data-i18n="set.aiSpec">容量规格</span>
+        <span class="ai-spec-from ${fromCls}" data-i18n="${fromKey}">
+          ${escapeHtml(t(fromKey))}
+        </span>
+        <button class="ghost sm" data-action="ai-probe"
+                data-i18n="set.aiSpecProbe"
+                title="${escapeHtml(known
+                  ? t("set.aiSpecProbeKnown")
+                  : t("set.aiSpecUnknownHint"))}">探测</button>
+        <button class="ghost sm" data-action="ai-refresh-spec"
+                data-i18n="set.aiSpecRefresh">刷新</button>
+      </div>
+      <div class="ai-spec-grid">
+        <div class="ai-spec-cell">
+          <span class="ai-spec-k" data-i18n="set.aiSpecContext">上下文</span>
+          <b class="ai-spec-v mono">${fmt(ctx)}</b>
+        </div>
+        <div class="ai-spec-cell">
+          <span class="ai-spec-k" data-i18n="set.aiSpecOutput">最大输出</span>
+          <b class="ai-spec-v mono">${fmt(out)}</b>
+        </div>
+        <div class="ai-spec-cell">
+          <span class="ai-spec-k" data-i18n="set.aiSpecBudget">当前预算</span>
+          <b class="ai-spec-v mono">${fmt(spec.output_budget || 0)}</b>
+        </div>
+      </div>
+      ${hint ? `<div class="ai-spec-hint">${escapeHtml(hint)}</div>` : ""}
+      <div class="ai-spec-manual">
+        <label class="ai-spec-mini">
+          <span data-i18n="set.aiSpecContext">上下文</span>
+          <input id="ai-ctx-override" type="number" min="0" step="1000"
+                 class="mono" value="${o.ctxOverride || ""}"
+                 placeholder="${escapeHtml(t("set.aiSpecContextPlaceholder"))}">
+        </label>
+        <label class="ai-spec-mini">
+          <span data-i18n="set.aiSpecOutput">最大输出</span>
+          <input id="ai-out-override" type="number" min="0" step="1000"
+                 class="mono" value="${o.outOverride || ""}"
+                 placeholder="${escapeHtml(t("set.aiSpecOutputPlaceholder"))}">
+        </label>
+      </div>`;
+  }
+
+  /* 刷新规格区块。`model` 为空时用已保存的当前模型。 */
+  async function aiRefreshSpec(model) {
+    const box = $("ai-spec-box");
+    if (!box) return;
+    const m = String(model || "").trim() ||
+              (($("ai-model") || {}).value || "").trim();
+    const args = ["--ai-model-spec", "--format", "json"];
+    if (m) args.push("--ai-spec-for", m);
+    let payload = null;
+    try {
+      const res = await runCli(args);
+      if (res && res.code === 0) payload = JSON.parse(stripAnsi(res.stdout || "{}"));
+    } catch (e) { payload = null; }
+    if (!payload) return;
+    /* 用户手动填过覆盖值就回显，避免刷新把输入清掉 */
+    const ctxInp = $("ai-ctx-override");
+    const outInp = $("ai-out-override");
+    box.innerHTML = aiSpecBlock(
+      { spec: payload.spec || {} },
+      { ctxOverride: ctxInp ? ctxInp.value : "",
+        outOverride: outInp ? outInp.value : "" }
+    );
+    try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
+  }
+
+  /* 探测当前模型容量（会烧 token，必须用户主动点）。 */
+  async function aiProbeSpec() {
+    const box = $("ai-spec-box");
+    if (!box) return;
+    const out = $("ai-test-result");
+    if (out) { out.className = "hint"; out.textContent = t("set.aiSpecProbing"); }
+    /* 先保存 —— 探测的是「输入框里的模型」，不是旧的已保存值 */
+    const saved = await aiSaveConfig(false);
+    if (!saved) {
+      if (out) { out.className = "hint ai-err"; out.textContent = t("set.aiSaveFail"); }
+      return;
+    }
+    const res = await runCli(["--ai-probe-model", "--format", "json"]);
+    let payload = null;
+    try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+    if (payload && payload.ok) {
+      if (out) {
+        out.className = "hint ai-ok";
+        out.textContent = t("set.aiSpecProbeOk",
+          { n: Number((payload.spec || {}).context_window || 0).toLocaleString("en-US") });
+      }
+      await aiRefreshSpec();
+    } else {
+      if (out) {
+        out.className = "hint ai-err";
+        out.textContent = t("set.aiSpecProbeFail",
+          { reason: (payload && payload.reason) || t("msg.failed") });
+      }
+    }
+    await loadAiStatus();
+  }
+
   async function loadAiStatus() {
     const box = $("ai-body");
     if (!box) return;
@@ -15739,6 +15899,11 @@ let LOADING = false;
                     data-i18n="set.aiLoadModels">拉取</button>
           </div>
         </label>
+        <!-- 容量规格（2026-12-08）：切换模型时即时预览，
+             不依赖先保存。数据来自 core/model_specs 的四级发现链。 -->
+        <div class="ai-field ai-span-6 ai-spec" id="ai-spec-box">
+          ${aiSpecBlock(d)}
+        </div>
       </div>
       <div class="ai-actions">
         <button class="btn-soft sm" data-action="ai-save" data-i18n="btn.save">保存</button>
@@ -15754,12 +15919,22 @@ let LOADING = false;
     const base = ($("ai-base-url") || {}).value || "";
     const key = ($("ai-api-key") || {}).value || "";
     const model = ($("ai-model") || {}).value || "";
-    const args = ["--ai-set", "{}", "--format", "json"];
-    if (base.trim()) args.push("--ai-base-url", base.trim());
+    /* 补丁式保存（2026-12-08）：所有字段合并成一个 JSON，
+       不能分多次 --ai-set —— 后一次会整体覆盖前一次。 */
+    const patch = {};
+    const args = [];
+    if (base.trim()) patch.base_url = base.trim();
     /* 只在新填了 key 时才写 —— 留空表示「保持原 key 不变」。
        否则用户改个 model 就把 key 清空了。 */
-    if (key.trim()) args.push("--ai-api-key", key.trim());
-    if (model.trim()) args.push("--ai-model", model.trim());
+    if (key.trim()) patch.api_key = key.trim();
+    if (model.trim()) patch.model = model.trim();
+    /* 手动覆盖的容量：留空表示「自动」。 */
+    const ctxOv = (($("ai-ctx-override") || {}).value || "").trim();
+    const outOv = (($("ai-out-override") || {}).value || "").trim();
+    if (ctxOv) patch.context_window = Number(ctxOv) || 0;
+    if (outOv) patch.max_output_tokens = Number(outOv) || 0;
+
+    args.push("--ai-set", JSON.stringify(patch), "--format", "json");
     const res = await runCli(args);
     const ok = res && res.code === 0;
     if (reload !== false) await loadAiStatus();
@@ -15808,10 +15983,26 @@ let LOADING = false;
     }
     /* 选中下拉项即写入输入框 —— 输入框才是唯一事实来源（保存读它）。
        下拉只是「帮你填」，不参与提交。 */
+    /* 手填模型名也要能查规格（下拉不一定覆盖到） */
+    const modelInp = $("ai-model");
+    if (modelInp && !modelInp.dataset.specBound) {
+      modelInp.dataset.specBound = "1";
+      let timer = null;
+      const kick = () => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => aiRefreshSpec(modelInp.value), 600);
+      };
+      modelInp.addEventListener("input", kick);
+      modelInp.addEventListener("blur", kick);
+    }
+
     if (sel) {
       sel.onchange = () => {
         const inp = $("ai-model");
         if (inp && sel.value) inp.value = sel.value;
+        /* 切换模型立即刷新规格（2026-12-08）：
+           用户换模型最想知道「这个模型能吃多少」，不该让他再点一次刷新。 */
+        aiRefreshSpec(sel.value);
       };
     }
     await loadAiStatus();
@@ -17174,6 +17365,8 @@ document.addEventListener("click", (e) => {
     else if (a === "refresh-dsh") loadDshPlugins();
     else if (a === "dsh-manage-profiles") openDshProfileManager();
     else if (a === "ai-save") aiSaveConfig(true);
+    else if (a === "ai-probe") aiProbeSpec();
+    else if (a === "ai-refresh-spec") aiRefreshSpec();
     else if (a === "ai-test") aiTestConnection();
     else if (a === "ai-load-models") aiLoadModels();
     else if (a === "advisor-inventory") advisorLoadInventory();

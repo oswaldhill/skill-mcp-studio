@@ -1573,7 +1573,8 @@ def _run_ai(args) -> int:
 
         cfg = load_config()
         base_url = str(cfg.get("base_url") or "")
-        model = str(cfg.get("model") or "")
+        # 支持「预览指定模型」：设置页切换时不必先保存（2026-12-08）
+        model = str(getattr(args, "ai_spec_for", None) or cfg.get("model") or "")
         api_key = str(cfg.get("api_key") or "")
 
         if getattr(args, "ai_probe_model", False):
