@@ -697,6 +697,56 @@
      ## 为什么是三个小格而不是一行文字
      「上下文 / 最大输出 / 当前预算」是三个独立数值，
      并排等宽读起来像规格表；一行文字读起来像备注，用户不会注意。 */
+  /* ── CLI 未安装引导页（2026-12-08）──────────────────────────────
+     新设备首次打开时，App 找不到命令行工具，所有数据为空。
+     这一屏负责把「发生了什么 + 该怎么修」讲清楚。
+     ## 为什么居中卡片而不是满屏提示
+     这是**唯一**能做的事（没有 CLI 就没有任何功能），
+     所以值得占满内容区，而不是塞在角落容易被忽略。 */
+  /* 引导浮层容器：覆盖内容区，不破坏原有 DOM（2026-12-08）。
+     绝对定位而非替换 <main> —— 装好 CLI 后移除这一层即可恢复原界面。 */
+  #cli-setup-root {
+    position: absolute; inset: 0; z-index: 60;
+    background: var(--bg); overflow-y: auto;
+  }
+  main { position: relative; }
+  .cli-setup { max-width: 46rem; margin: var(--sp-9c) auto; padding: 0 var(--sp-9); }
+  .cli-setup-title { font-size: var(--fs-xl); margin-bottom: var(--sp-4); color: var(--text); }
+  .cli-setup-lead { font-size: var(--fs-sm); line-height: 1.8; color: var(--muted);
+                    margin-bottom: var(--sp-9); }
+  .cli-setup-lead code { font-family: var(--mono); font-size: var(--fs-xs);
+                         color: var(--text); }
+  .cli-setup-block { border: 1px solid var(--line); border-radius: var(--r-card);
+                     padding: var(--sp-6) var(--sp-7); background: var(--panel);
+                     margin-bottom: var(--sp-8); }
+  .cli-setup-head { font-size: var(--fs-xs); color: var(--muted);
+                    font-weight: 600; margin-bottom: var(--sp-4); }
+  .cli-setup-row { display: flex; align-items: center; gap: var(--gap-4);
+                   padding: var(--sp-2) 0; }
+  .cli-setup-label { flex: 0 0 7rem; font-size: var(--fs-2xs); color: var(--faint); }
+  .cli-setup-cmd { flex: 1 1 auto; font-family: var(--mono); font-size: var(--fs-2xs);
+                   background: var(--bg); border: 1px solid var(--line);
+                   border-radius: var(--r-control); padding: var(--sp-2) var(--sp-3);
+                   color: var(--text); overflow-x: auto; white-space: nowrap; }
+  .cli-setup-actions { display: flex; gap: var(--gap-4); flex-wrap: wrap;
+                       margin-bottom: var(--sp-8); }
+  .cli-setup-more { font-size: var(--fs-2xs); color: var(--faint); }
+  .cli-setup-more summary { cursor: pointer; padding: var(--sp-2) 0; }
+  .cli-setup-raw { font-family: var(--mono); font-size: var(--fs-2xs);
+                   line-height: 1.7; white-space: pre-wrap; word-break: break-all;
+                   background: var(--panel); border: 1px solid var(--line);
+                   border-radius: var(--r-control); padding: var(--sp-4);
+                   margin-top: var(--sp-2); color: var(--faint); }
+
+  /* 命令行工具自检行（2026-12-08）。 */
+  .ai-cli-row { display: flex; align-items: center; gap: var(--gap-3);
+                margin-top: var(--sp-5); padding-top: var(--sp-4);
+                border-top: 1px solid var(--line); font-size: var(--fs-2xs); }
+  .ai-cli-label { color: var(--faint); }
+  .ai-cli-state { color: var(--muted); font-family: var(--mono); }
+  .ai-cli-state.ok { color: var(--ok); }
+  .ai-cli-state.bad { color: var(--err); }
+
   .ai-spec { border-top: 1px solid var(--line); padding-top: var(--sp-5); }
   .ai-spec-head { display: flex; align-items: center; gap: var(--gap-3);
                   flex-wrap: wrap; margin-bottom: var(--sp-3); }
@@ -3991,6 +4041,7 @@
 <div id="pop-root"></div>
 
 <script>
+
 "use strict";
 /* ═══════════════════════════════════════════════════════════════════════
    全量作用域包裹（G1 收敛，2026-11-30）
@@ -4023,6 +4074,120 @@
    哪个域」一目了然，只是不再承担「隔离全局」的职责，因为包裹已经做到了。
    ═══════════════════════════════════════════════════════════════════════ */
 (function () {
+
+  /* ═══ CLI 缺失检测（2026-12-08）═══
+     ## 为什么必须放在 <script> 最前面
+     这些声明被 `runCli`（定义在文件中部）与启动流程（文件末尾）共用。
+     起初放在 `tauriInvoke` 旁边（文件后段），而 `runCli` 定义在更前面 ——
+     `let` / `function` 声明有**暂时性死区**，`runCli` 执行时尚未初始化，
+     真机连续报三次 `Can't find variable`（变量、判定函数、渲染函数各一次）。
+     ## 保证
+     放在所有函数定义之前 → 任何调用点都已就绪。 */
+
+  /* CLI 是否缺失（2026-12-08）。
+     ## 为什么放在最外层
+     它同时被 `runCli`（深层 IIFE）和启动流程（浅层）读写。
+     起初声明在 `showCliMissing` 旁边（嵌套深度 4），而 `runCli` 在深度 2 ——
+     `runCli` 里的赋值写到了未声明的变量上，真机报
+     `Can't find variable: _CLI_MISSING`。
+     ## 用途
+     记录「一次失败是因为 CLI 没装」，让启动流程据此渲染引导页，
+     而不是对每次失败都弹一个模态框。 */
+  let _CLI_MISSING = false;
+  let _CLI_MISSING_MSG = "";
+
+  /* 从各种错误文本里认出「CLI 未安装」。
+     与上面的标志同层：`runCli`（深层）与启动流程（浅层）都要用。 */
+  function _looksLikeMissingCli(s) {
+    return /无法启动|请先安装 CLI|pipx install|No such file or directory/i.test(String(s || ""));
+  }
+
+    /* CLI 缺失时的专属引导页（2026-12-08）。
+       ## 用户实测的困惑
+       > 在其他设备上打开提示什么？没有任何提示，也没有任何数据，
+       > 是什么情况？需要怎么做？
+
+       真实情况：这个 App 是**管理界面**，所有数据都来自 Python CLI
+       （`skill-mcp-studio`）。新设备上没装 CLI，于是：
+       · 所有列表为空
+       · 语言包也取不到（也走 CLI）→ 界面变成裸键名
+       · 只弹一个塞满 `No such file or directory (os error 2)` 的模态框
+
+       用户既不知道发生了什么，也不知道该做什么。
+
+       ## 现在
+       识别出「CLI 未安装」这一类失败，渲染一屏**可执行的引导**：
+       原因一句话 + 三条安装命令（可复制）+ 装完后的重试按钮。
+       技术细节收进 `<details>`，需要排查时才展开。 */
+    function showCliMissing(reason) {
+      /* 只用原生 API（2026-12-08）。
+         本函数被提到 <script> 最前面以解决 TDZ，此时 `$` / `escapeHtml`
+         都还没定义（它们在里层 IIFE 里）。全部改用原生实现，
+         保证「CLI 缺失」这条最坏路径也能渲染。
+
+         ## 为什么不能直接写 main.innerHTML
+         上一版这么写过，后果是**把整个 <main> 换掉**，`#agents-list` /
+         `#skills-list` 等容器全部消失。用户装好 CLI 点「已安装，重新检测」时，
+         `renderAgents()` 找不到容器 → 抛
+         `TypeError: null is not an object (evaluating 'el.innerHTML = ...')`。
+         ## 现在
+         引导页放进独立浮层，原有 DOM 完全不动；检测成功后只需移除浮层。 */
+      const esc = (s) => String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+      // 已有就替换内容，避免重复叠加
+      let host = document.getElementById("cli-setup-root");
+      if (!host) {
+        host = document.createElement("div");
+        host.id = "cli-setup-root";
+        const main = document.querySelector("main");
+        if (!main) return;
+        main.appendChild(host);
+      }
+
+      const raw = String(reason || "");
+      const cmds = [
+        { label: "pipx（推荐）", cmd: "pipx install skill-mcp-studio" },
+        { label: "pip 用户级", cmd: "pip3 install --user skill-mcp-studio" },
+        { label: "Homebrew", cmd: "brew install skill-mcp-studio" },
+      ];
+      const cards = cmds.map((c) => `
+        <div class="cli-setup-row">
+          <span class="cli-setup-label">${esc(c.label)}</span>
+          <code class="cli-setup-cmd">${esc(c.cmd)}</code>
+          <button class="ghost sm" data-copy="${esc(c.cmd)}">复制</button>
+        </div>`).join("");
+
+      host.innerHTML = `
+        <div class="cli-setup">
+          <h2 class="cli-setup-title">需要先安装命令行工具</h2>
+          <p class="cli-setup-lead">
+            Skill MCP Studio 是一个管理界面，所有数据都来自
+            <code>skill-mcp-studio</code> 命令行工具。这台机器上还没有安装它，
+            所以看不到任何内容。
+          </p>
+          <div class="cli-setup-block">
+            <div class="cli-setup-head">任选一种方式安装（在「终端」里执行）</div>
+            ${cards}
+          </div>
+          <div class="cli-setup-actions">
+            <button class="primary" data-action="recheck-cli">已安装，重新检测</button>
+            <button class="ghost" data-action="open-cli-docs">查看安装文档</button>
+          </div>
+          <details class="cli-setup-more">
+            <summary>技术细节（排查用）</summary>
+            <pre class="cli-setup-raw">${esc(raw.slice(0, 800))}</pre>
+          </details>
+        </div>`;
+    }
+
+    /* 移除引导浮层（CLI 就绪后调用）。 */
+    function hideCliSetup() {
+      const host = document.getElementById("cli-setup-root");
+      if (host) host.remove();
+    }
+
 /* ═══════════════════════════════════════════════════════════════════════
    SMS 命名空间（G1）
 
@@ -7735,7 +7900,11 @@ const SMS = (() => {
         const msg = String(err && (err.message || err) ? (err.message || err) : err);
         console.error("runCli error:", err);
         if (/无法启动|请先安装 CLI|pipx install/i.test(msg)) {
-          showBanner("err", "未检测到 skill-mcp-studio CLI（无法执行审计/写操作）。" + msg);
+          /* 记下「CLI 缺失」，供启动流程渲染引导页（2026-12-08）。
+             不再对每一次失败都弹模态框 —— 启动时会连续触发多次，
+             连弹多个盒子把界面顶满，用户点完仍是空白。 */
+          _CLI_MISSING = true;
+          _CLI_MISSING_MSG = msg;
         } else if (/安全边界|白名单|重定向参数/i.test(msg)) {
           showBanner("err", "操作被 run_cli 安全边界拦截：" + msg);
         } else {
@@ -8741,6 +8910,8 @@ const SMS = (() => {
         if (mgmt && mgmt.code === 0) {
           applySnapshot(JSON.parse(mgmt.stdout));
           clearBanner();
+          /* 成功即撤掉引导浮层（用户可能刚装好 CLI 点了重新检测）。 */
+          try { hideCliSetup(); } catch (e) { /* 早期调用时函数可能未定义 */ }
           // DSH 插件数据不在主快照里：顺手拉一次徽标计数，避免该项停在写死的 0。
           // 不 await —— 它是次要信息，不该拖慢主快照的呈现；失败只影响徽标本身。
           loadDshNavCount();
@@ -8753,13 +8924,16 @@ const SMS = (() => {
           loadSharedRules().then(() => auditSharedRules());
           return true;
         }
-        // mgmt === null 时 runCli 已透出具体错误（CLI 未装/安全边界/连接失败），此处不再覆盖。
-        if (mgmt && mgmt.code !== 0) {
+        /* 区分「CLI 未安装」与其它失败（2026-12-08）。
+           CLI 缺失是最常见的首启失败，用户需要有引导，而不是技术堆栈。 */
+        const why = (mgmt && mgmt.code !== 0) ? String(mgmt.stderr || "") : "";
+        if (_looksLikeMissingCli(why) || (!mgmt && _CLI_MISSING)) {
+          showCliMissing(why || _CLI_MISSING_MSG);
+        } else if (mgmt && mgmt.code !== 0) {
           showBanner("err", "管理快照失败：" + mgmt.stderr);
           showLoadFailure(mgmt.stderr);
         } else {
-          // 没有 mgmt 也没有 code：runCli 已弹横幅，这里补一个可读的落地态
-          showLoadFailure("CLI 未就绪或执行被拦截");
+          showLoadFailure(why || "CLI 未就绪或执行被拦截");
         }
         return false;
       } catch (err) {
@@ -11762,6 +11936,7 @@ document.querySelectorAll("#settings-tabs .settings-tab").forEach((btn) => {
 const tauriInvoke = window.__TAURI__ && (
   (window.__TAURI__.core && window.__TAURI__.core.invoke) || window.__TAURI__.invoke
 );
+
 // 本次任务是否被「取消」按钮终止：runCli 的调用方据此给出"已取消"而不是"失败"。
 
 // 进度条宽度一律走 CSSOM（el.style.width）：CSP 的 style-src 只管 HTML 里的
@@ -14112,9 +14287,448 @@ let LOADING = false;
      比"显示中文但其实是另一个键"更容易发现。 */
   let I18N = { code: "zh", messages: {}, missing: [], loaded: false };
 
+  /* 内置兜底字典（2026-12-08）。
+     ## 为什么需要
+     完整语言包来自 CLI 的 `--locale-bundle`。CLI 未安装时那个命令必然失败，
+     `I18N.messages` 为空 → `t()` 只能返回键名 → 整个界面变成
+     `nav.overview` / `stat.managedClients` 这样的裸键名。
+     实测新设备打开 App：导航、统计卡标签、按钮全是键名，用户完全看不懂。
+     ## 收录范围
+     · 所有 `data-i18n*` 静态标记（HTML 骨架）
+     · 常用前缀的动态拼接键（nav/btn/page/stat/state/ov/...）
+     合计 415 个键、约 12 KB。
+     ## 为什么不干脆内联整个语言包
+     zh.json 有 800+ 键、约 40 KB；这里只取界面骨架，约
+     12 KB，足够让用户看懂「需要装 CLI」，
+     又不至于把 HTML 撑大。数据类长文案（表格列、帮助文本）缺了也不影响操作。 */
+  const I18N_BUILTIN = {
+    "adv.adviseTitle": "推荐",
+    "adv.applyAndRerun": "应用并重新分析",
+    "adv.bad": "没帮助",
+    "adv.chatEmpty": "说说你的约束或问题，我会据此调整建议",
+    "adv.chatHint": "说出你的约束，之后的分析都会遵守",
+    "adv.chatPlaceholder": "例如：我不做 PPT，飞书那套也不用",
+    "adv.chatTitle": "对话",
+    "adv.chipExcludeTip": "已否决，不会出现在建议里",
+    "adv.chipIncludeTip": "已要求，会优先考虑",
+    "adv.clear": "清空",
+    "adv.clearBody": "将清空全部对话记录与已记录的约束偏好。此操作不可撤销。",
+    "adv.clearTitle": "清空对话",
+    "adv.clients": "客户端",
+    "adv.composerHint": "Enter 发送 · Shift+Enter 换行",
+    "adv.copy": "复制",
+    "adv.emptyHint": "先点「读取现状」看工具能收集到什么，再点下面的按钮让 AI 给建议。AI 分析需要 30-60 秒。",
+    "adv.emptyTitle": "还没有分析过",
+    "adv.feedbackApplied": "已记录：{list}。正在重新分析…",
+    "adv.feedbackFail": "解析反馈失败",
+    "adv.feedbackSaved": "已记录你的反馈",
+    "adv.gaps": "仍空缺",
+    "adv.good": "有帮助",
+    "adv.healthy": "健康",
+    "adv.installAllBody": "将依次安装 {n} 个包：\n\n{list}{bad}\n\n每个都会先拉取上游仓库再写入统一库。",
+    "adv.installAllResult": "成功 {ok} 个，失败 {fail} 个（可在技能库核对）",
+    "adv.installAllSkip": "另有 {n} 个包未通过校验，将被跳过",
+    "adv.installAllTitle": "批量安装",
+    "adv.installBody": "将安装「{pkg}」。\n\n执行命令：{cmd}\n\n来源为第三方仓库，安装前请确认可信。",
+    "adv.installDoneTitle": "安装完成",
+    "adv.installFailTitle": "安装失败",
+    "adv.installPartialTitle": "部分完成",
+    "adv.installTitle": "安装技能",
+    "adv.installed": "已安装 {pkg}",
+    "adv.installedDetail": "已确认 {n} 个技能在统一库",
+    "adv.installing": "安装 {pkg}",
+    "adv.nextStep": "下一步",
+    "adv.nodeAdvise": "推荐结果",
+    "adv.nodeConstraint": "已生效的约束",
+    "adv.nodeDone": "完成",
+    "adv.nodeOrganize": "整理结果",
+    "adv.nodeRead": "读取本机安装",
+    "adv.nodeResume": "待读取现状",
+    "adv.nodeRunning": "AI 正在分析",
+    "adv.nodeWait": "等待开始",
+    "adv.nodeWaiting": "等你继续说",
+    "adv.organizeTitle": "整理",
+    "adv.parsingFeedback": "正在解析反馈…",
+    "adv.pickOne": "选一个开始分析",
+    "adv.readFail": "读取失败",
+    "adv.reading": "正在读取本机安装…",
+    "adv.resumeHint": "有 {n} 条约束还在生效。点「读取现状」看我这次能收集到什么，再让 AI 按这些约束给建议。",
+    "adv.resumeTitle": "已记住你的约束",
+    "adv.rules": "规则版",
+    "adv.runAdvise": "推荐：该装什么",
+    "adv.runAdviseDesc": "补哪些能力缺口，附市场候选与安装量",
+    "adv.runOrganize": "整理：现有怎么剪",
+    "adv.runOrganizeDesc": "找出冗余、过时、重叠，给可执行动作",
+    "adv.send": "发送（Enter）",
+    "adv.skills": "技能",
+    "adv.stepNoCtx": "未附摘要（先点「读取现状」可让回答更准）",
+    "adv.stepSend": "已收到消息",
+    "adv.stepWait": "等待模型回复",
+    "adv.stepWithCtx": "已附带当前安装摘要",
+    "adv.thinking": "思考过程",
+    "adv.thinkingHint": "推理模型通常需要 30-60 秒。期间可以切到其它页，不会中断。",
+    "adv.tokenTip": "输入 {i} · 输出 {o} · 其中思考 {r}",
+    "adv.upgradeBody": "将升级「{name}」到上游最新版，覆盖本地内容。",
+    "adv.upgradeTitle": "升级技能",
+    "adv.upgraded": "已升级 {name}",
+    "adv.upgrading": "升级 {name}",
+    "adv.usage": "用量 {n} tok",
+    "adv.waitingHint": "可以否决某条、追加约束，或让我重新分析",
+    "adv.you": "你",
+    "aria.analysisView": "分析视图",
+    "aria.expandNested": "展开子技能",
+    "aria.filterByCat": "按分类筛选",
+    "aria.filterByState": "按启用状态筛选",
+    "aria.gridView": "网格视图",
+    "aria.limitAuthor": "限定作者/组织",
+    "aria.listView": "列表视图",
+    "aria.moreSkillOps": "更多技能操作",
+    "aria.provenance": "技能来源视图",
+    "aria.rulesFile": "约束文件 {ratio}，点击查看",
+    "aria.searchMarket": "搜索技能市场或粘贴 GitHub 地址",
+    "aria.searchSkills": "搜索技能",
+    "aria.skillActions": "技能操作",
+    "aria.statWindow": "统计窗口",
+    "aria.viewDetail": "查看 {name} 详情",
+    "aria.viewToggle": "视图切换",
+    "auto.202f76d4": "长任务可以随时取消，取消会立刻终止正在运行的扫描",
+    "auto.2910b8e3": "已用 0 秒",
+    "auto.2d258780": "全部时间",
+    "auto.38108eaa": "刷新",
+    "auto.4f390fce": "尚未运行对比：点「立即对比」查看自上次以来的变化",
+    "auto.64c30904": "运行快照对比",
+    "auto.65a834ad": "使用统计",
+    "auto.666b4aff": "执行中…",
+    "auto.72a71ba7": "技能来源",
+    "auto.75319674": "强制重新统计",
+    "auto.7b16363d": "整理建议",
+    "auto.84f3a0eb": "快照对比（IDE/Agent / MCP / Skill）；点击「运行快照对比」刷新",
+    "btn.addAgent": "添加 IDE / API",
+    "btn.addEndpoint": "添加端点",
+    "btn.addManual": "手动添加",
+    "btn.advisorInventory": "读取现状",
+    "btn.advisorSettings": "AI 配置",
+    "btn.apply": "应用",
+    "btn.backupNow": "立即备份",
+    "btn.cancel": "取消",
+    "btn.checkUpdates": "检查更新",
+    "btn.cleanBackup": "清理备份",
+    "btn.cleanStale": "清理登记残留",
+    "btn.clearActive": "清除活动端点",
+    "btn.clearConfig": "清除配置",
+    "btn.close": "关闭",
+    "btn.commit": "提交改动",
+    "btn.compareNow": "立即对比",
+    "btn.copy": "复制",
+    "btn.copyList": "复制清单",
+    "btn.delete": "删除",
+    "btn.details": "详情",
+    "btn.editConfig": "编辑配置",
+    "btn.export": "导出",
+    "btn.exportTemplate": "导出模板",
+    "btn.fixAll": "一键修复所有",
+    "btn.fixLinks": "修复链接",
+    "btn.forceRefresh": "强制刷新",
+    "btn.import": "导入",
+    "btn.importLocale": "导入语言包",
+    "btn.insight": "技能使用分析",
+    "btn.install": "安装",
+    "btn.installAll": "全部安装",
+    "btn.installSkill": "安装技能",
+    "btn.locate": "定位",
+    "btn.manageProfiles": "管理 profile",
+    "btn.marketSources": "市场源",
+    "btn.mcpMarket": "服务市场",
+    "btn.more": "更多",
+    "btn.on": "开启",
+    "btn.openDocs": "查看安装文档",
+    "btn.plugins": "插件市场",
+    "btn.provenance": "来源视图",
+    "btn.pullShort": "拉取",
+    "btn.pushShort": "推送",
+    "btn.recheck": "重新全量检查",
+    "btn.recommend": "推荐",
+    "btn.refreshAudit": "刷新审计",
+    "btn.refreshMcp": "刷新 MCP",
+    "btn.refreshSkills": "刷新技能",
+    "btn.registerDir": "登记本地目录",
+    "btn.reload": "重新读取",
+    "btn.rescan": "重新扫描",
+    "btn.restore": "恢复",
+    "btn.save": "保存",
+    "btn.search": "搜索",
+    "btn.switchActive": "切换活动端点",
+    "btn.uninstall": "卸载",
+    "btn.upgradeAll": "一键升级",
+    "btn.upgradeAllOld": "升级过时项",
+    "btn.upgradeOne": "升级",
+    "btn.viewDetail": "查看详情",
+    "common.unknown": "未知",
+    "dir.browser": "浏览器",
+    "dir.claude": "Claude",
+    "dir.design": "设计",
+    "dir.git": "Git",
+    "dir.test": "测试",
+    "empty.loading": "加载中…",
+    "empty.noMatch": "没有匹配的技能",
+    "empty.noMatchHint": "换个关键词再试",
+    "empty.notDetected": "未检测到",
+    "filter.all": "全部",
+    "filter.category": "分类",
+    "filter.cliDep": "依赖 CLI",
+    "filter.disabled": "未启用",
+    "filter.enabled": "已启用",
+    "filter.installed": "已安装",
+    "filter.label": "筛选",
+    "filter.notInstalled": "未安装",
+    "filter.partial": "部分启用",
+    "filter.updatable": "可升级",
+    "foot.live": "实时读取，写入带备份回滚",
+    "label.quickDirs": "常见方向",
+    "msg.attention": "请注意",
+    "msg.done": "已完成",
+    "msg.failed": "操作失败",
+    "msg.ruleSync": "{c} {s}共享约束同步",
+    "msg.skillBackedUp": "{n} 已备份",
+    "msg.switchFailed": "切换失败",
+    "nav.advisor": "AI 顾问",
+    "nav.agents": "IDE / Agent",
+    "nav.commandPalette": "命令面板",
+    "nav.dsh": "DSH 插件",
+    "nav.group.manage": "管理",
+    "nav.group.system": "系统",
+    "nav.mcp": "MCP",
+    "nav.overview": "概览",
+    "nav.settings": "设置",
+    "nav.skills": "Skills",
+    "note.byInstallState": "按安装状态（真实检测）展示。",
+    "ov.diffTitle": "变更对比 · 3 维度",
+    "ov.fullCheck": "全量检查",
+    "ov.fullCheckHint": "与后台巡检同源；端点连通性独立于配置审计",
+    "ov.manageMcp": "管理 MCP 端点",
+    "ov.noChanges": "自上次快照以来未发现变更（当前：IDE/Agent {a}、MCP {m}、技能 {s}）",
+    "ov.notChecked": "尚未检查：点右上「重新全量检查」后显示 3 维度配置审计与端点连通性结果。",
+    "ov.quickActions": "快捷操作",
+    "ov.recentChanges": "最近变更",
+    "ov.recentHint": "与上次快照相比，IDE / Agent、MCP、技能有哪些变化",
+    "page.advisor.hint": "基于当前安装情况，分析该装什么、现有该怎么整理",
+    "page.agents.hint": "安装状态、配置正确性、Skills 路径",
+    "page.agents.title": "IDE / Agent",
+    "page.changes.title": "变更详情",
+    "page.dsh.hint": "DeepSeek Harness 各 profile 的插件与启用状态（只读；patch 层 config 值不显示）",
+    "page.dsh.title": "DSH 插件",
+    "page.mcp.hint": "每客户端挂载与 MCP 清单；「自动」= 未显式声明 mcp_attach，按端点库全集期望；端点库请在「设置」中管理",
+    "page.mcp.title": "MCP",
+    "page.next": "下一页",
+    "page.nth": "第 {n} 页",
+    "page.overview.hint": "客户端、技能、MCP 健康总览",
+    "page.overview.title": "概览",
+    "page.perPage": "每页",
+    "page.perPageAria": "每页显示条数",
+    "page.perPageOpt": "{n} 条/页",
+    "page.prev": "上一页",
+    "page.range": "第 {s}-{e} 条 / 共 {t} 条",
+    "page.settings.hint": "通用配置集中管理；业务操作在对应菜单",
+    "page.settings.title": "设置",
+    "page.skills.hint": "技能清单与每客户端启用状态",
+    "page.skills.title": "Skills",
+    "page.total": "共 {n} 条",
+    "ph.blankUsesDefault": "留空 = 使用内置默认值",
+    "ph.blankUsesDirName": "留空则用目录名",
+    "ph.commitMsg": "chore: 同步技能改动",
+    "ph.displayName": "显示名",
+    "ph.displayName2": "显示名称",
+    "ph.endpointKey": "endpoint key（如 my-endpoint）",
+    "ph.exportPath": "导出路径（绝对路径或 icloud）",
+    "ph.filterMainstream": "过滤主流（如 deepseek / cursor）",
+    "ph.githubToken": "github_pat_… 或 ghp_…",
+    "ph.importPath": "导入包路径（绝对路径或 icloud）",
+    "ph.limitAuthor": "限定作者（可选）",
+    "ph.mcpServerName": "MCP server name（如 hermes）",
+    "ph.scanPath": "~/.foo/skills（可选）",
+    "ph.searchMcp": "搜服务名或用途（如 filesystem / github）",
+    "ph.searchNamePath": "搜索名称或路径…",
+    "ph.searchPalette": "搜索页面、操作或技能…",
+    "ph.searchPlugin": "搜插件名或描述",
+    "ph.searchSkillName": "搜索技能名称",
+    "ph.skillDesc": "一句话说明这个 skill 干什么",
+    "ph.token": "Bearer token 或 API key",
+    "set.about": "关于",
+    "set.aboutBlurb": "本地多客户端 Skill / MCP 合规审计与修复工具。完整文档见仓库 README · CHANGELOG · SECURITY。",
+    "set.activeEndpoint": "活动端点",
+    "set.activeEndpointNote": "活动端点是所有客户端共享的统一 MCP 端点。切换后所有客户端的 MCP 配置将指向新端点。",
+    "set.agentPaths": "IDE / Agent 默认路径",
+    "set.agentPathsNote": "内置注册表已收录主流 IDE / Agent 的默认 APP / CLI / CONFIG 路径；点「详情」可编辑。",
+    "set.aiApiKey": "API Key",
+    "set.aiBadJson": "后端返回的不是合法 JSON，可能是 CLI 报错",
+    "set.aiBaseUrl": "端点地址",
+    "set.aiDisable": "停用",
+    "set.aiEmptyList": "端点没有返回任何模型，可手工填写模型名",
+    "set.aiEnable": "启用",
+    "set.aiIntro": "配置后可用「AI 推荐」与「AI 整理」分析当前安装",
+    "set.aiIntroTip": "支持所有 OpenAI 兼容端点：DeepSeek / 智谱 / Kimi / Ollama / one-api 等。模型名建议用「拉取」从端点读取真实列表。密钥只存本机 data/ai_config.json（0600），不随备份同步。",
+    "set.aiLoadFail": "读取配置失败",
+    "set.aiLoadModels": "拉取",
+    "set.aiLoadingModels": "正在拉取模型列表…",
+    "set.aiModel": "模型",
+    "set.aiModelPlaceholder": "（选择或手填）",
+    "set.aiModelsFail": "拉取失败：{reason}（可手填模型名）",
+    "set.aiModelsOk": "已拉取 {n} 个模型，可从下拉选择",
+    "set.aiNoCli": "桌面端未连通后端（浏览器预览模式），请在 App 内操作",
+    "set.aiNotReady": "未就绪",
+    "set.aiReady": "已就绪",
+    "set.aiSaveFail": "保存失败，请检查输入",
+    "set.aiSpec": "容量规格",
+    "set.aiSpecBudget": "当前预算",
+    "set.aiSpecContext": "上下文",
+    "set.aiSpecContextPlaceholder": "留空则自动",
+    "set.aiSpecFromBuiltin": "厂商官方",
+    "set.aiSpecFromCache": "已探测（缓存）",
+    "set.aiSpecFromGuess": "名称推断",
+    "set.aiSpecFromUnknown": "未知模型",
+    "set.aiSpecGuessHint": "从模型名推断，可靠性中等。建议核对厂商文档后手动确认。",
+    "set.aiSpecManual": "手动指定",
+    "set.aiSpecOutput": "最大输出",
+    "set.aiSpecOutputPlaceholder": "留空则自动",
+    "set.aiSpecProbe": "探测",
+    "set.aiSpecProbeFail": "探测失败：{reason}",
+    "set.aiSpecProbeKnown": "已知模型无需探测；探测用于确认实际可用上限",
+    "set.aiSpecProbeOk": "探测完成：上下文 ≥ {n} token",
+    "set.aiSpecProbing": "探测中…（会消耗 token）",
+    "set.aiSpecRefresh": "刷新",
+    "set.aiSpecRefreshing": "读取规格…",
+    "set.aiSpecUnknownHint": "表里没有这个模型。可点「探测」自动测出上限，或在下方手动填写。",
+    "set.aiTest": "测试连接",
+    "set.aiTestFail": "测试失败：{reason}",
+    "set.aiTestOk": "连通成功，模型回复：{reply}",
+    "set.aiTesting": "正在测试…",
+    "set.aiTitle": "AI 接入",
+    "set.appearance": "外观",
+    "set.appearanceNote": "主题与缩放偏好保存在本机（localStorage），缩放会即时生效。",
+    "set.autoDiscover": "自动发现新工具",
+    "set.autoDiscoverNote": "开启后，扫描会按下面的路径寻找还没登记过的 IDE / Agent，找到就自动加进工具清单，并接管它的技能目录。这些路径是各工具存放技能的地方，它们是发现的线索，不是 MCP 配置。路径与排除清单在 config.yaml 里维护。",
+    "set.backup": "备份与恢复",
+    "set.backupNote": "升级前自动备份到 data/skill_backups/，用于回滚。",
+    "set.backupTail": "；内容已加密，换机或分享请用「导出」。",
+    "set.backupTotal": "备份总量",
+    "set.backupWarn": "备份含密钥，请勿分享",
+    "set.cleanStaleNote": "清理磁盘上已不存在的登记条目。",
+    "set.credNote": "凭据以「引用」形式生效，明文不落盘。",
+    "set.credential": "凭据",
+    "set.currentActive": "当前活动",
+    "set.dark": "深色",
+    "set.exportPath": "导出路径（绝对路径或 icloud）",
+    "set.exportShare": "导出 · 换机分享（已脱敏）",
+    "set.followSystem": "跟随系统",
+    "set.githubNote": "更新检查走 GitHub API，未鉴权 60 次/小时，配置 token 后 5000 次/小时。",
+    "set.icloud": "iCloud 备份 · 本机灾备（含密钥）",
+    "set.importMerge": "导入 · 从分享包合并",
+    "set.importPath": "导入包路径（绝对路径或 icloud）",
+    "set.language": "界面语言",
+    "set.languageLabel": "语言",
+    "set.license": "许可",
+    "set.light": "浅色",
+    "set.localeFromBuiltin": "可选语言来自 locale/；如需自定义，把 <语言代码>.json 放到 {dir}",
+    "set.localeHint": "语言包是纯 JSON：键与 locale/zh.json 一致，可以只翻你想翻的键，其余自动回退中文。",
+    "set.marketSources": "市场源",
+    "set.marketSourcesNote": "默认源 skills.sh 可删可改，也支持添加 GitHub 仓库源。",
+    "set.mcpCred": "MCP 端点凭据",
+    "set.mcpLib": "MCP 端点库",
+    "set.mcpLibNote": "端点库为通用 MCP 配置，增删改在此集中进行。",
+    "set.noActiveEndpoint": "无活动端点",
+    "set.patrol": "后台巡检（定时检查）",
+    "set.patrolEnable": "启用后台巡检",
+    "set.patrolInterval": "巡检间隔",
+    "set.patrolNote": "后台按间隔对比配置变更，有变更时更新托盘并通知。",
+    "set.pull": "从远端拉取",
+    "set.push": "推送到远端",
+    "set.registryMaintain": "登记表维护",
+    "set.remoteUrl": "远端 URL",
+    "set.rulesContent": "约束内容",
+    "set.scanPaths": "技能目录线索",
+    "set.sharedRules": "共享约束",
+    "set.skillBackup": "技能备份",
+    "set.status": "状态",
+    "set.syncNote": "同步覆盖配置与清单，不含凭据与技能包本体。",
+    "set.theme": "主题",
+    "set.unifiedDir": "统一技能目录",
+    "set.unifiedDirGit": "统一技能目录与 Git 源",
+    "set.unifiedDirNote": "统一技能目录 = 标记为「主源」的 Git 目录，所有客户端都指向它。拉取默认只做快进。",
+    "set.usage": "技能使用统计",
+    "set.usageInterval": "自动统计间隔",
+    "set.version": "版本",
+    "set.webdav": "远程同步（WebDAV）",
+    "set.webdavCred": "WebDAV 凭据（user:pass）",
+    "set.webdavUrl": "WebDAV 远端 URL",
+    "set.zoom": "界面缩放",
+    "settings.language.label": "语言",
+    "settings.language.title": "界面语言",
+    "skill.colName": "名称",
+    "skill.colOps": "操作",
+    "skill.colSync": "同步",
+    "skill.colSyncTip": "该技能与上游的同步关系（悬停每一行可看具体时间）",
+    "skill.colUsage": "用途",
+    "sort.byInstalls": "按安装量",
+    "sort.byName": "按名称",
+    "sort.label": "排序",
+    "stat.configOnly": "仅发现配置",
+    "stat.mainstreamIncluded": "主流已纳入",
+    "stat.managedClients": "受管客户端",
+    "stat.unifiedSkills": "统一技能",
+    "state.backedUp": "已备份",
+    "state.completed": "已完成",
+    "state.computing": "正在计算",
+    "state.configOnly": "仅配置",
+    "state.dirFound": "已有目录",
+    "state.disabled": "停用",
+    "state.enabled": "启用",
+    "state.endpointsConfigured": "{configured}/{total} 端点已设置",
+    "state.failed": "操作失败",
+    "state.fromUnified": "{linked}/{total} 来自统一目录",
+    "state.installed": "已安装",
+    "state.joined": "已参与",
+    "state.loading": "加载中…",
+    "state.na": "不适用",
+    "state.noDir": "无目录",
+    "state.noDirRecorded": "未收录目录",
+    "state.none": "无",
+    "state.notConfigured": "（未配置）",
+    "state.notSet": "未设置",
+    "state.notUnified": "未接入统一目录",
+    "state.off": "已关闭",
+    "state.on": "已开启",
+    "state.previewMode": "预览模式",
+    "state.unchecked": "未检查",
+    "state.unconfigured": "未配置",
+    "state.unifiedRatio": "{linked}/{total} 统一目录",
+    "tab.general": "通用",
+    "time.d30": "30 天",
+    "time.d7": "7 天",
+    "time.d90": "90 天",
+    "time.daysAgo": "{n} 天前",
+    "tip.provenance": "按来源仓库分组查看已安装技能（只读）",
+    "title.dshMarket": "DSH 插件市场",
+    "title.mcpMarket": "MCP 服务市场",
+    "unit.min120": "120 分钟",
+    "unit.min15": "15 分钟",
+    "unit.min30": "30 分钟",
+    "unit.min5": "5 分钟",
+    "unit.min60": "60 分钟",
+    "unit.minN": "{n} 分钟",
+    "view.cards": "卡片",
+    "view.list": "列表",
+  };
+
   function t(key, params) {
+    /* 查词顺序（2026-12-08）：后端完整包 → 内置兜底 → 键名。
+       ## 为什么要中间这一层
+       CLI 未安装时 `I18N.messages` 是空对象，`t()` 会直接返回键名 ——
+       实测新设备打开 App，导航显示 `nav.overview`、按钮显示 `btn.close`。
+       内置兜底覆盖骨架文案，至少让用户看得懂界面结构，
+       从而能理解「需要先安装 CLI」这个提示。 */
     const dict = I18N.messages || {};
     let text = dict[key];
+    if (typeof text !== "string") text = I18N_BUILTIN[key];
     if (typeof text !== "string") text = String(key || "");
     if (params) {
       for (const k of Object.keys(params)) {
@@ -15943,7 +16557,17 @@ let LOADING = false;
         <button class="ghost sm" data-action="ai-toggle" data-enabled="${d.enabled ? "1" : "0"}"
                 data-i18n="${d.enabled ? "set.aiDisable" : "set.aiEnable"}">${d.enabled ? "停用" : "启用"}</button>
       </div>
-      <div id="ai-test-result" class="hint" style="margin-top:var(--sp-3)"></div>`;
+      <div id="ai-test-result" class="hint" style="margin-top:var(--sp-3)"></div>
+      <!-- 命令行工具自检（2026-12-08）。
+           为什么放在这里：引导浮层里的「重新检测」只在 CLI 缺失时出现，
+           用户平时看不到。这个入口常驻，任何时候都能确认
+           「后端命令还能不能跑」，也是排查「界面没数据」的第一步。 -->
+      <div class="ai-cli-row">
+        <span class="ai-cli-label">命令行工具</span>
+        <span class="ai-cli-state" id="ai-cli-state">未检测</span>
+        <button class="ghost sm" data-action="recheck-cli">检测</button>
+        <button class="ghost sm" data-action="open-cli-docs">安装文档</button>
+      </div>`;
     try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
   }
 
@@ -17443,6 +18067,34 @@ document.addEventListener("click", (e) => {
     else if (a === "ai-refresh-spec") aiRefreshSpec();
     else if (a === "ai-test") aiTestConnection();
     else if (a === "ai-load-models") aiLoadModels();
+    else if (a === "recheck-cli") {
+      /* 重新检测 CLI（2026-12-08）：装完后不必重启 App。
+         ## 两条路径共用
+         · 引导浮层的「已安装，重新检测」—— 成功后浮层消失、数据加载
+         · 设置页的「检测」—— 只更新状态文字，不重载整页
+         用 `inDetail` 区分：设置页里不该把整页刷掉。 */
+      _CLI_MISSING = false;
+      _CLI_MISSING_MSG = "";
+      const state = $("ai-cli-state");
+      if (state) {
+        state.className = "ai-cli-state";
+        state.textContent = "检测中…";
+        runCli(["--version", "--format", "json"]).then((res) => {
+          const parsed = res && res.code === 0 ? res : null;
+          let ver = "";
+          try { ver = parsed ? (JSON.parse(stripAnsi(parsed.stdout || "{}")).full || "") : ""; }
+          catch (e) { ver = ""; }
+          state.className = "ai-cli-state " + (parsed ? "ok" : "bad");
+          state.textContent = parsed ? (ver || "可用") : "未检测到";
+        });
+        return;
+      }
+      hideCliSetup();
+      loadManagement();
+    }
+    else if (a === "open-cli-docs") {
+      openExternal("https://github.com/oswaldhill/skill-mcp-studio#安装");
+    }
     else if (a === "advisor-inventory") advisorLoadInventory();
     else if (a === "advisor-advise") advisorRun("advise");
     else if (a === "advisor-organize") advisorRun("organize");
@@ -17621,7 +18273,7 @@ let LAST_DIFF = null;
 // 无端点、无客户端挂载、无探活结论——真实数据由桌面壳注入的 --management 快照提供。
 const SAMPLE_MGMT = {
   kind: "management", active_profile: "",
-  app: { name: "Skill MCP Studio", version: "0.56.1", build: 236, build_number: 236, semver_ok: true, full: "v0.56.1 (build 236)" },
+  app: { name: "Skill MCP Studio", version: "0.57.0", build: 237, build_number: 237, semver_ok: true, full: "v0.57.0 (build 237)" },
   settings: {
     active_profile: "",
     unified_skills_dir: "~/.skills-manager/skills",

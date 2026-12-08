@@ -1449,10 +1449,14 @@ class AdvisorSettingsModelRowTest(unittest.TestCase):
                       "默认值必须是「不重绘」")
 
     def test_fail_reason_diagnosable(self):
-        """拉取失败要给可诊断原因，不能只写「失败」。"""
-        i = self.HTML.index("set.aiModelsFail")
-        seg = self.HTML[i - 400:i + 200]
-        # 三种情况都要区分
+        """拉取失败要给可诊断原因，不能只写「失败」。
+
+        注意：`set.aiModelsFail` 在文件里出现多次（内置兜底字典、locale
+        渲染、调用点）。必须找**调用点**（`t("set.aiModelsFail"` 带括号），
+        否则会命中字典里的键名，前后文里当然没有另外三个键。
+        """
+        i = self.HTML.index('t("set.aiModelsFail"')
+        seg = self.HTML[i:i + 500]
         self.assertIn("set.aiNoCli", seg)
         self.assertIn("set.aiBadJson", seg)
         self.assertIn("set.aiEmptyList", seg)
