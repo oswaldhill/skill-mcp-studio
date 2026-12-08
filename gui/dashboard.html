@@ -724,7 +724,30 @@
   /* 模型行：下拉 + 输入框 + 拉取按钮。
      下拉与输入框**同时存在**：下拉负责「帮你填」，输入框是唯一事实来源
      （保存读输入框）。这样端点不支持 /models 时仍能手填，不会卡死。 */
+  /* 模型输入行（2026-12-08 第十八次修正）。
+     ## 为什么不再是「下拉 + 输入框 + 按钮」
+     用户问「这个下拉作用是什么，且没有可选项」—— 它确实是个空控件：
+     点「拉取」之前只有一行占位文字，而职责与输入框完全重叠。
+     ## 现在
+     输入框吃满剩余宽度（它是唯一入口），「拉取」固定在右侧。
+     拉回来的模型渲染成**下方胶囊**，明确表达「这些是可选项」。 */
   .ai-model-row { display: flex; gap: var(--gap-3); align-items: stretch; }
+  .ai-model-row input { flex: 1 1 auto; min-width: 0; }
+  .ai-model-row .ghost { flex: 0 0 auto; }
+
+  /* 可选模型胶囊（拉取后出现）。
+     上限高度 + 滚动：端点可能返回几十个（实测 23 个），
+     全部平铺会把下面的容量规格挤出视口。 */
+  .ai-model-picks { display: flex; flex-wrap: wrap; gap: var(--gap-2);
+                    margin-top: var(--gap-2); max-height: 6.5rem;
+                    overflow-y: auto; }
+  .ai-pick { font-family: var(--mono); font-size: var(--fs-2xs);
+             padding: var(--sp-1) var(--sp-3); border-radius: var(--r-pill);
+             border: 1px solid var(--line); background: transparent;
+             color: var(--muted); cursor: pointer; line-height: 1.4;
+             transition: border-color .12s ease, color .12s ease; }
+  .ai-pick:hover { border-color: var(--line-strong); color: var(--text); }
+  .ai-pick.on { border-color: var(--accent); color: var(--accent); }
   .ai-model-row select { flex: 1 1 auto; min-width: 0; max-width: 45%;
     padding: var(--sp-2) var(--sp-3); border-radius: var(--r-control);
     border: 1px solid var(--line); background: var(--bg); color: var(--text);
@@ -15888,16 +15911,25 @@ let LOADING = false;
         </label>
         <label class="ai-field ai-span-6">
           <span data-i18n="set.aiModel">模型</span>
+          <!-- 模型输入（2026-12-08 第十八次修正）。
+               上一版模型行有两个都能选模型的控件：空的下拉框 + 输入框。
+               下拉在点「拉取」之前只有一行占位文字，看起来像坏掉的控件，
+               而它与输入框职责重叠，用户不知道该用哪个。
+               现在只留一个输入框作为唯一入口，「拉取」把端点支持的模型
+               取回来后渲染成下方胶囊列表，点一下就填进输入框。
+               空状态只有一个输入框，干净。
+               注：本注释位于模板字符串内，刻意不写反引号与标签名，
+               否则会提前闭合模板。 -->
           <div class="ai-model-row">
-            <select id="ai-model-select" class="mono">
-              <option value="">${escapeHtml(t("set.aiModelPlaceholder"))}</option>
-            </select>
             <input id="ai-model" type="text" class="mono" spellcheck="false"
+                   list="ai-model-options"
                    value="${escapeHtml(d.model || "")}"
                    placeholder="${escapeHtml(d.default_model || "")}">
+            <datalist id="ai-model-options"></datalist>
             <button class="ghost sm" data-action="ai-load-models"
                     data-i18n="set.aiLoadModels">拉取</button>
           </div>
+          <div class="ai-model-picks" id="ai-model-picks" hidden></div>
         </label>
         <!-- 容量规格（2026-12-08）：切换模型时即时预览，
              不依赖先保存。数据来自 core/model_specs 的四级发现链。 -->
@@ -15950,7 +15982,6 @@ let LOADING = false;
      不是所有 OpenAI 兼容端点都实现 `/models`（Ollama 部分版本、自定义网关）。
      拉不到时用户仍能手填，不能因此把配置卡死。 */
   async function aiLoadModels() {
-    const sel = $("ai-model-select");
     const out = $("ai-test-result");
     if (out) { out.className = "hint"; out.textContent = t("set.aiLoadingModels"); }
     const saved = await aiSaveConfig(false);
@@ -15971,19 +16002,40 @@ let LOADING = false;
       }
       return;
     }
-    if (sel) {
-      const cur = ($("ai-model") || {}).value || "";
-      sel.innerHTML = models
-        .map((m) => `<option value="${escapeHtml(m)}"${m === cur ? " selected" : ""}>${escapeHtml(m)}</option>`)
+    /* 拉取结果两处呈现（2026-12-08）：
+       · `<datalist>`：输入框原生自动补全（打字时提示）
+       · 胶囊列表：显式展示「端点有哪些模型」，点一下填入
+       两者不是重复 —— datalist 管「边打边补」，胶囊管「一眼看全」。 */
+    const dl = $("ai-model-options");
+    const picks = $("ai-model-picks");
+    const cur = ($("ai-model") || {}).value || "";
+    if (dl) {
+      dl.innerHTML = models
+        .map((m) => `<option value="${escapeHtml(m)}"></option>`)
         .join("");
+    }
+    if (picks) {
+      picks.hidden = false;
+      picks.innerHTML = models
+        .map((m) => `<button type="button" class="ai-pick${m === cur ? " on" : ""}"
+                      data-pick="${escapeHtml(m)}">${escapeHtml(m)}</button>`)
+        .join("");
+      picks.querySelectorAll("[data-pick]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const inp = $("ai-model");
+          if (inp) inp.value = btn.dataset.pick || "";
+          picks.querySelectorAll("[data-pick]").forEach((b) => b.classList.remove("on"));
+          btn.classList.add("on");
+          /* 选中即刷新规格 —— 与下拉时代的体验一致 */
+          aiRefreshSpec(btn.dataset.pick || "");
+        });
+      });
     }
     if (out) {
       out.className = "hint ai-ok";
       out.textContent = t("set.aiModelsOk", { n: models.length });
     }
-    /* 选中下拉项即写入输入框 —— 输入框才是唯一事实来源（保存读它）。
-       下拉只是「帮你填」，不参与提交。 */
-    /* 手填模型名也要能查规格（下拉不一定覆盖到） */
+    /* 手填模型名也要能查规格（端点可能返回几十个，用户未必从列表里选） */
     const modelInp = $("ai-model");
     if (modelInp && !modelInp.dataset.specBound) {
       modelInp.dataset.specBound = "1";
@@ -15996,15 +16048,6 @@ let LOADING = false;
       modelInp.addEventListener("blur", kick);
     }
 
-    if (sel) {
-      sel.onchange = () => {
-        const inp = $("ai-model");
-        if (inp && sel.value) inp.value = sel.value;
-        /* 切换模型立即刷新规格（2026-12-08）：
-           用户换模型最想知道「这个模型能吃多少」，不该让他再点一次刷新。 */
-        aiRefreshSpec(sel.value);
-      };
-    }
     await loadAiStatus();
   }
 
