@@ -212,6 +212,39 @@ def load_profile(
     Returns ``{"name": 段名, "profile": 字典, "config": 完整 config}``.
     """
     _validate_schema_version(config)
+
+    # 合并外部 profile_sources（2026-12-08）。
+    #
+    # ## 为什么必须在这里做
+    # 端点定义按设计**不写进 trunk config.yaml**（保持仓库无个人数据），
+    # 而是放在 `profile_sources` 列出的外部文件里（如
+    # `~/.skills-manager/profiles.local.yaml`）。`apply_profile_sources`
+    # 负责把这些 overlay 合并进来。
+    #
+    # 但 `load_profile` 此前**没有调用它** —— 直接读 `config["profiles"]`。
+    # 在源码模式下恰好能工作（项目 config.yaml 的 profile_sources 里含
+    # `data/local_overrides.yaml`，而 cwd 一般就是仓库根）；打包后：
+    #
+    # · 相对路径 `data/local_overrides.yaml` 按配置目录解析 → 用户目录下没有
+    # · trunk 的 `profiles: []` 是空的
+    # · → `ProfileError: 'profiles:' must be a non-empty mapping`
+    #
+    # 后果（实测）：`--remove-legacy-mcp` 报「没有残留的旧通道条目」，
+    # 而客户端配置里明明有 `hermes-unified`；界面上「旧通道 + 重复」标记得
+    # 出来却清不掉。用户问「这个重复的 MCP 为什么又出现了」即此。
+    #
+    # ## 幂等性
+    # 已经合并过的 config（`profiles` 非空）再调一次也无副作用：
+    # `apply_profile_sources` 只是再次覆盖同名字段。
+    try:
+        merged = apply_profile_sources(config, config_path)
+        if merged is not config:
+            config = merged
+    except Exception:
+        # 外部 source 损坏不该让整个 profile 加载失败 —— 下面会按原 config 走，
+        # 由它自己的校验给出更贴切的错误。
+        pass
+
     profiles = config.get("profiles")
     if profiles is None:
         # Legacy structure: unified_mcp without profiles.
