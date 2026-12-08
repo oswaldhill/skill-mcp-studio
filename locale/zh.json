@@ -813,5 +813,7 @@
   "set.aiSpecProbeKnown": "已知模型无需探测；探测用于确认实际可用上限",
   "set.aiNoCli": "桌面端未连通后端（浏览器预览模式），请在 App 内操作",
   "set.aiBadJson": "后端返回的不是合法 JSON，可能是 CLI 报错",
-  "set.aiEmptyList": "端点没有返回任何模型，可手工填写模型名"
+  "set.aiEmptyList": "端点没有返回任何模型，可手工填写模型名",
+  "btn.copy": "复制",
+  "btn.openDocs": "查看安装文档"
 }
