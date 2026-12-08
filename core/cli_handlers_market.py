@@ -1557,6 +1557,98 @@ def _run_ai(args) -> int:
                   f"model={c.get('model')} key={c.get('api_key') or '(未设置)'}")
         return 0
 
+    # ---- 模型规格（2026-12-08）----
+    #
+    # ## 为什么要有这个出口
+    # 用户接一个新端点 / 新模型时，规格表里可能没有它。
+    # 这时需要知道「这个模型到底能吃多少」，否则预算只能拍脑袋。
+    #
+    # ## 两条出口
+    # · `--ai-model-spec`：只查看（表 → 缓存 → 名称推断），零成本
+    # · `--ai-probe-model`：主动探测（会烧 token，需显式触发）
+    if getattr(args, "ai_model_spec", False) or getattr(args, "ai_probe_model", False):
+        from model_specs import (UNKNOWN, describe as _describe,
+                                 discover as _discover, get_cached,
+                                 get_spec, guess_from_name, probe_context)
+
+        cfg = load_config()
+        base_url = str(cfg.get("base_url") or "")
+        model = str(cfg.get("model") or "")
+        api_key = str(cfg.get("api_key") or "")
+
+        if getattr(args, "ai_probe_model", False):
+            if not api_key:
+                msg = "探测需要 API Key，请先配置"
+                print(f"  ✗ {msg}", file=sys.stderr)
+                return 2
+            print(f"  正在探测 {model} …（递增大输入，会消耗 token）",
+                  file=sys.stderr)
+            res = probe_context(base_url, api_key, model)
+            if not res.get("ok"):
+                print(f"  ✗ 探测失败：{res.get('tried')}", file=sys.stderr)
+                return 1
+            from model_specs import ModelSpec, put_cached
+            ctx = int(res["context_window"])
+            spec = ModelSpec(
+                context_window=ctx,
+                max_output=min(32_768, max(4096, ctx // 8)),
+                source="主动探测（下界）",
+                note="端点为实测可用上限的下界",
+            )
+            put_cached(base_url, model, spec)
+            payload = {"ok": True, "spec": _describe(model), "probe": res}
+            if want_json:
+                emit(payload)
+            else:
+                print(f"  ✓ 探测完成：上下文 ≥ {ctx:,} token")
+                for t_ in res.get("tried") or []:
+                    mark = "✓" if t_.get("ok") else "✗"
+                    print(f"    {mark} 目标 {t_.get('want'):>8,}  "
+                          f"实用 {t_.get('used', '-')}")
+            return 0
+
+        # 只查看：走完整发现链（不含探测）
+        spec_cached = get_cached(base_url, model)
+        spec_builtin = get_spec(model)
+        guessed = guess_from_name(model)
+        final = _discover(base_url, api_key, model, allow_probe=False)
+        payload = {
+            "ok": True,
+            "model": model,
+            "base_url": base_url,
+            "spec": _describe(model),
+            "resolved_by": final.source,
+            "sources": {
+                "builtin": None if spec_builtin is UNKNOWN
+                           else {"context_window": spec_builtin.context_window,
+                                 "max_output": spec_builtin.max_output,
+                                 "source": spec_builtin.source},
+                "cached": None if not spec_cached
+                          else {"context_window": spec_cached.context_window,
+                                "max_output": spec_cached.max_output},
+                "name_guess": None if not guessed
+                              else {"context_window": guessed.context_window,
+                                    "max_output": guessed.max_output},
+            },
+            "hint": ("规格来自内置厂商表" if final.source.startswith(("DeepSeek", "阿里云"))
+                     else "规格来自缓存，是你之前探测的结果" if "缓存" in final.source
+                     else "规格来自模型名推断，可靠性中等，建议核对官方文档"
+                     if "推断" in final.source
+                     else "表里没有这个模型，也未探测。"
+                          "可运行 --ai-probe-model 探测，"
+                          "或在配置里用 context_window / max_output_tokens 手动指定"),
+        }
+        if want_json:
+            emit(payload)
+        else:
+            s = payload["spec"]
+            print(f"  模型      {model}")
+            print(f"  上下文    {s['context_window']:,}")
+            print(f"  最大输出  {s['max_output']:,}")
+            print(f"  解析方式  {payload['resolved_by']}")
+            print(f"  提示      {payload['hint']}")
+        return 0
+
     # ---- 现状 ----
     if getattr(args, "ai_status", False):
         d = describe()

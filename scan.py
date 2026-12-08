@@ -2471,7 +2471,7 @@ def _dispatch_early(args, config, config_path):
             or any(getattr(args, k, False) for k in
                    ("ai_status", "ai_test", "ai_models", "ai_advise", "ai_organize",
                     "ai_inventory", "ai_prefs", "ai_prefs_reset",
-                    "ai_enable", "ai_disable"))):
+                    "ai_enable", "ai_disable", "ai_model_spec"))):
         return _run_ai(args)
 
     # DSH profile 删除（2026-12-05）：破坏性操作，先备份再删。

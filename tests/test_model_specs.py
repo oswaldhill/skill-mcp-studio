@@ -136,3 +136,142 @@ class IntegrationTest(unittest.TestCase):
         """设置页要能看到规格（否则用户无法判断是否用满能力）。"""
         self.assertIn('"spec"', self.CONFIG)
         self.assertIn("context_window", self.CONFIG)
+
+
+class DiscoveryTest(unittest.TestCase):
+    """新模型的容量发现（2026-12-08 用户提问：新增模型怎么获取信息）。
+
+    ## 用户的问题
+
+    > 如果我新增了一个模型，它的上下文和最大输出 token 这些信息怎么获取呢？
+
+    ## 实测：四条途径里哪些能用
+
+    | 途径 | 本端点实测 |
+    |---|---|
+    | `/models` 返回容量字段 | ✗ 只有 id/object/created/owned_by |
+    | `/models/{id}` 单查 | ✗ 返回 model_not_found |
+    | `max_tokens=1000000` 报错反推 | ✗ 200 OK，不校验 |
+    | 900K prompt token 报错反推 | ✗ 200 OK，不校验 |
+
+    ## 所以实现这四级回落
+
+    1. **内置表**（厂商官方文档）
+    2. **缓存**（用户之前探测过的）
+    3. **模型名推断**（`-128k` / `-1m`）
+    4. **主动探测**（递增大输入，显式触发）
+
+    全失败 → `UNKNOWN`（32K / 4K）+ 提示用户手动配置。
+    """
+
+    def test_guess_128k(self):
+        """名称带 128k 能推断。"""
+        s = M.guess_from_name("llama-3.1-128k")
+        self.assertIsNotNone(s)
+        self.assertEqual(s.context_window, 128_000)
+
+    def test_guess_1m(self):
+        """名称带 1m 能推断。"""
+        s = M.guess_from_name("qwen-1m")
+        self.assertIsNotNone(s)
+        self.assertEqual(s.context_window, 1_000_000)
+
+    def test_guess_rejects_version_numbers(self):
+        """版本号不能被误认为容量。"""
+        for name in ("deepseek-v4.1-flash-1017",   # 1017 不是容量
+                     "my-model-v2",                 # v2 不是容量
+                     "gpt-4o"):                     # 4o 不是容量
+            with self.subTest(name=name):
+                self.assertIsNone(M.guess_from_name(name),
+                                  f"{name} 不应被推断出容量")
+
+    def test_guess_output_capped(self):
+        """推断的输出上限必须封顶 32K（名称说不出输出能力）。"""
+        s = M.guess_from_name("qwen-1m")
+        self.assertLessEqual(s.max_output, 32_768)
+
+    def test_discover_prefers_builtin(self):
+        """内置表优先于名称推断。"""
+        s = M.discover("http://x", "k", "deepseek-v4.1-flash-1017")
+        self.assertEqual(s.context_window, 1_000_000)
+        self.assertIn("官方", s.source)
+
+    def test_discover_falls_back_to_guess(self):
+        """表里没有时用名称推断。"""
+        s = M.discover("http://x", "k", "unknown-vendor-128k")
+        self.assertEqual(s.context_window, 128_000)
+        self.assertIn("推断", s.source)
+
+    def test_discover_unknown_last(self):
+        """全都没有时返回 UNKNOWN。"""
+        s = M.discover("http://x", "k", "totally-secret-model")
+        self.assertEqual(s, M.UNKNOWN)
+
+    def test_cache_roundtrip(self):
+        """探测结果能存能取。"""
+        import tempfile
+        from pathlib import Path as P
+        old = M._cache_path
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                M._cache_path = lambda: P(d) / "cache.json"
+                spec = M.ModelSpec(500_000, 16_000, "test", "")
+                M.put_cached("http://e", "m1", spec)
+                got = M.get_cached("http://e", "m1")
+                self.assertIsNotNone(got)
+                self.assertEqual(got.context_window, 500_000)
+                # 不同端点不共享缓存
+                self.assertIsNone(M.get_cached("http://other", "m1"))
+        finally:
+            M._cache_path = old
+
+    def test_cache_beats_guess(self):
+        """缓存优先于名称推断（用户探测过的比猜的准）。"""
+        import tempfile
+        from pathlib import Path as P
+        old = M._cache_path
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                M._cache_path = lambda: P(d) / "cache.json"
+                M.put_cached("http://e", "foo-128k",
+                             M.ModelSpec(999_000, 20_000, "探测", ""))
+                s = M.discover("http://e", "k", "foo-128k")
+                self.assertEqual(s.context_window, 999_000,
+                                 "缓存应优先于 128k 的猜测")
+        finally:
+            M._cache_path = old
+
+
+class DiscoveryCliTest(unittest.TestCase):
+    """CLI 出口。"""
+
+    PARSER = (ROOT / "core" / "cli_parser.py").read_text(encoding="utf-8")
+    HANDLER = (ROOT / "core" / "cli_handlers_market.py").read_text(encoding="utf-8")
+
+    def test_cli_flags_registered(self):
+        """两个出口都要注册。"""
+        for flag in ("--ai-model-spec", "--ai-probe-model"):
+            with self.subTest(flag=flag):
+                self.assertIn(flag, self.PARSER)
+
+    def test_probe_requires_key(self):
+        """探测需要 API Key（没有就直接拒绝，不发空请求）。"""
+        i = self.HANDLER.index("ai_probe_model")
+        seg = self.HANDLER[i:i + 1200]
+        self.assertIn("api_key", seg)
+        self.assertIn("return 2", seg)
+
+    def test_spec_shows_resolution_source(self):
+        """查看出口要告诉用户「规格是怎么来的」。"""
+        i = self.HANDLER.index("resolved_by")
+        seg = self.HANDLER[i:i + 1500]
+        self.assertIn("hint", seg)
+
+    def test_runtime_uses_discover(self):
+        """运行时（config / advisor）必须走 discover 而非只看内置表。"""
+        cfg = (ROOT / "core" / "ai_config.py").read_text(encoding="utf-8")
+        adv = (ROOT / "core" / "ai_advisor.py").read_text(encoding="utf-8")
+        self.assertIn("discover", cfg)
+        self.assertIn("allow_probe=False", cfg,
+                      "默认路径不能探测（烧 token）")
+        self.assertIn("discover", adv)

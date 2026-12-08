@@ -107,9 +107,17 @@ def save_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
     # 从 model_specs 取规格，按 `pick_output_budget()` 给预算
     # （推理场景 16K，且不超过模型上限的 1/8）。
     # 用户显式配置 max_tokens 时优先用配置值。
+    # 用 discover 而不是 get_spec（2026-12-08）：
+    # 表里没有的新模型也能通过「缓存 → 名称推断」拿到合理预算，
+    # 而不是一律回落到 8192。探测不在默认路径上（会烧 token）。
     try:
-        from model_specs import get_spec as _gs
-        _spec = _gs(str(clean.get("model") or ""))
+        from model_specs import discover as _discover
+        _spec = _discover(
+            str(clean.get("base_url") or ""),
+            str(clean.get("api_key") or ""),
+            str(clean.get("model") or ""),
+            allow_probe=False,
+        )
         clean.setdefault("max_tokens", _spec.pick_output_budget())
     except Exception:
         clean.setdefault("max_tokens", 8192)
@@ -347,12 +355,22 @@ def describe() -> Dict[str, Any]:
         "default_model": DEFAULT_MODEL,
     }
     try:
-        from model_specs import describe as _describe_spec
-        out["spec"] = _describe_spec(
+        from model_specs import discover as _discover
+        _sp = _discover(
+            str(cfg.get("base_url") or ""),
+            str(cfg.get("api_key") or ""),
             str(cfg.get("model") or ""),
-            override_ctx=cfg.get("context_window"),
-            override_out=cfg.get("max_output_tokens"),
+            allow_probe=False,
         )
+        out["spec"] = {
+            "model": str(cfg.get("model") or ""),
+            "context_window": _sp.context_window,
+            "max_output": _sp.max_output,
+            "output_budget": _sp.pick_output_budget(),
+            "input_budget": _sp.pick_input_budget(),
+            "source": _sp.source,
+            "note": _sp.note,
+        }
         out["max_tokens"] = int(cfg.get("max_tokens") or 0)
     except Exception as e:
         out["spec"] = None

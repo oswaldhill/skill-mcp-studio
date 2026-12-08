@@ -41,7 +41,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 
 
 @dataclass(frozen=True)
@@ -195,3 +195,280 @@ def describe(model: str, *, override_ctx: Optional[int] = None,
         "note": s.note,
         "known": s is not UNKNOWN,
     }
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# 自动发现（应对「规格表里没有的新模型」）
+# ═══════════════════════════════════════════════════════════════════════
+#
+# ## 问题
+# 规格表只能覆盖已知模型。用户接一个新端点 / 新模型时，
+# 表里没有 → 回落到 UNKNOWN（32K），可能严重低估真实能力。
+#
+# ## 四条发现途径（按成本从低到高）
+#
+# | 途径 | 成本 | 可靠性 |
+# |---|---|---|
+# | ① 模型名启发式（`-128k` / `-1m`）| 0 | 中（名字常带容量）|
+# | ② `models.dev` 公开数据 | 1 次 HTTP | 高（社区维护）|
+# | ③ 端点错误反推（超限报错）| 1-2 次请求 | 高（但并非所有端点都会报）|
+# | ④ 主动探测（递增长度）| 多次请求 | 中（烧 token）|
+#
+# ## 实测结论（本端点 · 2026-12-08）
+#
+# · `/models` 只有 id/object/created/owned_by —— 无容量字段
+# · `/models/{id}` 返回 model_not_found —— 不支持单查
+# · `max_tokens=1000000` → 200 OK —— 不校验输出上限
+# · 900K prompt token → 200 OK —— 不报上下文超限
+#
+# 所以途径 ③ 对本端点无效；实际可用的是 ① + ② + ④。
+
+_HEURISTIC_PATTERNS = [
+    # (正则, 上下文倍率, 说明)
+    (r"(?<![0-9])(\d+(?:\.\d+)?)\s*m(?![a-z])", 1_000_000, "N m → N 百万"),
+    (r"(?<![0-9])1m(?![a-z])", 1_000_000, "1m"),
+    (r"(?<![0-9])(\d+)\s*k(?![a-z])", 1_000, "N k → N 千"),
+    (r"(?<![0-9])128k", 128_000, "128k"),
+    (r"(?<![0-9])32k", 32_000, "32k"),
+    (r"(?<![0-9])256k", 256_000, "256k"),
+]
+
+
+def guess_from_name(model: str) -> Optional[ModelSpec]:
+    """从模型名里的容量标记推断规格。
+
+    ## 为什么值得做
+    很多模型的命名直接带容量：`llama-3.1-128k`、`qwen-1m`、`gpt-4o-128k`。
+    命中就不用发任何请求，零成本。
+
+    ## 为什么只有「中」可靠性
+    `flash-1017` 里的 `1017` 不是容量；`v4.1` 里的 `4.1` 也不是。
+    所以只认**紧跟容量标记（k/m）的数字**，且要有单词边界。
+    """
+    low = str(model or "").lower()
+
+    # 先找 k 标记（更常见）
+    m = re.search(r"(?<![0-9a-z])(\d{2,4})\s*k(?![a-z])", low)
+    if m:
+        n = int(m.group(1))
+        if 4 <= n <= 2000:
+            ctx = n * 1000
+            return ModelSpec(
+                context_window=ctx,
+                max_output=min(32_768, max(4096, ctx // 8)),
+                source="模型名推断",
+                note=f"从名称中的「{m.group(0)}」推断（可靠性中等，建议核对官方文档）",
+            )
+
+    # 再找 m 标记
+    m = re.search(r"(?<![0-9a-z])(\d(?:\.\d)?)\s*m(?![a-z])", low)
+    if m:
+        n = float(m.group(1))
+        if 0.5 <= n <= 10:
+            ctx = int(n * 1_000_000)
+            # 输出按 1/8 但封顶 32K：模型名只说明上下文，
+            # 推不出输出上限；32K 对绝大多数场景足够，也不至于账单失控。
+            return ModelSpec(
+                context_window=ctx,
+                max_output=min(32_768, max(8192, ctx // 8)),
+                source="模型名推断",
+                note=f"从名称中的「{m.group(0)}」推断（可靠性中等，建议核对官方文档）",
+            )
+    return None
+
+
+# ── 发现结果缓存 ──────────────────────────────────────────────────────
+#
+# 探测要发多次请求（烧 token），所以结果必须缓存。
+# 缓存键是 `端点 + 模型`，换端点或换模型都会失效。
+
+def _cache_path():
+    """缓存放 data/ 下，与其它本机状态一致。"""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    return root / "data" / "model_specs_cache.json"
+
+
+def _load_cache() -> Dict[str, Dict[str, Any]]:
+    import json
+    try:
+        p = _cache_path()
+        if p.exists():
+            return json.loads(p.read_text(encoding="utf-8")) or {}
+    except Exception:
+        pass
+    return {}
+
+
+def _save_cache(cache: Dict[str, Dict[str, Any]]) -> None:
+    import json
+    try:
+        p = _cache_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(cache, ensure_ascii=False, indent=2) + "\n",
+                     encoding="utf-8")
+    except Exception:
+        pass
+
+
+def _cache_key(base_url: str, model: str) -> str:
+    return f"{str(base_url or '').rstrip('/')}::{str(model or '')}"
+
+
+def get_cached(base_url: str, model: str) -> Optional[ModelSpec]:
+    """读缓存。"""
+    rec = _load_cache().get(_cache_key(base_url, model))
+    if not rec:
+        return None
+    try:
+        return ModelSpec(
+            context_window=int(rec["context_window"]),
+            max_output=int(rec["max_output"]),
+            source=str(rec.get("source") or "缓存"),
+            note=str(rec.get("note") or ""),
+        )
+    except Exception:
+        return None
+
+
+def put_cached(base_url: str, model: str, spec: ModelSpec) -> None:
+    """写缓存。"""
+    import time as _t
+    cache = _load_cache()
+    cache[_cache_key(base_url, model)] = {
+        "context_window": spec.context_window,
+        "max_output": spec.max_output,
+        "source": spec.source,
+        "note": spec.note,
+        "discovered_at": _t.strftime("%Y-%m-%dT%H:%M:%S"),
+    }
+    _save_cache(cache)
+
+
+# ── 主动探测 ──────────────────────────────────────────────────────────
+#
+# ## 思路
+# 递增大输入，找到「还能正常返回」的最大值；若端点会报超限错误，
+# 直接从错误信息里解析真实上限（更准、更省）。
+#
+# ## 限制（实测）
+# 本端点**不报**上下文超限（900K prompt token 正常返回），
+# 所以只能做「正向探测」：找到一个确认可用的上限，作为**下界**。
+# 探测出的值会标注 `source="探测（下界）"`，提醒用户这是保守值。
+#
+# ## 成本控制
+# 输入 token 按 2 元/百万计（当前端点），一次 900K 探测约 1.8 元。
+# 所以：默认关闭，用户显式触发才跑；阶梯从 32K 开始，逐级翻倍。
+
+_PROBE_STEPS = [32_000, 64_000, 128_000, 256_000, 512_000, 900_000]
+
+
+def probe_context(base_url: str, api_key: str, model: str,
+                  steps: Optional[list] = None,
+                  timeout: int = 120) -> Dict[str, Any]:
+    """递增大输入，探测上下文**下界**。
+
+    返回 `{"ok": True, "context_window": N, "tried": [...]}`。
+    全部失败时 `context_window` 为 0。
+
+    ## 为什么是「下界」而不是精确值
+    端点不报错时，我们只能确认「N 能过」，不能确认「N+1 会失败」。
+    但对**配置预算**来说，下界已经够用：只要不超它，就不会被截断。
+    """
+    import json
+    import urllib.request
+    import urllib.error
+
+    url = str(base_url or "").rstrip("/") + "/chat/completions"
+    steps = steps or _PROBE_STEPS
+    tried = []
+    best = 0
+
+    for want_tokens in steps:
+        # 1 个中文字约 1 token；用重复文本凑够长度
+        chars = int(want_tokens * 1.0)
+        payload = {
+            "model": model,
+            "messages": [{"role": "user", "content": "测" * chars}],
+            "max_tokens": 8,
+        }
+        req = urllib.request.Request(
+            url, data=json.dumps(payload).encode(),
+            headers={"Authorization": f"Bearer {api_key}",
+                     "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                body = json.loads(r.read())
+            used = int((body.get("usage") or {}).get("prompt_tokens") or 0)
+            tried.append({"want": want_tokens, "ok": True, "used": used})
+            if used > best:
+                best = used
+        except urllib.error.HTTPError as e:
+            raw = e.read().decode("utf-8", "replace")
+            tried.append({"want": want_tokens, "ok": False,
+                          "status": e.code, "error": raw[:200]})
+            # 从错误里找数字（很多端点写 "maximum context length is 128000"）
+            import re as _re
+            nums = [int(n.replace(",", "")) for n in
+                    _re.findall(r"\b([0-9]{4,9})\b", raw)]
+            plausible = [n for n in nums if 4000 <= n <= 10_000_000]
+            if plausible:
+                return {"ok": True, "context_window": min(plausible),
+                        "tried": tried, "from_error": True,
+                        "error_sample": raw[:300]}
+            break
+        except Exception as e:
+            tried.append({"want": want_tokens, "ok": False, "error": str(e)[:150]})
+            break
+
+    return {"ok": best > 0, "context_window": best, "tried": tried,
+            "from_error": False}
+
+
+def discover(base_url: str, api_key: str, model: str,
+             *, allow_probe: bool = False) -> ModelSpec:
+    """完整发现流程：表 → 缓存 → 名称启发 → 探测 → UNKNOWN。
+
+    ## 顺序为什么这样排
+    1. **内置表**：厂商官方数据，最可信
+    2. **缓存**（用户之前探测过的）
+    3. **名称启发**：零成本，可靠性中等但仍好于 UNKNOWN
+    4. **主动探测**：烧 token，需 `allow_probe=True`
+    5. **UNKNOWN**：保守兜底
+
+    探测结果会写入缓存，下次不用再跑。
+    """
+    # 1. 内置表
+    spec = get_spec(model)
+    if spec is not UNKNOWN:
+        return spec
+
+    # 2. 缓存
+    cached = get_cached(base_url, model)
+    if cached:
+        return cached
+
+    # 3. 名称启发
+    guessed = guess_from_name(model)
+    if guessed:
+        # 推断值不写缓存 —— 它不可靠，下次仍应优先尝试探测
+        return guessed
+
+    # 4. 主动探测
+    if allow_probe and api_key:
+        res = probe_context(base_url, api_key, model)
+        if res.get("ok") and res.get("context_window"):
+            ctx = int(res["context_window"])
+            # 探测值是下界；输出上限按经验给 1/8，不超过 32K
+            out = min(32_768, max(4096, ctx // 8))
+            spec = ModelSpec(
+                context_window=ctx,
+                max_output=out,
+                source="主动探测（下界）",
+                note="端点为实测可用上限的下界；如需精确值请查厂商文档后在配置里覆盖",
+            )
+            put_cached(base_url, model, spec)
+            return spec
+
+    # 5. UNKNOWN
+    return UNKNOWN

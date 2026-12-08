@@ -737,6 +737,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="只采集本机现状（不调用 AI），用于排查或给推荐做预热",
     )
     parser.add_argument(
+        "--ai-model-spec", action="store_true",
+        help="查看当前模型的容量规格（上下文 / 最大输出）。"
+             "规格来源：内置厂商表 → 缓存 → 模型名推断 → 探测；"
+             "换到表里没有的新模型时用 --ai-probe-model 探测",
+    )
+    parser.add_argument(
+        "--ai-probe-model", action="store_true",
+        help="主动探测当前模型的上下文上限（会消耗 token，需显式触发）。"
+             "递增大输入找到可用上限，结果写入 data/model_specs_cache.json",
+    )
+    parser.add_argument(
         "--dsh-profile-delete", type=str, default=None, metavar="NAME",
         help="删除一个 DSH profile（**先备份再删**）。必须配 --confirm-name 二次确认；"
              "默认只允许删空 profile（无插件），非空的请先卸载插件",
