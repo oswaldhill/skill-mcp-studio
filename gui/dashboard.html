@@ -16236,6 +16236,38 @@ let LOADING = false;
       try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
       return;
     }
+    /* 全 0 时必须报错，不能静默显示 0（2026-12-09 用户反馈）。
+       ## 用户的话
+       > 但是如果访问不通，应该有明确提示，而不是返回 0
+
+       实测根因：`_collect_inventory()` 把 AI 接入配置当成主配置传进
+       `build_management_snapshot`，于是技能/端点/客户端全是 0 ——
+       界面老老实实显示了 0，用户以为「我什么都没装」。
+       ## 现在
+       检测「显然不可能正常」的组合（技能 0 且客户端 0），
+       直接把 CLI 报的错误或一句可诊断的话显示出来。 */
+    const inv0 = payload.inventory || {};
+    const empty =
+      !(Number(inv0.skill_count) || 0) &&
+      !((inv0.clients || []).length) &&
+      !((inv0.mcp_endpoints || []).length);
+    if (empty) {
+      const errs = inv0._errors || [];
+      const why = errs.length
+        ? errs.join("；")
+        : "读取到 0 个技能 / 0 个客户端 / 0 个 MCP 端点，这通常说明配置读错了位置。";
+      if (box) {
+        box.innerHTML = `<div class="settings-card">
+          <h4 data-i18n="adv.readFailTitle">读取失败</h4>
+          <div class="hint ai-err">${escapeHtml(why)}</div>
+          <div class="hint" style="margin-top:var(--gap-3)">
+            可先到「设置 → 诊断」跑一次，看「本机探测」那一行报什么。
+          </div>
+        </div>`;
+      }
+      try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
+      return;
+    }
     ADVISOR_INV = payload.inventory;
     renderAdvisor();
   }

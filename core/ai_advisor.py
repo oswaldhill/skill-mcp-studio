@@ -94,21 +94,65 @@ def _collect_inventory() -> Dict[str, Any]:
     }
 
     # ---- 技能与客户端 ----
+    #
+    # ## 两个历史 bug（2026-12-09 用户反馈「AI 顾问全 0，侧栏却正常」）
+    #
+    # **① 函数名写错**：此前 import 的是 `build_snapshot`，而
+    # `management_snapshot` 里只有 `build_management_snapshot` ——
+    # `ImportError` 必然发生，于是**永远走 fallback 子进程**。
+    #
+    # **② fallback 不传配置**：子进程是
+    # `[sys.executable, "../scan.py", "--management", ...]` ——
+    # · 打包后 `sys.executable` 是内置 CLI 自己，`scan.py` 路径不存在
+    # · 即使路径对，没传 `--config` 就会读代码内默认配置（技能 0、端点 0）
+    #
+    # 结果：侧栏（`--management` 主路径）显示 Skills 160 / MCP 2，
+    # 而顾问页（`--ai-inventory` → 本函数）显示全 0。
+    #
+    # ## 现在
+    # 直接调正确的函数并显式传 `config_path`；失败时把原因记进
+    # `out["_errors"]`，让界面能显示「读取失败：xxx」而不是静默返回 0。
+    snap: Dict[str, Any] = {}
     try:
-        from management_snapshot import build_snapshot   # type: ignore
-        snap = build_snapshot()
-    except Exception:  # noqa: BLE001
+        from management_snapshot import build_management_snapshot  # type: ignore
+
+        # ## 用 scanner.load_config，不是 ai_config.load_config
+        # 上一版 import 了 `ai_config.load_config` —— 那返回的是 **AI 接入配置**
+        # （`enabled` / `base_url` / `api_key` / `model` / `max_tokens` / `temperature`
+        # 六个键），根本不是主 `config.yaml`（`tools` / `mcp_tools` /
+        # `profile_sources` / `unified_skills_dir`）。
+        #
+        # 把它传给 `build_management_snapshot` 的后果：
+        # · `endpoint_entries(cfg)` 读不到 profile_sources → **端点 0**
+        # · `_effective_tools(cfg)` 读不到 tools → **客户端 0**
+        #
+        # 这才是「AI 顾问全 0 而侧栏正常」的最终原因：侧栏走 CLI 的
+        # `--management`（内部用正确加载器），顾问页走本函数的错误路径。
+        from scanner import load_config as _load_main_config  # type: ignore
+
+        # 与 CLI 的 `--config` 解析保持一致：打包后用户目录，源码模式仓库根。
+        import os as _os
+
+        cfg_path = ""
         try:
-            import subprocess
-            import sys
-            import os
-            r = subprocess.run(
-                [sys.executable, os.path.join(os.path.dirname(__file__), "..", "scan.py"),
-                 "--management", "--format", "json"],
-                capture_output=True, text=True, timeout=180)
-            snap = json.loads(r.stdout or "{}")
+            from _bundle import data_dir, is_frozen
+            if is_frozen():
+                p_cfg = data_dir("config.yaml")
+                if p_cfg.exists():
+                    cfg_path = str(p_cfg)
         except Exception:  # noqa: BLE001
-            snap = {}
+            pass
+        if not cfg_path:
+            _repo_cfg = _os.path.normpath(
+                _os.path.join(_os.path.dirname(__file__), "..", "config.yaml"))
+            if _os.path.isfile(_repo_cfg):
+                cfg_path = _repo_cfg
+
+        cfg = _load_main_config(cfg_path or None) or {}
+        snap = build_management_snapshot(cfg, config_path=cfg_path)
+    except Exception as exc:  # noqa: BLE001
+        out["_errors"] = [f"本机数据读取失败：{exc}"]
+        snap = {}
 
     sk = (snap.get("skills") or {})
     names = sk.get("skills") or []
@@ -139,25 +183,33 @@ def _collect_inventory() -> Dict[str, Any]:
         pass
 
     # ---- MCP 端点 ----
-    # `list_endpoints(config)` 要传配置；端点库在 config 的 endpoints 段。
-    try:
-        from endpoint_library import list_endpoints   # type: ignore
-        import main_helpers as _mh   # type: ignore
-        cfg = _mh.load_config() if hasattr(_mh, "load_config") else {}
-        eps = list_endpoints(cfg or {})
+    #
+    # ## 优先用快照（2026-12-09）
+    # 上一版先调 `main_helpers.load_config()` —— 那个函数在打包环境里
+    # 拿不到配置（它走的是另一套路径解析），于是 `list_endpoints({})`
+    # 返回空，端点列也是 0。而快照里 `mcp.endpoints` 明明已经有数据。
+    #
+    # 现在：**快照优先**，没有再退回自读配置。
+    mcp_seg = snap.get("mcp") or {}
+    lib = mcp_seg.get("endpoints") or mcp_seg.get("library") or []
+    if lib:
         out["mcp_endpoints"] = [
-            {"name": e} if isinstance(e, str) else
-            {"name": e.get("name"), "url": e.get("url")}
-            for e in (eps or [])
-        ]
-    except Exception:  # noqa: BLE001
-        # 回落：直接读 scan.py 已算好的 mcp 段
-        mcp = snap.get("mcp") or {}
-        lib = mcp.get("endpoints") or mcp.get("library") or []
-        out["mcp_endpoints"] = [
-            {"name": e.get("name"), "url": e.get("url")}
+            {"name": e.get("name") or e.get("key"), "url": e.get("url") or ""}
             for e in lib if isinstance(e, dict)
         ]
+    else:
+        try:
+            from endpoint_library import list_endpoints   # type: ignore
+            import main_helpers as _mh   # type: ignore
+            cfg2 = _mh.load_config() if hasattr(_mh, "load_config") else {}
+            eps = list_endpoints(cfg2 or {})
+            out["mcp_endpoints"] = [
+                {"name": e} if isinstance(e, str) else
+                {"name": e.get("name"), "url": e.get("url")}
+                for e in (eps or [])
+            ]
+        except Exception:  # noqa: BLE001
+            pass
 
     # ---- DSH 插件 ----
     try:
