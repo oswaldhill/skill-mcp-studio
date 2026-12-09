@@ -1777,9 +1777,28 @@ def _run_ai(args) -> int:
             print(f"  DSH 插件 {len(inv['dsh_plugins'])} 个 · profile {inv['dsh_profile_count']} 个")
         return 0
 
+    # 前端可附上现状摘要（--ai-inv-json），让分析引用真实数据（2026-12-09）。
+    #
+    # ## 为什么三个命令都要收
+    # 上一版只在 `--ai-feedback` 里解析 `--ai-inv-json`，
+    # `--ai-advise` / `--ai-organize` 完全忽略它 —— 于是：
+    # · 前端明明把 inventory 传了过来
+    # · 后端仍自己 `_collect_inventory()`
+    # · 采集在打包环境里走子进程，慢且常拿不到数据
+    # · 模型看到「清单未读取」，只能回「等我跑完」，然后什么都不跑
+    #
+    # 用户看到的就是「回答到一半停了」。
+    _inv_for_analysis = None
+    _raw_inv2 = getattr(args, "ai_inv_json", None)
+    if _raw_inv2:
+        try:
+            _inv_for_analysis = json.loads(_raw_inv2)
+        except json.JSONDecodeError:
+            _inv_for_analysis = None
+
     # ---- 推荐 ----
     if getattr(args, "ai_advise", False):
-        r = advise()
+        r = advise(inv=_inv_for_analysis)
         if want_json:
             emit(r)
         else:
@@ -1793,7 +1812,7 @@ def _run_ai(args) -> int:
 
     # ---- 整理 ----
     if getattr(args, "ai_organize", False):
-        r = organize()
+        r = organize(inv=_inv_for_analysis)
         if want_json:
             emit(r)
         else:

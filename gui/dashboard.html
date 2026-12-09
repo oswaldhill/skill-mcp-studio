@@ -16402,7 +16402,21 @@ let LOADING = false;
     }, 1000);
 
     const flag = kind === "advise" ? "--ai-advise" : "--ai-organize";
-    const res = await runCli([flag, "--format", "json"]);
+    /* 把现状摘要一起传给后端（2026-12-09）。
+       ## 为什么必须传
+       不传时后端要自己 `_collect_inventory()` —— 而在打包环境里那次
+       采集走子进程，慢且容易拿不到数据，结果模型看到「清单未读取」，
+       只能回一句「等我跑完」然后什么都不跑。
+       前端已经有 `ADVISOR_INV`，直接给过去最快也最准。 */
+    const runArgs = [flag, "--format", "json"];
+    if (ADVISOR_INV) runArgs.push("--ai-inv-json", JSON.stringify(ADVISOR_INV));
+
+    let res = null, runErr = "";
+    try {
+      res = await runCli(runArgs);
+    } catch (e) {
+      runErr = String((e && e.message) || e);
+    }
     clearInterval(ADVISOR_TIMER); ADVISOR_TIMER = null;
     if (ADVISOR_RUN) ADVISOR_RUN.busy = false;
 
@@ -16412,9 +16426,18 @@ let LOADING = false;
     if (payload && payload.ok !== false) {
       ADVISOR_RUN[kind] = payload;
     } else {
+      /* 失败时把**真实原因**放进去（2026-12-09）。
+         ## 上一版的问题
+         只填一句泛泛的「失败」，界面上看起来像「分析跑完了但没内容」，
+         用户以为 AI 答到一半停了 —— 实际是命令没跑成。
+         现在把 CLI 的 stderr / reason / 退出码都带上，能直接看出问题。 */
+      const detail = runErr
+        || (payload && payload.reason)
+        || (res && res.code !== 0 ? cliErrDetail(res) : "")
+        || (res && String(res.stderr || "").trim().slice(0, 300))
+        || t("msg.failed");
       ADVISOR_RUN[kind] = {
-        ok: false, source: "rules",
-        reason: (payload && payload.reason) || t("msg.failed"),
+        ok: false, source: "rules", reason: detail,
         recommendations: [], findings: [],
       };
     }
