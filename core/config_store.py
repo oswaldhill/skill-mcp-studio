@@ -33,9 +33,26 @@ def _default_config_path() -> str:
 
 
 def _discovered_file() -> str:
-    return os.path.normpath(
-        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "discovered_tools.yaml")
-    )
+    """已发现客户端的持久化文件（2026-12-08 打包适配）。
+
+    ## 为什么改用 `_bundle.data_dir()`
+    原先用 `__file__` 定位，源码运行时指向仓库 `data/` —— 正确。
+    但 PyInstaller 打包后 `__file__` 在**临时解包目录**里，
+    于是这个文件被写到 `/var/folders/.../_MEIxxxx/data/`，
+    每次启动都换新目录、退出即丢。
+
+    实测后果：`add_default_clients()`（首次运行注册 19 个主流 IDE）
+    报告「已存在」但用户目录里根本没有那个文件 —— 因为「存在」的是
+    上次解包目录里的临时副本。界面于是少一个 VS Code。
+    """
+    from _bundle import data_dir
+    try:
+        return str(data_dir("discovered_tools.yaml"))
+    except Exception:
+        return os.path.normpath(
+            os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                         "..", "data", "discovered_tools.yaml")
+        )
 
 
 def _local_overrides_file() -> str:
@@ -583,6 +600,7 @@ def add_discovered_client(
     install: Optional[Dict[str, Any]] = None,
     aliases: Optional[List[str]] = None,
     dry_run: bool = False,
+    skip_backup: bool = False,
 ) -> Dict[str, str]:
     """Append one manually-added client to ``data/discovered_tools.yaml``.
 
@@ -632,7 +650,11 @@ def add_discovered_client(
         return {"status": "dry-run", "message": rendered, "path": path, "backup": ""}
 
     mode = os.stat(path).st_mode & 0o7777 if os.path.isfile(path) else 0o644
-    backup = _backup_path(path) if os.path.isfile(path) else ""
+    # 批量注册时只备份第一次（2026-12-08）。
+    # 首次运行播种 19 个客户端，逐个备份会在用户目录留下 19 份 .bak
+    # （实测瞬间多出 18 个同内容副本）。
+    backup = ("" if skip_backup
+              else (_backup_path(path) if os.path.isfile(path) else ""))
     try:
         if backup:
             import shutil
@@ -736,7 +758,7 @@ def add_default_clients(dry_run: bool = False) -> Dict[str, Any]:
     ``add_discovered_client``（按归一化名去重），返回逐条目结果与汇总。
     """
     results: List[Dict[str, str]] = []
-    for tool in MAINSTREAM_TOOLS:
+    for i, tool in enumerate(MAINSTREAM_TOOLS):
         install = tool.get("install") or {}
         res = add_discovered_client(
             tool["name"],
@@ -748,6 +770,8 @@ def add_default_clients(dry_run: bool = False) -> Dict[str, Any]:
             install=install,
             aliases=tool.get("aliases"),
             dry_run=dry_run,
+            # 批量注册：首次之外不再逐条备份（否则 19 次 write 留下 19 份 .bak）
+            skip_backup=(i > 0),
         )
         # roll name back into the result for per-entry reporting
         results.append({"name": tool["name"], **res})

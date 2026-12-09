@@ -819,5 +819,6 @@
   "diag.title": "诊断",
   "diag.note": "一键检查环境、内置工具、配置、本机探测与 AI 接入。不消耗 token，不改任何文件。",
   "diag.run": "开始诊断",
-  "diag.copy": "复制报告"
+  "diag.copy": "复制报告",
+  "mcp.cleanHint": "清理"
 }
