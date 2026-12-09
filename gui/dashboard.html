@@ -15796,14 +15796,29 @@ let LOADING = false;
         </div>
       </div>`);
       box.innerHTML = `<div class="adv-flow-inner">${nodes.join("")}</div>`;
-      renderAdvisorChat();
+      renderAdvisorChat("");
       try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
       return;
     }
 
-    /* 节点：结果（每条结果 = 一个节点，内含卡片与「下一步」） */
-    if (run && run.advise) nodes.push(renderAdviseCard(run.advise));
-    if (run && run.organize) nodes.push(renderOrganizeCard(run.organize));
+    /* 节点：结果（每条结果 = 一个节点，内含卡片与「下一步」）。
+       ## 为什么单独收集、不直接 push（2026-12-09 用户反馈）
+       用户原话：
+       > 图中红框的部分应该是最终的结论或建议的操作，它应该在最下面…
+       > 但现在它却在我输入部分的前面，这是不对的。
+
+       根因是两个容器平级且顺序固定：
+
+           <div id="advisor-scroll">
+             <div id="advisor-body">   ← 分析结果，永远在前
+             <div id="advisor-chat">   ← 对话历史，永远在后
+           </div>
+
+       而真实时间线是「对话 → 分析跑完 → 出结果」—— 结果本来就在后面。
+       这里先收集到 `resultNodes`，等对话渲染完再挂到它后面。 */
+    const resultNodes = [];
+    if (run && run.advise) resultNodes.push(renderAdviseCard(run.advise));
+    if (run && run.organize) resultNodes.push(renderOrganizeCard(run.organize));
 
     /* 已读现状、还没分析：给一组「开始分析」 */
     if (inv && !run) {
@@ -15830,7 +15845,9 @@ let LOADING = false;
     }
 
     box.innerHTML = `<div class="adv-flow-inner">${nodes.join("")}</div>`;
-    renderAdvisorChat();
+    /* 把结果节点交给对话区渲染，挂到历史**之后**（2026-12-09）。
+       这样时间线才对：读取 → 约束 → 对话 → 分析结果 → 收尾。 */
+    renderAdvisorChat(resultNodes.join(""));
     try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
   }
 
@@ -15841,9 +15858,26 @@ let LOADING = false;
     return `${p2(d.getHours())}:${p2(d.getMinutes())}`;
   }
 
-  function renderAdvisorChat() {
+  /* 当前分析结果的 HTML（2026-12-09）。
+     ## 为什么抽出来
+     `renderAdvisorChat` 有四处调用，其中三处（发消息、清对话、空态重绘）
+     只关心对话，不该丢结果。统一从这里取，顺序也与时间线一致。 */
+  function advResultHtml() {
+    const run = ADVISOR_RUN || {};
+    const out = [];
+    if (run.advise) out.push(renderAdviseCard(run.advise));
+    if (run.organize) out.push(renderOrganizeCard(run.organize));
+    return out.join("");
+  }
+
+  function renderAdvisorChat(resultHtml) {
     const box = $("advisor-chat");
     if (!box) return;
+    /* `resultHtml`：分析结果节点（2026-12-09）。
+       它们必须排在**对话历史之后** —— 分析是最后跑完的，
+       放到历史之前会让「结论」出现在「你刚才说的话」上面，顺序倒置。
+       见 renderAdvisor 里的 `resultNodes` 注释。 */
+    const tail = String(resultHtml || "");
     /* 用户正在输入时**不重建** —— 否则重绘会把已输入的文字清空。 */
     const active = document.activeElement;
     const typing = active && active.id === "adv-feedback" && String(active.value || "").length > 0;
@@ -15866,7 +15900,7 @@ let LOADING = false;
     const oldTop = oldThread ? oldThread.scrollTop : 0;
 
     const parts = chatPanel();
-    box.innerHTML = `<div class="adv-dock-inner">${parts.history}</div>`;
+    box.innerHTML = `<div class="adv-dock-inner">${parts.history}${tail}</div>`;
     const slot = $("advisor-composer-slot");
     if (slot) slot.innerHTML = `<div class="adv-dock-inner">${parts.composer}</div>`;
     bindAdvisorChat();
@@ -16189,7 +16223,7 @@ let LOADING = false;
     if (!ok) return;
     await runCli(["--ai-prefs-reset", "--format", "json"]);
     ADVISOR_PREFS = { exclude: [], include: [], history: [], history_count: 0 };
-    renderAdvisorChat();
+    renderAdvisorChat(advResultHtml());
   }
 
   /* 滚到对话底部。新消息 / 进入页面都要调用。
@@ -16792,7 +16826,7 @@ let LOADING = false;
     }
 
     ADVISOR_PREFS = payload.prefs || ADVISOR_PREFS;
-    renderAdvisorChat();
+    renderAdvisorChat(advResultHtml());
 
     /* 发完消息后自动跑分析（2026-12-07 第十六次修正）。
        ## 用户反馈

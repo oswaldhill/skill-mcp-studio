@@ -1527,3 +1527,50 @@ class AdvisorChatScrollPinTest(unittest.TestCase):
         i = self.HTML.index("ADVISOR_SENDING = true;")
         seg = self.HTML[i:i + 400]
         self.assertIn("ADVISOR_PIN = true", seg)
+
+
+class AdvisorTimelineOrderTest(unittest.TestCase):
+    """顾问页时间线顺序（2026-12-09 用户反馈）。
+
+    ## 用户原话
+
+    > 图中红框的部分应该是最终的结论或建议的操作，它应该在最下面，
+    > 或者至少应该在最下面的文字结论之上、思考部分之下。
+    > 但现在它却在我输入部分的前面，这是不对的。
+
+    ## 根因
+
+    HTML 里两个容器平级且顺序固定：
+
+        <div id="advisor-scroll">
+          <div id="advisor-body">   ← 分析结果，永远在前
+          <div id="advisor-chat">   ← 对话历史，永远在后
+        </div>
+
+    而真实时间线是「对话 → 分析跑完 → 出结果」。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_results_appended_after_chat_history(self):
+        """结果必须拼在对话历史之后。"""
+        i = self.HTML.index("const parts = chatPanel();")
+        seg = self.HTML[i:i + 300]
+        self.assertIn("${parts.history}${tail}", seg,
+                      "结果要挂到 history 之后，不能挂到 body 里")
+
+    def test_result_nodes_collected_separately(self):
+        """结果节点不直接 push 进 nodes，而是收集到 resultNodes。"""
+        self.assertIn("const resultNodes = [];", self.HTML)
+        self.assertIn("resultNodes.push(renderAdviseCard", self.HTML)
+        self.assertIn("resultNodes.push(renderOrganizeCard", self.HTML)
+
+    def test_no_bare_render_call_loses_results(self):
+        """不能有无参 renderAdvisorChat() —— 那会把结果节点丢掉。"""
+        import re
+        bare = re.findall(r'renderAdvisorChat\(\)', self.HTML)
+        self.assertEqual(bare, [], f"发现 {len(bare)} 处无参调用，会丢结果")
+
+    def test_result_helper_exists(self):
+        """发消息 / 清对话后重绘时，用 advResultHtml 取回结果。"""
+        self.assertIn("function advResultHtml()", self.HTML)
