@@ -8537,7 +8537,17 @@ const SMS = (() => {
       if (page === "dsh" && !DSH_DATA) loadDshPlugins();
       // AI 顾问页：只渲染壳（空态/已有结果），**不自动调 AI** ——
       // 一次调用 30-60 秒且花钱，不能每次切页都触发。
-      if (page === "advisor") { advisorLoadPrefs().then(renderAdvisor); }
+      /* 进顾问页必须先渲染壳（2026-12-09 用户反馈「进页一片空白，
+         输入框都没有」）。
+         ## 上一版的问题
+         `advisorLoadPrefs().then(renderAdvisor)` —— 渲染**排在拉数据之后**。
+         `--ai-status` + `--ai-prefs` 各起一次子进程（内置 CLI 首次启动
+         要解包，实测 7 秒），这期间页面是全空的：没有输入框、没有按钮，
+         用户以为功能坏了。
+         ## 现在
+         先同步渲染一次壳（立刻有输入框和「读取现状」按钮），
+         数据回来后再重绘一次补齐内容。 */
+      if (page === "advisor") { renderAdvisor(); advisorLoadPrefs().then(renderAdvisor).catch(() => renderAdvisor()); }
       if (page === "agents") loadRules();
       // 概览的「最近变更」进页即取：纯本地对比（读一份 yaml + 生成当前快照），
       // 不发网络请求。用户进概览就是为了看「现在什么情况」，卡片不该是空壳。
@@ -16380,14 +16390,23 @@ let LOADING = false;
   }
 
   async function advisorLoadPrefs() {
-    /* 顺带读 AI 配置 —— 输入区要显示当前模型名（与截图右下角一致） */
+    /* 顺带读 AI 配置 —— 输入区要显示当前模型名。
+       ## 为什么要限时（2026-12-09）
+       内置 CLI 首次启动要解包（实测 7 秒）。这两个命令串行跑，
+       最坏要 14 秒。期间界面已经渲染了壳（见 switchPage），
+       但输入区缺模型名。限时后到点就放弃，不让它拖住整页。 */
+    const withLimit = (p, ms) => Promise.race([
+      p, new Promise((r) => setTimeout(() => r(null), ms)),
+    ]);
     try {
-      const aiRes = await runCli(["--ai-status", "--format", "json"]);
-      ADVISOR_AI = JSON.parse(stripAnsi((aiRes && aiRes.stdout) || "{}"));
+      const aiRes = await withLimit(runCli(["--ai-status", "--format", "json"]), 15000);
+      ADVISOR_AI = aiRes ? JSON.parse(stripAnsi((aiRes && aiRes.stdout) || "{}")) : null;
     } catch (e) { ADVISOR_AI = null; }
-    const res = await runCli(["--ai-prefs", "--format", "json"]);
     let payload = null;
-    try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+    try {
+      const res = await withLimit(runCli(["--ai-prefs", "--format", "json"]), 15000);
+      payload = res ? JSON.parse(stripAnsi((res && res.stdout) || "{}")) : null;
+    } catch (e) { payload = null; }
     ADVISOR_PREFS = payload || { exclude: [], include: [], history: [], history_count: 0 };
   }
 
