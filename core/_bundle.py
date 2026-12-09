@@ -231,23 +231,53 @@ def migrate_legacy_user_data() -> None:
 
     import shutil
 
-    # 旧位置：仓库 data/。打包后它不存在于用户机器上，
-    # 但开发机 / 从源码升级过来的机器会有。
-    legacy = Path(__file__).resolve().parents[1] / "data"
-    if not legacy.is_dir():
-        return
+    # ## 旧位置的候选（2026-12-09 修正）
+    #
+    # 第一版只推导 `__file__/../data` —— 打包后那是
+    # `/var/folders/.../_MEIxxx/data`（PyInstaller 解包目录），
+    # **永远不含用户的旧配置**，所以迁移从未生效：
+    # 实测用户的 `ai_config.json`（API Key/端点/模型）一直没迁过去，
+    # AI 接入显示未就绪、对话返回空。
+    #
+    # 现在按**用户机器上真实可能存在的位置**依次找：
+    candidates: list[Path] = []
 
-    for name in _MIGRATE_FILES:
-        src = legacy / name
-        if not src.is_file():
+    # ① pipx / pip --user 装过 CLI 的机器：数据在 ~/.local/share/
+    candidates.append(Path.home() / ".local" / "share" / "skill-mcp-studio")
+
+    # ② 开发机 / 从源码跑过的机器：常见放仓库的位置
+    for guess in (
+        Path.home() / "oswaldhill" / "skill-mcp-studio" / "data",
+        Path.home() / "Projects" / "skill-mcp-studio" / "data",
+        Path.home() / "code" / "skill-mcp-studio" / "data",
+        Path.home() / "src" / "skill-mcp-studio" / "data",
+    ):
+        candidates.append(guess)
+
+    # ③ 源码运行时的仓库 data/（打包后这个路径无效，但保留以防万一）
+    candidates.append(Path(__file__).resolve().parents[1] / "data")
+
+    for legacy in candidates:
+        if not legacy.is_dir():
             continue
+        # 目的目录与源相同 → 无需迁移（pipx 场景：新位置就是它自己）
         try:
-            dst = data_dir(name)
+            same = legacy.resolve() == data_dir().resolve()
         except OSError:
+            same = False
+        if same:
             continue
-        if dst.exists():
-            continue
-        try:
-            shutil.copy2(src, dst)
-        except OSError:
-            pass
+        for name in _MIGRATE_FILES:
+            src = legacy / name
+            if not src.is_file():
+                continue
+            try:
+                dst = data_dir(name)
+            except OSError:
+                continue
+            if dst.exists():
+                continue
+            try:
+                shutil.copy2(src, dst)
+            except OSError:
+                pass

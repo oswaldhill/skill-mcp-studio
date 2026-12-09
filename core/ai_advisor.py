@@ -775,9 +775,24 @@ def _chat_with_user(text: str, inv: Optional[Dict[str, Any]] = None,
                 "exclude": [], "include": [], "notes": ""}
 
     if not is_ready():
-        return {"ok": True, "source": "rules", "reply": "",
-                "exclude": [], "include": [], "notes": raw,
-                "reason": "AI 未配置，只能记下你的约束，无法对话"}
+        # 未配置时必须把原因**当成回复**返回（2026-12-09 用户反馈）。
+        #
+        # ## 上一版的问题
+        # `reply` 返回空串，原因放在 `reason` 里 —— 而前端只渲染 `reply`。
+        # 用户输入一句话后界面毫无反应，看起来像「功能坏了」。
+        # 实测：打包后 `ai_config.json` 没迁移过来，AI 一直未就绪，
+        # 于是每次对话都静默无输出。
+        #
+        # ## 现在
+        # 把可操作的提示直接写进 reply，用户立刻知道该去哪配。
+        return {
+            "ok": True, "source": "rules",
+            "reply": "AI 接入还没配置，所以我现在没法调用大模型。"
+                     "请到「设置 → AI 接入」填端点地址、API Key 和模型名，保存后再来对话。"
+                     "（你也可以点右上角「AI 配置」直接跳过去。）",
+            "exclude": [], "include": [], "notes": raw,
+            "reason": "AI 未配置，只能记下你的约束，无法对话",
+        }
 
     msgs: List[Dict[str, str]] = [{"role": "system", "content": _CHAT_SYSTEM}]
 
