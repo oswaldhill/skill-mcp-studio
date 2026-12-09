@@ -1055,8 +1055,18 @@ async fn run_cli(args: Vec<String>) -> Result<String, String> {
     // 扫描类子命令由 shell 挂上进度文件（路径固定，webview 不可指定），
     // 并先清掉上次的残留，免得对话框一打开就显示上一个任务的 100%。
     let mut argv: Vec<String> = args.clone();
+    // 需要进度文件的命令（2026-12-09）。
+    //
+    // ## 为什么要加 --market-install / --market-upgrade
+    // 一次安装/升级有三段真实动作（备份 → 跑 npx → 校验），全程几十秒。
+    // 不挂进度文件的话，弹窗只能显示一行「正在执行…」—— 用户看不出
+    // 是在推进还是卡住。挂上后前端能逐阶段显示。
+    //
+    // 注释里刻意写「扫描类」而不是「所有命令」：只有真正会写进度文件的
+    // 命令才该挂，否则前端轮询会读到上一次的残留。
     let is_scan = argv.iter().any(|a| {
         a == "--skill-usage" || a == "--merge-advice" || a == "--skill-insight"
+            || a == "--market-install" || a == "--market-upgrade"
     });
     // 路径**无条件**使用 shell 自己的；刻意不再有「调用方已给就不覆盖」的分支
     // —— 那个分支正是原先的漏洞。

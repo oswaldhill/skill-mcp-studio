@@ -117,7 +117,10 @@ def _run_uninstall_skill(args) -> int:
             print(f"[dry-run] 跳过（统一库无此技能）：{'、'.join(plan['skipped_missing'])}")
         return 0
 
-    result = execute_plan(plan)
+    # 把进度文件透传给执行器（2026-12-09）。
+    # 一次升级有三段真实动作：备份 → 跑 npx → 校验。全都不报的话，
+    # 弹窗只能显示「正在执行…」，用户看不出是在推进还是卡住。
+    result = execute_plan(plan, progress_path=getattr(args, "progress_file", None))
     check = verify_removed(plan["names"])
     payload = {
         "kind": "uninstall-skill",
