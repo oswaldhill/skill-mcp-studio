@@ -751,6 +751,9 @@
      · 按 layer 分组成 `<section>`，组间有明确留白与分隔线
      · 每项两行：主行（点 + 名称 + 实测值）+ 修复行（仅有问题时）
      · 卡片自身负责底部间距，与其它卡片节奏一致 */
+  /* 可操作标记的提示文字（2026-12-08）。 */
+  .tag-act { color: var(--accent); }
+
   .diag-body { margin-top: var(--sp-5); }
 
   .diag-running {
@@ -7053,7 +7056,21 @@ const SMS = (() => {
           const tip = bits.join(" · ");
           const dupBadge = dupOf.length
             ? `<span class="tag-mini" aria-hidden="true">${escapeHtml(t("mcp.dupShort"))}</span>` : "";
-          return `<button type="button" class="tag tag-btn ${color}${dupOf.length ? " is-dup" : ""}" data-action="show-mcp-class" data-name="${escapeHtml(c.name)}" data-class="${escapeHtml(cls)}" title="${escapeHtml(tip)}">${risk}${escapeHtml(e.key)} · ${escapeHtml(label)}${dupBadge}</button>`;
+
+          /* 旧通道标记要能被点开处理（2026-12-08 用户两次问「还是存在怎么办」）。
+             ## 上一版的问题
+             标记是 `<button>`，但只打开一个只读详情弹窗；真正的「清理」
+             按钮在那个弹窗的最下面。用户看到「旧通道」三个字，点了没反应，
+             以为功能坏了 —— 实测连续两轮反馈同一问题。
+             ## 现在
+             `legacy` 分类的标记末尾加一个明确的「清理」提示，
+             `title` 也直说「点击清理」，用户知道该点它。 */
+          const legacyHint = cls === "legacy"
+            ? `<span class="tag-mini tag-act" aria-hidden="true">清理</span>` : "";
+          const fullTip = cls === "legacy"
+            ? `${tip} · 点击打开详情，可在其中清理该旧通道`
+            : tip;
+          return `<button type="button" class="tag tag-btn ${color}${dupOf.length ? " is-dup" : ""}" data-action="show-mcp-class" data-name="${escapeHtml(c.name)}" data-class="${escapeHtml(cls)}" title="${escapeHtml(fullTip)}">${risk}${escapeHtml(e.key)} · ${escapeHtml(label)}${dupBadge}${legacyHint}</button>`;
         }).join(" ") || '<span class="ok-na" data-i18n="state.none">' + t("state.none") + '</span>';
 
         const rowCls = unsupported ? ' class="is-unsupported"' : (missing.size ? ' class="is-anomaly"' : "");
