@@ -729,6 +729,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="查看已记录的偏好（否决 / 要求 / 对话历史）",
     )
     parser.add_argument(
+        "--ai-images", type=str, default=None, metavar="JSON",
+        help="配合 --ai-feedback：附带图片 dataURL 数组，让模型真的看图",
+    )
+    parser.add_argument(
         "--ai-history-clear", action="store_true",
         help="只清空 AI 对话历史，保留约束（exclude/include/notes）",
     )

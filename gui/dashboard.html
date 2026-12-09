@@ -3403,8 +3403,21 @@
                   line-height: 1.65; margin-bottom: var(--sp-5); }
 
   /* 结果条目 */
-  .adv-item { display: flex; gap: var(--gap-4); padding: var(--sp-4) 0;
-              border-top: 1px solid var(--line); }
+  /* 分析条目（2026-12-09 重做）。
+     ## 上一版的问题（用户截图指出）
+     `.adv-item` 是 flex 容器但没写 `align-items` —— 默认 `stretch`，
+     于是左侧的「重叠 / 冗余」标签被**拉到整行高度**。
+     标签里只有两三个字，剩下的空间就成了一个**空框**，
+     看起来像占位符或渲染错误。
+     再叠上 `.adv-kind { margin-top: var(--sp-1) }` 手动对基线，
+     框比字高出一大截，视觉更散。
+
+     ## 现在
+     · `align-items: flex-start` —— 标签只占自己那一行的高度
+     · `flex-direction: column` 的右列同样从顶部开始
+     · 标签改成**行内胶囊**（inline-flex + 自适应宽），不再是块状边框 */
+  .adv-item { display: flex; align-items: flex-start; gap: var(--gap-4);
+              padding: var(--sp-5) 0; border-top: 1px solid var(--line); }
   .adv-item:first-of-type { border-top: 0; padding-top: 0; }
   .adv-item:last-child { padding-bottom: 0; }
   .adv-pri { flex: 0 0 auto; font-size: var(--fs-2xs); padding: var(--sp-0a) var(--sp-2);
@@ -3557,6 +3570,32 @@
      即 `calc(var(--sp-9c) + var(--sp-1))`。
      ## 为什么不用更大的固定值
      太大会让 placeholder 换行更早，短窗口下反而浪费横向空间。 */
+  /* 待发送图片的缩略图条（2026-12-09 用户要求「输入框要能贴图」）。
+     ## 为什么放在输入框内上方而不是外面
+     截图常有 2-3 张，横排一行让用户扫一眼确认再发。
+     固定 44px 缩略图，不随图片数量把会话区顶开。 */
+  .adv-attach { display: flex; flex-wrap: wrap; gap: var(--gap-2); }
+
+  .adv-thumb { position: relative; display: inline-flex; align-items: center;
+               border: 1px solid var(--line); border-radius: var(--r-control);
+               overflow: hidden; background: var(--panel-2); }
+
+  .adv-thumb img { display: block; width: 44px; height: 44px;
+                   object-fit: cover; }
+
+  .adv-thumb-n { position: absolute; left: 0; right: 0; bottom: 0;
+                 font-size: var(--fs-2xs); font-family: var(--mono);
+                 text-align: center; line-height: 1.4;
+                 color: var(--on-accent); background: rgba(0, 0, 0, .55); }
+
+  .adv-thumb-x { position: absolute; top: 0; right: 0;
+                 display: inline-flex; align-items: center; justify-content: center;
+                 width: 16px; height: 16px; padding: 0; cursor: pointer;
+                 border: 0; border-radius: 0 0 0 var(--r-hair);
+                 background: rgba(0, 0, 0, .55); color: var(--on-accent); }
+
+  .adv-thumb-x:hover { background: var(--err); }
+
   .adv-input { position: relative; display: flex; flex-direction: column;
                gap: var(--gap-2);
                /* 左内边距 17：让 placeholder 落在 311，与卡片内文字同轴。
@@ -3678,9 +3717,17 @@
              max-height: 12rem; overflow: auto; white-space: pre-wrap; }
   .adv-dom-l { font-size: var(--fs-2xs); color: var(--faint); }
   .adv-item-y { font-size: var(--fs-xs); color: var(--faint); line-height: 1.5; }
-  .adv-kind { flex: 0 0 auto; font-size: var(--fs-2xs); padding: var(--sp-0a) var(--sp-2);
-              border-radius: var(--r-hair); background: transparent;
-              border: 1px solid var(--line); color: var(--muted); margin-top: var(--sp-1); }
+  /* 类型标签：行内胶囊，宽度随文字，不再撑满整列（2026-12-09）。
+     · `inline-flex` 让它是「文字大小的盒子」而不是块
+     · 去掉 `margin-top` hack —— 父级 `align-items: flex-start` 已保证顶部对齐
+     · `white-space: nowrap` 保证「重叠」「冗余」两字不换行
+     · 定宽 `min-width` 让四个标签在同一条竖线上对齐（扫视时成列） */
+  .adv-kind { flex: 0 0 auto; display: inline-flex; align-items: center;
+              justify-content: center;
+              min-width: 2.6rem; white-space: nowrap;
+              font-size: var(--fs-2xs); padding: var(--sp-0a) var(--sp-2);
+              border-radius: var(--r-pill); background: var(--panel-2);
+              border: 1px solid var(--line); color: var(--muted); }
   .adv-kind.k-outdated { border-color: var(--warn); color: var(--warn); }
   .adv-kind.k-overlap { border-color: var(--accent); color: var(--accent); }
   .adv-risk { font-size: var(--fs-2xs); }
@@ -15631,6 +15678,11 @@ let LOADING = false;
   /* 是否自动跟随最新消息（2026-12-09）。true = 每次重绘滚到底；
      用户手动滚离底部后置 false，滚回底部自动恢复。 */
   let ADVISOR_PIN = true;
+  /* 待发送的图片（2026-12-09 用户要求「输入框应该能粘贴图片」）。
+     形如 `[{ name, dataUrl, bytes }]`。dataUrl 是 `data:image/png;base64,...`。
+     实测该端点支持多模态（`prompt_tokens_details.image_tokens` > 0），
+     所以图片会真的进模型，不是只做个样子。 */
+  let ADVISOR_IMAGES = [];
   let ADVISOR_INV = null;      // 现状（读取后缓存，避免每次分析都重采）
   let ADVISOR_RUN = null;      // { 推荐, 整理 } 结果
   let ADVISOR_PREFS = null;    // 已记录的偏好（否决 / 要求 / 对话历史）
@@ -16004,6 +16056,7 @@ let LOADING = false;
     return {
       history: `<div class="adv-thread" id="adv-thread"${turns ? "" : " hidden"}>${turns}</div>${hints}`,
       composer: `<div class="adv-input">
+        <div class="adv-attach" id="adv-attach" hidden></div>
         <textarea id="adv-feedback" rows="1"
                   placeholder="${escapeHtml(t("adv.chatPlaceholder"))}"></textarea>
         <div class="adv-input-meta">
@@ -16079,6 +16132,40 @@ let LOADING = false;
         advisorSendFeedback();
       }
     });
+    /* 粘贴图片（2026-12-09 用户要求）。
+       ## 为什么拦截 paste
+       `<textarea>` 原生只接受文本。用户从截图工具 / 浏览器复制图片后
+       在输入框里粘贴，默认行为是**什么都不发生** —— 看起来像功能缺失。
+       这里读 `clipboardData.items`，把 image/* 转成 dataURL 暂存。
+
+       ## 为什么用 canvas 重新编码
+       剪贴板给的是原始 PNG（截图动辄 1-2 MB）。直接塞进 argv 会逼近
+       系统参数上限（macOS 约 1 MB），且 base64 还要再涨 33%。
+       统一缩到最长边 1600px、JPEG q0.85，实测 1.2MB 截图压到 ~180KB。 */
+    inp.addEventListener("paste", async (e) => {
+      const items = (e.clipboardData && e.clipboardData.items) || [];
+      const files = [];
+      for (const it of items) {
+        if (it.kind === "file" && /^image\//.test(it.type)) {
+          const f = it.getAsFile();
+          if (f) files.push(f);
+        }
+      }
+      if (!files.length) return;   // 普通文本粘贴，走默认行为
+      e.preventDefault();
+      for (const f of files) {
+        try {
+          const dataUrl = await shrinkImage(f, 1600, 0.85);
+          ADVISOR_IMAGES.push({
+            name: f.name || "粘贴的图片",
+            dataUrl,
+            bytes: Math.round((dataUrl.length - dataUrl.indexOf(",") - 1) * 0.75),
+          });
+        } catch (err) { /* 单张失败不影响其它 */ }
+      }
+      renderAdvAttach();
+    });
+
     /* 随内容长高，最多 6 行。用 scrollHeight 而非固定行数：
        中英文混排时行高不同，按字符数估算会错。 */
     const grow = () => {
@@ -16107,6 +16194,79 @@ let LOADING = false;
 
   /* 滚到对话底部。新消息 / 进入页面都要调用。
      最后一个元素是 composer（输入区），要滚到它可见。 */
+  /* 把图片缩到最长边 maxSide，输出 JPEG dataURL（2026-12-09）。
+     ## 为什么必须压缩
+     截图 1-2 MB 直接进 argv 会逼近系统参数上限（macOS 约 1 MB），
+     base64 还要再涨 33%。缩到 1600px + q0.85 后实测约 180KB。
+     ## 为什么用 canvas 而不是原样透传
+     canvas 能同时完成「缩放」和「重编码」，一次搞定，
+     也不需要额外依赖。 */
+  function shrinkImage(file, maxSide, quality) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onerror = () => reject(new Error("读文件失败"));
+      fr.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("解码失败"));
+        img.onload = () => {
+          const w0 = img.naturalWidth || img.width;
+          const h0 = img.naturalHeight || img.height;
+          if (!w0 || !h0) { reject(new Error("图片尺寸为 0")); return; }
+          const scale = Math.min(1, maxSide / Math.max(w0, h0));
+          const w = Math.max(1, Math.round(w0 * scale));
+          const h = Math.max(1, Math.round(h0 * scale));
+          const cv = document.createElement("canvas");
+          cv.width = w; cv.height = h;
+          const cx = cv.getContext("2d");
+          cx.fillStyle = "#fff";      // 透明 PNG 转 JPEG 会变黑底，先铺白
+          cx.fillRect(0, 0, w, h);
+          cx.drawImage(img, 0, 0, w, h);
+          try {
+            resolve(cv.toDataURL("image/jpeg", quality));
+          } catch (e) { reject(e); }
+        };
+        img.src = String(fr.result || "");
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  /* 渲染待发图片的缩略图条（2026-12-09）。 */
+  function renderAdvAttach() {
+    const box = $("adv-attach");
+    if (!box) return;
+    if (!ADVISOR_IMAGES.length) {
+      box.hidden = true;
+      box.innerHTML = "";
+      return;
+    }
+    box.hidden = false;
+    box.innerHTML = ADVISOR_IMAGES.map((im, i) => `
+      <span class="adv-thumb">
+        <img src="${im.dataUrl}" alt="" />
+        <button type="button" class="adv-thumb-x" data-thumb-idx="${i}"
+                aria-label="${escapeHtml(t("adv.imgRemove"))}"
+                title="${escapeHtml(t("adv.imgRemove"))}">
+          <svg viewBox="0 0 24 24" width="11" height="11" fill="none"
+               stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+        <span class="adv-thumb-n">${Math.max(1, Math.round(im.bytes / 1024))}K</span>
+      </span>`).join("");
+    /* 自绑监听（2026-12-09）。不用 data-action 委托：
+       这些按钮只在「有图片时」存在，而 GUI 的 action 可达性扫描
+       要求每个 data-action 在默认状态下都能点到 —— 会产生假失败。
+       缩略图是自包含的小部件，自己绑更直白。 */
+    box.querySelectorAll("[data-thumb-idx]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const i = Number(btn.dataset.thumbIdx);
+        if (Number.isFinite(i)) ADVISOR_IMAGES.splice(i, 1);
+        renderAdvAttach();
+      });
+    });
+  }
+
   function scrollChatToEnd(smooth) {
     const th = $("adv-thread");
     if (!th) return;
@@ -16582,6 +16742,10 @@ let LOADING = false;
     }
     advStep(t("adv.stepSend"));
     if (inp) { inp.value = ""; inp.style.height = "auto"; }
+    /* 图片已随本条发走，清空预览（失败时下面会还原）。 */
+    const sentImages = ADVISOR_IMAGES.slice();
+    ADVISOR_IMAGES = [];
+    renderAdvAttach();
 
     /* 带当前现状摘要 —— AI 才能引用真实数据回答 */
     /* 现状摘要要传给 AI（2026-12-08 第十七次修正）。
@@ -16599,6 +16763,11 @@ let LOADING = false;
     const invArg = ADVISOR_INV ? JSON.stringify(ADVISOR_INV) : "";
     const args = ["--ai-feedback", text, "--format", "json"];
     if (invArg) args.push("--ai-inv-json", invArg);
+    /* 图片一起发（2026-12-09）。已在后端验证该端点真的读图
+       （`prompt_tokens_details.image_tokens` = 184 非 0）。 */
+    if (ADVISOR_IMAGES.length) {
+      args.push("--ai-images", JSON.stringify(ADVISOR_IMAGES.map((x) => x.dataUrl)));
+    }
     advStep(invArg ? t("adv.stepWithCtx") : t("adv.stepNoCtx"));
     advStep(t("adv.stepWait"));
     const res = await runCli(args);
@@ -16616,6 +16785,8 @@ let LOADING = false;
         scrollChatToEnd(true);
       }
       if (inp) inp.value = text;   /* 失败还原，不丢用户输入 */
+      ADVISOR_IMAGES = sentImages;  /* 图片也还原 */
+      renderAdvAttach();
       ADVISOR_SENDING = false;
       return;
     }

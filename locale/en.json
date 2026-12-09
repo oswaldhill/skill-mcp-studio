@@ -17,7 +17,7 @@
   "adv.clearBody": "This clears the entire conversation and all recorded constraints. It cannot be undone.",
   "adv.clearTitle": "Clear conversation",
   "adv.clients": "Clients",
-  "adv.composerHint": "Enter to send · Shift+Enter for newline",
+  "adv.composerHint": "Enter to send · Shift+Enter for newline · Paste images directly",
   "adv.copy": "Copy",
   "adv.emptyHint": "Read the current state first, then let AI analyze it. Analysis takes 30-60 seconds.",
   "adv.emptyTitle": "No analysis yet",
@@ -821,5 +821,6 @@
   "diag.run": "Run diagnostics",
   "diag.copy": "Copy report",
   "mcp.cleanHint": "Clean",
-  "adv.readFailTitle": "Read failed"
+  "adv.readFailTitle": "Read failed",
+  "adv.imgRemove": "Remove image"
 }
