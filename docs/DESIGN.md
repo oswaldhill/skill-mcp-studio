@@ -2488,6 +2488,32 @@ DSH 插件页的表格与 profile 摘要（2026-12-05 自适应重做）。
 先确认后端能不能跑，再怀疑其它。状态用颜色区分（`--ok` / `--err`），
 一眼能看出是否连通。
 
+#### 2.6b9a 数据通道：DSH 走 `dsh` 块
+
+`--management` 快照的顶层键（2026-12-09 补齐 `dsh`）：
+
+```
+schema_version · kind · generated_at · active_profile · app · settings
+agents · discovered_candidates · mainstream_tools · skills · mcp · dsh
+```
+
+| 块 | 数据来源 | 可否免扫描 |
+|---|---|---|
+| `settings` / `agents` / `skills` / `mainstream` / `mcp` | `run_scan` 结果 | 否 |
+| `endpoints` | 纯配置读取 | **是** |
+| `dsh` | `dsh_plugins.scan()` | **是**（独立于技能扫描）|
+
+**为什么 `dsh` 必须进快照**：它原来只在 `--dsh-plugins` 里，
+`--management` 完全没有 dsh 字段。查「DSH 插件有几个」时拿一个
+永远为空的字段当证据，会得出「插件没装」的错误结论（实际装了 3 个）。
+
+两条通道并行保留：
+
+- `--management` 全量 → 含 `dsh`（一次调用拿全部）
+- `--dsh-plugins` → 只要 DSH（DSH 页单独刷新时用，省一次全量扫描）
+
+`--only dsh` 也可用，供前端只刷新这一块。
+
 #### 2.6b10z 可操作标记（`.tag-act`）
 
 MCP 表格里「旧通道」标记末尾的操作提示（2026-12-08）。

@@ -301,7 +301,7 @@ def _mcp_inventory_payload(entries: List[Any], tool: Dict[str, Any]) -> List[Dic
 #     数据来源都是 ``run_scan`` 的结果（agent 的 ``skills_compliant``、面板的
 #     技能状态、``mcp.endpoint_status`` 里每个 profile 的审计结论都建立在扫描
 #     结果之上），因此**跳不掉扫描**，只能少构建、少传输。
-_ONLY_BLOCKS = frozenset({"endpoints", "mcp", "agents", "skills", "mainstream", "settings"})
+_ONLY_BLOCKS = frozenset({"endpoints", "mcp", "agents", "skills", "mainstream", "settings", "dsh"})
 _ONLY_NO_SCAN = frozenset({"endpoints"})
 
 
@@ -693,8 +693,33 @@ def build_management_snapshot(
             "full": app_info.get("full", ""),
         },
     }
+    # DSH 插件（2026-12-09 补齐）。
+    #
+    # ## 为什么要进 management 快照
+    #
+    # DSH 数据原来**只在 `--dsh-plugins` 命令里**，前端另起一次子进程单独拉。
+    # 后果（实测踩到）：`--management` 的返回里根本没有 dsh 相关字段，
+    # 我查「DSH 插件有几个」时拿 `payload["dsh_plugins"]`（永远为空占位）
+    # 当证据，得出「插件没装」的错误结论 —— 而实际装 3 个、全都 enabled。
+    #
+    # 现在把 DSH 并进快照，两条通道给同一份数据：
+    # · `--management` 全量 → 含 `dsh` 块（一次调用拿全部）
+    # · `--dsh-plugins` → 只要 DSH（DSH 页单独刷新时用，省一次全量扫描）
+    #
+    # ## 为什么失败不抛出
+    # DSH 目录可能不存在（没装 DeepSeek Harness 的机器）。此时给一个
+    # 带 `reason` 的空壳，前端据此显示「未检测到 DSH」而不是「读取失败」。
     # 全量：把每一块都放进去。行为与引入 --only 之前**逐字段一致**。
     everything = only_set is None
+
+    dsh_panel: Dict[str, Any] = {"profiles": [], "summary": {},
+                                 "dsh_home": "", "profiles_dir": "", "reason": ""}
+    if everything or "dsh" in only_set:
+        try:
+            from dsh_plugins import scan as _dsh_scan  # type: ignore
+            dsh_panel = _dsh_scan()
+        except Exception as exc:  # noqa: BLE001
+            dsh_panel["reason"] = f"DSH 读取失败：{exc}"
     if everything or "settings" in only_set:
         payload["settings"] = settings_snapshot
     if everything or "agents" in only_set:
@@ -704,6 +729,8 @@ def build_management_snapshot(
         payload["mainstream_tools"] = mainstream_tools
     if everything or "skills" in only_set:
         payload["skills"] = skills_panel
+    if everything or "dsh" in only_set:
+        payload["dsh"] = dsh_panel
     # ``endpoints`` 与 ``mcp`` 都写 ``mcp`` 键，但粒度不同：
     #   endpoints → 只给端点库本身（纯配置，免扫描）
     #   mcp       → 端点库 + 每客户端挂载 + 每端点审计结论
