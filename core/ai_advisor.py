@@ -753,7 +753,8 @@ def _inventory_context(inv: Optional[Dict[str, Any]], focus_hint: str = "") -> s
 
 
 def _chat_with_user(text: str, inv: Optional[Dict[str, Any]] = None,
-                    history: Optional[List[Dict[str, str]]] = None) -> Dict[str, Any]:
+                    history: Optional[List[Dict[str, str]]] = None,
+          images: Optional[List[str]] = None) -> Dict[str, Any]:
     """一次调用同时产出「AI 回复」+「结构化偏好」。
 
     ## 为什么合成一次调用而不是两次
@@ -836,7 +837,24 @@ def _chat_with_user(text: str, inv: Optional[Dict[str, Any]] = None,
     for h in reversed(picked):
         msgs.append(h)
     ctx = _inventory_context(inv, focus_hint=raw)
-    msgs.append({"role": "user", "content": raw + ctx})
+    # 图片（2026-12-09 用户要求「输入框应该能粘贴图片」）。
+    #
+    # ## 为什么要拼成 content 数组
+    # OpenAI 兼容协议里，带图消息的 `content` 是数组，每项
+    # `{type:"text"}` 或 `{type:"image_url"}`。纯文本时用字符串即可，
+    # 带图必须换成数组，否则服务端会忽略图片。
+    #
+    # ## 已验证该端点真的读图
+    # 实测 20x20 纯红 PNG → 模型答「红色」，且响应里
+    # `prompt_tokens_details.image_tokens` = 184（非 0 即真的读了像素）。
+    _imgs = [x for x in (images or []) if isinstance(x, str) and x.startswith("data:image/")]
+    if _imgs:
+        _content: Any = [{"type": "text", "text": raw + ctx}]
+        for _d in _imgs:
+            _content.append({"type": "image_url", "image_url": {"url": _d}})
+        msgs.append({"role": "user", "content": _content})
+    else:
+        msgs.append({"role": "user", "content": raw + ctx})
 
     res = chat(msgs, max_tokens=2048, temperature=0.6)
     if not res.get("ok"):
@@ -887,7 +905,8 @@ def parse_feedback(text: str, inv: Optional[Dict[str, Any]] = None) -> Dict[str,
     return {**r, "source": r.get("source") or "rules"}
 
 
-def apply_feedback(text: str, inv: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def apply_feedback(text: str, inv: Optional[Dict[str, Any]] = None,
+                   images: Optional[List[str]] = None) -> Dict[str, Any]:
     """对话一轮：产出 AI 回复 → 落偏好 → 记录双方消息。
 
     返回给前端的结构包含 `reply`，聊天界面直接渲染成 AI 气泡。
@@ -895,7 +914,8 @@ def apply_feedback(text: str, inv: Optional[Dict[str, Any]] = None) -> Dict[str,
     from ai_prefs import add_turn, constraint_block, digest, load, save, set_constraints
 
     prefs_before = load()
-    parsed = _chat_with_user(text, inv=inv, history=prefs_before.get("history") or [])
+    parsed = _chat_with_user(text, inv=inv, history=prefs_before.get("history") or [],
+                             images=images)
 
     add_turn("user", text)
     reply = str(parsed.get("reply") or "").strip()

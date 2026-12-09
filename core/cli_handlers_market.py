@@ -1728,7 +1728,17 @@ def _run_ai(args) -> int:
                 _inv = json.loads(_raw_inv)
             except json.JSONDecodeError:
                 _inv = None
-        r = apply_feedback(args.ai_feedback, inv=_inv)
+        # 图片（2026-12-09）：前端把 dataURL 数组序列化成 JSON 传过来。
+        _imgs = None
+        _raw_imgs = getattr(args, "ai_images", None)
+        if _raw_imgs:
+            try:
+                _parsed = json.loads(_raw_imgs)
+                if isinstance(_parsed, list):
+                    _imgs = [x for x in _parsed if isinstance(x, str)]
+            except json.JSONDecodeError:
+                _imgs = None
+        r = apply_feedback(args.ai_feedback, inv=_inv, images=_imgs)
         if want_json:
             emit(r)
         else:

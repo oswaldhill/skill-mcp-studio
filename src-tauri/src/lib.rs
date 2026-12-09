@@ -995,6 +995,7 @@ async fn run_cli(args: Vec<String>) -> Result<String, String> {
         "--ai-feedback",
         "--ai-vote",
         "--ai-inv-json",
+        "--ai-images",
         "--ai-history-clear",
         "--ai-prefs",
         "--ai-prefs-reset",

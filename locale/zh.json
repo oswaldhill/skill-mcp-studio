@@ -17,7 +17,7 @@
   "adv.clearBody": "将清空全部对话记录与已记录的约束偏好。此操作不可撤销。",
   "adv.clearTitle": "清空对话",
   "adv.clients": "客户端",
-  "adv.composerHint": "Enter 发送 · Shift+Enter 换行",
+  "adv.composerHint": "Enter 发送 · Shift+Enter 换行 · 可直接粘贴图片",
   "adv.copy": "复制",
   "adv.emptyHint": "先点「读取现状」看工具能收集到什么，再点下面的按钮让 AI 给建议。AI 分析需要 30-60 秒。",
   "adv.emptyTitle": "还没有分析过",
@@ -821,5 +821,6 @@
   "diag.run": "开始诊断",
   "diag.copy": "复制报告",
   "mcp.cleanHint": "清理",
-  "adv.readFailTitle": "读取失败"
+  "adv.readFailTitle": "读取失败",
+  "adv.imgRemove": "移除图片"
 }
