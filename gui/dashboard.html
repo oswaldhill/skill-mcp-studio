@@ -15787,12 +15787,36 @@ let LOADING = false;
     const active = document.activeElement;
     const typing = active && active.id === "adv-feedback" && String(active.value || "").length > 0;
     if (typing) return;
+    /* 重绘前记下滚动位置，重绘后还原（2026-12-09 用户反馈「内容跳掉了」）。
+       ## 上一版的问题
+       每次 `renderAdvisorChat()` 都重建 innerHTML —— 滚动位置归零。
+       用户往上翻看历史时，只要有任何重绘（切页回来、AI 分析完成、
+       偏好更新）就被**强制拉回顶部或底部**，正在读的内容「跳掉了」。
+       ## 现在
+       记旧的 scrollTop，重绘后写回。只有「贴底状态」才继续跟随到底
+       （用户本来就在看最新消息时，新消息应该自动显现）。 */
+    const oldThread = $("adv-thread");
+    const oldTop = oldThread ? oldThread.scrollTop : 0;
+    const wasAtBottom = oldThread
+      ? (oldThread.scrollHeight - oldTop - oldThread.clientHeight) < 40
+      : true;
+
     const parts = chatPanel();
     box.innerHTML = `<div class="adv-dock-inner">${parts.history}</div>`;
     const slot = $("advisor-composer-slot");
     if (slot) slot.innerHTML = `<div class="adv-dock-inner">${parts.composer}</div>`;
     bindAdvisorChat();
     try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
+
+    /* 还原滚动位置：本来贴底 → 继续贴底；否则回到用户原来看的地方。 */
+    const newThread = $("adv-thread");
+    if (newThread) {
+      if (wasAtBottom) {
+        try { newThread.scrollTop = newThread.scrollHeight; } catch (e) { /* 忽略 */ }
+      } else {
+        try { newThread.scrollTop = oldTop; } catch (e) { /* 忽略 */ }
+      }
+    }
   }
 
   /* 对话区（2026-12-06 用户要求「提供对话的方式，并根据对话反馈的内容
