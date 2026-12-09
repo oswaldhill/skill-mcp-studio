@@ -822,5 +822,6 @@
   "diag.copy": "复制报告",
   "mcp.cleanHint": "清理",
   "adv.readFailTitle": "读取失败",
-  "adv.imgRemove": "移除图片"
+  "adv.imgRemove": "移除图片",
+  "adv.stillSending": "上一条正在提交，请稍候"
 }
