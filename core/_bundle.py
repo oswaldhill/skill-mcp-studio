@@ -184,3 +184,70 @@ def seed_mainstream_clients() -> None:
     except Exception:
         # 播种失败不该让程序起不来；用户仍可在界面里手动「添加 IDE / API」
         pass
+
+
+# ── 首次运行：迁移旧位置的用户数据 ────────────────────────────────────
+#
+# ## 为什么需要
+# 打包后 `data_dir()` 从「仓库 data/」改成「~/.local/share/skill-mcp-studio」。
+# 对**老用户**来说，他以前的配置（AI 接入、偏好、端点）都在旧位置，
+# App 升级后突然「全部丢失」—— 实测用户反馈「我之前配置的接入信息丢失了」。
+#
+# ## 迁移哪些
+# 只迁移**用户手工配置/有状态**的文件。不迁移缓存：
+#
+# | 迁移 | 原因 |
+# |---|---|
+# | `ai_config.json` | API Key / 端点 / 模型，丢了要重新填 |
+# | `ai_prefs.json` | 对话历史与约束，丢了得重说 |
+# | `model_specs_cache.json` | 探测结果，重探要花 token |
+# | `discovered_tools.yaml` | 已发现客户端（含用户手动加的）|
+#
+# 不迁移：`market_check_cache.json`、`dsh_market_catalog.json`、
+# `last_snapshot.yaml`、`operations.log` —— 都是可再生成的缓存/日志。
+#
+# ## 安全性
+# · **只复制、不删除、不覆盖**：目标已存在就跳过
+# · 失败静默：迁移失败不该让 App 起不来
+# · 幂等：用 `_MIGRATED` 标志 + 目标存在性双重保护
+
+_MIGRATED_LEGACY = False
+
+#: 需要从旧位置迁到新位置的文件（用户数据，不是缓存）。
+_MIGRATE_FILES = (
+    "ai_config.json",
+    "ai_prefs.json",
+    "model_specs_cache.json",
+    "discovered_tools.yaml",
+)
+
+
+def migrate_legacy_user_data() -> None:
+    """把仓库 `data/` 里的用户配置迁到打包后的用户目录（幂等、只增不改）。"""
+    global _MIGRATED_LEGACY
+    if _MIGRATED_LEGACY or not is_frozen():
+        return
+    _MIGRATED_LEGACY = True
+
+    import shutil
+
+    # 旧位置：仓库 data/。打包后它不存在于用户机器上，
+    # 但开发机 / 从源码升级过来的机器会有。
+    legacy = Path(__file__).resolve().parents[1] / "data"
+    if not legacy.is_dir():
+        return
+
+    for name in _MIGRATE_FILES:
+        src = legacy / name
+        if not src.is_file():
+            continue
+        try:
+            dst = data_dir(name)
+        except OSError:
+            continue
+        if dst.exists():
+            continue
+        try:
+            shutil.copy2(src, dst)
+        except OSError:
+            pass

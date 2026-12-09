@@ -820,5 +820,6 @@
   "diag.note": "Check environment, bundled tools, config, local scan and AI in one go. No tokens used, no files changed.",
   "diag.run": "Run diagnostics",
   "diag.copy": "Copy report",
-  "mcp.cleanHint": "Clean"
+  "mcp.cleanHint": "Clean",
+  "adv.readFailTitle": "Read failed"
 }
