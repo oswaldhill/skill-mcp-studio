@@ -15622,6 +15622,9 @@ let LOADING = false;
      ## 安全
      api_key 显示恒为脱敏尾 4 位 —— 后端 `describe()` 已经只返回脱敏值，
      前端拿不到完整 key，即使截图外泄也不泄漏。 */
+  /* 是否自动跟随最新消息（2026-12-09）。true = 每次重绘滚到底；
+     用户手动滚离底部后置 false，滚回底部自动恢复。 */
+  let ADVISOR_PIN = true;
   let ADVISOR_INV = null;      // 现状（读取后缓存，避免每次分析都重采）
   let ADVISOR_RUN = null;      // { 推荐, 整理 } 结果
   let ADVISOR_PREFS = null;    // 已记录的偏好（否决 / 要求 / 对话历史）
@@ -15787,19 +15790,22 @@ let LOADING = false;
     const active = document.activeElement;
     const typing = active && active.id === "adv-feedback" && String(active.value || "").length > 0;
     if (typing) return;
-    /* 重绘前记下滚动位置，重绘后还原（2026-12-09 用户反馈「内容跳掉了」）。
-       ## 上一版的问题
-       每次 `renderAdvisorChat()` 都重建 innerHTML —— 滚动位置归零。
-       用户往上翻看历史时，只要有任何重绘（切页回来、AI 分析完成、
-       偏好更新）就被**强制拉回顶部或底部**，正在读的内容「跳掉了」。
-       ## 现在
-       记旧的 scrollTop，重绘后写回。只有「贴底状态」才继续跟随到底
-       （用户本来就在看最新消息时，新消息应该自动显现）。 */
+    /* 滚动策略：默认跟随最新，人工介入后暂停（2026-12-09 用户要求）。
+       ## 用户的规则
+       > 默认展开，然后自动向下滚动到最新的地方，除非有人工的介入
+
+       ## 实现
+       `ADVISOR_PIN` 记「是否还在自动跟随」：
+       · 用户**手动滚动**（wheel / touch / 键盘 / 拖滚动条）且**离开底部** → 置 false
+       · 用户**自己滚回底部** → 重新置 true（继续跟随）
+       · 每次重绘：`ADVISOR_PIN` 为 true 就滚到底，false 就保持用户位置
+
+       ## 为什么不能用「是否贴底」直接判断
+       上一版只看重绘那一刻是否贴底。问题：重绘发生在**内容变化时**，
+       那一刻的贴底状态反映的是旧布局 —— 用户刚滚到底准备看新消息，
+       重绘后高度变了，判断就可能翻车。用显式标志更稳。 */
     const oldThread = $("adv-thread");
     const oldTop = oldThread ? oldThread.scrollTop : 0;
-    const wasAtBottom = oldThread
-      ? (oldThread.scrollHeight - oldTop - oldThread.clientHeight) < 40
-      : true;
 
     const parts = chatPanel();
     box.innerHTML = `<div class="adv-dock-inner">${parts.history}</div>`;
@@ -15808,15 +15814,42 @@ let LOADING = false;
     bindAdvisorChat();
     try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
 
-    /* 还原滚动位置：本来贴底 → 继续贴底；否则回到用户原来看的地方。 */
+    /* 还原滚动：跟随时滚到底，否则保持用户位置。 */
     const newThread = $("adv-thread");
     if (newThread) {
-      if (wasAtBottom) {
+      if (ADVISOR_PIN) {
         try { newThread.scrollTop = newThread.scrollHeight; } catch (e) { /* 忽略 */ }
       } else {
         try { newThread.scrollTop = oldTop; } catch (e) { /* 忽略 */ }
       }
+      bindAdvisorScrollPin(newThread);
     }
+  }
+
+  /* 记录用户滚动意图：离开底部 = 暂停跟随；滚回底部 = 恢复跟随。
+     ## 为什么要监听多种事件
+     用户可能用鼠标滚轮、触控板双指、拖滚动条、或键盘 PageUp/PageDown。
+     只听 scroll 一个也能覆盖，但它无法区分「程序滚动」和「用户滚动」——
+     所以额外用 wheel / touchmove / keydown 作为「明确的人工介入」信号。 */
+  function bindAdvisorScrollPin(el) {
+    if (!el || el.__pinBound) return;
+    el.__pinBound = true;
+
+    const nearBottom = () => (el.scrollHeight - el.scrollTop - el.clientHeight) < 40;
+
+    /* 用户主动滚动：立即判定是否还跟随。 */
+    const onUserScroll = () => { ADVISOR_PIN = nearBottom(); };
+    el.addEventListener("wheel", () => { ADVISOR_PIN = false; }, { passive: true });
+    el.addEventListener("touchmove", () => { ADVISOR_PIN = false; }, { passive: true });
+    el.addEventListener("scroll", () => {
+      /* 只有「已暂停」时才用 scroll 恢复跟随 —— 避免程序滚动把它打开。 */
+      if (!ADVISOR_PIN && nearBottom()) ADVISOR_PIN = true;
+    }, { passive: true });
+    el.addEventListener("keydown", (e) => {
+      if (["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"].includes(e.key)) {
+        setTimeout(onUserScroll, 0);
+      }
+    });
   }
 
   /* 对话区（2026-12-06 用户要求「提供对话的方式，并根据对话反馈的内容
@@ -15886,8 +15919,13 @@ let LOADING = false;
              </button>
              ${tok}
            </div>`;
+      /* 思考过程默认展开（2026-12-09 用户要求）。
+         ## 为什么改成默认展开
+         上一版默认收起，理由是「reasoning 动辄几百字，展开会淹没正文」。
+         但用户明确要求「默认展开」—— 他要能直接读到模型怎么想的，
+         而不是每条都点一次。用 `<details open>` 展开，需要时仍可点收起。 */
       const think = (!mine && h.reasoning)
-        ? `<details class="adv-think">
+        ? `<details class="adv-think" open>
              <summary><span class="adv-think-dot"></span>${escapeHtml(t("adv.thinking"))}<span class="adv-think-n">${h.reasoning.length}</span></summary>
              <div class="adv-think-body">${formatChatText(h.reasoning)}</div>
            </details>`
@@ -16454,6 +16492,9 @@ let LOADING = false;
     const text = ((inp || {}).value || "").trim();
     if (!text) return;
     ADVISOR_SENDING = true;
+    /* 用户主动发消息 = 想看新内容，恢复自动跟随（2026-12-09）。
+       否则他之前滚上去看过历史，新回复就会在看不见的地方出现。 */
+    ADVISOR_PIN = true;
 
     /* 乐观渲染：用户气泡 + 思考占位。等 AI 的 5-20 秒里输入框已清空，
        不先画点东西用户会以为消息丢了。 */
