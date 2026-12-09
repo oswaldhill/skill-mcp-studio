@@ -729,6 +729,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="查看已记录的偏好（否决 / 要求 / 对话历史）",
     )
     parser.add_argument(
+        "--ai-history-clear", action="store_true",
+        help="只清空 AI 对话历史，保留约束（exclude/include/notes）",
+    )
+    parser.add_argument(
         "--ai-prefs-reset", action="store_true",
         help="清空全部偏好与对话历史",
     )
