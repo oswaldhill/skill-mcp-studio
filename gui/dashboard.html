@@ -15814,11 +15814,24 @@ let LOADING = false;
     bindAdvisorChat();
     try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
 
-    /* 还原滚动：跟随时滚到底，否则保持用户位置。 */
+    /* 还原滚动：跟随时滚到底，否则保持用户位置。
+       ## 为什么要滚两次（2026-12-09 第三次修正）
+       `innerHTML` 重建后立刻设 `scrollTop = scrollHeight` —— 那一刻
+       `<details open>` 的思考块可能还没完成布局、web font 也可能还在
+       加载，`scrollHeight` 是**偏小**的值，于是滚不到真正的底部。
+       实测：聊天后只滚到「差不多到底」，最后一条消息的末尾露不出来。
+
+       现在先同步滚一次（立即见效），再在下一帧 + 120ms 各补一次
+       （等布局与字体就位）。三次都设同一个目标，幂等。 */
     const newThread = $("adv-thread");
     if (newThread) {
-      if (ADVISOR_PIN) {
+      const scrollToEnd = () => {
         try { newThread.scrollTop = newThread.scrollHeight; } catch (e) { /* 忽略 */ }
+      };
+      if (ADVISOR_PIN) {
+        scrollToEnd();
+        requestAnimationFrame(scrollToEnd);
+        setTimeout(scrollToEnd, 120);
       } else {
         try { newThread.scrollTop = oldTop; } catch (e) { /* 忽略 */ }
       }
@@ -15837,17 +15850,42 @@ let LOADING = false;
 
     const nearBottom = () => (el.scrollHeight - el.scrollTop - el.clientHeight) < 40;
 
-    /* 用户主动滚动：立即判定是否还跟随。 */
-    const onUserScroll = () => { ADVISOR_PIN = nearBottom(); };
-    el.addEventListener("wheel", () => { ADVISOR_PIN = false; }, { passive: true });
-    el.addEventListener("touchmove", () => { ADVISOR_PIN = false; }, { passive: true });
+    /* ## 用「滚动结束后的位置」判定，而不是「有没有滚过」（2026-12-09 第二次修正）
+       ## 上一版的 bug
+       ```js
+       el.addEventListener("wheel", () => { ADVISOR_PIN = false; });
+       el.addEventListener("scroll", () => { if (!ADVISOR_PIN && nearBottom()) ADVISOR_PIN = true; });
+       ```
+       `wheel` **无条件**设为 false。用户往下滚到底（想看新消息）时：
+       ① wheel → PIN = false
+       ② scroll → 贴底 → PIN = true
+       ③ 下一个 wheel → PIN = false
+       ……
+       滚动过程中每帧都在 true/false 之间抖，最终停在哪个全看最后一个事件。
+       实测表现：滚到底后新消息进来，不跟随了。
+
+       ## 现在
+       `wheel` / `touchmove` / `keydown` 只做一件事：**安排一次「滚动停稳后再判定」**
+       （150ms 防抖）。停下时贴底 → 继续跟随；离开了 → 暂停。
+       这样「往下滚到底」和「往上翻历史」都能得到正确结果。 */
+    let settleTimer = 0;
+    const settle = () => {
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => { ADVISOR_PIN = nearBottom(); }, 150);
+    };
+
+    el.addEventListener("wheel", settle, { passive: true });
+    el.addEventListener("touchmove", settle, { passive: true });
+
+    /* 已暂停时，scroll 事件里贴底就立刻恢复（不用等防抖）——
+       用户明显已经滚到最下面了，应该马上继续跟随。 */
     el.addEventListener("scroll", () => {
-      /* 只有「已暂停」时才用 scroll 恢复跟随 —— 避免程序滚动把它打开。 */
       if (!ADVISOR_PIN && nearBottom()) ADVISOR_PIN = true;
     }, { passive: true });
+
     el.addEventListener("keydown", (e) => {
       if (["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"].includes(e.key)) {
-        setTimeout(onUserScroll, 0);
+        settle();
       }
     });
   }
