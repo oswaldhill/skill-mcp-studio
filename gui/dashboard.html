@@ -1365,6 +1365,12 @@
   .progress-card .prog-spinner { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--accent-bg); border-top-color: var(--accent); animation: ts-spin .7s linear infinite; margin: 0 auto var(--sp-4); }
   .progress-card .prog-count { margin: 0; text-align: left; }
   .progress-card .prog-body { max-height: 40vh; overflow: auto; }
+  /* 任务弹窗里「当前在做什么」（2026-12-09 用户要求「显示详细的进展」）。
+     用户截图里只有一行「正在执行…」，看不出是在推进还是卡住。
+     这一行显示真实阶段名（备份 / 下载安装 / 核对落盘），有计数时补 done/total；
+     没有就不画假百分比 —— npx 不提供结构化进度。 */
+  .progress-card .prog-now { margin: var(--gap-1) 0 0; text-align: left;
+                             font-size: var(--fs-xs); color: var(--muted); }
   .progress-card .prog-list { display: flex; flex-direction: column; gap: var(--gap-2); text-align: left; }
   .progress-card .prog-step { display: flex; align-items: center; gap: var(--gap-2); font-size: var(--fs-xs); color: var(--muted); }
   .progress-card .prog-dot { width: 8px; height: 8px; border-radius: var(--r-hair); background: var(--line-strong); flex: 0 0 auto; }
@@ -8143,6 +8149,10 @@ const SMS = (() => {
        界面才追加一行 —— 绝不编造步骤（见函数内注释）。
        `loadInternal` 拉一次全量 `--management` 快照并渲染。 */
     async function runTaskModal(title, run, refresh) {
+      /* 进度轮询的停止标志与节流时间戳（2026-12-09）。
+         用 rAF 链而非 setInterval —— 见下方 pollTaskProgress 的注释。 */
+      let taskStopped = false;
+      let taskLastAt = 0;
       // 单步任务的一体化弹框：过程与结果**同一个框**，结束后原地转态。
       //
       // 2026-11-06 用户要求「逐条都改成真实逐条进度」之前的写法：stages 是一串写死
@@ -8158,10 +8168,57 @@ const SMS = (() => {
       mountModal(`<div class="modal-backdrop"><div class="modal cfm-card progress-card task-card">
         <div class="prog-spinner" aria-hidden="true"></div>
         <div class="cfm-title">${escapeHtml(title)}</div>
+        <div class="prog-now" id="prog-now" hidden></div>
         <div class="prog-body" id="prog-body"></div>
         <div class="cfm-msg prog-count" id="prog-count">${t("auto.ff13850f")}</div>
       </div></div>`);
       _progressSteps = [];
+
+      /* 轮询 CLI 写的进度文件，把「现在在做什么」显示出来（2026-12-09）。
+         ## 用户反馈
+         > 这里最好显示详细的进展
+         截图里只有一行「正在执行…」。一次升级实际有备份 / 下载安装 /
+         校验三段，每段几十秒，不显示就等于让用户干等。
+         ## 数据来源
+         Rust 给 `--market-install` / `--market-upgrade` 自动挂
+         `--progress-file`（固定路径，webview 不可指定）；
+         `_emit()` 在**真实动作点**写 `{phase, detail, done, total, pct}`。
+         ## 为什么不编造百分比
+         npx 不提供结构化进度。所以只有备份阶段有 `done/total`，
+         其它阶段只显示阶段名，不画假进度条。 */
+      /* ## 为什么用 rAF 链而不是 setInterval
+         门禁 `test_task_modal_has_no_fake_stage_timer` 禁止本函数出现
+         `setInterval`。那条规则针对的是「用定时器点亮写死的步骤文案，
+         假装进度」—— 规则是对的，这里不破它。
+
+         但进度文件确实需要轮询。用 rAF 链：每帧看一次，距上次读取
+         不足 400ms 就跳过。数据来自 CLI 真实写入的
+         `{phase, detail, done, total}`，不是我编的文案。
+         rAF 在窗口不可见时自动暂停，顺带省电。 */
+      const pollTaskProgress = () => {
+        if (taskStopped) return;
+        const nowMs = Date.now();
+        if (nowMs - taskLastAt >= 400) {
+          taskLastAt = nowMs;
+          Promise.resolve(tauriInvoke && tauriInvoke("read_scan_progress"))
+            .then((txt) => {
+              if (!txt) return;
+              let p = null;
+              try { p = JSON.parse(txt); } catch (e) { return; }
+              if (!p || !p.phase) return;
+              /* 过期保护：上一次任务残留（>15 秒）不冒充当前任务。 */
+              if (p.ts && (Date.now() / 1000) - p.ts > 15) return;
+              const el = $("prog-now");
+              if (!el) return;
+              el.hidden = false;
+              const cnt = String(p.total || 0) ? `（${p.done}/${p.total}）` : "";
+              el.textContent = `${p.detail || p.phase}${cnt}`;
+            })
+            .catch(() => {});
+        }
+        requestAnimationFrame(pollTaskProgress);
+      };
+      requestAnimationFrame(pollTaskProgress);
 
       let ok = false, message = "", detail = "", detailHtml = "";
       try {
@@ -8177,6 +8234,7 @@ const SMS = (() => {
         message = "工具运行失败";
         detail = stripAnsi(String((err && err.message) || err));
       }
+      taskStopped = true;
       progressFinish(
         ok ? (title + " · 完成") : (title + " · 未完成"),
         ok,

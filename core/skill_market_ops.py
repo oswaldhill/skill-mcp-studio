@@ -18,7 +18,10 @@
 
 from __future__ import annotations
 
+import json
+import os
 import re
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
@@ -397,9 +400,45 @@ def verify_installed(names: List[str]) -> Dict[str, Any]:
     }
 
 
+def _emit(progress_path: Optional[str], phase: str, detail: str = "",
+          done: int = 0, total: Optional[int] = None) -> None:
+    """把真实阶段写进进度文件（2026-12-09）。
+
+    ## 为什么需要
+    用户在「升级 lark-apps」弹窗里只能看到一行「正在执行…」。一次升级
+    实际有三段可观测动作：**备份 → 跑 npx → 校验回写**，全程几十秒。
+    不给阶段名，用户无法判断是卡住了还是在正常推进。
+
+    ## 为什么不编造
+    只在**动作真实开始/结束**时写。没有可报的就什么都不报 —— 弹窗继续
+    显示「正在执行…」，也不假装有百分比。
+
+    ## 为什么写失败要吞掉
+    进度是过程信号，不是结论。磁盘只读或路径不存在都不该让升级失败。
+    """
+    if not progress_path:
+        return
+    payload = {
+        "phase": phase,
+        "detail": detail,
+        "done": int(done),
+        "total": int(total) if total is not None else None,
+        "pct": int(round(done * 100 / total)) if total else None,
+        "ts": datetime.now().timestamp(),
+    }
+    try:
+        tmp = f"{progress_path}.tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, ensure_ascii=False)
+        os.replace(tmp, progress_path)
+    except OSError:
+        pass
+
+
 def execute_plan(
     plan: Dict[str, Any],
     runner: Optional[Callable[..., Dict[str, Any]]] = None,
+    progress_path: Optional[str] = None,
 ) -> Dict[str, Any]:
     """执行计划。runner 可注入（测试期不真跑 npx）。不抛异常。"""
     if not plan.get("ok"):
@@ -411,13 +450,26 @@ def execute_plan(
     # （新装无旧内容可留），升级（upgrade）逐个技能备份。
     backups: Dict[str, str] = {}
     if plan.get("action") == "upgrade":
-        for name in list(plan.get("names") or []):
+        _names = list(plan.get("names") or [])
+        _emit(progress_path, "backup",
+              f"正在备份 {len(_names)} 个技能", 0, len(_names))
+        for _i, name in enumerate(_names, 1):
             # backup_skill 现在返回结构体：ok=新备份，skipped=内容未变、
             # 沿用最近一份（同样可作为回滚点），failed 才不带路径。
             res = backup_skill(name)
             if res.get("status") in ("ok", "skipped") and res.get("path"):
                 backups[name] = res["path"]
+            _st = res.get("status")
+            _emit(progress_path, "backup",
+                  f"{name} · " + ("已备份" if _st == "ok"
+                                  else "内容未变，沿用上一份" if _st == "skipped"
+                                  else "备份失败，仍继续"),
+                  _i, len(_names))
 
+    # 跑 npx（外部命令，耗时最长的一段）。这里无法拿到 npx 内部的细粒度
+    # 进度 —— 它不提供结构化输出。所以只报「开始」与「结束」两个真实点，
+    # 中间不编造百分比。
+    _emit(progress_path, "run", "正在下载并安装（npx skills）")
     run = runner or _run_npx
     try:
         res = run(plan["argv"], timeout=1800)
@@ -427,6 +479,8 @@ def execute_plan(
                 "reason": "执行失败", "verify": None, "action": plan["action"],
                 "backups": backups}
 
+    _emit(progress_path, "run_done",
+          "命令执行完毕" if res.get("code") == 0 else "命令执行失败")
     out: Dict[str, Any] = {
         "ok": res.get("code") == 0,
         "code": res.get("code"),
@@ -441,6 +495,7 @@ def execute_plan(
     #   plan_install_repo(source)  → 有 skills 列表，**没有 package**
     # 曾经只按 action == "install" 盲取 plan["package"]，仓库安装时直接
     # KeyError 崩溃（实测 https://github.com/mattpocock/skills 勾选安装）。
+    _emit(progress_path, "verify", "正在核对落盘结果")
     if plan.get("package"):
         # 包名形如 owner/repo@skill，落盘目录名取 @ 之后
         out["verify"] = verify_installed([str(plan["package"]).split("@")[-1]])
