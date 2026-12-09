@@ -1566,9 +1566,15 @@ class AdvisorTimelineOrderTest(unittest.TestCase):
         self.assertIn("resultNodes.push(renderOrganizeCard", self.HTML)
 
     def test_no_bare_render_call_loses_results(self):
-        """不能有无参 renderAdvisorChat() —— 那会把结果节点丢掉。"""
+        """不能有无参 renderAdvisorChat() —— 那会把结果节点丢掉。
+
+        只看**代码**，剥掉注释：注释里会提到 `renderAdvisorChat()` 解释历史
+        （例如说明「它会重建整个输入区」），那不是调用。
+        """
         import re
-        bare = re.findall(r'renderAdvisorChat\(\)', self.HTML)
+        src = re.sub(r'/\*.*?\*/', '', self.HTML, flags=re.S)
+        src = re.sub(r'//[^\n]*', '', src)
+        bare = re.findall(r'renderAdvisorChat\(\)', src)
         self.assertEqual(bare, [], f"发现 {len(bare)} 处无参调用，会丢结果")
 
     def test_result_helper_exists(self):

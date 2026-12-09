@@ -16345,18 +16345,31 @@ let LOADING = false;
         </button>
         <span class="adv-thumb-n">${Math.max(1, Math.round(im.bytes / 1024))}K</span>
       </span>`).join("");
-    /* 自绑监听（2026-12-09）。不用 data-action 委托：
-       这些按钮只在「有图片时」存在，而 GUI 的 action 可达性扫描
-       要求每个 data-action 在默认状态下都能点到 —— 会产生假失败。
-       缩略图是自包含的小部件，自己绑更直白。 */
-    box.querySelectorAll("[data-thumb-idx]").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
+    /* 监听挂在**文档**上（2026-12-09 第二次修正）。
+       ## 上一版的 bug（用户反馈「粘贴了图之后没办法删除」）
+       监听原本挂在每个 `<button>` 上，但 `renderAdvisorChat()` 会
+       `slot.innerHTML = parts.composer` **重建整个输入区** ——
+       按钮连同监听一起被销毁。用户点删除时，DOM 上的按钮是新节点、
+       没有监听，所以毫无反应。
+
+       ## 现在
+       委托到 `document`，只绑一次。按钮被重建多少次都不影响。
+       用 `closest` 判定，`stopPropagation` 避免触发外层的点击处理。 */
+    if (!document.__advThumbBound) {
+      document.__advThumbBound = true;
+      document.addEventListener("click", (e) => {
+        const btn = e.target && e.target.closest
+          ? e.target.closest("[data-thumb-idx]") : null;
+        if (!btn) return;
+        e.preventDefault();
         e.stopPropagation();
         const i = Number(btn.dataset.thumbIdx);
-        if (Number.isFinite(i)) ADVISOR_IMAGES.splice(i, 1);
-        renderAdvAttach();
-      });
-    });
+        if (Number.isFinite(i) && i >= 0 && i < ADVISOR_IMAGES.length) {
+          ADVISOR_IMAGES.splice(i, 1);
+          renderAdvAttach();
+        }
+      }, true);
+    }
   }
 
   function scrollChatToEnd(smooth) {
@@ -16950,12 +16963,31 @@ let LOADING = false;
       }
     }
 
+    /* 发送锁到这里就释放（2026-12-09 第二次修正）。
+       ## 用户反馈
+       > 如果后台正在运行，前端应该有实时思考过程的信息，
+       > 以流的形式进行实时同步展示，这个时候好像会提交不了。
+
+       ## 根因
+       上一版把 `ADVISOR_SENDING = false` 放在**整条链路末尾**：
+       `--ai-feedback`（60-100 秒）→ `advisorRun`（40-60 秒）→ 才解锁。
+       这 100+ 秒里用户再发消息会被入口处直接吞掉，**一句提示都没有**。
+
+       ## 现在
+       锁只覆盖「这条消息本身在提交中」。消息一落库就解锁，
+       分析转为后台推进 —— 用户可以继续说，结果到了会补上。
+       ## 为什么这样才安全
+       锁要防的是「同一句话被提交两次」。消息一旦落库，
+       再提交就是**新的一条**，不构成重复。 */
+    ADVISOR_SENDING = false;
+
     if (runKind) {
-      await advisorRun(runKind);
+      /* 分析不 await：它是后台任务。加载态由 `ADVISOR_RUN.busy`
+         在时间线上显示（「AI 正在分析」+ 秒数），不阻塞输入。 */
+      advisorRun(runKind).catch(() => { renderAdvisor(); });
     } else {
       renderAdvisor();
     }
-    ADVISOR_SENDING = false;
   }
 
   /* 容量规格区块（2026-12-08 用户要求：把发现流程集成进设置与切换）。
