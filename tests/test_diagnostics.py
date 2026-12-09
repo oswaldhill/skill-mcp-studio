@@ -216,3 +216,40 @@ class DiagnosticsLayoutTest(unittest.TestCase):
         j = self.HTML.index(".diag-fix {")
         seg2 = self.HTML[j:j + 200]
         self.assertIn("grid-column: 3", seg2)
+
+
+class ManagementDshBlockTest(unittest.TestCase):
+    """`--management` 快照必须带 DSH 块（2026-12-09）。
+
+    ## 为什么要这条
+
+    DSH 数据原来只在 `--dsh-plugins` 命令里，`--management` 的返回
+    根本没有 dsh 相关字段。我查「DSH 插件有几个」时拿一个永远为空的
+    字段当证据，得出「插件没装」的错误结论 —— 而用户机器上装了 3 个、
+    全部 enabled。
+
+    单元测试锁不住「我读错了字段」，但锁得住「字段必须存在且内容正确」。
+    """
+
+    def test_management_payload_has_dsh_block(self):
+        import sys
+        from pathlib import Path as _P
+        sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "core"))
+        from management_snapshot import build_management_snapshot
+        from scanner import load_config
+
+        cfg = load_config()
+        snap = build_management_snapshot(cfg, config_path="")
+        self.assertIn("dsh", snap, "--management 必须带 dsh 块")
+        dsh = snap["dsh"]
+        self.assertIn("profiles", dsh)
+        self.assertIn("summary", dsh)
+
+    def test_dsh_block_registered_in_only_blocks(self):
+        """`--only dsh` 必须被接受，不能报「未知块名」。"""
+        import sys
+        from pathlib import Path as _P
+        sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "core"))
+        from management_snapshot import parse_only
+
+        self.assertIn("dsh", parse_only("dsh"))
