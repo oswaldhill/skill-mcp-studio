@@ -1756,6 +1756,33 @@ def _run_ai(args) -> int:
             print(f"  对话: {d['history_count']} 轮")
         return 0
 
+    if getattr(args, "ai_history_clear", False):
+        # 只清对话历史，保留约束（2026-12-09 用户要求）。
+        #
+        # ## 用户的规则
+        # > 要么就是一直有，每次打开都一直有；
+        # > 要么就是每次关闭再打开之后都是全新的。
+        # > 而不应该是一开始没有，在我输入了一个信息之后，
+        # > 又把之前的聊天记录都导出来。
+        #
+        # 取「每次打开都是全新的」—— 用户在 App 启动时调本命令。
+        # 约束（exclude / include / notes）是**设置**，不是聊天记录，
+        # 不应该跟着清掉。
+        from ai_prefs import load, save
+        cur = load()
+        r = save({
+            "exclude": cur.get("exclude") or [],
+            "include": cur.get("include") or [],
+            "notes": cur.get("notes") or "",
+            "history": [],
+        })
+        if want_json:
+            emit({"ok": bool(r.get("ok"))})
+        else:
+            print("  ✓ 已清空对话历史（约束保留）" if r.get("ok")
+                  else f"  ✗ {r.get('reason')}")
+        return 0 if r.get("ok") else 2
+
     if getattr(args, "ai_prefs_reset", False):
         from ai_prefs import save
         r = save({"exclude": [], "include": [], "history": [], "notes": ""})
