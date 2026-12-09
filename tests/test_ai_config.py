@@ -1468,3 +1468,44 @@ class AdvisorSettingsModelRowTest(unittest.TestCase):
         self.assertIn('inp.value = btn.dataset.pick', seg)
         # 填入后要刷新规格
         self.assertIn("aiRefreshSpec", seg)
+
+
+class AdvisorChatScrollPinTest(unittest.TestCase):
+    """对话滚动与思考过程展开（2026-12-09 用户要求）。
+
+    ## 用户原话
+    > 默认展开，然后自动向下滚动到最新的地方，除非有人工的介入
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_thinking_default_expanded(self):
+        """思考过程默认展开（`<details open>`）。"""
+        i = self.HTML.index('const think = (!mine && h.reasoning)')
+        seg = self.HTML[i:i + 400]
+        self.assertIn('<details class="adv-think" open>', seg,
+                      "思考过程必须默认展开（用户明确要求）")
+
+    def test_auto_follow_state_exists(self):
+        """跟随状态是显式变量，不是每次临时算。"""
+        self.assertIn("ADVISOR_PIN", self.HTML)
+
+    def test_user_scroll_pauses_follow(self):
+        """用户手动滚动（wheel / touchmove）要暂停跟随。"""
+        i = self.HTML.index('function bindAdvisorScrollPin')
+        seg = self.HTML[i:i + 1600]
+        self.assertIn('"wheel"', seg, "滚轮要暂停跟随")
+        self.assertIn('"touchmove"', seg, "触控板要暂停跟随")
+        self.assertIn("ADVISOR_PIN = false", seg)
+
+    def test_scroll_back_to_bottom_resumes(self):
+        """滚回底部要恢复跟随。"""
+        i = self.HTML.index('function bindAdvisorScrollPin')
+        seg = self.HTML[i:i + 1600]
+        self.assertIn("ADVISOR_PIN = true", seg)
+
+    def test_sending_message_resumes_follow(self):
+        """用户主动发消息时恢复跟随 —— 否则新回复出现在看不见的地方。"""
+        i = self.HTML.index("ADVISOR_SENDING = true;")
+        seg = self.HTML[i:i + 400]
+        self.assertIn("ADVISOR_PIN = true", seg)
