@@ -1491,18 +1491,36 @@ class AdvisorChatScrollPinTest(unittest.TestCase):
         self.assertIn("ADVISOR_PIN", self.HTML)
 
     def test_user_scroll_pauses_follow(self):
-        """用户手动滚动（wheel / touchmove）要暂停跟随。"""
+        """用户手动滚动要按「滚动后的位置」判定，不能无条件暂停。
+
+        ## 为什么不能无条件置 false
+        上一版 `wheel → ADVISOR_PIN = false`。用户往下滚到底想看新消息时，
+        wheel 置 false、scroll 又置 true，每帧抖动 ——
+        实测「滚到底后新消息进来不跟随了」。
+        """
         i = self.HTML.index('function bindAdvisorScrollPin')
-        seg = self.HTML[i:i + 1600]
-        self.assertIn('"wheel"', seg, "滚轮要暂停跟随")
-        self.assertIn('"touchmove"', seg, "触控板要暂停跟随")
-        self.assertIn("ADVISOR_PIN = false", seg)
+        seg = self.HTML[i:i + 2000]
+        self.assertIn('"wheel"', seg)
+        self.assertIn('"touchmove"', seg)
+        # 必须走防抖判定，而不是直接赋 false
+        self.assertIn("settle", seg, "wheel 应触发防抖判定")
+        self.assertIn("ADVISOR_PIN = nearBottom()", seg,
+                      "跟随状态必须按位置判定，不能无条件 false")
 
     def test_scroll_back_to_bottom_resumes(self):
         """滚回底部要恢复跟随。"""
         i = self.HTML.index('function bindAdvisorScrollPin')
         seg = self.HTML[i:i + 1600]
         self.assertIn("ADVISOR_PIN = true", seg)
+
+    def test_scroll_to_end_runs_multiple_times(self):
+        """滚到底要重复几次 —— innerHTML 重建后 layout 未完成，一次滚不准。"""
+        i = self.HTML.index("const scrollToEnd = () =>")
+        seg = self.HTML[i:i + 500]
+        self.assertIn("requestAnimationFrame", seg,
+                      "下一帧要再滚一次（等布局）")
+        self.assertIn("setTimeout", seg,
+                      "120ms 后要再滚一次（等字体）")
 
     def test_sending_message_resumes_follow(self):
         """用户主动发消息时恢复跟随 —— 否则新回复出现在看不见的地方。"""
