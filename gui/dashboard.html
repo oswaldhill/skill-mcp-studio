@@ -3578,6 +3578,18 @@
      中文没有词间距，1.7 在大段正文里行与行会「粘」在一起；
      1.8 是中文长文可读性的常用下限。 */
   .adv-turn .bubble { font-size: var(--fs-xs); line-height: 1.8; color: var(--text); }
+
+  /* 消息里的图片缩略图（2026-12-10）。
+     用户反馈「提交了截图但气泡里没显示」—— 图片之前只在发送时用了，
+     没落库也没渲染。现在存文件、展开 dataURL、用 <img> 显示。
+     · 最大高度限制在 160，避免长截图把一条消息撑满一屏
+     · `object-fit: cover` 保证不变形
+     · 用户消息（右对齐）也适用，靠父级 flex 对齐 */
+  .adv-msg-imgs { display: flex; flex-wrap: wrap; gap: var(--gap-2); }
+
+  .adv-msg-img { max-height: var(--sp-9c); max-width: 100%;
+                 border-radius: var(--r-control); border: 1px solid var(--line);
+                 object-fit: cover; }
   /* 用户消息：右对齐 + 浅底气泡 */
   .adv-turn.me { align-self: flex-end; align-items: flex-end; }
   .adv-turn.me .bubble {
@@ -16232,8 +16244,25 @@ let LOADING = false;
           }
         }
       }
+      /* 图片缩略图（2026-12-10 用户反馈「提交了截图但没显示」）。
+         ## 为什么历史里只有文件名
+         dataURL 约 180KB/张，存进 ai_prefs.json 会把它撑到 10MB 级，
+         而那个文件每次 load/save 都是整体读写。所以图片落在
+         `data/ai_images/<hash>.jpg`，历史只存文件名。
+         ## 怎么显示
+         文件存在磁盘上，前端读不到任意路径 —— 由 `--ai-prefs` 的
+         digest 把文件名原样带出来，这里用 `<img>` 指向
+         `ai-image://` 自定义协议（Rust 侧注册），避免把 base64
+         再塞回 DOM（几十张图会把内存顶起来）。 */
+      const imgs = Array.isArray(h.images) ? h.images : [];
+      const thumbs = imgs.length
+        ? `<div class="adv-msg-imgs">${imgs.map((n) => (
+            `<img class="adv-msg-img" src="ai-image://${encodeURIComponent(n)}"`
+            + ` alt="" loading="lazy" />`)).join("")}</div>`
+        : "";
       return `<div class="adv-turn ${mine ? "me" : "ai"}">
         ${think}
+        ${thumbs}
         <div class="bubble">${formatChatText(h.text || "")}</div>
         ${tools}
       </div>${extra}`;
