@@ -1839,7 +1839,8 @@ def _run_ai(args) -> int:
 
     # ---- 推荐 ----
     if getattr(args, "ai_advise", False):
-        r = advise(inv=_inv_for_analysis)
+        r = advise(inv=_inv_for_analysis,
+                   stream_file=getattr(args, "ai_stream_file", None))
         if want_json:
             emit(r)
         else:
@@ -1853,7 +1854,8 @@ def _run_ai(args) -> int:
 
     # ---- 整理 ----
     if getattr(args, "ai_organize", False):
-        r = organize(inv=_inv_for_analysis)
+        r = organize(inv=_inv_for_analysis,
+                     stream_file=getattr(args, "ai_stream_file", None))
         if want_json:
             emit(r)
         else:

@@ -328,8 +328,30 @@ def _inventory_prompt(inv: Dict[str, Any]) -> str:
 {", ".join(str(c.get("name")) for c in (inv.get("clients") or [])) or "（无）"}"""
 
 
+def _stage(stream_file: Optional[str], text: str) -> None:
+    """给分析类命令写一条**阶段提示**（2026-12-10）。
+
+    ## 为什么分析不逐字流式
+    `advise` / `organize` 输出结构化 findings。逐字显示会让用户看到
+    半截 JSON。它真正需要的是「现在在做什么」—— 所以只写阶段事件。
+
+    ## 与对话流式共用通道
+    同一条 NDJSON：`{"k":"stage","t":"..."}`。
+    前端对 `stage` 是**替换**当前行而不是追加，避免阶段文字堆成一段。
+    """
+    if not stream_file:
+        return
+    try:
+        with open(stream_file, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"k": "stage", "t": text}, ensure_ascii=False) + "\n")
+            fh.flush()
+    except OSError:
+        pass
+
+
 def advise(inv: Optional[Dict[str, Any]] = None,
-           keywords: Optional[List[str]] = None) -> Dict[str, Any]:
+           keywords: Optional[List[str]] = None,
+           stream_file: Optional[str] = None) -> Dict[str, Any]:
     """推荐：该装什么。
 
     先试 AI；AI 不可用时返回**规则版**建议（基于领域分布与缺口规则）。
@@ -368,6 +390,7 @@ def advise(inv: Optional[Dict[str, Any]] = None,
 输出 JSON：
 {{"summary":"一句话总评","recommendations":[{{"domain":"领域","package":"包名或（无需新增）","why":"依据","priority":"high|mid|low"}}],"gaps":["仍存在的能力空缺"]}}"""
 
+    _stage(stream_file, "正在让模型推荐（约 30-60 秒）")
     res = chat([{"role": "system", "content": _SYSTEM},
                 {"role": "user", "content": prompt}], max_tokens=8192)
     if not res.get("ok"):
@@ -385,7 +408,8 @@ def advise(inv: Optional[Dict[str, Any]] = None,
             "candidates": candidates, "inventory": inv}
 
 
-def organize(inv: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def organize(inv: Optional[Dict[str, Any]] = None,
+             stream_file: Optional[str] = None) -> Dict[str, Any]:
     """整理：现有安装的冗余 / 过时 / 重叠分析。"""
     from ai_config import chat, is_ready
 
@@ -421,6 +445,7 @@ def organize(inv: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
 {"summary":"一句话总评","findings":[{"type":"redundant|outdated|overlap","skills":["名字"],"action":"建议动作","risk":"low|mid|high","why":"依据"}],"healthy":["健康的部分"]}"""
     prompt = _inventory_prompt(inv) + "\n\n" + prefs + body
 
+    _stage(stream_file, "正在让模型整理（约 30-60 秒）")
     res = chat([{"role": "system", "content": _SYSTEM},
                 {"role": "user", "content": prompt}], max_tokens=8192)
     if not res.get("ok"):
