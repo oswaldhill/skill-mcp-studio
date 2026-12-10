@@ -3448,6 +3448,15 @@
   /* 思考过程：流里可折叠 */
   /* 流式等待态（2026-12-10）。首字到达前显示，到达后被增量替换。 */
   .adv-stream-wait { color: var(--faint); }
+
+  /* 分析阶段提示（2026-12-10）。分析只报「在做什么」，
+     不逐字输出 JSON。小圆点 + 文字，沿用时间线的视觉语言。 */
+  .adv-stage { display: flex; align-items: center; gap: var(--gap-2);
+               font-size: var(--fs-xs); color: var(--muted); }
+
+  .adv-stage-dot { flex: 0 0 auto; width: 0.375rem; height: 0.375rem;
+                   border-radius: var(--r-pill); background: var(--accent);
+                   opacity: .7; }
   #adv-stream-content:empty { display: none; }
 
   .adv-think { margin-top: var(--sp-3); }
@@ -16441,6 +16450,10 @@ let LOADING = false;
           const k = e.k;
           if (k === "reasoning") { st.reasoning += String(e.t || ""); dirty = true; }
           else if (k === "content") { st.content += String(e.t || ""); dirty = true; }
+          /* 分析类命令只发阶段（2026-12-10）：结构化 findings 逐字显示
+             会让用户看到半截 JSON，所以只报「在做什么」。
+             `stage` 是**替换**语义，不追加。 */
+          else if (k === "stage") { st.stage = String(e.t || ""); dirty = true; }
           else if (k === "done") { st.done = true; }
           else if (k === "error") { st.err = String(e.t || ""); st.done = true; }
         }
@@ -16457,6 +16470,14 @@ let LOADING = false;
      首次调用时节点还不存在，由调用方先插入占位（见 advisorSendFeedback /
      advisorRun 里的 streaming 分支）。 */
   function advStreamPaint(st) {
+    /* 阶段文字优先（分析类命令只有它，没有增量）。 */
+    if (st.stage) {
+      const sEl = $("adv-stage-line") || $("adv-steps");
+      if (sEl) {
+        sEl.innerHTML = `<div class="adv-stage"><span class="adv-stage-dot"></span>`
+          + escapeHtml(st.stage) + `</div>`;
+      }
+    }
     const rEl = $("adv-stream-reason");
     if (rEl) {
       rEl.innerHTML = st.reasoning
@@ -16784,11 +16805,25 @@ let LOADING = false;
     const runArgs = [flag, "--format", "json"];
     if (ADVISOR_INV) runArgs.push("--ai-inv-json", JSON.stringify(ADVISOR_INV));
 
+    /* 分析也起流式轮询（2026-12-10）。
+       它只发阶段事件（`{"k":"stage"}`），由 `advStreamPaint` 渲染到
+       `#adv-steps`（时间线上「AI 正在分析」那个折叠块里）。
+       这样 40-60 秒的等待里用户能看到「正在让模型整理」而不是空转。 */
+    const runStream = advStreamStart();
+    const pollRun = () => {
+      if (!runStream || runStream.done) return;
+      advStreamPoll(runStream);
+      requestAnimationFrame(pollRun);
+    };
+    requestAnimationFrame(pollRun);
+
     let res = null, runErr = "";
     try {
       res = await runCli(runArgs);
     } catch (e) {
       runErr = String((e && e.message) || e);
+    } finally {
+      advStreamPoll(runStream);
     }
     clearInterval(ADVISOR_TIMER); ADVISOR_TIMER = null;
     if (ADVISOR_RUN) ADVISOR_RUN.busy = false;
