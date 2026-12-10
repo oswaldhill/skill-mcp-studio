@@ -418,7 +418,10 @@ def build_command(name: str, args: Dict[str, Any], *,
                 "preview": False, "summary": "列出技能"}
 
     if name == "check_updates":
-        return {"ok": True, "argv": ["--update", "--format", "json"],
+        # **不是** `--update`（2026-12-10 实测）。
+        # `--update` 输出的是端点审计结构（results[].records），
+        # 跟「哪些技能有新版本」无关。真正给清单的是 `--market check`。
+        return {"ok": True, "argv": ["--market", "check", "--format", "json"],
                 "preview": False, "summary": "检查技能更新"}
 
     if name == "remove_skills":
@@ -431,7 +434,14 @@ def build_command(name: str, args: Dict[str, Any], *,
         argv_list = [["--delete-skill", n] for n in names]
         if not confirm:
             for one in argv_list:
-                one.insert(3, "--dry-run")
+                # 必须 append 到**末尾**（2026-12-10 实测踩到）。
+                # `insert(3, …)` 会把 --dry-run 插到参数值之间：
+                # `["--delete-skill", "x", "--format", "json"]` 变成
+                # `[..., "json", "--dry-run"...]` 还好，但
+                # `["--add-client", "x"]` 变成 `["--add-client", "--dry-run", "x"]`
+                # —— argparse 把 "--dry-run" 当成 NAME 的值，直接报
+                # "expected one argument"。
+                one.append("--dry-run")
         return {
             "ok": True, "argv_list": argv_list, "preview": not confirm,
             "summary": f"{'预览' if not confirm else '删除'} {len(names)} 个技能",
@@ -445,7 +455,14 @@ def build_command(name: str, args: Dict[str, Any], *,
         argv_list = [["--market-upgrade", n, "--yes", "--format", "json"] for n in names]
         if not confirm:
             for one in argv_list:
-                one.insert(3, "--dry-run")
+                # 必须 append 到**末尾**（2026-12-10 实测踩到）。
+                # `insert(3, …)` 会把 --dry-run 插到参数值之间：
+                # `["--delete-skill", "x", "--format", "json"]` 变成
+                # `[..., "json", "--dry-run"...]` 还好，但
+                # `["--add-client", "x"]` 变成 `["--add-client", "--dry-run", "x"]`
+                # —— argparse 把 "--dry-run" 当成 NAME 的值，直接报
+                # "expected one argument"。
+                one.append("--dry-run")
         return {
             "ok": True, "argv_list": argv_list, "preview": not confirm,
             "summary": f"{'预览' if not confirm else '升级'} {len(names)} 个技能",
@@ -465,7 +482,7 @@ def build_command(name: str, args: Dict[str, Any], *,
     if name == "fix_skill_links":
         one = ["--fix-skills", "--format", "json"]
         if not confirm:
-            one.insert(1, "--dry-run")
+            one.append("--dry-run")
         return {"ok": True, "argv_list": [one], "preview": not confirm,
                 "summary": f"{'预览' if not confirm else '修复'}技能链接"}
 
@@ -484,7 +501,7 @@ def build_command(name: str, args: Dict[str, Any], *,
             one += ["--client-skills-path", sp]
         one += ["--format", "json"]
         if not confirm:
-            one.insert(1, "--dry-run")
+            one.append("--dry-run")
         return {"ok": True, "argv_list": [one], "preview": not confirm,
                 "summary": f"{'预览' if not confirm else '添加'}客户端 {nm}"}
 
@@ -494,7 +511,7 @@ def build_command(name: str, args: Dict[str, Any], *,
             return {"ok": False, "reason": "name 为空"}
         one = ["--remove-client", nm, "--format", "json"]
         if not confirm:
-            one.insert(1, "--dry-run")
+            one.append("--dry-run")
         return {"ok": True, "argv_list": [one], "preview": not confirm,
                 "summary": f"{'预览' if not confirm else '移除'}客户端 {nm}"}
 
@@ -513,7 +530,7 @@ def build_command(name: str, args: Dict[str, Any], *,
         if nm:
             one += ["--endpoint-name", nm]
         if not confirm:
-            one.insert(1, "--dry-run")
+            one.append("--dry-run")
         return {"ok": True, "argv_list": [one], "preview": not confirm,
                 "summary": f"{'预览' if not confirm else '新增'}端点 {key}"}
 
@@ -523,7 +540,7 @@ def build_command(name: str, args: Dict[str, Any], *,
             return {"ok": False, "reason": "key 为空"}
         one = ["--remove-endpoint", key, "--format", "json"]
         if not confirm:
-            one.insert(1, "--dry-run")
+            one.append("--dry-run")
         return {"ok": True, "argv_list": [one], "preview": not confirm,
                 "summary": f"{'预览' if not confirm else '删除'}端点 {key}"}
 
@@ -538,14 +555,14 @@ def build_command(name: str, args: Dict[str, Any], *,
         if cl:
             one += ["--client", cl]
         if not confirm:
-            one.insert(1, "--dry-run")
+            one.append("--dry-run")
         return {"ok": True, "argv_list": [one], "preview": not confirm,
                 "summary": f"{'预览' if not confirm else '挂载'} {len(keys)} 个端点"}
 
     if name == "fix_mcp":
         one = ["--fix-mcp", "--format", "json"]
         if not confirm:
-            one.insert(1, "--dry-run")
+            one.append("--dry-run")
         return {"ok": True, "argv_list": [one], "preview": not confirm,
                 "summary": f"{'预览' if not confirm else '修复'} MCP 配置"}
 
@@ -569,7 +586,7 @@ def build_command(name: str, args: Dict[str, Any], *,
             else "--dsh-plugin-uninstall"
         one = [flag, nm, "--format", "json"]
         if not confirm:
-            one.insert(1, "--dry-run")
+            one.append("--dry-run")
         verb = "安装" if name == "install_dsh_plugin" else "卸载"
         return {"ok": True, "argv_list": [one], "preview": not confirm,
                 "summary": f"{'预览' if not confirm else verb}DSH 插件 {nm}"}
@@ -585,14 +602,14 @@ def build_command(name: str, args: Dict[str, Any], *,
             return {"ok": False, "reason": "url 为空"}
         one = ["--clone-git-source", url, "--format", "json"]
         if not confirm:
-            one.insert(1, "--dry-run")
+            one.append("--dry-run")
         return {"ok": True, "argv_list": [one], "preview": not confirm,
                 "summary": f"{'预览' if not confirm else '克隆'} {url}"}
 
     if name == "pull_git_sources":
         one = ["--pull-git-sources", "--format", "json"]
         if not confirm:
-            one.insert(1, "--dry-run")
+            one.append("--dry-run")
         return {"ok": True, "argv_list": [one], "preview": not confirm,
                 "summary": f"{'预览' if not confirm else '拉取'} Git 源"}
 
@@ -608,7 +625,7 @@ def build_command(name: str, args: Dict[str, Any], *,
             return {"ok": False, "reason": "name 为空"}
         one = ["--backup-skill", nm, "--format", "json"]
         if not confirm:
-            one.insert(1, "--dry-run")
+            one.append("--dry-run")
         return {"ok": True, "argv_list": [one], "preview": not confirm,
                 "summary": f"{'预览' if not confirm else '备份'} {nm}"}
 
@@ -628,7 +645,7 @@ def build_command(name: str, args: Dict[str, Any], *,
             return {"ok": False, "reason": "key 为空"}
         one = ["--set-setting", f"{key}={val}", "--format", "json"]
         if not confirm:
-            one.insert(1, "--dry-run")
+            one.append("--dry-run")
         return {"ok": True, "argv_list": [one], "preview": not confirm,
                 "summary": f"{'预览' if not confirm else '设置'} {key}={val}"}
 
@@ -800,12 +817,16 @@ def summarize_tool_result(name: str, res: Dict[str, Any],
                 "total": len(rows), "names": names[:80]}
 
     if name == "check_updates":
-        ups = d.get("updates") or d.get("skills") or []
-        out = []
-        for u in ups[:40]:
-            if isinstance(u, dict) and (u.get("has_update") or u.get("latest")):
-                out.append({"name": u.get("name"), "latest": u.get("latest")})
-        return {"ok": res.get("ok"), "count": len(out), "updates": out}
+        ups = [u for u in (d.get("updates") or []) if isinstance(u, dict)]
+        # 只回**需要处理**的（state != current）。全部回会让模型把
+        # 「已是最新」的 40 个也念一遍，回答变成流水账。
+        todo = [u for u in ups if str(u.get("state") or "") != "current"]
+        out = [{"name": u.get("name"),
+                "local": u.get("local_version"),
+                "remote": u.get("remote_version"),
+                "state": u.get("state")} for u in todo[:30]]
+        return {"ok": res.get("ok"), "checked": len(ups),
+                "count": len(todo), "updates": out}
 
     # 写操作：只回状态与原因，不回整个 payload
     out = {"ok": res.get("ok")}

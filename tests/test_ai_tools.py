@@ -156,5 +156,65 @@ class PromptHintTest(unittest.TestCase):
         self.assertIn("不要把工具调用当成回答", hint)
 
 
+class DryRunPositionTest(unittest.TestCase):
+    """`--dry-run` 必须 append 到末尾，不能插入参数值之间（2026-12-10 真 bug）。
+
+    ## 事故
+
+    ```python
+    one.insert(1, "--dry-run")     # 12 处这么写
+    ```
+
+    `["--add-client", "TestClient"]` 变成
+    `["--add-client", "--dry-run", "TestClient"]` —— argparse 把
+    `--dry-run` 当成 NAME 的**值**，直接报
+    `error: argument --add-client: expected one argument`。
+
+    12 个工具里 3 个因此预览失败（add_client / add_endpoint / set_setting），
+    而模型看到的是「工具不可用」，不是「参数顺序错了」。
+    """
+
+    def test_每个带值参数的工具预览时_dry_run在末尾(self):
+        cases = [
+            ("add_client", {"name": "X"}),
+            ("add_endpoint", {"key": "k", "url": "https://e.x/mcp"}),
+            ("set_setting", {"key": "language", "value": "en"}),
+            ("remove_skills", {"names": ["a"]}),
+            ("upgrade_skills", {"names": ["a"]}),
+            ("install_skill", {"package": "o/r@s"}),
+            ("remove_client", {"name": "X"}),
+            ("remove_endpoint", {"key": "k"}),
+            ("attach_endpoints", {"keys": ["k"]}),
+            ("backup_skill", {"name": "a"}),
+        ]
+        for name, args in cases:
+            plan = ai_tools.build_command(name, args, confirm=False)
+            self.assertTrue(plan["ok"], f"{name} 预览构建失败")
+            for argv in plan["argv_list"]:
+                self.assertIn("--dry-run", argv, f"{name} 预览缺 --dry-run")
+                # 关键不变量：`--dry-run` **不能紧跟在一个需要取值的
+                # 参数**后面（那会被 argparse 当成那个参数的值）。
+                # 它本身是 flag，出现在中间没关系 —— 只有前面那个 token
+                # 是需要值的参数时才出错。
+                VALUE_FLAGS = {
+                    "--add-client", "--add-endpoint", "--remove-client",
+                    "--remove-endpoint", "--attach-endpoints", "--set-setting",
+                    "--delete-skill", "--market-upgrade", "--market-install",
+                    "--backup-skill", "--endpoint-url", "--endpoint-name",
+                    "--client", "--format",
+                }
+                for i, tok in enumerate(argv):
+                    if tok != "--dry-run" or i == 0:
+                        continue
+                    prev = argv[i - 1]
+                    self.assertNotIn(
+                        prev, VALUE_FLAGS & {"--add-client", "--add-endpoint",
+                                             "--remove-client", "--remove-endpoint",
+                                             "--attach-endpoints", "--set-setting",
+                                             "--delete-skill", "--market-upgrade",
+                                             "--market-install", "--backup-skill"},
+                        f"{name} 的 --dry-run 紧跟取值参数 {prev}，会被当成它的值：{argv}")
+
+
 if __name__ == "__main__":
     unittest.main()
