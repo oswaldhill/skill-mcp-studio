@@ -1699,3 +1699,49 @@ class AdvisorStreamScopeTest(unittest.TestCase):
         owner = self._owner(lineno, spans)[0]
         self.assertEqual(owner, "advisorSendFeedback",
                          f"流式代码被插到了 {owner}() 里")
+
+
+class AdvisorResultPersistenceTest(unittest.TestCase):
+    """分析结果不能被「提前删除」（2026-12-10 第二次反馈）。
+
+    ## 用户的问题
+
+    > 这个红色部分又好像固定在最下面了，新插的内容又在这块的中间，
+    > 这个问题好像没有完全修复
+
+    ## 根因
+
+    ```js
+    if (kind === "advise") delete ADVISOR_RUN.advise;
+    else delete ADVISOR_RUN.organize;
+    ```
+
+    分析一开跑就删旧结果，而新结果 40-60 秒后才写入。这期间卡片凭空
+    消失；等新结果落地，它带着**新的 `_at`** 出现在最新一轮之后 ——
+    用户看到的就是「上一轮的结论跑到中间去了」。
+
+    ## 正确行为
+
+    旧结果留在原位，直到新结果写入才被覆盖（同一个 key）。
+    界面上另有一行「AI 正在分析 + 秒数」表示正在刷新。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_does_not_delete_result_before_refetch(self):
+        """剥掉注释后，不能有 delete ADVISOR_RUN.<kind>。"""
+        import re
+        src = re.sub(r'/\*.*?\*/', '', self.HTML, flags=re.S)
+        src = re.sub(r'//[^\n]*', '', src)
+        self.assertNotIn("delete ADVISOR_RUN.advise", src)
+        self.assertNotIn("delete ADVISOR_RUN.organize", src)
+
+    def test_result_time_shows_real_completion(self):
+        """结果卡片的时刻必须用 `_at`，不能是渲染时的 `advNow()`。"""
+        i = self.HTML.index('data-i18n="adv.nodeOrganize"')
+        # 往前找标题行
+        head = self.HTML[max(0, i - 400):i]
+        self.assertIn("_atTxt", head,
+                      "整理结果标题必须用真实完成时刻（_at），不能用 advNow()")
+        self.assertNotIn("advNow()", head.split("_atTxt")[0],
+                         "标题里不应再直接调用 advNow()")
