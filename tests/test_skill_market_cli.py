@@ -99,8 +99,24 @@ class MarketCliTest(unittest.TestCase):
             # 的 git fetch 必然更新 .git 的 mtime。原断言把 .git 也纳入快照，
             # 于是「缓存过期 → 真 fetch」那一轮必然误报「check 修改了技能库」。
             # 这里比的是**技能目录**，不是仓库元数据。
-            return {p.name: p.stat().st_mtime_ns for p in skills.iterdir()
-                    if not p.name.startswith(".")}
+            # 跳过无法 stat 的条目（2026-12-10 实测）。
+            #
+            # 用户机器上可能出现**自指软链**（`x -> x`），这是外部工具
+            # 留下的坏链接。`p.stat()` 对它抛
+            # `OSError: [Errno 62] Too many levels of symbolic links`，
+            # 整个测试因此 ERROR —— 而它与「check 是否只读」毫无关系。
+            #
+            # 快照的意义是「check 前后技能目录有没有被改」，坏链接本身
+            # 不参与这个判断，跳过它不影响断言的效力。
+            out = {}
+            for p in skills.iterdir():
+                if p.name.startswith("."):
+                    continue
+                try:
+                    out[p.name] = p.stat().st_mtime_ns
+                except OSError:
+                    continue
+            return out
 
         before = snap()
         proc = run_market("check")

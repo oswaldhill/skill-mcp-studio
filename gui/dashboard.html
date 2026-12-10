@@ -16764,7 +16764,32 @@ let LOADING = false;
   /* 跑一次 AI 分析。kind = "advise" | "organize"。
      ## 为什么显示已用秒数
      AI 要 30-60 秒。只放转圈会让用户以为卡死；数字在动就是活的。 */
+  /* 分析任务串行化（2026-12-10）。
+     ## 为什么需要
+     发送锁提前释放后，用户可以在上一次分析还在跑时再发一条消息 ——
+     那是期望行为。但两次分析**不该并行**：模型调用要花钱，
+     且后完成的那份会覆盖先完成的，前一份白跑。
+
+     ## 怎么做
+     一个模块级 promise 链：新任务接在 `ADVISOR_RUN_CHAIN` 后面。
+     只保留最后一次排队（`_pendingKind`），连点不会堆长队。 */
+  let ADVISOR_RUN_CHAIN = Promise.resolve();
+  let _pendingKind = null;
+
   async function advisorRun(kind) {
+    /* 已有任务在跑：记下这次想要什么，等前面结束再说。 */
+    if (ADVISOR_RUN && ADVISOR_RUN.busy) {
+      _pendingKind = kind;
+      try { await ADVISOR_RUN_CHAIN; } catch (e) { /* 前一个失败不影响这个 */ }
+      if (_pendingKind !== kind) return;   /* 被更晚的请求取代了 */
+      _pendingKind = null;
+    }
+    const job = advisorRunOnce(kind);
+    ADVISOR_RUN_CHAIN = job.catch(() => {});
+    return job;
+  }
+
+  async function advisorRunOnce(kind) {
     if (!ADVISOR_INV) { await advisorLoadInventory(); }
     /* 加载态 = 流里的「AI 正在分析」节点（2026-12-07）。
        不用独立卡片：它本来就是时间线上的一步，放在流里才连贯。
@@ -17126,28 +17151,41 @@ let LOADING = false;
       }
     }
 
-    /* 发送锁到这里就释放（2026-12-09 第二次修正）。
-       ## 用户反馈
-       > 如果后台正在运行，前端应该有实时思考过程的信息，
-       > 以流的形式进行实时同步展示，这个时候好像会提交不了。
-
-       ## 根因
-       上一版把 `ADVISOR_SENDING = false` 放在**整条链路末尾**：
-       `--ai-feedback`（60-100 秒）→ `advisorRun`（40-60 秒）→ 才解锁。
-       这 100+ 秒里用户再发消息会被入口处直接吞掉，**一句提示都没有**。
-
-       ## 现在
-       锁只覆盖「这条消息本身在提交中」。消息一落库就解锁，
-       分析转为后台推进 —— 用户可以继续说，结果到了会补上。
+    /* 发送锁在这里释放（2026-12-09）。
+       ## 为什么锁要提前放
+       上一版把 `ADVISOR_SENDING = false` 放在整条链路末尾：
+       `--ai-feedback`（60-100 秒）→ 分析（40-60 秒）→ 才解锁。
+       这 100+ 秒里用户再发消息会被入口直接吞掉，一句提示都没有。
+       现在锁只覆盖「这条消息本身在提交中」，消息落库即解锁。
        ## 为什么这样才安全
        锁要防的是「同一句话被提交两次」。消息一旦落库，
-       再提交就是**新的一条**，不构成重复。 */
+       再提交就是新的一条，不构成重复。 */
     ADVISOR_SENDING = false;
 
     if (runKind) {
-      /* 分析不 await：它是后台任务。加载态由 `ADVISOR_RUN.busy`
-         在时间线上显示（「AI 正在分析」+ 秒数），不阻塞输入。 */
-      advisorRun(runKind).catch(() => { renderAdvisor(); });
+      /* 分析在**当前流程里 await**，不是 fire-and-forget（2026-12-10）。
+         ## 用户明确要求
+         > 这里不应该生成后台任务啊，都应该直接在当前任务中继续进行，
+         > 没有授权他使用子任务
+
+         上一版写成 `advisorRun(runKind).catch(...)` 不 await ——
+         那是**发起一个游离的后台任务**：函数立刻返回，分析在无人看管
+         的情况下自己跑，出错也没人知道。
+
+         现在 await：这是同一条消息处理的下一步，只是不占发送锁。
+         界面上仍有「AI 正在分析 + 秒数」节点，用户知道在等什么。 */
+      try {
+        await advisorRun(runKind);
+      } catch (e) {
+        /* 分析失败不该让整条链路炸掉，但要留下可诊断的痕迹。 */
+        ADVISOR_RUN = ADVISOR_RUN || {};
+        ADVISOR_RUN[runKind] = {
+          ok: false, source: "rules",
+          reason: String((e && e.message) || e),
+          recommendations: [], findings: [],
+        };
+        renderAdvisor();
+      }
     } else {
       renderAdvisor();
     }
