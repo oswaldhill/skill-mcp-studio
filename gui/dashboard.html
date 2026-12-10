@@ -6023,22 +6023,7 @@ const SMS = (() => {
           const name = cb.dataset.name;
           const mt = tools.find((t) => t.name === name) || {};
           const args = checked ? mtAddArgs(mt) : ["--remove-client", name];
-          /* 并发：先起流式轮询，再 await 命令（2026-12-10）。
-       顺序不能反 —— 反了就是「等 60 秒 → 一次性显示」，等于没流式。 */
-    const stream = advStreamStart();
-    const pollStream = () => {
-      if (!stream || stream.done) return;
-      advStreamPoll(stream);
-      requestAnimationFrame(pollStream);
-    };
-    requestAnimationFrame(pollStream);
-    let res = null;
-    try {
-      res = await runCli(args);
-    } finally {
-      /* 命令结束再补读一次，收尾可能还有未消费的增量。 */
-      advStreamPoll(stream);
-    }
+          const res = await runCli(args);
           const done = !!(res && res.code === 0);
           progressStep(`${name} · ${done ? `已${verb}` : "失败"}`, done);
           if (done) {
@@ -17023,7 +17008,29 @@ let LOADING = false;
     }
     advStep(invArg ? t("adv.stepWithCtx") : t("adv.stepNoCtx"));
     advStep(t("adv.stepWait"));
-    const res = await runCli(args);
+    /* 并发：先起流式轮询，再 await 命令（2026-12-10）。
+       ## 顺序不能反
+       先 await 再读文件就退化成「等 60 秒 → 一次性显示」，等于没流式。
+       ## 为什么这段必须放这里
+       上一版用 `const res = await runCli(args);` 做锚点替换，
+       而那行在**另一个函数**里也出现过（批量纳入客户端），
+       结果流式代码被插到了错误的位置 —— 运行时
+       `Can't find variable: stream`（用户截图报的错）。
+       现在用带 `advStep` 的三行组合做锚点，全文件唯一。 */
+    const stream = advStreamStart();
+    const pollStream = () => {
+      if (!stream || stream.done) return;
+      advStreamPoll(stream);
+      requestAnimationFrame(pollStream);
+    };
+    requestAnimationFrame(pollStream);
+    let res = null;
+    try {
+      res = await runCli(args);
+    } finally {
+      /* 命令结束再补读一次，收尾可能还有未消费的增量。 */
+      advStreamPoll(stream);
+    }
 
     /* 收尾：移除流式占位（2026-12-10）。
        正式消息由 `renderAdvisorChat()` 从历史渲染 —— 它已包含
