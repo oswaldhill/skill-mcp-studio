@@ -1559,11 +1559,28 @@ class AdvisorTimelineOrderTest(unittest.TestCase):
         self.assertIn("${parts.history}${tail}", seg,
                       "结果要挂到 history 之后，不能挂到 body 里")
 
-    def test_result_nodes_collected_separately(self):
-        """结果节点不直接 push 进 nodes，而是收集到 resultNodes。"""
-        self.assertIn("const resultNodes = [];", self.HTML)
-        self.assertIn("resultNodes.push(renderAdviseCard", self.HTML)
-        self.assertIn("resultNodes.push(renderOrganizeCard", self.HTML)
+    def test_results_anchored_by_timestamp(self):
+        """结果必须带 `_at` 并按时间插进对话流（2026-12-10 用户反馈）。
+
+        ## 用户的问题
+        > 这个红框部分是上一轮的结论，我新输了之后，
+        > 它还在我输入的内容的下面，这个是不对的
+
+        ## 演变
+        | 版本 | 做法 | 结果 |
+        |---|---|---|
+        | 1 | 结果拼在 `history + 结果` 末尾 | 发下一条后旧结果跑到新消息下面 |
+        | 2 | 收集 `resultNodes` 传进去 | 同上，只是换了个位置拼 |
+        | 3 | **每条结果带 `_at`，按时间插进对应轮次** | 正确 |
+
+        第 2 版的 `resultNodes` 已废弃 —— 它仍然只能拼在「所有对话」之后。
+        """
+        self.assertIn("advNowIso()", self.HTML, "结果必须打时间戳")
+        self.assertIn("_pending.push({ at:", self.HTML,
+                      "结果要按 _at 组织成待插队列")
+        self.assertIn("_run.advise._at", self.HTML)
+        # 旧的「拼在末尾」实现必须已移除
+        self.assertNotIn("resultNodes.push(renderAdviseCard", self.HTML)
 
     def test_no_bare_render_call_loses_results(self):
         """不能有无参 renderAdvisorChat() —— 那会把结果节点丢掉。

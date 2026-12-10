@@ -15887,9 +15887,10 @@ let LOADING = false;
 
        而真实时间线是「对话 → 分析跑完 → 出结果」—— 结果本来就在后面。
        这里先收集到 `resultNodes`，等对话渲染完再挂到它后面。 */
-    const resultNodes = [];
-    if (run && run.advise) resultNodes.push(renderAdviseCard(run.advise));
-    if (run && run.organize) resultNodes.push(renderOrganizeCard(run.organize));
+    /* 结果卡片不在这里渲染（2026-12-10）。
+       它们由 `chatPanel()` 按 `_at` 插进对话流的对应位置 ——
+       放这里会跑到「所有对话」之后，用户发下一条就错位了。
+       见 chatPanel 里 `_pending` 那段注释。 */
 
     /* 已读现状、还没分析：给一组「开始分析」 */
     if (inv && !run) {
@@ -15916,13 +15917,23 @@ let LOADING = false;
     }
 
     box.innerHTML = `<div class="adv-flow-inner">${nodes.join("")}</div>`;
-    /* 把结果节点交给对话区渲染，挂到历史**之后**（2026-12-09）。
-       这样时间线才对：读取 → 约束 → 对话 → 分析结果 → 收尾。 */
-    renderAdvisorChat(resultNodes.join(""));
+    /* 结果节点不再由这里传（2026-12-10）。
+       `chatPanel()` 现在自己读 `ADVISOR_RUN[kind]._at`，按时间插进
+       对话流的对应位置 —— 见那里的注释。传进来会导致重复渲染。 */
+    renderAdvisorChat("");
     try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
   }
 
   /* 当前时间 HH:MM，供流节点用。 */
+  /* 当前时间 ISO 字符串（2026-12-10）。
+     与历史条目的 `at`（`2026-12-10T12:58:04`）同格式，便于比较。 */
+  function advNowIso() {
+    const d = new Date();
+    const p2 = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`
+      + `T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+  }
+
   function advNow() {
     const d = new Date();
     const p2 = (n) => String(n).padStart(2, "0");
@@ -15933,12 +15944,12 @@ let LOADING = false;
      ## 为什么抽出来
      `renderAdvisorChat` 有四处调用，其中三处（发消息、清对话、空态重绘）
      只关心对话，不该丢结果。统一从这里取，顺序也与时间线一致。 */
+  /* 已废弃（2026-12-10）。
+     结果渲染改由 `chatPanel()` 按 `_at` 插进对话流 —— 那是最合适的地方，
+     因为它同时能看到「历史」和「结果」两份数据。
+     这里保留空函数只为不动其它调用点；传空串即可。 */
   function advResultHtml() {
-    const run = ADVISOR_RUN || {};
-    const out = [];
-    if (run.advise) out.push(renderAdviseCard(run.advise));
-    if (run.organize) out.push(renderOrganizeCard(run.organize));
-    return out.join("");
+    return "";
   }
 
   function renderAdvisorChat(resultHtml) {
@@ -16098,6 +16109,35 @@ let LOADING = false;
   function chatPanel() {
     const hist = (ADVISOR_PREFS && ADVISOR_PREFS.history) || [];
 
+    /* 每条分析结果按 `_at` 插进对话流（2026-12-10 用户反馈）。
+       ## 用户的问题
+       > 这个红框部分是上一轮的结论，我新输了之后，
+       >> 它还在我输入的内容的下面，这个是不对的
+
+       ## 根因
+       结果原本是 `history + 结果` 硬拼在末尾 —— 所以用户发下一条后，
+       上一轮的结论就跑到了新消息**下面**。时间线错位。
+
+       ## 现在
+       每个结果带 `_at`（与历史条目同格式的 ISO 时间）。渲染时按时间
+       插到「该轮 AI 回复之后」：找第一条 `at > 结果._at` 的条目，
+       插在它前面；找不到就放末尾（正常情况）。
+       ## 为什么要按时间而不是按轮次
+       历史里没有轮次编号，只有时间戳。两次分析如果落在同一秒，
+       顺序按插入先后稳定排列（Array.sort 是稳定的）。 */
+    const _pending = [];
+    const _run = ADVISOR_RUN || {};
+    if (_run.advise && _run.advise._at) {
+      _pending.push({ at: String(_run.advise._at), html: renderAdviseCard(_run.advise) });
+    }
+    if (_run.organize && _run.organize._at) {
+      _pending.push({ at: String(_run.organize._at), html: renderOrganizeCard(_run.organize) });
+    }
+    /* 没有 _at 的（旧数据 / 从别处注入）：退回末尾，保证不丢 */
+    const _tailOnly = [];
+    if (_run.advise && !_run.advise._at) _tailOnly.push(renderAdviseCard(_run.advise));
+    if (_run.organize && !_run.organize._at) _tailOnly.push(renderOrganizeCard(_run.organize));
+
     const turns = hist.map((h, idx) => {
       const mine = h.role === "user";
       const who = mine ? t("adv.you") : "AI";
@@ -16140,12 +16180,31 @@ let LOADING = false;
          · 用户消息：右对齐 + 浅底气泡
          · AI 消息：左对齐 + 无底色，直接正文
          一眼就能看出谁说的，不需要标签。 */
+      /* 该轮结束后、下一条开始前，把这些结果插进来。
+         ## 判据：区间归属（2026-12-10）
+         结果属于「`_at` 落在本条时间与下一条时间之间」的那个位置。
+         不能用 `结果._at <= 本条.at` —— 那会让上一轮的结果跑到
+         **下一轮用户消息之前**，看起来仍是错位。 */
+      let extra = "";
+      const at = String(h.at || "");
+      if (at) {
+        const nextAt = (idx + 1 < hist.length)
+          ? String(hist[idx + 1].at || "9999")
+          : "9999";
+        for (let k = _pending.length - 1; k >= 0; k--) {
+          const pa = _pending[k].at;
+          if (pa >= at && pa < nextAt) {
+            extra = _pending[k].html + extra;   // 保持时间序
+            _pending.splice(k, 1);
+          }
+        }
+      }
       return `<div class="adv-turn ${mine ? "me" : "ai"}">
         ${think}
         <div class="bubble">${formatChatText(h.text || "")}</div>
         ${tools}
-      </div>`;
-    }).join("");
+      </div>${extra}`;
+    }).join("") + _pending.map((x) => x.html).join("") + _tailOnly.join("");
 
     const hints = hist.length ? "" : `<div class="adv-hints">
       ${["我不做 PPT", "不用飞书那套", "只关注本地文件"].map((s) =>
@@ -16842,6 +16901,12 @@ let LOADING = false;
     try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
     ADVISOR_RUN = ADVISOR_RUN || {};
     if (payload && payload.ok !== false) {
+      /* 打时间戳（2026-12-10 用户反馈）。
+         ## 为什么需要
+         结果原本永远挂在「对话历史末尾」，于是用户发下一条消息后，
+         上一轮的结论跑到了新消息**下面** —— 时间线错乱。
+         有了 `_at` 就能算出它属于哪一轮，插在那一轮之后。 */
+      payload._at = advNowIso();
       ADVISOR_RUN[kind] = payload;
     } else {
       /* 失败时把**真实原因**放进去（2026-12-09）。
@@ -16857,6 +16922,7 @@ let LOADING = false;
       ADVISOR_RUN[kind] = {
         ok: false, source: "rules", reason: detail,
         recommendations: [], findings: [],
+        _at: advNowIso(),
       };
     }
     renderAdvisor();
