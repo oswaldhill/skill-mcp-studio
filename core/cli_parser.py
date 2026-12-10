@@ -729,6 +729,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="查看已记录的偏好（否决 / 要求 / 对话历史）",
     )
     parser.add_argument(
+        "--ai-stream-file", type=str, default=None, metavar="PATH",
+        help="配合 --ai-feedback/--ai-advise/--ai-organize：把流式增量写成 NDJSON，供前端实时读取",
+    )
+    parser.add_argument(
         "--ai-images", type=str, default=None, metavar="JSON",
         help="配合 --ai-feedback：附带图片 dataURL 数组，让模型真的看图",
     )

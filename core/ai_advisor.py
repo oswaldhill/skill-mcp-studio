@@ -754,7 +754,8 @@ def _inventory_context(inv: Optional[Dict[str, Any]], focus_hint: str = "") -> s
 
 def _chat_with_user(text: str, inv: Optional[Dict[str, Any]] = None,
                     history: Optional[List[Dict[str, str]]] = None,
-          images: Optional[List[str]] = None) -> Dict[str, Any]:
+          images: Optional[List[str]] = None,
+          stream_file: Optional[str] = None) -> Dict[str, Any]:
     """一次调用同时产出「AI 回复」+「结构化偏好」。
 
     ## 为什么合成一次调用而不是两次
@@ -856,7 +857,35 @@ def _chat_with_user(text: str, inv: Optional[Dict[str, Any]] = None,
     else:
         msgs.append({"role": "user", "content": raw + ctx})
 
-    res = chat(msgs, max_tokens=2048, temperature=0.6)
+    # 流式（2026-12-10 用户要求「真流式」）。
+    # 有 stream_file 时逐段写 NDJSON，前端在 await 之外并发读取；
+    # 没有就退回一次性调用（CLI 直跑、测试等场景不需要流）。
+    if stream_file:
+        import threading as _th
+
+        _lock = _th.Lock()
+
+        def _write_ev(obj: Dict[str, Any]) -> None:
+            try:
+                with _lock:
+                    with open(stream_file, "a", encoding="utf-8") as fh:
+                        fh.write(json.dumps(obj, ensure_ascii=False) + "\n")
+                        fh.flush()
+            except OSError:
+                pass
+
+        def _on_delta(kind: str, chunk: str) -> None:
+            _write_ev({"k": kind, "t": chunk})
+
+        from ai_config import chat_stream
+        res = chat_stream(msgs, on_delta=_on_delta,
+                          max_tokens=2048, temperature=0.6)
+        if res.get("ok"):
+            _write_ev({"k": "done"})
+        else:
+            _write_ev({"k": "error", "t": str(res.get("reason") or "")})
+    else:
+        res = chat(msgs, max_tokens=2048, temperature=0.6)
     if not res.get("ok"):
         return {"ok": True, "source": "rules", "reply": "",
                 "exclude": [], "include": [], "notes": raw,
@@ -906,7 +935,8 @@ def parse_feedback(text: str, inv: Optional[Dict[str, Any]] = None) -> Dict[str,
 
 
 def apply_feedback(text: str, inv: Optional[Dict[str, Any]] = None,
-                   images: Optional[List[str]] = None) -> Dict[str, Any]:
+                   images: Optional[List[str]] = None,
+                   stream_file: Optional[str] = None) -> Dict[str, Any]:
     """对话一轮：产出 AI 回复 → 落偏好 → 记录双方消息。
 
     返回给前端的结构包含 `reply`，聊天界面直接渲染成 AI 气泡。
@@ -915,7 +945,7 @@ def apply_feedback(text: str, inv: Optional[Dict[str, Any]] = None,
 
     prefs_before = load()
     parsed = _chat_with_user(text, inv=inv, history=prefs_before.get("history") or [],
-                             images=images)
+                             images=images, stream_file=stream_file)
 
     add_turn("user", text)
     reply = str(parsed.get("reply") or "").strip()

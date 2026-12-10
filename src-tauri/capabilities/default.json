@@ -27,6 +27,7 @@
     "allow-open-url",
     "allow-home-dir",
     "allow-show-main-window",
-    "allow-diagnose-env"
+    "allow-diagnose-env",
+    "allow-read-ai-stream"
   ]
 }

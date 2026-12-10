@@ -1741,7 +1741,8 @@ def _run_ai(args) -> int:
                     _imgs = [x for x in _parsed if isinstance(x, str)]
             except json.JSONDecodeError:
                 _imgs = None
-        r = apply_feedback(args.ai_feedback, inv=_inv, images=_imgs)
+        r = apply_feedback(args.ai_feedback, inv=_inv, images=_imgs,
+                           stream_file=getattr(args, "ai_stream_file", None))
         if want_json:
             emit(r)
         else:
