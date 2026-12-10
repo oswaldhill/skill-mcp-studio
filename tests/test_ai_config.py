@@ -1580,3 +1580,105 @@ class AdvisorTimelineOrderTest(unittest.TestCase):
     def test_result_helper_exists(self):
         """发消息 / 清对话后重绘时，用 advResultHtml 取回结果。"""
         self.assertIn("function advResultHtml()", self.HTML)
+
+
+class AdvisorStreamScopeTest(unittest.TestCase):
+    """流式变量的作用域（2026-12-10 用户截图报错）。
+
+    ## 事故经过
+
+    > 后台操作失败：Can't find variable: stream
+
+    我用 `const res = await runCli(args);` 做锚点插入流式代码，
+    而**那行在另一个函数里也出现过**（批量纳入客户端）——
+    `String.replace` 只替换第一处，于是代码被插进了错的函数，
+    `stream` 在 `advisorSendFeedback` 里就没定义了。
+
+    ## 为什么原有的测试没抓到
+
+    所有 GUI 测试都是静态扫描或 Chrome 探针，而探针里那段代码路径
+    （点发送）没有被触发。运行时 `ReferenceError` 需要真机操作才能暴露。
+
+    本测试做静态作用域核对：变量必须在**使用它的同一个函数**里声明。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def _func_spans(self):
+        """返回 [(name, start_line, end_line)]。用缩进 + 大括号配平近似求边界。"""
+        import re
+        lines = self.HTML.split("\n")
+        spans = []
+        for n, ln in enumerate(lines):
+            m = re.match(r'^(\s*)(?:async\s+)?function\s+(\w+)', ln)
+            if not m:
+                continue
+            indent = len(m.group(1))
+            # 找下一个同级或更浅缩进的 function 作为边界
+            end = len(lines)
+            for k in range(n + 1, len(lines)):
+                s = lines[k]
+                if not s.strip():
+                    continue
+                ind = len(s) - len(s.lstrip())
+                if ind <= indent and re.match(r'^(\s*)(?:async\s+)?function\s+', s):
+                    end = k
+                    break
+            spans.append((m.group(2), n, end))
+        return spans
+
+    def _owner(self, lineno, spans):
+        best = ("<global>", 0, len(self.HTML.split("\n")))
+        for name, a, b in spans:
+            if a <= lineno < b:
+                if a >= best[1]:
+                    best = (name, a, b)
+        return best
+
+    def test_stream_vars_used_in_declaring_function(self):
+        spans = self._func_spans()
+        lines = self.HTML.split("\n")
+
+        declared = {}
+        for n, ln in enumerate(lines):
+            for var in ("stream", "runStream", "taskStopped", "taskLastAt"):
+                if re.search(r'\b(?:const|let|var)\s+' + var + r'\s*=', ln):
+                    declared.setdefault(var, []).append(
+                        (self._owner(n, spans)[0], n + 1))
+
+        problems = []
+        for n, ln in enumerate(lines):
+            # 只看**代码**里的引用（剥掉注释行）
+            s = ln.strip()
+            if s.startswith("//") or s.startswith("*") or s.startswith("/*"):
+                continue
+            # 跳过 CSS 行：类名里可能含同名片段（`adv-stream-wait`），
+            # 用 \b 挡不住连字符，所以直接按「含 { 且不像 JS」排除。
+            if "{" in ln and ("color:" in ln or "display:" in ln
+                              or "font-" in ln or "margin" in ln or "padding" in ln):
+                continue
+            for var in declared:
+                # 前面不能紧跟 `-`（CSS 类名）或字母数字
+                if not re.search(r'(?<![\w-])' + var + r'\b', ln):
+                    continue
+                if re.search(r'[\w-]' + var + r'\b', ln) and not re.search(
+                        r'(?<![\w-])' + var + r'\b', ln):
+                    continue
+                if re.search(r'\b(?:const|let|var)\s+' + var, ln):
+                    continue
+                owner = self._owner(n, spans)[0]
+                if not any(fn == owner for fn, _ in declared[var]):
+                    problems.append(
+                        f"L{n + 1} [{owner}]: {var} —— 该函数内未声明")
+        self.assertEqual(problems, [],
+                         "变量在未声明的函数里被引用（运行时 ReferenceError）：\n"
+                         + "\n".join(problems))
+
+    def test_anchor_replace_landed_in_advisor_send(self):
+        """流式代码必须落在 advisorSendFeedback 里，不能是别的函数。"""
+        spans = self._func_spans()
+        idx = self.HTML.index("const stream = advStreamStart()")
+        lineno = self.HTML[:idx].count("\n")
+        owner = self._owner(lineno, spans)[0]
+        self.assertEqual(owner, "advisorSendFeedback",
+                         f"流式代码被插到了 {owner}() 里")
