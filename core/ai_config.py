@@ -34,11 +34,13 @@ OpenAI 兼容端点。不做多厂商原生适配 —— 维护成本不值得�
 from __future__ import annotations
 
 import json
+import urllib.error
+import urllib.request
 import os
 import stat
 import subprocess
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Callable
 
 #: 配置文件相对仓库根。与 github_token 同级，同样 gitignored。
 CONFIG_RELPATH = ("data", "ai_config.json")
@@ -244,6 +246,185 @@ def chat(messages: List[Dict[str, str]],
         "ok": True,
         "text": text,
         "reasoning": str(msg.get("reasoning_content") or ""),
+        "usage": usage,
+        "tokens": {
+            "in": int(usage.get("prompt_tokens") or 0),
+            "out": int(usage.get("completion_tokens") or 0),
+            "total": int(usage.get("total_tokens") or 0),
+            "reasoning": int(details.get("reasoning_tokens") or 0),
+        },
+    }
+
+
+def chat_stream(messages: List[Dict[str, str]],
+                on_delta: Optional[Callable[[str, str], None]] = None,
+                max_tokens: Optional[int] = None,
+                temperature: Optional[float] = None) -> Dict[str, Any]:
+    """流式调用 /chat/completions，把增量交给 `on_delta(kind, text)`。
+
+    ## 为什么需要（2026-12-10 用户要求「真流式」）
+    一次性等待 60-100 秒什么都不显示，用户不知道模型在思考还是卡死。
+    流式后首字通常 1-3 秒就到，其余文字逐步出现。
+
+    ## `kind` 有哪两种
+    · `"reasoning"` —— 思考过程
+    · `"content"` —— 正文
+
+    ## 推理内容的位置（实测）
+    该端点**不用** `delta.reasoning_content`，而是把思考过程直接包在
+    `content` 里的 ` thinking...` 中。所以本函数维护一个状态机：
+    · 遇到 `" start` 之后 → 后续增量归 `reasoning`
+    · 遇到 `" end` 之后 → 后续增量归 `content`
+    标签本身不外发（前端不需要看到标记）。
+
+    ## 返回
+    与 `chat()` 同构：`{ok, text, reasoning, usage, tokens}`。
+    `text` 是去掉 think 块之后的正文。
+    """
+    cfg = load_config()
+    if not cfg.get("enabled"):
+        return {"ok": False, "reason": "AI 未启用，请先在设置里配置"}
+    api_key = str(cfg.get("api_key") or "").strip()
+    if not api_key:
+        return {"ok": False, "reason": "缺少 API key"}
+
+    base = str(cfg.get("base_url") or DEFAULT_BASE_URL).rstrip("/")
+    url = f"{base}/chat/completions"
+    payload = {
+        "model": cfg.get("model") or DEFAULT_MODEL,
+        "messages": messages,
+        "max_tokens": int(max_tokens or cfg.get("max_tokens") or 8192),
+        "temperature": float(temperature if temperature is not None
+                             else cfg.get("temperature", 0.3)),
+        "stream": True,
+    }
+
+    body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=body, headers={
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {api_key}",
+        "Accept": "text/event-stream",
+    })
+
+    text_parts: List[str] = []
+    reason_parts: List[str] = []
+    usage: Dict[str, Any] = {}
+    # think 状态机：0 = 还没遇到，1 = 在 think 内，2 = think 结束
+    mode = 0
+    # 处理跨增量被切断的标签（例如增量边界正好落在 "<th" 与 "ink>" 之间）
+    pending = ""
+
+    # 实测标记（2026-12-10）：`<` + `think` + `>`，闭合是</`think`>
+    # 第一版写成 `" think"`（空格开头），状态机从未命中 —— 整个思考过程
+    # 被当成正文输出，界面看到的就是以 ` think` 开头的乱码。
+    THINK_OPEN = "<think>"
+    THINK_CLOSE = "</think>"
+
+    def _emit(kind: str, chunk: str) -> None:
+        if not chunk:
+            return
+        if kind == "reasoning":
+            reason_parts.append(chunk)
+        else:
+            text_parts.append(chunk)
+        if on_delta:
+            try:
+                on_delta(kind, chunk)
+            except Exception:
+                pass
+
+    def _feed(raw_chunk: str) -> None:
+        """把一段增量按 think 状态机切开并分发。"""
+        nonlocal mode, pending
+        buf = pending + raw_chunk
+        pending = ""
+        while buf:
+            if mode == 0:
+                idx = buf.find(THINK_OPEN)
+                if idx >= 0:
+                    _emit("content", buf[:idx])
+                    buf = buf[idx + len(THINK_OPEN):]
+                    mode = 1
+                    continue
+                # 可能是被切断的标签开头，留住尾巴等下一段
+                keep = 0
+                for k in range(min(len(THINK_OPEN) - 1, len(buf)), 0, -1):
+                    if buf.endswith(THINK_OPEN[:k]):
+                        keep = k
+                        break
+                if keep:
+                    _emit("content", buf[:-keep])
+                    pending = buf[-keep:]
+                else:
+                    _emit("content", buf)
+                return
+            if mode == 1:
+                idx = buf.find(THINK_CLOSE)
+                if idx >= 0:
+                    _emit("reasoning", buf[:idx])
+                    buf = buf[idx + len(THINK_CLOSE):]
+                    mode = 2
+                    continue
+                keep = 0
+                for k in range(min(len(THINK_CLOSE) - 1, len(buf)), 0, -1):
+                    if buf.endswith(THINK_CLOSE[:k]):
+                        keep = k
+                        break
+                if keep:
+                    _emit("reasoning", buf[:-keep])
+                    pending = buf[-keep:]
+                else:
+                    _emit("reasoning", buf)
+                return
+            # mode == 2：think 之后再出现的内容都算正文
+            _emit("content", buf)
+            return
+
+    try:
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            for raw in resp:
+                line = raw.decode("utf-8", "replace").strip()
+                if not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
+                if data == "[DONE]":
+                    break
+                try:
+                    j = json.loads(data)
+                except Exception:
+                    continue
+                if j.get("usage"):
+                    usage = j["usage"]
+                choices = j.get("choices") or []
+                if not choices:
+                    continue
+                delta = choices[0].get("delta") or {}
+                # 少数实现会给标准的 reasoning_content，一并收
+                rc = delta.get("reasoning_content")
+                if rc:
+                    _emit("reasoning", str(rc))
+                piece = delta.get("content")
+                if piece:
+                    _feed(str(piece))
+    except urllib.error.HTTPError as exc:
+        try:
+            detail = exc.read().decode("utf-8", "replace")[:300]
+        except Exception:
+            detail = str(exc)
+        return {"ok": False, "reason": f"HTTP {exc.code}：{detail}"}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "reason": f"请求失败：{exc}"}
+
+    if pending:
+        _emit("reasoning" if mode == 1 else "content", pending)
+
+    text = "".join(text_parts)
+    reasoning = "".join(reason_parts)
+    details = usage.get("completion_tokens_details") or {}
+    return {
+        "ok": True,
+        "text": text,
+        "reasoning": reasoning,
         "usage": usage,
         "tokens": {
             "in": int(usage.get("prompt_tokens") or 0),

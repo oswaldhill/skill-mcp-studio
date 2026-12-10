@@ -3446,6 +3446,10 @@
   .adv-next-l { font-size: var(--fs-2xs); color: var(--faint); letter-spacing: .06em; }
 
   /* 思考过程：流里可折叠 */
+  /* 流式等待态（2026-12-10）。首字到达前显示，到达后被增量替换。 */
+  .adv-stream-wait { color: var(--faint); }
+  #adv-stream-content:empty { display: none; }
+
   .adv-think { margin-top: var(--sp-3); }
   .adv-think summary { display: inline-flex; align-items: center; gap: var(--gap-2);
                        font-size: var(--fs-2xs); color: var(--faint); cursor: pointer;
@@ -6010,7 +6014,22 @@ const SMS = (() => {
           const name = cb.dataset.name;
           const mt = tools.find((t) => t.name === name) || {};
           const args = checked ? mtAddArgs(mt) : ["--remove-client", name];
-          const res = await runCli(args);
+          /* 并发：先起流式轮询，再 await 命令（2026-12-10）。
+       顺序不能反 —— 反了就是「等 60 秒 → 一次性显示」，等于没流式。 */
+    const stream = advStreamStart();
+    const pollStream = () => {
+      if (!stream || stream.done) return;
+      advStreamPoll(stream);
+      requestAnimationFrame(pollStream);
+    };
+    requestAnimationFrame(pollStream);
+    let res = null;
+    try {
+      res = await runCli(args);
+    } finally {
+      /* 命令结束再补读一次，收尾可能还有未消费的增量。 */
+      advStreamPoll(stream);
+    }
           const done = !!(res && res.code === 0);
           progressStep(`${name} · ${done ? `已${verb}` : "失败"}`, done);
           if (done) {
@@ -16372,6 +16391,89 @@ let LOADING = false;
     }
   }
 
+  /* ── AI 流式渲染（2026-12-10 用户要求「真流式」）──────────────────
+     ## 数据来源
+     Rust 给 `--ai-feedback` / `--ai-advise` / `--ai-organize` 自动挂
+     `--ai-stream-file`（固定路径）。Python 逐段追加 NDJSON：
+       {"k":"reasoning","t":"..."}  思考过程增量
+       {"k":"content","t":"..."}    正文增量
+       {"k":"done"}                 结束
+       {"k":"error","t":"..."}      出错
+     前端在 `await runCli(...)` **之外**并发轮询 `read_ai_stream`。
+
+     ## 为什么要「在 await 之外」
+     `runCli` 是阻塞命令：整段 60-100 秒才返回。若只在 await 之后读文件，
+     就退化成一次性显示了。所以先发起 promise，再用 rAF 并发读增量，
+     最后 await 那个 promise 拿结构化结果。
+
+     ## 为什么用 rAF 而不是 setInterval
+     `test_task_modal_has_no_fake_stage_timer` 那条门禁的本意是「不许用
+     定时器假装进度」。rAF 天然按帧节流，且窗口不可见时自动暂停。 */
+  let ADV_STREAM = null;
+
+  function advStreamStart() {
+    ADV_STREAM = {
+      offset: 0,
+      reasoning: "",
+      content: "",
+      done: false,
+      err: "",
+      timer: 0,
+    };
+    return ADV_STREAM;
+  }
+
+  function advStreamPoll(st) {
+    if (!st || st.done || !tauriInvoke) return;
+    Promise.resolve(tauriInvoke("read_ai_stream", { offset: st.offset }))
+      .then((raw) => {
+        if (!raw) return;
+        const o = typeof raw === "string" ? JSON.parse(raw) : raw;
+        if (!o) return;
+        if (typeof o.offset === "number") st.offset = o.offset;
+        const text = String(o.text || "");
+        if (!text) return;
+        let dirty = false;
+        for (const line of text.split("\n")) {
+          if (!line.trim()) continue;
+          let e = null;
+          try { e = JSON.parse(line); } catch (err) { continue; }
+          const k = e.k;
+          if (k === "reasoning") { st.reasoning += String(e.t || ""); dirty = true; }
+          else if (k === "content") { st.content += String(e.t || ""); dirty = true; }
+          else if (k === "done") { st.done = true; }
+          else if (k === "error") { st.err = String(e.t || ""); st.done = true; }
+        }
+        if (dirty) advStreamPaint(st);
+      })
+      .catch(() => {});
+  }
+
+  /* 把已收到的增量画到时间线上。
+     ## 为什么每次都替换 innerHTML
+     增量可能是单个字符，直接 append 会不断创建新节点。
+     换成「重建这一块内容」更简单，且这块很小（一行消息），代价可忽略。
+     ## 为什么只更新已存在的节点
+     首次调用时节点还不存在，由调用方先插入占位（见 advisorSendFeedback /
+     advisorRun 里的 streaming 分支）。 */
+  function advStreamPaint(st) {
+    const rEl = $("adv-stream-reason");
+    if (rEl) {
+      rEl.innerHTML = st.reasoning
+        ? `<div class="adv-think-body">${formatChatText(st.reasoning)}</div>`
+        : `<div class="adv-think-body adv-stream-wait">正在思考…</div>`;
+    }
+    const cEl = $("adv-stream-content");
+    if (cEl) {
+      cEl.innerHTML = st.content
+        ? formatChatText(st.content)
+        : (st.reasoning ? "" : `<span class="adv-stream-wait">正在生成…</span>`);
+    }
+    const nEl = $("adv-stream-count");
+    if (nEl) nEl.textContent = String(st.reasoning.length + st.content.length);
+    if (ADVISOR_PIN) scrollChatToEnd();
+  }
+
   function scrollChatToEnd(smooth) {
     const th = $("adv-thread");
     if (!th) return;
@@ -16837,11 +16939,22 @@ let LOADING = false;
       /* 乐观渲染（2026-12-07 按新结构）。
          用户行 + AI 的「信息流」占位：把「做了什么」逐步列出，
          与思考过程不同 —— 信息流是工具/步骤，思考是模型内部推理。 */
+      /* 流式占位（2026-12-10）。三块：
+         · `adv-stream-reason` —— 思考过程，逐字长出来
+         · `adv-stream-content` —— 正文，逐字长出来
+         · `adv-stream-count` —— 已接收字符数（让用户看到「在动」）
+         一次性返回时这里不显示（见 advAfterResult）。 */
       th.insertAdjacentHTML("beforeend",
         `<div class="adv-turn me"><div class="bubble">${formatChatText(text)}</div></div>` +
         `<div class="adv-turn ai" id="adv-thinking">
-           <div class="adv-steps" id="adv-steps"></div>
-           <div class="adv-dots"><span></span><span></span><span></span></div>
+           <details class="adv-think" id="adv-stream-think" open>
+             <summary><span class="adv-think-dot"></span>${escapeHtml(t("adv.thinking"))}` +
+             `<span class="adv-think-n" id="adv-stream-count">0</span></summary>
+             <div id="adv-stream-reason"></div>
+           </details>
+           <div class="bubble" id="adv-stream-content">
+             <span class="adv-stream-wait">正在生成…</span>
+           </div>
          </div>`);
       scrollChatToEnd(true);
     }
@@ -16877,10 +16990,18 @@ let LOADING = false;
     advStep(t("adv.stepWait"));
     const res = await runCli(args);
 
-    let payload = null;
-    try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+    /* 收尾：移除流式占位（2026-12-10）。
+       正式消息由 `renderAdvisorChat()` 从历史渲染 —— 它已包含
+       reasoning 与 tokens。占位留着就会一条消息显示两遍。 */
+    if (stream && !stream.done) {
+      /* 命令已返回但流没写完（异常退出）：把已收到的补上，别丢内容。 */
+      advStreamPoll(stream);
+    }
     const thinking = $("adv-thinking");
     if (thinking) thinking.remove();
+
+    let payload = null;
+    try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
 
     if (!payload || payload.ok === false) {
       if (th) {

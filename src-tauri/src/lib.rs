@@ -300,6 +300,50 @@ fn read_scan_progress() -> Result<String, String> {
     Ok(std::fs::read_to_string(progress_file_path()).unwrap_or_default())
 }
 
+/// AI 流式增量文件（2026-12-10 用户要求「真流式」）。
+///
+/// ## 为什么用文件而不是 Tauri 事件
+/// `run_cli` 是**阻塞**命令：一次调用在 Python 侧跑 60-100 秒才返回。
+/// 期间 Python 把 NDJSON 增量追加到这个文件，前端在 `await runCli(...)`
+/// 之外并发轮询本命令 —— 无需新增 IPC 通道、无需改 CSP，
+/// 也不必让 Python 知道 Tauri 的存在。
+///
+/// 路径固定（webview 不可指定），与 `progress_file_path()` 同理，
+/// 避免前端拿到任意文件读取能力。
+fn ai_stream_path() -> std::path::PathBuf {
+    std::env::temp_dir().join("skill-mcp-studio-ai-stream.ndjson")
+}
+
+/// 读取流式增量的新内容。
+///
+/// `offset` 是上一次返回的 `offset`（字节）。返回 `{offset, text}`：
+/// · `offset` 为下次该传的值（只落在完整行边界上，避免截断半行）
+/// · `text` 为新增的完整行（NDJSON，每行一个事件）
+///
+/// 为什么按行边界：Python 边写边 flush，读取时可能正好抓到半个 JSON。
+/// 停在最后一个 `\n` 之前，让未写完的那行留到下次，解析端就不用处理残行。
+#[tauri::command]
+fn read_ai_stream(offset: usize) -> Result<serde_json::Value, String> {
+    let path = ai_stream_path();
+    let data = match std::fs::read(&path) {
+        Ok(b) => b,
+        Err(_) => return Ok(serde_json::json!({"offset": 0, "text": ""})),
+    };
+    let start = offset.min(data.len());
+    let tail = &data[start..];
+    // 只取到最后一个换行为止
+    match tail.iter().rposition(|b| *b == b'\n') {
+        Some(pos) => {
+            let text = String::from_utf8_lossy(&tail[..=pos]).into_owned();
+            Ok(serde_json::json!({
+                "offset": start + pos + 1,
+                "text": text,
+            }))
+        }
+        None => Ok(serde_json::json!({"offset": start, "text": ""})),
+    }
+}
+
 /// Aggregate snapshot across every profile (populates the profile dropdown too).
 ///
 /// Async: the blocking subprocess spawn runs on the async blocking pool via
@@ -996,6 +1040,7 @@ async fn run_cli(args: Vec<String>) -> Result<String, String> {
         "--ai-vote",
         "--ai-inv-json",
         "--ai-images",
+        "--ai-stream-file",
         "--ai-history-clear",
         "--ai-prefs",
         "--ai-prefs-reset",
@@ -1074,6 +1119,19 @@ async fn run_cli(args: Vec<String>) -> Result<String, String> {
         let _ = std::fs::remove_file(progress_file_path());
         argv.push("--progress-file".to_string());
         argv.push(progress_file_path().to_string_lossy().into_owned());
+    }
+
+    // AI 流式增量（2026-12-10）：与进度文件同思路，但只给会产文字的命令挂。
+    //
+    // 为什么必须清理上一次的残留：前端从 offset 0 开始读，若旧文件还在，
+    // 会先把上一次的回复整段重放一遍，用户看到「上一条又出现了一次」。
+    let wants_stream = argv.iter().any(|a| {
+        a == "--ai-feedback" || a == "--ai-advise" || a == "--ai-organize"
+    });
+    if wants_stream {
+        let _ = std::fs::remove_file(ai_stream_path());
+        argv.push("--ai-stream-file".to_string());
+        argv.push(ai_stream_path().to_string_lossy().into_owned());
     }
 
     // Route the blocking subprocess spawn onto the async blocking pool so the
@@ -1216,6 +1274,7 @@ pub fn run() {
             diagnose_env,
             cancel_cli,
             read_scan_progress,
+            read_ai_stream,
             open_url,
             reveal_path,
             home_dir,
