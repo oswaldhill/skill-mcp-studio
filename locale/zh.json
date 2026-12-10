@@ -824,5 +824,10 @@
   "adv.readFailTitle": "读取失败",
   "adv.imgRemove": "移除图片",
   "adv.stillSending": "上一条正在提交，请稍候",
-  "adv.seconds": "秒"
+  "adv.seconds": "秒",
+  "adv.toolsLabel": "允许动手",
+  "adv.toolsTip": "开启后 AI 可调用工具真正执行（删除/升级/安装）。默认关闭，只给建议不动手。",
+  "adv.toolsRan": "工具调用",
+  "adv.confirmNeeded": "需要你确认才会执行",
+  "btn.execNow": "执行"
 }

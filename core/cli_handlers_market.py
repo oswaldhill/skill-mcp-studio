@@ -1741,8 +1741,26 @@ def _run_ai(args) -> int:
                     _imgs = [x for x in _parsed if isinstance(x, str)]
             except json.JSONDecodeError:
                 _imgs = None
-        r = apply_feedback(args.ai_feedback, inv=_inv, images=_imgs,
-                           stream_file=getattr(args, "ai_stream_file", None))
+        # 工具调用（2026-12-10）：用户在界面上开了「允许动手」时走带工具
+        # 的路径，否则仍是纯对话 —— 保守默认，不让模型意外删东西。
+        _confirm = None
+        _raw_confirm = getattr(args, "ai_confirm_tool", None)
+        if _raw_confirm:
+            try:
+                _p = json.loads(_raw_confirm)
+                if isinstance(_p, dict) and _p.get("tool"):
+                    _confirm = _p
+            except json.JSONDecodeError:
+                _confirm = None
+
+        if getattr(args, "ai_tools", False):
+            from ai_advisor import chat_with_tools
+            r = chat_with_tools(args.ai_feedback, inv=_inv, images=_imgs,
+                                confirm_tool=_confirm,
+                                stream_file=getattr(args, "ai_stream_file", None))
+        else:
+            r = apply_feedback(args.ai_feedback, inv=_inv, images=_imgs,
+                               stream_file=getattr(args, "ai_stream_file", None))
         if want_json:
             emit(r)
         else:

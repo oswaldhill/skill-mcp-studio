@@ -970,6 +970,194 @@ def parse_feedback(text: str, inv: Optional[Dict[str, Any]] = None) -> Dict[str,
     return {**r, "source": r.get("source") or "rules"}
 
 
+def _cli_runner(argv: List[str]):
+    """跑一条 CLI 子命令，返回 (code, stdout, stderr)。
+
+    ## 为什么走子进程而不是 import
+    这些命令内部会起 npx / 读写大量文件，用子进程隔离更安全 ——
+    崩了也不会带走当前进程。而且与用户手动点按钮走的是**同一条路径**，
+    行为一致（备份时机、日志、备份位置）。
+
+    ## 打包后不能再调 scan.py（2026-12-10 实测踩到）
+    第一版写的是 `[sys.executable, <root>/scan.py] + argv`。
+    打包后 `sys.executable` 是**内置 CLI 自己**，而 `scan.py`
+    在 PyInstaller 的 onefile 里根本不存在 —— 于是所有工具调用
+    都返回空，模型看到 `list_skills` 返回 0 条，就说「查了，不存在」。
+
+    ## 现在
+    检测是否打包（`_bundle.is_frozen()`）：
+    · 打包 → 直接调**自己**（`sys.executable` + argv，它就是 CLI）
+    · 源码 → `python scan.py` + argv
+    """
+    import os
+    import subprocess
+    import sys
+
+    frozen = False
+    try:
+        from _bundle import is_frozen
+        frozen = bool(is_frozen())
+    except Exception:  # noqa: BLE001
+        frozen = not os.path.isfile(
+            os.path.join(os.path.dirname(os.path.dirname(
+                os.path.abspath(__file__))), "scan.py"))
+
+    if frozen:
+        cmd = [sys.executable] + list(argv)
+    else:
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        scan = os.path.join(root, "scan.py")
+        cmd = [sys.executable, scan] + list(argv)
+
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+        return r.returncode, r.stdout, r.stderr
+    except subprocess.TimeoutExpired:
+        return -1, "", "命令超时（600 秒）"
+    except Exception as exc:  # noqa: BLE001
+        return -1, "", str(exc)
+
+
+def chat_with_tools(text: str, inv: Optional[Dict[str, Any]] = None,
+                    images: Optional[List[str]] = None,
+                    confirm_tool: Optional[Dict[str, Any]] = None,
+                    runner=None,
+                    stream_file: Optional[str] = None) -> Dict[str, Any]:
+    """带**工具调用**的一轮对话（2026-12-10）。
+
+    ## 与 `apply_feedback` 的区别
+
+    | | apply_feedback | chat_with_tools |
+    |---|---|---|
+    | 模型能力 | 只能说 | 能说 + **能调 CLI** |
+    | 输出 | reply + action 枚举 | reply + 实际操作结果 |
+
+    用户在截图里指出的问题是：AI 说「确认删除 4 个」然后**什么都没做**。
+    根因就是它只有 `action` 这个枚举，没有真正动手的通道。
+
+    ## 确认闸门
+
+    破坏性工具在 `confirm_tool` 为空时**只做 dry-run**，返回
+    `pending` 给前端渲染确认卡。用户点确认后，前端把
+    `confirm_tool={tool, args}` 传回来，这里才真正执行。
+
+    模型**没有**绕过确认的路径 —— `confirm` 参数由调用方（前端）
+    在用户点击后才置真，模型传的 arguments 里不含它。
+    """
+    from ai_config import chat, is_ready
+    from ai_tools import (MAX_ROUNDS, TOOLS, execute, is_destructive)
+
+    if not is_ready():
+        return {"ok": False, "reason": "AI 未配置", "reply": "",
+                "tool_runs": [], "pending": None}
+
+    run = runner or _cli_runner
+    prefs_before = {}
+    try:
+        from ai_prefs import load as _load
+        prefs_before = _load()
+    except Exception:  # noqa: BLE001
+        pass
+
+    ctx = _inventory_context(inv, focus_hint=text)
+    hist = (prefs_before.get("history") or [])[-12:]
+    msgs: List[Dict[str, Any]] = [
+        {"role": "system", "content": _CHAT_SYSTEM + "\n\n" + _TOOLS_HINT},
+    ]
+    for h in hist:
+        role = h.get("role")
+        if role in ("user", "assistant") and h.get("text"):
+            msgs.append({"role": role, "content": str(h["text"])})
+
+    user_content: Any = text + ctx
+    _imgs = [x for x in (images or []) if isinstance(x, str) and x.startswith("data:image/")]
+    if _imgs:
+        arr: List[Dict[str, Any]] = [{"type": "text", "text": user_content}]
+        for d in _imgs:
+            arr.append({"type": "image_url", "image_url": {"url": d}})
+        user_content = arr
+    msgs.append({"role": "user", "content": user_content})
+
+    tool_runs: List[Dict[str, Any]] = []
+    pending: Optional[Dict[str, Any]] = None
+    reply = ""
+
+    # 若前端带来了「用户已确认」的工具，先执行它（不经过模型再决策）
+    if confirm_tool and confirm_tool.get("tool"):
+        ct_name = str(confirm_tool["tool"])
+        ct_args = confirm_tool.get("args") or {}
+        if is_destructive(ct_name):
+            r = execute(ct_name, ct_args, confirm=True, runner=run)
+            tool_runs.append({"tool": ct_name, "args": ct_args,
+                              "result": r, "confirmed": True})
+
+    for _round in range(MAX_ROUNDS):
+        res = chat(msgs, tools=TOOLS, max_tokens=2048, temperature=0.3)
+        if not res.get("ok"):
+            return {"ok": False, "reason": res.get("reason") or "模型调用失败",
+                    "reply": reply, "tool_runs": tool_runs, "pending": pending}
+
+        raw = res.get("raw_message") or {}
+        calls = raw.get("tool_calls") or []
+        reply = str(res.get("text") or "").strip() or reply
+
+        if not calls:
+            break
+
+        # 把模型的工具调用意图回灌到消息里（OpenAI 协议要求）
+        msgs.append({"role": "assistant", "content": res.get("text") or "",
+                     "tool_calls": calls})
+
+        for c in calls:
+            fn = c.get("function") or {}
+            name = str(fn.get("name") or "")
+            try:
+                args = json.loads(fn.get("arguments") or "{}")
+            except Exception:  # noqa: BLE001
+                args = {}
+            # 破坏性工具：默认只预览。确认由前端显式传入。
+            confirm = False
+            if is_destructive(name) and confirm_tool \
+                    and str(confirm_tool.get("tool") or "") == name:
+                confirm = True
+            r = execute(name, args, confirm=confirm, runner=run)
+            tool_runs.append({"tool": name, "args": args, "result": r,
+                              "confirmed": confirm})
+            if r.get("pending"):
+                pending = r["pending"]
+            msgs.append({
+                "role": "tool",
+                "tool_call_id": c.get("id") or "",
+                "content": json.dumps({k: v for k, v in r.items()
+                                       if k != "pending"}, ensure_ascii=False)[:4000],
+            })
+
+    return {"ok": True, "reply": reply, "tool_runs": tool_runs,
+            "pending": pending, "source": "ai"}
+
+
+#: 工具说明追加到系统提示（讲清「什么时候该动手」）
+_TOOLS_HINT = """## 你可以调用工具（这是本轮新增的能力）
+
+上一版你只能「说」，用户指出过：
+> 确认删除 4 个 … 然后什么都没做，上面的数字还是 160
+
+现在你有工具了。规则：
+
+1. **先查再动**。要动某个技能，先用 `list_skills` 确认名字精确存在。
+   **不要**凭记忆拼名字 —— 名字错一个字符就删不掉。
+2. **破坏性操作必须先预览**。`remove_skills` / `upgrade_skills` /
+   `install_skill` / `fix_skill_links` 会在你调用时**只做 dry-run**，
+   返回「将要发生什么」。把这个结果如实告诉用户，然后**等用户确认**。
+   用户确认后前端会自动重放同一次调用（带 confirm），你不需要再调一次。
+3. **不要把工具调用当成回答**。调完工具要用自然语言总结：
+   「已删除 X 个，现在总数 157」。只返回工具结果、不解释，用户看不懂。
+4. **只读问题别动工具**。用户问「哪些可以删」→ 用 `list_skills` 回答，
+   不要直接 `remove_skills`。
+5. 工具失败时如实说失败原因，**不要**假装成功。
+"""
+
+
 def apply_feedback(text: str, inv: Optional[Dict[str, Any]] = None,
                    images: Optional[List[str]] = None,
                    stream_file: Optional[str] = None) -> Dict[str, Any]:

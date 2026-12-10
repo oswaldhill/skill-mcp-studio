@@ -197,9 +197,10 @@ def _post_json(url: str, payload: Dict[str, Any], api_key: str,
         return {"ok": False, "reason": f"返回非 JSON：{text[:200]}"}
 
 
-def chat(messages: List[Dict[str, str]],
+def chat(messages: List[Dict[str, Any]],
          max_tokens: Optional[int] = None,
-         temperature: Optional[float] = None) -> Dict[str, Any]:
+         temperature: Optional[float] = None,
+         tools: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """调用 OpenAI 兼容的 /chat/completions。
 
     Returns:
@@ -221,6 +222,10 @@ def chat(messages: List[Dict[str, str]],
         "temperature": float(temperature if temperature is not None
                              else cfg.get("temperature", 0.3)),
     }
+    # 工具调用（2026-12-10）：模型据此决定「动手」还是「只回话」。
+    if tools:
+        payload["tools"] = tools
+        payload["tool_choice"] = "auto"
     res = _post_json(url, payload, api_key)
     if not res.get("ok"):
         return res
@@ -246,6 +251,9 @@ def chat(messages: List[Dict[str, str]],
         "ok": True,
         "text": text,
         "reasoning": str(msg.get("reasoning_content") or ""),
+        # 工具调用协议需要原始 message（含 tool_calls）。
+        # 只回 text 的话上层拿不到「模型想调什么」，循环就断了。
+        "raw_message": msg,
         "usage": usage,
         "tokens": {
             "in": int(usage.get("prompt_tokens") or 0),

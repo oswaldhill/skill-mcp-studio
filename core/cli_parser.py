@@ -729,6 +729,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="查看已记录的偏好（否决 / 要求 / 对话历史）",
     )
     parser.add_argument(
+        "--ai-confirm-tool", type=str, default=None, metavar="JSON",
+        help="配合 --ai-feedback：用户已确认的工具调用 {tool,args}，传即真执行",
+    )
+    parser.add_argument(
+        "--ai-tools", action="store_true",
+        help="配合 --ai-feedback：允许模型调用 CLI 工具（会真的动手）",
+    )
+    parser.add_argument(
         "--ai-stream-file", type=str, default=None, metavar="PATH",
         help="配合 --ai-feedback/--ai-advise/--ai-organize：把流式增量写成 NDJSON，供前端实时读取",
     )

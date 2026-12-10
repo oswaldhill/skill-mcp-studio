@@ -3587,6 +3587,60 @@
      · 用户消息（右对齐）也适用，靠父级 flex 对齐 */
   .adv-msg-imgs { display: flex; flex-wrap: wrap; gap: var(--gap-2); }
 
+  /* ── 工具调用与确认卡（2026-12-10）──────────────────────────────
+     用户抱怨过「AI 说确认删除 4 个，然后什么都没做」。
+     让模型真动手之后，**每一步都要可见**：做了什么、成没成、为什么失败。 */
+
+  /* 「允许动手」开关 */
+  .adv-tools-toggle { display: inline-flex; align-items: center; gap: var(--gap-1);
+                      cursor: pointer; color: var(--faint); }
+  .adv-tools-toggle input { margin: 0; cursor: pointer; }
+  .adv-tools-toggle:hover { color: var(--muted); }
+
+  /* 工具结果折叠块（2026-12-10）。
+     与思考块同一视觉语言（`<details>` + 小圆点 + 计数），
+     因为它们是同一类东西：都属于「AI 这一轮做过什么」。 */
+  .adv-tools { margin-top: var(--sp-3); font-size: var(--fs-2xs); }
+
+  .adv-tools summary { cursor: pointer; color: var(--faint);
+                       display: flex; align-items: center; gap: var(--gap-2); }
+  .adv-tools summary:hover { color: var(--muted); }
+
+  /* 工具结果折叠块 */
+  .adv-tool-list { display: flex; flex-direction: column; gap: var(--gap-2);
+                   margin-top: var(--sp-2); }
+
+  .adv-tool-row { display: flex; align-items: baseline; flex-wrap: wrap;
+                  gap: var(--gap-2); font-size: var(--fs-2xs);
+                  padding: var(--sp-2) var(--sp-3);
+                  border-radius: var(--r-control); border: 1px solid var(--line); }
+
+  .adv-tool-name { font-family: var(--mono); color: var(--text); }
+
+  .adv-tool-tag { font-size: var(--fs-2xs); padding: 0 var(--sp-1a);
+                  border-radius: var(--r-pill); border: 1px solid currentColor; }
+
+  .adv-tool-detail { color: var(--muted); }
+
+  .adv-tool-ok .adv-tool-tag { color: var(--ok); }
+  .adv-tool-warn .adv-tool-tag { color: var(--warn); }
+  .adv-tool-err .adv-tool-tag { color: var(--err); }
+
+  /* 确认卡：可能是删除，必须显眼 */
+  .adv-confirm { margin-top: var(--sp-4); padding: var(--sp-4);
+                 border: 1px solid var(--warn); border-radius: var(--r-card);
+                 background: var(--panel-2); }
+
+  .adv-confirm-h { font-size: var(--fs-xs); font-weight: 600; color: var(--warn); }
+
+  .adv-confirm-list { margin-top: var(--sp-2); display: flex; flex-wrap: wrap;
+                      gap: var(--gap-2); }
+  .adv-confirm-list code { font-family: var(--mono); font-size: var(--fs-2xs);
+                           padding: 0 var(--sp-1a); border-radius: var(--r-hair);
+                           background: var(--panel); border: 1px solid var(--line); }
+
+  .adv-confirm-b { margin-top: var(--sp-3); display: flex; gap: var(--gap-2); }
+
   .adv-msg-img { max-height: var(--sp-9c); max-width: 100%;
                  border-radius: var(--r-control); border: 1px solid var(--line);
                  object-fit: cover; }
@@ -15791,6 +15845,16 @@ let LOADING = false;
      实测该端点支持多模态（`prompt_tokens_details.image_tokens` > 0），
      所以图片会真的进模型，不是只做个样子。 */
   let ADVISOR_IMAGES = [];
+  /* 是否允许模型调用 CLI 工具（2026-12-10）。
+     ## 为什么默认关
+     开了它模型就能真的删东西。默认关 = 用户没勾就绝不会误删；
+     关闭状态仍是完整的分析顾问，只是不动手。 */
+  let ADVISOR_TOOLS = false;
+  /* 待确认的工具调用。两个变量分工：
+     · `ADVISOR_PENDING_TOOL_UI` —— 模型提议的，渲染确认卡
+     · `ADVISOR_PENDING_TOOL`    —— 用户确认后回传给后端的 */
+  let ADVISOR_PENDING_TOOL_UI = null;
+  let ADVISOR_PENDING_TOOL = null;
   let ADVISOR_INV = null;      // 现状（读取后缓存，避免每次分析都重采）
   let ADVISOR_RUN = null;      // { 推荐, 整理 } 结果
   let ADVISOR_PREFS = null;    // 已记录的偏好（否决 / 要求 / 对话历史）
@@ -16064,6 +16128,17 @@ let LOADING = false;
         ni.style.height = Math.min(ni.scrollHeight, line * 6) + "px";
       }
     }
+    /* 确认卡的按钮自绑（2026-12-10）。
+       不用 `data-action` 委托：这两个按钮只在「有 pending」时存在，
+       而 GUI 的 action 可达性扫描要求每个 data-action 在默认状态
+       都能点到 —— 会产生假失败。与缩略图删除按钮同一处理方式。 */
+    box.querySelectorAll("[data-tool-act]").forEach((b) => {
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (b.dataset.toolAct === "confirm") advToolConfirm();
+        else advToolCancel();
+      });
+    });
     try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
 
     /* 还原滚动：跟随时滚到底，否则保持用户位置。
@@ -16293,10 +16368,15 @@ let LOADING = false;
             `<img class="adv-msg-img" src="ai-image://${encodeURIComponent(n)}"`
             + ` alt="" loading="lazy" />`)).join("")}</div>`
         : "";
+      /* AI 回合末尾挂工具结果与确认卡（2026-12-10）。
+         挂在这里而不是独立节点：它们属于「这一轮 AI 做了什么」，
+         跟着消息走才不会与对话脱节。 */
+      const toolHtml = mine ? "" : toolExtra;
       return `<div class="adv-turn ${mine ? "me" : "ai"}">
         ${think}
         ${thumbs}
         <div class="bubble">${formatChatText(h.text || "")}</div>
+        ${toolHtml}
         ${tools}
       </div>${extra}`;
     }).join("") + _pending.map((x) => x.html).join("") + _tailOnly.join("");
@@ -16319,6 +16399,10 @@ let LOADING = false;
         <textarea id="adv-feedback" rows="1"
                   placeholder="${escapeHtml(t("adv.chatPlaceholder"))}"></textarea>
         <div class="adv-input-meta">
+          <label class="adv-tools-toggle" title="${escapeHtml(t("adv.toolsTip"))}">
+            <input type="checkbox" id="adv-tools-on"${ADVISOR_TOOLS ? " checked" : ""} />
+            <span data-i18n="adv.toolsLabel">允许动手</span>
+          </label>
           <span data-i18n="adv.composerHint">Enter 发送 · Shift+Enter 换行</span>
           <span class="adv-input-model">${escapeHtml((ADVISOR_AI && ADVISOR_AI.model) || "")}</span>
         </div>
@@ -16378,6 +16462,13 @@ let LOADING = false;
 
   function bindAdvisorChat() {
     const inp = $("adv-feedback");
+    /* 「允许动手」开关（2026-12-10）。勾选状态记在变量里，
+       重绘后由 composer 模板回填 —— 否则每次重绘都会丢勾选。 */
+    const cb = $("adv-tools-on");
+    if (cb && !cb.__bound) {
+      cb.__bound = true;
+      cb.addEventListener("change", () => { ADVISOR_TOOLS = !!cb.checked; });
+    }
     if (!inp) return;
     /* 多行输入的标准键盘语义（与 ChatGPT / Claude 一致）：
        · Enter 发送
@@ -16632,6 +16723,98 @@ let LOADING = false;
     const nEl = $("adv-stream-count");
     if (nEl) nEl.textContent = String(st.reasoning.length + st.content.length);
     if (ADVISOR_PIN) scrollChatToEnd();
+  }
+
+  /* 工具调用结果（2026-12-10）。
+     ## 为什么必须显示
+     用户上一轮的抱怨是「AI 说确认删除 4 个，然后什么都没做，
+     上面的数字还是 160」。让模型真动手之后，**每一步都要可见** ——
+     否则用户无法判断到底执行没有、成功几个。
+     ## 三态
+     · 预览（preview）→ 黄色，附「确认执行」按钮
+     · 成功 → 绿色，附结果数字
+     · 失败 → 红色，附原因 */
+  function renderToolRuns(runs) {
+    if (!runs || !runs.length) return "";
+    const rows = runs.map((x) => {
+      const res = x.result || {};
+      const preview = !!res.preview;
+      const ok = !!res.ok;
+      const cls = preview ? "warn" : (ok ? "ok" : "err");
+      const label = preview ? "预览" : (ok ? "已执行" : "失败");
+      let detail = "";
+      if (preview && res.pending) {
+        const p = res.pending;
+        const names = (p.args && p.args.names) || [];
+        detail = names.length
+          ? `将处理 ${names.length} 个：${names.join("、")}`
+          : (p.summary || "");
+      } else {
+        const rs = res.results || [];
+        const good = rs.filter((r) => r.ok).length;
+        detail = rs.length ? `${good}/${rs.length} 项成功` : (res.summary || "");
+        const bad = rs.find((r) => !r.ok && r.reason);
+        if (bad) detail += `　原因：${bad.reason}`;
+      }
+      return `<div class="adv-tool-row adv-tool-${cls}">
+        <span class="adv-tool-name">${escapeHtml(x.tool || "")}</span>
+        <span class="adv-tool-tag">${escapeHtml(label)}</span>
+        <span class="adv-tool-detail">${escapeHtml(detail)}</span>
+      </div>`;
+    }).join("");
+    return `<details class="adv-tools" open>
+      <summary><span class="adv-think-dot"></span>${escapeHtml(t("adv.toolsRan"))}<span class="adv-think-n">${runs.length}</span></summary>
+      <div class="adv-tool-list">${rows}</div>
+    </details>`;
+  }
+
+  /* 确认卡：模型提议了破坏性操作，等用户点。
+     ## 为什么单独一张卡
+     它藏在对话流里容易被忽略，而这可能是删除操作 —— 必须显眼。 */
+  function renderPendingTool(pending) {
+    if (!pending || !pending.tool) return "";
+    const args = pending.args || {};
+    const names = args.names || (args.package ? [args.package] : []);
+    const list = names.length
+      ? `<div class="adv-confirm-list">${names.map((n) => `<code>${escapeHtml(String(n))}</code>`).join(" ")}</div>`
+      : "";
+    return `<div class="adv-confirm">
+      <div class="adv-confirm-h">${escapeHtml(t("adv.confirmNeeded"))}</div>
+      ${list}
+      <div class="adv-confirm-b">
+        <button class="btn-soft sm" data-tool-act="confirm">${escapeHtml(t("btn.execNow"))}</button>
+        <button class="ghost sm" data-tool-act="cancel">${escapeHtml(t("btn.cancel"))}</button>
+      </div>
+    </div>`;
+  }
+
+  /* 确认执行（2026-12-10）。
+     ## 为什么「点确认」等于「再发一次消息」
+     工具执行发生在 `--ai-feedback` 那一轮里，那里已经结束了。
+     所以把待确认的调用存进 `ADVISOR_PENDING_TOOL`，再调一次
+     `advisorSendFeedback()` —— 它会带上 `--ai-confirm-tool`，
+     后端看到就直接真执行（不再走模型决策）。
+     ## 为什么要有占位文本
+     `advisorSendFeedback` 从输入框读文本，空文本会被入口挡掉。
+     填一句可读描述，正好也在历史里留下「用户确认了」这条记录。 */
+  function advToolConfirm() {
+    const pending = ADVISOR_PENDING_TOOL_UI;
+    if (!pending) return;
+    ADVISOR_PENDING_TOOL = { tool: pending.tool, args: pending.args || {} };
+    ADVISOR_PENDING_TOOL_UI = null;
+    const inp = $("adv-feedback");
+    if (inp) {
+      const names = (pending.args && pending.args.names) || [];
+      inp.value = names.length ? `确认执行：${names.join("、")}` : "确认执行";
+    }
+    renderAdvisorChat(advResultHtml());
+    advisorSendFeedback();
+  }
+
+  function advToolCancel() {
+    ADVISOR_PENDING_TOOL_UI = null;
+    ADVISOR_PENDING_TOOL = null;
+    renderAdvisorChat(advResultHtml());
   }
 
   function scrollChatToEnd(smooth) {
@@ -17215,6 +17398,15 @@ let LOADING = false;
     if (ADVISOR_IMAGES.length) {
       args.push("--ai-images", JSON.stringify(ADVISOR_IMAGES.map((x) => x.dataUrl)));
     }
+    /* 工具调用（2026-12-10）：用户勾了「允许动手」才传 --ai-tools。
+       勾了之后模型能真删/真装，所以这是**用户显式授权**，不是默认行为。 */
+    if (ADVISOR_TOOLS) {
+      args.push("--ai-tools");
+    }
+    /* 用户点了确认卡：把那次工具调用回传，后端真执行。 */
+    if (ADVISOR_PENDING_TOOL) {
+      args.push("--ai-confirm-tool", JSON.stringify(ADVISOR_PENDING_TOOL));
+    }
     advStep(invArg ? t("adv.stepWithCtx") : t("adv.stepNoCtx"));
     advStep(t("adv.stepWait"));
     /* 并发：先起流式轮询，再 await 命令（2026-12-10）。
@@ -17267,6 +17459,37 @@ let LOADING = false;
       ADVISOR_SENDING = false;
       return;
     }
+
+    /* 工具调用结果（2026-12-10）。
+       ## 为什么要落 history
+       模型这一轮做过什么，必须刷新后还能看到 —— 否则用户无法回溯
+       「上次到底删了没有」。所以把 `tool_runs` 附到刚写入的
+       assistant 条目后面（后端已写 history，这里补字段）。
+       ## 待确认卡
+       `pending` 非空说明模型提议了破坏性操作但没执行 ——
+       渲染成确认卡，等用户点。 */
+    const _runs = payload.tool_runs || [];
+    if (_runs.length) {
+      const hs = ADVISOR_PREFS && ADVISOR_PREFS.history;
+      if (hs && hs.length) {
+        /* 只给最后一条 assistant 挂，避免串轮次。 */
+        for (let i = hs.length - 1; i >= 0; i--) {
+          if (hs[i].role === "assistant") {
+            hs[i].tools = _runs.map((x) => ({
+              tool: x.tool, args: x.args,
+              result: x.result ? {
+                ok: x.result.ok, preview: x.result.preview,
+                summary: x.result.summary,
+                pending: x.result.pending,
+                results: (x.result.results || []).map((r) => ({ ok: r.ok, reason: r.reason })),
+              } : null,
+            }));
+            break;
+          }
+        }
+      }
+    }
+    ADVISOR_PENDING_TOOL_UI = payload.pending || null;
 
     ADVISOR_PREFS = payload.prefs || ADVISOR_PREFS;
     renderAdvisorChat(advResultHtml());
@@ -19396,6 +19619,15 @@ document.addEventListener("click", (e) => {
       const h = ((ADVISOR_PREFS || {}).history || [])[idx];
       if (h) copyTextToClipboard(h.text || "");
     }
+    /* 确认执行（2026-12-10）。
+       ## 为什么「点确认」等于「再发一次消息」
+       后端的工具执行发生在 `--ai-feedback` 调用里，而那一轮已经结束了。
+       所以这里把待确认的调用存进 `ADVISOR_PENDING_TOOL`，
+       再调用一次 `advisorSendFeedback()` —— 它会带上 `--ai-confirm-tool`，
+       后端看到就直接真执行（不再走模型决策）。
+       ## 为什么要一句占位文本
+       `advisorSendFeedback` 从输入框读文本，空文本会被入口挡掉。
+       这里填一句可读的描述，正好也让历史里留下「用户确认了」这条记录。 */
     else if (a === "adv-feedback-vote") {
       /* 赞踩：记到偏好里，下次分析可作为「哪些建议受欢迎」的弱信号。
          不弹框 —— 点赞是轻交互，弹框反而打断。 */
