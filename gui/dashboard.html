@@ -16005,10 +16005,29 @@ let LOADING = false;
        放到历史之前会让「结论」出现在「你刚才说的话」上面，顺序倒置。
        见 renderAdvisor 里的 `resultNodes` 注释。 */
     const tail = String(resultHtml || "");
-    /* 用户正在输入时**不重建** —— 否则重绘会把已输入的文字清空。 */
+    /* 输入框有内容时**不再阻断重绘**（2026-12-10 第二次修正）。
+       ## 用户反馈
+       > 我最后输入的内容没有了，也没有最最后了。请你检查一下日志
+
+       ## 上一版的 bug
+       ```js
+       const typing = active.id === "adv-feedback" && active.value.length > 0;
+       if (typing) return;          // ← 整个重绘被跳过
+       ```
+       原来是想「别把用户正在打的字冲掉」，代价却是：只要输入框里有**任何**
+       残留文字（比如上次没清干净的「确认删除」），后续所有重绘全部失效。
+       用户发完消息、AI 回复已入库，界面却停留在旧状态 ——
+       最后一条消息永远不出现。
+
+       ## 现在
+       照常重绘，同时**保存并还原**输入内容与光标位置。
+       只有「有内容**且**焦点在输入框」时才做还原（用户真在打字）；
+       焦点不在时说明他只是没清空，按新状态渲染即可。 */
     const active = document.activeElement;
-    const typing = active && active.id === "adv-feedback" && String(active.value || "").length > 0;
-    if (typing) return;
+    const focused = active && active.id === "adv-feedback";
+    const keepText = focused ? String(active.value || "") : "";
+    const keepPos = focused && typeof active.selectionStart === "number"
+      ? active.selectionStart : null;
     /* 滚动策略：默认跟随最新，人工介入后暂停（2026-12-09 用户要求）。
        ## 用户的规则
        > 默认展开，然后自动向下滚动到最新的地方，除非有人工的介入
@@ -16031,6 +16050,20 @@ let LOADING = false;
     const slot = $("advisor-composer-slot");
     if (slot) slot.innerHTML = `<div class="adv-dock-inner">${parts.composer}</div>`;
     bindAdvisorChat();
+    /* 还原用户正在打的字（2026-12-10）。重绘会重建 textarea，
+       内容与光标都要手动放回去。 */
+    if (keepText || keepPos !== null) {
+      const ni = $("adv-feedback");
+      if (ni) {
+        ni.value = keepText;
+        if (keepPos !== null) {
+          try { ni.setSelectionRange(keepPos, keepPos); } catch (e) { /* 忽略 */ }
+        }
+        ni.style.height = "auto";
+        const line = 22;
+        ni.style.height = Math.min(ni.scrollHeight, line * 6) + "px";
+      }
+    }
     try { applyI18n(); } catch (e) { /* 语言未就绪 */ }
 
     /* 还原滚动：跟随时滚到底，否则保持用户位置。

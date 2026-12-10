@@ -1834,3 +1834,49 @@ class AdvisorImagePersistenceTest(unittest.TestCase):
             encoding="utf-8")
         self.assertIn('add_turn("user", text, images=images)', src,
                       "apply_feedback 必须把图片一起落库")
+
+
+class AdvisorRepaintGuardTest(unittest.TestCase):
+    """重绘不能被「输入框有内容」整体阻断（2026-12-10 用户反馈）。
+
+    ## 用户的问题
+
+    > 我最后输入的内容没有了，也没有最最后了。请你检查一下日志
+
+    数据层面是完好的（`ai_prefs.json` 12 条、CLI 也返回 12 条），
+    所以是**界面没重绘**。
+
+    ## 根因
+
+    ```js
+    const typing = active.id === "adv-feedback" && active.value.length > 0;
+    if (typing) return;
+    ```
+
+    本意是「别把用户正在打的字冲掉」，代价却是：只要输入框里有**任何**
+    残留文字（例如上次没清干净的「确认删除」），后续所有重绘全部失效 ——
+    用户发完消息、AI 回复已入库，界面却停在旧状态，最后一条永远不出现。
+
+    ## 正确做法
+
+    照常重绘，同时保存并还原输入内容与光标位置。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_no_blanket_return_on_typing(self):
+        """剥注释后不能有 `if (typing) return;`。"""
+        import re
+        src = re.sub(r'/\*.*?\*/', '', self.HTML, flags=re.S)
+        src = re.sub(r'//[^\n]*', '', src)
+        self.assertNotIn("if (typing) return", src,
+                         "输入框有内容时不该整体跳过重绘")
+
+    def test_restores_input_after_repaint(self):
+        """重绘后必须还原输入内容与光标位置。"""
+        i = self.HTML.index("const keepText =")
+        # 还原代码在整段函数体里（中间隔着滚动策略与 chatPanel 调用），
+        # 用足够大的窗口覆盖到它。
+        seg = self.HTML[i:i + 3000]
+        self.assertIn("ni.value = keepText", seg, "要还原输入内容")
+        self.assertIn("setSelectionRange", seg, "要还原光标位置")
