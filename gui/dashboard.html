@@ -16641,7 +16641,7 @@ let LOADING = false;
       : "";
     return `<div class="adv-node done">
       <div class="adv-node-h">
-          <span class="dot" aria-hidden="true"></span><span class="t">${escapeHtml(advNow())}</span>
+          <span class="dot" aria-hidden="true"></span><span class="t">${escapeHtml(d._at ? String(d._at).slice(11, 16) : advNow())}</span>
         <span class="what" data-i18n="adv.nodeAdvise">推荐结果</span></div>
       
       <div class="adv-card">
@@ -16722,9 +16722,20 @@ let LOADING = false;
                    data-i18n="btn.copyList">复制清单</button>
          </div>`
       : "";
+    /* 时间显示结果**真实完成时刻**（2026-12-10 修正）。
+       ## 上一版的问题
+       这里写的是 `${advNow()}` —— 渲染那一刻的当前时间。
+       于是用户滚回历史看时，每张卡片都显示「现在」，
+       看起来像是刚刚又跑了一次；也导致无法判断结果属于哪一轮。
+
+       现在优先用 `d._at`（`advisorRun` 完成时打的时间戳），
+       没有才退回当前时间（旧数据 / 从别处注入）。 */
+    const _atTxt = d._at
+      ? String(d._at).slice(11, 16)     /* ISO 里取 HH:MM */
+      : advNow();
     return `<div class="adv-node done">
       <div class="adv-node-h">
-          <span class="dot" aria-hidden="true"></span><span class="t">${escapeHtml(advNow())}</span>
+          <span class="dot" aria-hidden="true"></span><span class="t">${escapeHtml(_atTxt)}</span>
         <span class="what" data-i18n="adv.nodeOrganize">整理结果</span></div>
       
       <div class="adv-card">
@@ -16888,8 +16899,20 @@ let LOADING = false;
        秒数在动 = 活的，否则用户会以为卡死。 */
     ADVISOR_RUN = ADVISOR_RUN || {};
     ADVISOR_RUN.busy = true;
-    if (kind === "advise") delete ADVISOR_RUN.advise;
-    else delete ADVISOR_RUN.organize;
+    /* 不删旧结果（2026-12-10 第二次修正）。
+       ## 上一版的 bug
+       ```js
+       if (kind === "advise") delete ADVISOR_RUN.advise;
+       else delete ADVISOR_RUN.organize;
+       ```
+       分析一开跑就把旧结果删掉，而新结果要 40-60 秒后才写入。
+       这期间界面上那张卡片凭空消失；等新结果落地，它带着**新的 `_at`**
+       出现在最新一轮之后 —— 用户看到的就是「上一轮的结论跑到中间去了」。
+
+       ## 现在
+       旧结果保留在原位，直到新结果写入才被替换（覆盖同一个 key）。
+       界面上另有一行「AI 正在分析 + 秒数」表示正在刷新，
+       用户不会误以为旧结果仍是最新的。 */
     renderAdvisor();
     const t0 = Date.now();
     ADVISOR_TIMER = setInterval(() => {
