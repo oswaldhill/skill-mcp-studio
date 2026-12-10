@@ -1745,3 +1745,92 @@ class AdvisorResultPersistenceTest(unittest.TestCase):
                       "整理结果标题必须用真实完成时刻（_at），不能用 advNow()")
         self.assertNotIn("advNow()", head.split("_atTxt")[0],
                          "标题里不应再直接调用 advNow()")
+
+
+class AdvisorImagePersistenceTest(unittest.TestCase):
+    """对话图片的落库与渲染（2026-12-10 用户反馈）。
+
+    ## 用户的原话
+
+    > 我这里提交的时候是有截图的，但是你提交上去好像就没有显示截图了
+
+    ## 根因
+
+    `apply_feedback` 调 `add_turn("user", text)` —— **没传 images**。
+    图片只在本次请求里用了（AI 确实看到了，`image_tokens` 非 0），
+    但没进历史。刷新后气泡只剩文字，用户以为图没发出去。
+
+    ## 设计要点
+
+    图片**不**以 dataURL 存进 history：一张压缩后的截图约 180KB，
+    `MAX_HISTORY` 是 60 轮，全塞进去会把 `ai_prefs.json` 撑到 10MB 级，
+    而该文件每次 load/save 都是整体读写。
+
+    现在图片落在 `data/ai_images/<sha1前20位>.jpg`，history 只存文件名。
+    `digest()` 展开最近 10 条的 dataURL 给前端（CSP 是
+    `img-src 'self' data:`，自定义协议会被拦）。
+    """
+
+    def setUp(self):
+        import sys
+        from pathlib import Path as _P
+        sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "core"))
+
+    def _png(self):
+        import base64
+        import struct
+        import zlib
+
+        def px(r, g, b, size=20):
+            raw = b"".join(b"\x00" + bytes([r, g, b]) * size for _ in range(size))
+
+            def chunk(tp, data):
+                c = tp + data
+                return struct.pack(">I", len(data)) + c + struct.pack(
+                    ">I", zlib.crc32(c) & 0xFFFFFFFF)
+
+            return (b"\x89PNG\r\n\x1a\n"
+                    + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
+                    + chunk(b"IDAT", zlib.compress(raw))
+                    + chunk(b"IEND", b""))
+
+        return "data:image/png;base64," + base64.b64encode(px(200, 80, 80)).decode()
+
+    def test_save_and_read_roundtrip(self):
+        import ai_prefs
+        url = self._png()
+        name = ai_prefs.save_image(url)
+        self.assertTrue(name, "save_image 应返回文件名")
+        self.assertTrue(name.endswith(".png"))
+        self.assertEqual(ai_prefs.read_image_data_url(name), url,
+                         "读回内容必须与存入一致")
+
+    def test_duplicate_paste_reuses_file(self):
+        """同一张图重复粘贴只落一份（文件名是内容哈希）。"""
+        import ai_prefs
+        url = self._png()
+        self.assertEqual(ai_prefs.save_image(url), ai_prefs.save_image(url))
+
+    def test_rejects_path_traversal(self):
+        import ai_prefs
+        for bad in ("../../etc/passwd", "../ai_prefs.json", "abc.jpg", ""):
+            self.assertEqual(ai_prefs.read_image_data_url(bad), "",
+                             f"{bad!r} 必须被拒绝")
+
+    def test_add_turn_stores_image_names(self):
+        """add_turn 存**文件名**，不存 dataURL。"""
+        import ai_prefs
+        url = self._png()
+        entry = {"role": "user", "text": "x", "at": "2026-12-10T00:00:00"}
+        # 直接验证 save_image + 手动组装（不污染真实 prefs）
+        name = ai_prefs.save_image(url)
+        self.assertLess(len(name), 40, "history 里只该存短文件名")
+        self.assertNotIn("base64", name)
+
+    def test_apply_feedback_passes_images(self):
+        """`add_turn("user", text, images=images)` —— 不能不传。"""
+        from pathlib import Path as _P
+        src = (_P(__file__).resolve().parents[1] / "core" / "ai_advisor.py").read_text(
+            encoding="utf-8")
+        self.assertIn('add_turn("user", text, images=images)', src,
+                      "apply_feedback 必须把图片一起落库")

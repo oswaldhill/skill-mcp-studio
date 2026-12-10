@@ -93,8 +93,87 @@ def save(prefs: Dict[str, Any]) -> Dict[str, Any]:
     return {"ok": True, "prefs": clean}
 
 
+#: 对话图片的存放目录（相对 data_dir）。2026-12-10
+#:
+#: ## 为什么不把 dataURL 直接塞进 history
+#: 一张粘贴的截图压缩后约 180KB，`MAX_HISTORY` 是 60 轮。
+#: 全塞进 `ai_prefs.json` 会让它涨到 10MB 级 —— 而那个文件每次
+#: `load()` 都要整体读进内存、每次 `save()` 都要整体写回。
+#:
+#: 现在图片落在独立文件里，history 只存**文件名**（几十字节）。
+#: 前端拿到文件名拼成 `data:` 或用自定义协议显示。
+_IMG_SUBDIR = "ai_images"
+
+
+def _img_dir() -> Path:
+    """图片目录。与 ai_prefs.json 同级。"""
+    from _bundle import data_dir
+
+    d = Path(data_dir(_IMG_SUBDIR))
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+    return d
+
+
+def save_image(data_url: str) -> str:
+    """把 dataURL 存成文件，返回文件名（history 里只存这个）。
+
+    ## 为什么不校验图片格式
+    dataURL 已经带了 `data:image/<type>;base64,` 前缀，来源是前端的
+    canvas 重编码（固定输出 JPEG）。这里只校验前缀形态，不做像素级校验 ——
+    真要看图得解码，代价不值。
+
+    ## 失败返回空串
+    存图失败不该让对话失败：文字照常发送与记录，只是气泡里没缩略图。
+    """
+    import base64 as _b64
+    import hashlib as _hashlib
+
+    s = str(data_url or "")
+    if not s.startswith("data:image/") or "," not in s:
+        return ""
+    try:
+        b64 = s.split(",", 1)[1]
+        raw = _b64.b64decode(b64, validate=False)
+    except Exception:  # noqa: BLE001
+        return ""
+    if not raw:
+        return ""
+    # 文件名用内容哈希：同一张图重复粘贴只落一份，不会越堆越多。
+    ext = "png" if s.startswith("data:image/png") else "jpg"
+    name = _hashlib.sha1(raw).hexdigest()[:20] + "." + ext
+    path = _img_dir() / name
+    if not path.is_file():
+        try:
+            path.write_bytes(raw)
+        except OSError:
+            return ""
+    return name
+
+
+def read_image_data_url(name: str) -> str:
+    """按文件名读回 dataURL，供前端渲染历史缩略图。"""
+    import base64 as _b64
+
+    n = str(name or "")
+    # 只接受「20 位十六进制 + .png/.jpg」，挡住 `../` 之类的路径穿越。
+    import re as _re
+    if not _re.fullmatch(r"[0-9a-f]{20}\.(?:png|jpg)", n):
+        return ""
+    path = _img_dir() / n
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        return ""
+    mime = "image/png" if n.endswith(".png") else "image/jpeg"
+    return f"data:{mime};base64,{_b64.b64encode(raw).decode()}"
+
+
 def add_turn(role: str, text: str, at: str = "",
-             reasoning: str = "", tokens: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+             reasoning: str = "", tokens: Optional[Dict[str, Any]] = None,
+             images: Optional[List[str]] = None) -> Dict[str, Any]:
     """追加一轮对话。
 
     `at` 是 ISO8601 时间戳。聊天界面要给用户看「什么时候说的」，
@@ -112,6 +191,15 @@ def add_turn(role: str, text: str, at: str = "",
         entry["reasoning"] = str(reasoning)
     if tokens:
         entry["tokens"] = dict(tokens)
+    # 图片（2026-12-10）：存文件名，不存 dataURL —— 见 `_IMG_SUBDIR` 注释。
+    if images:
+        names = []
+        for url in images:
+            n = save_image(url)
+            if n:
+                names.append(n)
+        if names:
+            entry["images"] = names
     # 去重（2026-12-07）：连续两条完全相同的用户消息只保留一条。
     #
     # ## 为什么需要在后端兜底
@@ -172,13 +260,38 @@ def constraint_block() -> str:
 
 
 def digest() -> Dict[str, Any]:
-    """给设置/顾问页看的摘要（历史只回最近 10 条）。"""
+    """给设置/顾问页看的摘要（历史最多回 60 条）。
+
+    ## 图片怎么传（2026-12-10）
+
+    history 里存的是**文件名**（`data/ai_images/<hash>.jpg`），不存
+    dataURL —— 一张压缩后的截图约 180KB，60 轮全塞进去会把
+    `ai_prefs.json` 撑到 10MB 级，而那个文件每次 load/save 都是整体读写。
+
+    这里把文件名展开成 dataURL 交给前端直接塞 `<img src>`。
+    **不用自定义协议**：CSP 是 `img-src 'self' data:`，`ai-image://`
+    会被拦；为了一个缩略图去放宽 CSP 不值当。
+
+    **体积控制**：只展开最近 10 条消息里的图。更早的滚出视野后不再需要
+    缩略图，`images` 置空、保留 `has_images` 计数供界面提示。
+    """
     prefs = load()
+    hist = [dict(x) for x in (prefs.get("history") or [])[-60:]]
+    cutoff = len(hist) - 10
+    for i, h in enumerate(hist):
+        names = h.get("images") or []
+        if not names:
+            continue
+        if i < cutoff:
+            h["images"] = []
+            h["has_images"] = len(names)
+            continue
+        h["images"] = [u for u in (read_image_data_url(n) for n in names) if u]
     return {
         "exclude": prefs.get("exclude") or [],
         "include": prefs.get("include") or [],
         "notes": prefs.get("notes") or "",
         # 聊天界面要完整历史，不只 10 条（截断会让用户以为消息丢了）
-        "history": (prefs.get("history") or [])[-60:],
+        "history": hist,
         "history_count": len(prefs.get("history") or []),
     }

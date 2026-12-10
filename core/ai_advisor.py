@@ -983,7 +983,14 @@ def apply_feedback(text: str, inv: Optional[Dict[str, Any]] = None,
     parsed = _chat_with_user(text, inv=inv, history=prefs_before.get("history") or [],
                              images=images, stream_file=stream_file)
 
-    add_turn("user", text)
+    # 图片随消息一起落库（2026-12-10 用户反馈）。
+    # ## 问题
+    # 用户粘贴截图发送，AI 确实看到了图（token 里有 image_tokens），
+    # 但历史里只有文字 —— 刷新后气泡就只剩一句话，
+    # 用户以为「图没发出去」。
+    # ## 现在
+    # add_turn 存图片文件名（不存 dataURL，见 ai_prefs 的说明）。
+    add_turn("user", text, images=images)
     reply = str(parsed.get("reply") or "").strip()
     if reply:
         # 聊天界面要展示思考过程与用量，必须一起落库 ——
