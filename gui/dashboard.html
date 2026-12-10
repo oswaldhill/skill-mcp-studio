@@ -3449,6 +3449,13 @@
   /* 流式等待态（2026-12-10）。首字到达前显示，到达后被增量替换。 */
   .adv-stream-wait { color: var(--faint); }
 
+  /* 分析等待的秒数（2026-12-10）。
+     定宽 + 等宽字体：数字每秒变化时不会把右侧文字推来推去。 */
+  .adv-elapsed { min-width: 1.6rem; text-align: right;
+                 font-family: var(--mono); font-size: var(--fs-2xs);
+                 color: var(--accent); }
+  .adv-elapsed-u { font-size: var(--fs-2xs); color: var(--faint); }
+
   /* 分析阶段提示（2026-12-10）。分析只报「在做什么」，
      不逐字输出 JSON。小圆点 + 文字，沿用时间线的视觉语言。 */
   .adv-stage { display: flex; align-items: center; gap: var(--gap-2);
@@ -3459,7 +3466,9 @@
                    opacity: .7; }
   #adv-stream-content:empty { display: none; }
 
-  .adv-think { margin-top: var(--sp-3); }
+  /* 思考块与正文之间（2026-12-10）。思考是「旁注」，正文是「回答」，
+     两者贴太近会让读者以为思考内容也是回答的一部分。 */
+  .adv-think { margin-top: var(--sp-2); margin-bottom: var(--sp-3); }
   .adv-think summary { display: inline-flex; align-items: center; gap: var(--gap-2);
                        font-size: var(--fs-2xs); color: var(--faint); cursor: pointer;
                        list-style: none; padding: var(--sp-0b) var(--sp-2);
@@ -3505,7 +3514,7 @@
 
   /* 对话历史 */
   /* 对话历史：不再限高/独立滚动 —— 它跟随整页滚动。 */
-  .adv-thread { display: flex; flex-direction: column; gap: var(--gap-3); }
+  .adv-thread { display: flex; flex-direction: column; gap: var(--gap-7); }
   /* 对话行（2026-12-07 第五次修正，用户红框标注左侧太贴边）。
      ## 问题
      `.adv-turn` 只有 `padding-left: rail`(26)，而角色标签 `left: 0` ——
@@ -3550,9 +3559,25 @@
      却打断阅读节奏 —— 用户原话「显得很突兀」。
      ## 宽度约束
      气泡最多占 85%，避免长消息铺满后看不出是「一方在说话」。 */
-  .adv-turn { display: flex; flex-direction: column; gap: var(--gap-1);
+  /* 对话条目（2026-12-10 排版重做）。
+     ## 用户反馈
+     > 这块的布局可以优化一下 目前稍微有点紧凑感觉
+
+     ## 病在哪
+     · 条目内用最小的 gap（4）—— 气泡、思考块、工具条挤成一坨，
+       AI 正文换行后很难分出「思考」与「正文」的边界
+     · 条目之间只有 gap-3（8）—— 两轮对话几乎贴在一起，
+       扫读时看不出哪句是这轮的开头
+     ## 现在
+     · 条目内 gap-3（气泡与工具条分开）
+     · 条目之间 gap-7（一轮结束、下一轮开始，有明确停顿）
+     · 正文行高 1.8（中文密排时 1.7 仍偏紧） */
+  .adv-turn { display: flex; flex-direction: column; gap: var(--gap-3);
               max-width: 85%; }
-  .adv-turn .bubble { font-size: var(--fs-xs); line-height: 1.7; color: var(--text); }
+  /* 正文行高 1.7 → 1.8（2026-12-10）。
+     中文没有词间距，1.7 在大段正文里行与行会「粘」在一起；
+     1.8 是中文长文可读性的常用下限。 */
+  .adv-turn .bubble { font-size: var(--fs-xs); line-height: 1.8; color: var(--text); }
   /* 用户消息：右对齐 + 浅底气泡 */
   .adv-turn.me { align-self: flex-end; align-items: flex-end; }
   .adv-turn.me .bubble {
@@ -3564,7 +3589,7 @@
   .adv-turn.ai { align-self: flex-start; }
   .adv-turn-err { color: var(--err); }
   .adv-turn-tools { display: flex; align-items: center; gap: var(--gap-2);
-                    margin-top: var(--gap-1); font-size: var(--fs-2xs);
+                    margin-top: var(--gap-2); font-size: var(--fs-2xs);
                     color: var(--faint); line-height: 1; }
   .adv-turn.me .adv-turn-tools { justify-content: flex-end; }
   /* 用量与时间文字与图标同高，避免文字下沉 */
@@ -15827,11 +15852,19 @@ let LOADING = false;
 
     /* 节点：AI 分析中 */
     if (run && run.busy) {
+      /* 秒数（2026-12-10 修正）。
+         `ADVISOR_TIMER` 每秒写 `#adv-elapsed`，但这个 id 之前
+         **从未出现在 DOM 里** —— 于是 40-60 秒的分析期间秒数一直是空的，
+         用户以为卡住了（截图里那一行只有「正在让模型整理（约 30-60 秒）」
+         这一句静态文案，没有任何随时间变化的信号）。
+         现在补上 `<span>`，并给 `.adv-elapsed` 定宽避免文字跳动。 */
       nodes.push(`<div class="adv-node live">
         <div class="adv-node-h">
           <span class="dot" aria-hidden="true"></span>
           <span class="t">${escapeHtml(now)}</span>
           <span class="what" data-i18n="adv.nodeRunning">AI 正在分析</span>
+          <span class="adv-elapsed" id="adv-elapsed">0</span>
+          <span class="adv-elapsed-u" data-i18n="adv.seconds">秒</span>
         </div>
         <details class="adv-think" open>
           <summary><span class="adv-think-dot"></span>${escapeHtml(t("adv.thinking"))}</summary>
@@ -17249,6 +17282,7 @@ let LOADING = false;
           ok: false, source: "rules",
           reason: String((e && e.message) || e),
           recommendations: [], findings: [],
+          _at: advNowIso(),   /* 失败结果也要能定位到那一轮 */
         };
         renderAdvisor();
       }

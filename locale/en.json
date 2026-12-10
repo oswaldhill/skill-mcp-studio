@@ -823,5 +823,6 @@
   "mcp.cleanHint": "Clean",
   "adv.readFailTitle": "Read failed",
   "adv.imgRemove": "Remove image",
-  "adv.stillSending": "Previous message is still sending, please wait"
+  "adv.stillSending": "Previous message is still sending, please wait",
+  "adv.seconds": "s"
 }
