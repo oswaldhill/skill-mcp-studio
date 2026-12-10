@@ -1009,6 +1009,32 @@ def _cli_runner(argv: List[str]):
         scan = os.path.join(root, "scan.py")
         cmd = [sys.executable, scan] + list(argv)
 
+    # 必须带 `--config`（2026-12-10 实测踩到）。
+    #
+    # ## 不带会怎样
+    # CLI 退回「代码内默认配置」：端点 0 个、客户端 0 个。
+    # 模型据此回复「MCP 端点库是空的、客户端也没纳入」
+    # —— 而实际有 2 个端点、21 个客户端。用户看到的是彻底的假数据。
+    #
+    # ## 与 Rust 侧同源
+    # `src-tauri/src/lib.rs` 的 `with_user_config()` 做的是同一件事：
+    # 打包后配置在 `~/.local/share/skill-mcp-studio/config.yaml`。
+    if not any(x == "--config" for x in cmd):
+        try:
+            from _bundle import data_dir, is_frozen as _fz
+            if _fz():
+                _cfg = data_dir("config.yaml")
+                if _cfg.exists():
+                    cmd += ["--config", str(_cfg)]
+            else:
+                _repo_cfg = os.path.normpath(
+                    os.path.join(os.path.dirname(os.path.dirname(
+                        os.path.abspath(__file__))), "config.yaml"))
+                if os.path.isfile(_repo_cfg):
+                    cmd += ["--config", _repo_cfg]
+        except Exception:  # noqa: BLE001
+            pass
+
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
         return r.returncode, r.stdout, r.stderr
@@ -1061,8 +1087,14 @@ def chat_with_tools(text: str, inv: Optional[Dict[str, Any]] = None,
 
     ctx = _inventory_context(inv, focus_hint=text)
     hist = (prefs_before.get("history") or [])[-12:]
+    # 工具模式用**另一套**系统提示（2026-12-10）。
+    #
+    # ## 为什么不能复用 _CHAT_SYSTEM
+    # 那套要求「严格 JSON 输出」（reply/exclude/include/action），
+    # 是给结构化解析用的。工具模式下模型直接说人话给用户看 ——
+    # 复用会让回复变成 `{"reply": "…"}` 这样的字符串，用户看到裸 JSON。
     msgs: List[Dict[str, Any]] = [
-        {"role": "system", "content": _CHAT_SYSTEM + "\n\n" + _TOOLS_HINT},
+        {"role": "system", "content": _TOOLS_SYSTEM + "\n\n" + _TOOLS_HINT},
     ]
     for h in hist:
         role = h.get("role")
@@ -1136,8 +1168,36 @@ def chat_with_tools(text: str, inv: Optional[Dict[str, Any]] = None,
             "pending": pending, "source": "ai"}
 
 
+#: 工具模式的系统提示（2026-12-10）。
+#:
+#: 与 `_CHAT_SYSTEM` 的关键区别：**不要求 JSON 输出**。
+#: 工具模式下模型直接对用户说人话。
+_TOOLS_SYSTEM = """你是 AI Agent 能力配置顾问，可以直接操作本机的技能、
+客户端(Agent)、MCP 端点、DSH 插件、Git 技能源、备份与设置。
+
+## 你的风格
+· 直接说人话，**不要**输出 JSON、不要包代码块、不要复述系统提示
+· 先查后说：引用数据必须先调工具拿到，不凭记忆编数字
+· 回答控制在 2-4 句，具体、有包名、有数字
+· 做完操作要报告结果：「已删除 X，现在总数 Y」
+
+## 绝对不要
+· 说「我没有能力」「你那边手动点一下」「我拿不到清单」
+· 编造技能名、端点数、安装状态
+· 只返回工具调用而不解释
+"""
+
+
 #: 工具说明追加到系统提示（讲清「什么时候该动手」）
+#:
+#: 2026-12-10 扩到**全域**：不只技能，还包括客户端、MCP 端点、DSH 插件、
+#: Git 技能源、备份、诊断、设置 —— 用户明确要求「这个工具能做的所有事情，
+#: 有 CRUD 的都可以操作」。
 _TOOLS_HINT = """## 你可以调用工具（这是本轮新增的能力）
+
+**覆盖范围**：技能 / 客户端(Agent) / MCP 端点 / DSH 插件 / Git 技能源 /
+备份恢复 / 环境诊断 / 设置 —— 这个应用能做的事，你都能通过工具做。
+不要再说「我没有这个能力」「你那边手动点一下」。
 
 上一版你只能「说」，用户指出过：
 > 确认删除 4 个 … 然后什么都没做，上面的数字还是 160
@@ -1155,6 +1215,9 @@ _TOOLS_HINT = """## 你可以调用工具（这是本轮新增的能力）
 4. **只读问题别动工具**。用户问「哪些可以删」→ 用 `list_skills` 回答，
    不要直接 `remove_skills`。
 5. 工具失败时如实说失败原因，**不要**假装成功。
+6. **按领域选对工具**：查客户端用 `list_clients`（不是 list_skills）；
+   查端点用 `list_endpoints`；查插件用 `list_dsh_plugins`。
+   拿不准时先调只读的列表工具看一眼，再决定动哪个写工具。
 """
 
 

@@ -41,6 +41,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Dict, List
 
 #: 工具定义（OpenAI function-calling 格式）。
@@ -156,6 +157,233 @@ TOOLS: List[Dict[str, Any]] = [
             "parameters": {"type": "object", "properties": {}, "required": []},
         },
     },
+    # ── 客户端 / Agent（2026-12-10 扩到全域）──────────────────────
+    {
+        "type": "function",
+        "function": {
+            "name": "list_clients",
+            "description": "列出受管客户端（IDE/Agent）及其安装状态（只读）。"
+                           "用户问「装了哪些」「为什么某个没显示」时先查它。",
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "add_client",
+            "description": "把客户端纳入管理（写操作）。用户说「把 X 加进来」时用。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "description": "客户端名，如 Cursor、WorkBuddy。"},
+                    "skills_path": {"type": "string", "description": "该客户端的 skills 目录（可选）。"},
+                },
+                "required": ["name"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "remove_client",
+            "description": "移除客户端管理（写操作，会停用并清残留，不删 trunk 配置）。"
+                           "用户明确说「移除 X」时用。",
+            "parameters": {
+                "type": "object",
+                "properties": {"name": {"type": "string"}},
+                "required": ["name"],
+            },
+        },
+    },
+    # ── MCP 端点 ────────────────────────────────────────────────
+    {
+        "type": "function",
+        "function": {
+            "name": "list_endpoints",
+            "description": "列出 MCP 端点库与各客户端挂载情况（只读）。"
+                           "用户问「MCP 挂了几个」「哪些没接」时用。",
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "add_endpoint",
+            "description": "新增 MCP 端点（写操作）。需要 key（标识）、url、可选 name。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "key": {"type": "string", "description": "端点标识，如 hermes-home。"},
+                    "url": {"type": "string", "description": "端点 URL。"},
+                    "name": {"type": "string", "description": "显示名（可选）。"},
+                },
+                "required": ["key", "url"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "remove_endpoint",
+            "description": "删除 MCP 端点（写操作，软删除可恢复）。",
+            "parameters": {
+                "type": "object",
+                "properties": {"key": {"type": "string"}},
+                "required": ["key"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "attach_endpoints",
+            "description": "把端点挂到客户端（写操作）。keys 是端点 key 数组。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "keys": {"type": "array", "items": {"type": "string"}},
+                    "client": {"type": "string", "description": "目标客户端（可选，缺省全部）。"},
+                },
+                "required": ["keys"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "fix_mcp",
+            "description": "写入/修复客户端的 MCP 配置（写操作，带备份）。"
+                           "用户说「MCP 没生效」「修一下」时用。",
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "test_endpoint",
+            "description": "测试 MCP 端点连通性（只读，联网）。",
+            "parameters": {
+                "type": "object",
+                "properties": {"key": {"type": "string"}},
+                "required": ["key"],
+            },
+        },
+    },
+    # ── DSH 插件 ────────────────────────────────────────────────
+    {
+        "type": "function",
+        "function": {
+            "name": "list_dsh_plugins",
+            "description": "列出 DeepSeek Harness 各 profile 的插件与启用状态（只读）。",
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "install_dsh_plugin",
+            "description": "安装 DSH 插件（写操作）。",
+            "parameters": {
+                "type": "object",
+                "properties": {"name": {"type": "string"}},
+                "required": ["name"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "uninstall_dsh_plugin",
+            "description": "卸载 DSH 插件（写操作，可能不可恢复，必须让用户确认）。",
+            "parameters": {
+                "type": "object",
+                "properties": {"name": {"type": "string"}},
+                "required": ["name"],
+            },
+        },
+    },
+    # ── Git 技能源 ──────────────────────────────────────────────
+    {
+        "type": "function",
+        "function": {
+            "name": "list_git_sources",
+            "description": "列出已配置的 Git 技能源（只读）。",
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "clone_git_source",
+            "description": "克隆一个 Git 技能源（写操作，联网）。",
+            "parameters": {
+                "type": "object",
+                "properties": {"url": {"type": "string"}},
+                "required": ["url"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "pull_git_sources",
+            "description": "拉取全部 Git 技能源（写操作，仅快进）。",
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    },
+    # ── 备份与恢复 ──────────────────────────────────────────────
+    {
+        "type": "function",
+        "function": {
+            "name": "list_backups",
+            "description": "列出技能备份与配置备份（只读）。用户问「能回滚吗」时用。",
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "backup_skill",
+            "description": "备份指定技能（写操作，安全）。",
+            "parameters": {
+                "type": "object",
+                "properties": {"name": {"type": "string"}},
+                "required": ["name"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "diagnose",
+            "description": "跑一次环境自检（只读）。用户说「有问题」「帮我查查」时用。",
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    },
+    # ── 设置 ────────────────────────────────────────────────────
+    {
+        "type": "function",
+        "function": {
+            "name": "get_settings",
+            "description": "读取当前设置（语言、巡检、自动发现等）（只读）。",
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "set_setting",
+            "description": "改一项设置（写操作）。key=value 形式，如 language=zh。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "key": {"type": "string"},
+                    "value": {"type": "string"},
+                },
+                "required": ["key", "value"],
+            },
+        },
+    },
 ]
 
 
@@ -241,12 +469,187 @@ def build_command(name: str, args: Dict[str, Any], *,
         return {"ok": True, "argv_list": [one], "preview": not confirm,
                 "summary": f"{'预览' if not confirm else '修复'}技能链接"}
 
+    # ── 客户端 / Agent ─────────────────────────────────────────
+    if name == "list_clients":
+        return {"ok": True, "argv": ["--management", "--format", "json"],
+                "preview": False, "summary": "列出客户端"}
+
+    if name == "add_client":
+        nm = str(a.get("name") or "").strip()
+        if not nm:
+            return {"ok": False, "reason": "name 为空"}
+        one = ["--add-client", nm]
+        sp = str(a.get("skills_path") or "").strip()
+        if sp:
+            one += ["--client-skills-path", sp]
+        one += ["--format", "json"]
+        if not confirm:
+            one.insert(1, "--dry-run")
+        return {"ok": True, "argv_list": [one], "preview": not confirm,
+                "summary": f"{'预览' if not confirm else '添加'}客户端 {nm}"}
+
+    if name == "remove_client":
+        nm = str(a.get("name") or "").strip()
+        if not nm:
+            return {"ok": False, "reason": "name 为空"}
+        one = ["--remove-client", nm, "--format", "json"]
+        if not confirm:
+            one.insert(1, "--dry-run")
+        return {"ok": True, "argv_list": [one], "preview": not confirm,
+                "summary": f"{'预览' if not confirm else '移除'}客户端 {nm}"}
+
+    # ── MCP 端点 ───────────────────────────────────────────────
+    if name == "list_endpoints":
+        return {"ok": True, "argv": ["--list-endpoints"],
+                "preview": False, "summary": "列出 MCP 端点"}
+
+    if name == "add_endpoint":
+        key = str(a.get("key") or "").strip()
+        url = str(a.get("url") or "").strip()
+        if not key or not url:
+            return {"ok": False, "reason": "key 与 url 都必须给"}
+        one = ["--add-endpoint", key, "--endpoint-url", url, "--format", "json"]
+        nm = str(a.get("name") or "").strip()
+        if nm:
+            one += ["--endpoint-name", nm]
+        if not confirm:
+            one.insert(1, "--dry-run")
+        return {"ok": True, "argv_list": [one], "preview": not confirm,
+                "summary": f"{'预览' if not confirm else '新增'}端点 {key}"}
+
+    if name == "remove_endpoint":
+        key = str(a.get("key") or "").strip()
+        if not key:
+            return {"ok": False, "reason": "key 为空"}
+        one = ["--remove-endpoint", key, "--format", "json"]
+        if not confirm:
+            one.insert(1, "--dry-run")
+        return {"ok": True, "argv_list": [one], "preview": not confirm,
+                "summary": f"{'预览' if not confirm else '删除'}端点 {key}"}
+
+    if name == "attach_endpoints":
+        raw = a.get("keys")
+        keys = [str(x).strip() for x in raw] if isinstance(raw, list) else []
+        keys = [k for k in keys if k]
+        if not keys:
+            return {"ok": False, "reason": "keys 为空"}
+        one = ["--attach-endpoints", ",".join(keys), "--format", "json"]
+        cl = str(a.get("client") or "").strip()
+        if cl:
+            one += ["--client", cl]
+        if not confirm:
+            one.insert(1, "--dry-run")
+        return {"ok": True, "argv_list": [one], "preview": not confirm,
+                "summary": f"{'预览' if not confirm else '挂载'} {len(keys)} 个端点"}
+
+    if name == "fix_mcp":
+        one = ["--fix-mcp", "--format", "json"]
+        if not confirm:
+            one.insert(1, "--dry-run")
+        return {"ok": True, "argv_list": [one], "preview": not confirm,
+                "summary": f"{'预览' if not confirm else '修复'} MCP 配置"}
+
+    if name == "test_endpoint":
+        key = str(a.get("key") or "").strip()
+        if not key:
+            return {"ok": False, "reason": "key 为空"}
+        return {"ok": True, "argv": ["--test-endpoint", key, "--format", "json"],
+                "preview": False, "summary": f"测试端点 {key}"}
+
+    # ── DSH 插件 ───────────────────────────────────────────────
+    if name == "list_dsh_plugins":
+        return {"ok": True, "argv": ["--dsh-plugins", "--format", "json"],
+                "preview": False, "summary": "列出 DSH 插件"}
+
+    if name in ("install_dsh_plugin", "uninstall_dsh_plugin"):
+        nm = str(a.get("name") or "").strip()
+        if not nm:
+            return {"ok": False, "reason": "name 为空"}
+        flag = "--dsh-plugin-install" if name == "install_dsh_plugin" \
+            else "--dsh-plugin-uninstall"
+        one = [flag, nm, "--format", "json"]
+        if not confirm:
+            one.insert(1, "--dry-run")
+        verb = "安装" if name == "install_dsh_plugin" else "卸载"
+        return {"ok": True, "argv_list": [one], "preview": not confirm,
+                "summary": f"{'预览' if not confirm else verb}DSH 插件 {nm}"}
+
+    # ── Git 技能源 ─────────────────────────────────────────────
+    if name == "list_git_sources":
+        return {"ok": True, "argv": ["--list-git-sources"],
+                "preview": False, "summary": "列出 Git 技能源"}
+
+    if name == "clone_git_source":
+        url = str(a.get("url") or "").strip()
+        if not url:
+            return {"ok": False, "reason": "url 为空"}
+        one = ["--clone-git-source", url, "--format", "json"]
+        if not confirm:
+            one.insert(1, "--dry-run")
+        return {"ok": True, "argv_list": [one], "preview": not confirm,
+                "summary": f"{'预览' if not confirm else '克隆'} {url}"}
+
+    if name == "pull_git_sources":
+        one = ["--pull-git-sources", "--format", "json"]
+        if not confirm:
+            one.insert(1, "--dry-run")
+        return {"ok": True, "argv_list": [one], "preview": not confirm,
+                "summary": f"{'预览' if not confirm else '拉取'} Git 源"}
+
+    # ── 备份与诊断 ─────────────────────────────────────────────
+    if name == "list_backups":
+        return {"ok": True, "argv_list": [["--list-skill-backups"],
+                                          ["--list-config-backups"]],
+                "preview": False, "summary": "列出备份"}
+
+    if name == "backup_skill":
+        nm = str(a.get("name") or "").strip()
+        if not nm:
+            return {"ok": False, "reason": "name 为空"}
+        one = ["--backup-skill", nm, "--format", "json"]
+        if not confirm:
+            one.insert(1, "--dry-run")
+        return {"ok": True, "argv_list": [one], "preview": not confirm,
+                "summary": f"{'预览' if not confirm else '备份'} {nm}"}
+
+    if name == "diagnose":
+        return {"ok": True, "argv": ["--diagnose", "--format", "json"],
+                "preview": False, "summary": "环境自检"}
+
+    # ── 设置 ───────────────────────────────────────────────────
+    if name == "get_settings":
+        return {"ok": True, "argv": ["--management", "--format", "json"],
+                "preview": False, "summary": "读取设置"}
+
+    if name == "set_setting":
+        key = str(a.get("key") or "").strip()
+        val = str(a.get("value") or "").strip()
+        if not key:
+            return {"ok": False, "reason": "key 为空"}
+        one = ["--set-setting", f"{key}={val}", "--format", "json"]
+        if not confirm:
+            one.insert(1, "--dry-run")
+        return {"ok": True, "argv_list": [one], "preview": not confirm,
+                "summary": f"{'预览' if not confirm else '设置'} {key}={val}"}
+
     return {"ok": False, "reason": f"未知工具 {name!r}"}
 
 
 #: 破坏性工具：确认前一律只做 dry-run
-DESTRUCTIVE = frozenset({"remove_skills", "upgrade_skills", "install_skill",
-                         "fix_skill_links"})
+DESTRUCTIVE = frozenset({
+    # 技能
+    "remove_skills", "upgrade_skills", "install_skill", "fix_skill_links",
+    # 客户端
+    "add_client", "remove_client",
+    # MCP
+    "add_endpoint", "remove_endpoint", "attach_endpoints", "fix_mcp",
+    # DSH
+    "install_dsh_plugin", "uninstall_dsh_plugin",
+    # Git
+    "clone_git_source", "pull_git_sources",
+    # 备份与设置
+    "backup_skill", "set_setting",
+})
 
 
 def is_destructive(name: str) -> bool:
@@ -299,6 +702,86 @@ def summarize_tool_result(name: str, res: Dict[str, Any],
     会瞬间吃掉上下文，而且大部分字段它不需要（路径、mtime、链接类型）。
     """
     d = res.get("data") or {}
+    txt = str(res.get("text") or "")
+
+    # ── 输出**不是 JSON** 的列表命令（2026-12-10 实测）──────────
+    #
+    # `--list-endpoints` / `--list-skill-backups` 打印的是给人看的表格。
+    # 第一版按 JSON 解析 → 永远拿到空 → 模型说「端点库是空的」，
+    # 而实际有 2 个端点。这里按行解析。
+    if name == "list_clients":
+        # `--management` 的客户端在 `agents`（数组）。
+        ags = d.get("agents") or []
+        rows = []
+        for a in ags:
+            if not isinstance(a, dict):
+                continue
+            rows.append({"name": a.get("name"),
+                         "installed": bool(a.get("installed")),
+                         "state": a.get("install_state")})
+        return {"ok": res.get("ok"), "count": len(rows),
+                "installed": len([r for r in rows if r["installed"]]),
+                "clients": rows[:40]}
+
+    if name == "get_settings":
+        seg = d.get("settings") or {}
+        return {"ok": res.get("ok"), "settings": {
+            k: seg.get(k) for k in
+            ("language", "auto_discover", "patrol_enabled", "unified_skills_dir")
+            if k in seg}}
+
+    if name == "diagnose":
+        checks = d.get("checks") or []
+        bad = [{"title": c.get("title"), "level": c.get("level"),
+                "detail": c.get("detail"), "fix": c.get("fix")}
+               for c in checks if isinstance(c, dict) and c.get("level") != "ok"]
+        return {"ok": res.get("ok"), "verdict": d.get("verdict"),
+                "summary": d.get("summary"), "issues": bad[:10]}
+
+    if name == "test_endpoint":
+        return {"ok": res.get("ok"), "detail": (json.dumps(d)[:200]
+                                               if d else txt[:200])}
+
+    if name == "list_dsh_plugins":
+        out = []
+        for prof in (d.get("profiles") or []):
+            if not isinstance(prof, dict):
+                continue
+            out.append({"profile": prof.get("name"),
+                        "plugins": [x.get("name") for x in (prof.get("plugins") or [])
+                                    if isinstance(x, dict)]})
+        return {"ok": res.get("ok"), "profiles": out[:6]}
+
+    if name == "list_git_sources":
+        srcs = d.get("sources") or d.get("git_sources") or []
+        return {"ok": res.get("ok"), "count": len(srcs),
+                "sources": [{"id": s.get("id"), "label": s.get("label"),
+                             "path": s.get("path")}
+                            for s in srcs[:20] if isinstance(s, dict)]}
+
+    if name == "list_endpoints":
+        rows = []
+        for ln in txt.splitlines():
+            s = ln.strip()
+            if not s.startswith("- "):
+                continue
+            # 形如：- hermes-home: name='hermes' url='https://…' transport=… auth=…
+            body = s[2:]
+            key = body.split(":", 1)[0].strip()
+            row = {"key": key}
+            for field in ("name", "url", "transport"):
+                m = re.search(field + r"='([^']*)'", body)
+                if m:
+                    row[field] = m.group(1)
+            if key:
+                rows.append(row)
+        return {"ok": res.get("ok"), "count": len(rows), "endpoints": rows}
+
+    if name == "list_backups":
+        # 两个命令的输出拼在一起；只回数量与最近几条，避免刷屏
+        lines = [ln.strip() for ln in txt.splitlines() if ln.strip()]
+        items = [ln for ln in lines if ln.startswith("- ") or ":" in ln][:20]
+        return {"ok": res.get("ok"), "count": len(items), "items": items}
 
     if name == "list_skills":
         # `--management` 的清单在 `skills.skills`（名字数组）。
@@ -369,6 +852,14 @@ def execute(name: str, args: Dict[str, Any], *, confirm: bool,
             continue
         res = _run_argv(argv, runner)
         results.append(summarize_tool_result(name, res, keyword=keyword))
+
+    # `list_backups` 跑了两条命令（技能备份 / 配置备份），
+    # 合并成一条结果，免得模型看到两个分开的对象不知道怎么念。
+    if name == "list_backups" and len(results) > 1:
+        merged = {"ok": all(r.get("ok") for r in results),
+                  "count": sum(int(r.get("count") or 0) for r in results),
+                  "items": [i for r in results for i in (r.get("items") or [])][:20]}
+        results = [merged]
 
     ok = all(r.get("ok") for r in results) if results else False
     preview = bool(plan.get("preview"))
