@@ -832,5 +832,6 @@
   "btn.execNow": "Run",
   "btn.newChat": "New chat",
   "adv.sendFailed": "Last send failed",
-  "adv.loadingHistory": "Loading history…"
+  "adv.loadingHistory": "Loading history…",
+  "adv.hintsLead": "Or start with a constraint"
 }

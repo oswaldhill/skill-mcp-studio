@@ -299,11 +299,13 @@ class AdvisorPageTest(unittest.TestCase):
                 self.assertIn(cls, self.HTML)
 
     def test_no_auto_run_on_page_switch(self):
-        """切到顾问页只渲染壳，不得自动调 AI。"""
-        import re
-        m = re.search(r'if \(page === "advisor"\)(.{0,60})', self.HTML)
-        self.assertIsNotNone(m)
-        body = m.group(1)
+        """切到顾问页只渲染壳 + 加载数据，不得自动调 AI。
+
+        窗口要给够：这段代码 2026-12-11 加了「复位加载态」的注释，
+        60 字符的窗口会被注释撑破，误判「renderAdvisor 不在」。
+        """
+        i = self.HTML.index('if (page === "advisor")')
+        body = self.HTML[i:i + 900]
         self.assertIn("renderAdvisor", body)
         self.assertNotIn("advisorRun", body, "切页不得触发 AI 调用")
 
@@ -2102,3 +2104,68 @@ class ConfirmExecFeedbackTest(unittest.TestCase):
         self.assertIn("ADVISOR_LOADED", html)
         self.assertIn("adv-loading", html)
         self.assertIn("adv.loadingHistory", html)
+
+
+class AdvisorLoadStateTest(unittest.TestCase):
+    """首屏加载态（2026-12-11 用户反馈）。
+
+    ## 用户的原话
+
+    > 这个读取历史对话为什么这么慢？然后整个布局可以优化一下
+
+    ## 慢的原因（实测）
+
+    内置 CLI 是 PyInstaller onefile，**每次**调用都要解包 9.4MB：
+    `--ai-status` 5.6s、`--ai-prefs` 5.6s。而原来是串行：
+
+    ```js
+    await runCli(["--ai-status"]);   // 5.6s
+    await runCli(["--ai-prefs"]);    // 5.6s → 合计 11.2s
+    ```
+
+    改为 `Promise.all` 并发，并且**历史先到先渲染**。
+
+    ## 布局
+
+    加载中不再显示「我不做 PPT」等建议按钮 —— 两者堆在一起
+    语义矛盾（「正在读取」+「你可以先点这些」）。
+
+    三态严格互斥：加载中 / 已加载但空 / 已加载有内容。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_parallel_load(self):
+        """两个 CLI 调用必须并发，不能串行 await。"""
+        i = self.HTML.index("async function advisorLoadPrefs")
+        d = 0
+        k = i
+        while k < len(self.HTML):
+            if self.HTML[k] == "{":
+                d += 1
+            elif self.HTML[k] == "}":
+                d -= 1
+                if d == 0:
+                    k += 1
+                    break
+            k += 1
+        body = self.HTML[i:k]
+        # 两个 Promise 都应该在 await 之前创建
+        self.assertIn("const prefsP =", body)
+        self.assertIn("const aiP =", body)
+        pi = body.index("const prefsP =")
+        ai = body.index("const aiP =")
+        aw = body.index("await prefsP")
+        self.assertLess(pi, aw, "prefsP 必须在 await 之前创建")
+        self.assertLess(ai, aw, "aiP 也要先创建，才能并发")
+
+    def test_states_mutually_exclusive(self):
+        """加载中不能显示建议按钮。"""
+        self.assertIn("!ADVISOR_LOADED || hist.length", self.HTML,
+                      "hints 必须在加载中隐藏")
+
+    def test_reset_on_entry(self):
+        """每次进页要复位加载态，否则第二次进来不显示骨架。"""
+        i = self.HTML.index('if (page === "advisor")')
+        seg = self.HTML[i:i + 700]
+        self.assertIn("ADVISOR_LOADED = false", seg)
