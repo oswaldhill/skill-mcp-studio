@@ -1981,3 +1981,72 @@ class AdvisorTimelineUnifiedTest(unittest.TestCase):
         html = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
         self.assertIn("advAttachToLastTurn", html)
         self.assertIn("--ai-turn-extra", html)
+
+
+class TimelineSingleSourceTest(unittest.TestCase):
+    """完整信息流：所有渲染都必须与时间线同源（2026-12-11 二次复查）。
+
+    ## 为什么又加一组
+
+    上一轮我只做了「端到端跑通一条链路」的验证，没有系统复查。
+    用户追问「那你重新完整检查过一遍了吗」，复查发现 **4 个新断点**：
+
+    | 断点 | 症状 |
+    |---|---|
+    | 分析结果只读 `ADVISOR_RUN` | 落盘的 advice/organize 永远不显示 |
+    | 确认卡点击读内存 | 卡片能显示，点了没反应（`if (!pending) return`） |
+    | 新对话不clean内存 | 清空后旧的整理结果、旧确认卡还在 |
+    | pending 挂在顶层 | 前端从 `hist[i].pending` 读，读不到 |
+
+    共同特征：**写入走一条路，读取走另一条路**。
+    本测试锁住「读必须走 `advLastField` / 历史字段」。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_unified_reader_exists(self):
+        self.assertIn("function advLastField", self.HTML,
+                      "必须有统一的历史字段读取入口")
+
+    def test_confirm_reads_from_history(self):
+        i = self.HTML.index("function advToolConfirm")
+        seg = self.HTML[i:i + 1200]
+        self.assertIn('advLastField("pending")', seg,
+                      "确认卡必须从历史读 pending，不能只读内存")
+
+    def test_analysis_renders_from_history(self):
+        """chatPanel 必须读 hist 条目的 advice / organize。"""
+        i = self.HTML.index("_hist.forEach")
+        seg = self.HTML[i:i + 700]
+        self.assertIn("e.organize", seg)
+        self.assertIn("e.advice", seg)
+
+    def test_clear_resets_memory(self):
+        """「新对话」必须把会渲染到时间线的内存状态一并复位。"""
+        i = self.HTML.index("async function advisorClearChat")
+        d = 0
+        k = i
+        while k < len(self.HTML):
+            if self.HTML[k] == "{":
+                d += 1
+            elif self.HTML[k] == "}":
+                d -= 1
+                if d == 0:
+                    k += 1
+                    break
+            k += 1
+        body = self.HTML[i:k]
+        for v in ("ADVISOR_RUN = null", "ADVISOR_PENDING_TOOL_UI = null",
+                  "ADVISOR_LAST_ERROR"):
+            self.assertIn(v, body, f"新对话必须复位 {v}")
+
+    def test_backend_writes_pending_into_assistant_entry(self):
+        """后端必须把 pending 写进 assistant 条目，而不是顶层。"""
+        from pathlib import Path as _P
+        src = (_P(__file__).resolve().parents[1] / "core" / "ai_advisor.py").read_text(
+            encoding="utf-8")
+        i = src.index("def chat_with_tools")
+        j = src.find("\ndef ", i + 10)
+        body = src[i:j if j > 0 else len(src)]
+        self.assertIn('_extra["pending"] = pending', body,
+                      "pending 必须并进 extra，随 assistant 条目落盘")
