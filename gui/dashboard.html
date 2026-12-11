@@ -3626,12 +3626,50 @@
   .adv-tool-warn .adv-tool-tag { color: var(--warn); }
   .adv-tool-err .adv-tool-tag { color: var(--err); }
 
+  /* 首屏加载骨架（2026-12-11，布局重做 2026-12-11 二期）。
+     ## 用户反馈
+     > 这个读取历史对话为什么这么慢？然后整个布局可以优化一下
+
+     ## 上一版的排版问题
+     骨架只是一个普通的 flex 行，紧贴在上方内容下面 ——
+     在空荡荡的区域里孤零零一行小字，看起来像出错了而不是「在干活」。
+
+     ## 现在
+     · 上下留足呼吸（`--sp-9`），在视觉上占住「内容位置」
+     · 圆点带柔光（`box-shadow` 用 accent 的透明色），有「活着」的感觉
+     · 文字与圆点基线对齐，字号比正文略小但不至于看不见 */
+  .adv-loading { display: flex; align-items: center; gap: var(--gap-3);
+                 margin: var(--sp-9) 0;
+                 font-size: var(--fs-xs); color: var(--muted); }
+
+  .adv-loading-dot { flex: none;
+                     width: var(--sp-2); height: var(--sp-2);
+                     border-radius: var(--r-pill);
+                     background: var(--accent);
+                     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+                     animation: advPulse 1.2s ease-in-out infinite; }
+
+  @keyframes advPulse {
+    0%, 100% { opacity: .35; transform: scale(.85); }
+    50% { opacity: 1; transform: scale(1); }
+  }
+
+  /* 建议按钮区（2026-12-11）。
+     ## 为什么要加引导语
+     上一版三个胶囊直接悬在空处，用户不知道它是「可点的建议」还是
+     「已生效的约束」—— 两者视觉几乎一样（都有边框）。
+     加一行小字说明，语义立刻清楚。
+     ## 为什么整体缩进
+     与对话气泡左边缘对齐（`--sp-7`），不贴着卡片边框。 */
+  .adv-hints-wrap { margin-top: var(--sp-6); padding-left: var(--sp-7); }
+
+  .adv-hints-lead { margin-bottom: var(--sp-2);
+                    font-size: var(--fs-2xs); color: var(--faint); }
+
+  /* 旧的骨架样式（保留选择器避免残留引用） */
   /* 首屏加载骨架（2026-12-11）。
      内置 CLI 冷启动要 7-20 秒，这期间显示「还没有分析过」会让人
      以为历史丢了。骨架明确表达「正在读」，与「确实为空」区分开。 */
-  .adv-loading { display: flex; align-items: center; gap: var(--gap-2);
-                 margin-top: var(--sp-5); font-size: var(--fs-2xs);
-                 color: var(--faint); }
 
   .adv-loading-dot { width: var(--sp-2); height: var(--sp-2);
                      border-radius: var(--r-pill);
@@ -8796,7 +8834,18 @@ const SMS = (() => {
          用户看到「一开始没有，操作之后旧记录冒出来」。
          启动时已清空历史（见 startup 段），所以两态一致都是空，
          这个闪动也就消失了。保留先壳后数据的顺序，只为让输入框立刻可用。 */
-      if (page === "advisor") { renderAdvisor(); advisorLoadPrefs().then(renderAdvisor).catch(() => renderAdvisor()); }
+      if (page === "advisor") {
+        /* 进页先复位加载态（2026-12-11）。
+           ## 为什么
+           `ADVISOR_LOADED` 是模块级变量，第二次进顾问页时它还是 true ——
+           于是骨架不显示，界面直接呈现「旧数据」，看起来像没在加载。
+           而实际上 `advisorLoadPrefs()` 正在跑（要 6-11 秒）。
+           ## 现在
+           每次进页先置 false 并立刻渲染骨架，数据到了再切真实内容。 */
+        ADVISOR_LOADED = false;
+        renderAdvisor();
+        advisorLoadPrefs().then(renderAdvisor).catch(() => renderAdvisor());
+      }
       if (page === "agents") loadRules();
       // 概览的「最近变更」进页即取：纯本地对比（读一份 yaml + 生成当前快照），
       // 不发网络请求。用户进概览就是为了看「现在什么情况」，卡片不该是空壳。
@@ -16526,10 +16575,27 @@ let LOADING = false;
          </div>`
       : "";
 
-    const hints = hist.length ? "" : `<div class="adv-hints">
-      ${["我不做 PPT", "不用飞书那套", "只关注本地文件"].map((s) =>
-        `<button class="adv-hint" data-action="adv-hint" data-text="${escapeHtml(s)}">${escapeHtml(s)}</button>`).join("")}
-    </div>`;
+    /* 三种状态**互斥**（2026-12-11 布局重做）。
+       ## 上一版的问题
+       加载中仍然渲染「我不做 PPT」等建议按钮，两者堆在一起：
+       上面一行「正在读取对话记录…」，紧贴下面三个胶囊 ——
+       看起来像「读取中，但你可以先点这些」，语义矛盾。
+
+       用户截图里就是这个观感：「正在读取」和胶囊挤在小块区域。
+
+       ## 现在
+       · 加载中  → 只有骨架（居中、留白充分），不显示任何操作
+       · 已加载空 → 建议按钮 + 一句引导
+       · 已加载有内容 → 都不显示 */
+    const hints = (!ADVISOR_LOADED || hist.length)
+      ? ""
+      : `<div class="adv-hints-wrap">
+           <div class="adv-hints-lead">${escapeHtml(t("adv.hintsLead"))}</div>
+           <div class="adv-hints">
+             ${["我不做 PPT", "不用飞书那套", "只关注本地文件"].map((s) =>
+               `<button class="adv-hint" data-action="adv-hint" data-text="${escapeHtml(s)}">${escapeHtml(s)}</button>`).join("")}
+           </div>
+         </div>`;
 
     /* 两段独立返回（2026-12-07 第十七次修正）。
        ## 为什么拆开
@@ -17547,26 +17613,51 @@ let LOADING = false;
   }
 
   async function advisorLoadPrefs() {
-    /* 顺带读 AI 配置 —— 输入区要显示当前模型名。
-       ## 为什么要限时（2026-12-09）
-       内置 CLI 首次启动要解包（实测 7 秒）。这两个命令串行跑，
-       最坏要 14 秒。期间界面已经渲染了壳（见 switchPage），
-       但输入区缺模型名。限时后到点就放弃，不让它拖住整页。 */
+    /* 读 AI 配置 + 对话历史（2026-12-11 性能重做）。
+       ## 用户反馈
+       > 这个读取历史对话为什么这么慢？
+
+       ## 实测：每条命令 5.6-7 秒
+       PyInstaller onefile 每次调用都要把 9.4MB 解包到临时目录 ——
+       这是**每次**的成本，不是首次。所以：
+
+       ```js
+       await runCli(["--ai-status"])   // 5.6s
+       await runCli(["--ai-prefs"])    // 5.6s
+       //                                  11.2s  ← 串行累加
+       ```
+
+       ## 现在：并发
+       两个命令互不依赖，`Promise.all` 并行发。冷启动仍是 ~6s
+       （CLI 解包不可避免），但不会翻倍。
+
+       ## 为什么历史必须先到
+       `--ai-prefs` 决定时间线内容，是首屏的主体；
+       `--ai-status` 只是输入区右下角的模型名。
+       所以历史到了就先渲染，模型名可以稍后再补 ——
+       不让次要信息拖住主内容。 */
     const withLimit = (p, ms) => Promise.race([
       p, new Promise((r) => setTimeout(() => r(null), ms)),
     ]);
-    try {
-      const aiRes = await withLimit(runCli(["--ai-status", "--format", "json"]), 15000);
-      ADVISOR_AI = aiRes ? JSON.parse(stripAnsi((aiRes && aiRes.stdout) || "{}")) : null;
-    } catch (e) { ADVISOR_AI = null; }
-    let payload = null;
-    try {
-      const res = await withLimit(runCli(["--ai-prefs", "--format", "json"]), 15000);
-      payload = res ? JSON.parse(stripAnsi((res && res.stdout) || "{}")) : null;
-    } catch (e) { payload = null; }
+
+    const prefsP = withLimit(runCli(["--ai-prefs", "--format", "json"]), 20000)
+      .then((res) => (res ? JSON.parse(stripAnsi((res && res.stdout) || "{}")) : null))
+      .catch(() => null);
+
+    const aiP = withLimit(runCli(["--ai-status", "--format", "json"]), 20000)
+      .then((res) => (res ? JSON.parse(stripAnsi((res && res.stdout) || "{}")) : null))
+      .catch(() => null);
+
+    /* ① 历史先到先渲染 —— 这是用户真正要看的 */
+    const payload = await prefsP;
     ADVISOR_PREFS = payload || { exclude: [], include: [], history: [], history_count: 0 };
-    /* 标记已加载（2026-12-11）：骨架换成真实内容，或换成「确实为空」。 */
     ADVISOR_LOADED = true;
+    try { renderAdvisor(); } catch (e) { /* 渲染失败不影响后续 */ }
+
+    /* ② 模型名后到就补一次（不阻塞首屏） */
+    const ai = await aiP;
+    ADVISOR_AI = ai;
+    try { renderAdvisor(); } catch (e) { /* 同上 */ }
   }
 
   /* 发送一条反馈 → 抽成偏好 → 自动重跑上次的分析。
