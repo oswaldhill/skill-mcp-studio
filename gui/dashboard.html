@@ -16081,6 +16081,29 @@ let LOADING = false;
     }
   }
 
+  /* 从历史里取「最后一条带某字段的 assistant 条目」（2026-12-11）。
+     ## 为什么需要统一入口
+     顾问页原来从 14 个内存变量渲染，其中 4 个与持久化重复：
+     · 分析结果：盘上（advice/organize）+ 内存（ADVISOR_RUN）
+     · 待确认：  盘上（pending）+ 内存（ADVISOR_PENDING_TOOL_UI）
+     · 失败原因：盘上（error）+ 内存（ADVISOR_LAST_ERROR）
+
+     双来源导致「写入走一条路、读取走另一条路」——
+     落盘的数据读不到，界面看起来还是丢。用户看到的就是
+     「修了但没修好」。
+
+     ## 现在
+     所有渲染与交互都走这里。内存变量只在**本次会话内**做加速，
+     不作为真相来源。 */
+  function advLastField(field) {
+    const hist = (ADVISOR_PREFS && ADVISOR_PREFS.history) || [];
+    for (let i = hist.length - 1; i >= 0; i--) {
+      const e = hist[i];
+      if (e && e.role === "assistant" && e[field]) return e[field];
+    }
+    return null;
+  }
+
   function advNowIso() {
     const d = new Date();
     const p2 = (n) => String(n).padStart(2, "0");
@@ -16323,18 +16346,51 @@ let LOADING = false;
        ## 为什么要按时间而不是按轮次
        历史里没有轮次编号，只有时间戳。两次分析如果落在同一秒，
        顺序按插入先后稳定排列（Array.sort 是稳定的）。 */
+    /* 分析结果：**优先从历史读**，内存只作兜底（2026-12-11 完整化）。
+       ## 上一版的断点
+       这里只读 `ADVISOR_RUN`（内存）。后端已经把结果写进历史的
+       `advice` / `organize` 字段，但前端从不读那些字段 ——
+       于是「落盘了但界面不显示」，重启后依然是空。
+
+       用户的原话是「确保所有的内容都是一个完整的信息流」，
+       所以渲染必须和时间线同源。
+
+       ## 顺序
+       历史里的结果带 `_at`，按时间插进对应轮次；内存里的新结果
+       （刚落盘、历史还没刷新）放末尾，避免「分析完了看不到」。 */
     const _pending = [];
     const _run = ADVISOR_RUN || {};
-    if (_run.advise && _run.advise._at) {
+    const _hist = (ADVISOR_PREFS && ADVISOR_PREFS.history) || [];
+
+    /* ① 历史里的结果（跨重启有效） */
+    _hist.forEach((e) => {
+      if (!e || e.role !== "assistant") return;
+      if (e.organize) {
+        _pending.push({ at: String(e.organize._at || e.at || ""),
+                        html: renderOrganizeCard(e.organize) });
+      } else if (e.advice) {
+        _pending.push({ at: String(e.advice._at || e.at || ""),
+                        html: renderAdviseCard(e.advice) });
+      }
+    });
+
+    /* ② 内存里的结果（本次会话刚跑完，历史可能还没回来）。
+       用 `_at` 去重：同一条结果只渲染一次。 */
+    const _seenAt = new Set(_pending.map((x) => x.at));
+    if (_run.advise && _run.advise._at && !_seenAt.has(String(_run.advise._at))) {
       _pending.push({ at: String(_run.advise._at), html: renderAdviseCard(_run.advise) });
     }
-    if (_run.organize && _run.organize._at) {
+    if (_run.organize && _run.organize._at && !_seenAt.has(String(_run.organize._at))) {
       _pending.push({ at: String(_run.organize._at), html: renderOrganizeCard(_run.organize) });
     }
-    /* 没有 _at 的（旧数据 / 从别处注入）：退回末尾，保证不丢 */
+    /* 没有 `_at` 的（更早的数据）：退回末尾，保证不丢 */
     const _tailOnly = [];
-    if (_run.advise && !_run.advise._at) _tailOnly.push(renderAdviseCard(_run.advise));
-    if (_run.organize && !_run.organize._at) _tailOnly.push(renderOrganizeCard(_run.organize));
+    if (_run.advise && !_run.advise._at && !_hist.some((e) => e && e.advice)) {
+      _tailOnly.push(renderAdviseCard(_run.advise));
+    }
+    if (_run.organize && !_run.organize._at && !_hist.some((e) => e && e.organize)) {
+      _tailOnly.push(renderOrganizeCard(_run.organize));
+    }
 
     const turns = hist.map((h, idx) => {
       const mine = h.role === "user";
@@ -16643,7 +16699,23 @@ let LOADING = false;
     if (!ok) return;
     await runCli(["--ai-prefs-reset", "--format", "json"]);
     ADVISOR_PREFS = { exclude: [], include: [], history: [], history_count: 0 };
-    renderAdvisorChat(advResultHtml());
+    /* 内存状态必须一起清（2026-12-11）。
+       ## 上一版的 bug
+       只清了 `ADVISOR_PREFS` 与磁盘，`ADVISOR_RUN`（分析结果）和
+       `ADVISOR_PENDING_TOOL_UI`（待确认卡）还留着 ——
+       点「新对话」后旧的整理结果、旧的确认卡仍然显示在空界面上。
+       用户会以为「新对话没清干净」。
+
+       ## 原则
+       凡是会渲染到时间线上的内存状态，清理时必须一并复位。 */
+    ADVISOR_RUN = null;
+    ADVISOR_PENDING_TOOL_UI = null;
+    ADVISOR_PENDING_TOOL = null;
+    ADVISOR_LAST_ERROR = "";
+    ADVISOR_INV = null;
+    ADVISOR_SENDING = false;
+    ADVISOR_SENDING_AT = 0;
+    renderAdvisor();
   }
 
   /* 滚到对话底部。新消息 / 进入页面都要调用。
@@ -16902,7 +16974,12 @@ let LOADING = false;
      `advisorSendFeedback` 从输入框读文本，空文本会被入口挡掉。
      填一句可读描述，正好也在历史里留下「用户确认了」这条记录。 */
   function advToolConfirm() {
-    const pending = ADVISOR_PENDING_TOOL_UI;
+    /* 从**历史**读待确认项（2026-12-11）。
+       ## 上一版的 bug
+       这里读 `ADVISOR_PENDING_TOOL_UI`（内存），而渲染已经改成读历史。
+       两条路径不一致 → 卡片能显示，但点击时读不到 → `if (!pending) return`，
+       点了没任何反应。 */
+    const pending = advLastField("pending") || ADVISOR_PENDING_TOOL_UI;
     if (!pending) return;
     ADVISOR_PENDING_TOOL = { tool: pending.tool, args: pending.args || {} };
     ADVISOR_PENDING_TOOL_UI = null;
