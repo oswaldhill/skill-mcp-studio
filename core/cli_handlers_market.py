@@ -1788,6 +1788,22 @@ def _run_ai(args) -> int:
             print(f"  对话: {d['history_count']} 轮")
         return 0
 
+    # 给最后一条 assistant 补结构化字段（2026-12-11）。
+    # 前端拿到分析结果时，`--ai-feedback` 那轮已经结束、历史写完了，
+    # 只能追加修改，否则「结论」和「对话」会分属两处、重启后不一致。
+    _turn_extra = getattr(args, "ai_turn_extra", None)
+    if _turn_extra:
+        from ai_prefs import attach_extra as _attach
+        _key, _raw = _turn_extra[0], _turn_extra[1]
+        try:
+            _val = json.loads(_raw)
+        except json.JSONDecodeError as exc:
+            print(json.dumps({"ok": False, "reason": f"JSON 解析失败：{exc}"},
+                             ensure_ascii=False))
+            return 1
+        print(json.dumps(_attach(_key, _val), ensure_ascii=False))
+        return 0
+
     if getattr(args, "ai_history_clear", False):
         # 只清对话历史，保留约束（2026-12-09 用户要求）。
         #

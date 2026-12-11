@@ -16060,6 +16060,27 @@ let LOADING = false;
   /* 当前时间 HH:MM，供流节点用。 */
   /* 当前时间 ISO 字符串（2026-12-10）。
      与历史条目的 `at`（`2026-12-10T12:58:04`）同格式，便于比较。 */
+  /* 把结构化数据挂到**最后一条 assistant** 上并落盘（2026-12-11）。
+     ## 为什么需要
+     顾问页原来有 14 个内存变量，只有 history 持久化。结果就是
+     「有的东西重启还在，有的没了」—— 用户的要求是完整的信息流。
+
+     ## 实现
+     直接调 `--ai-turn-extra` 让后端给最后一条 assistant 补字段
+     （`ai_prefs.attach_extra`），而不是前端改内存后再提交整份历史。
+     这样并发写入不会互相覆盖。
+
+     ## 失败不抛
+     这是附加信息，写不进去不该让主流程失败；但会记 console。 */
+  function advAttachToLastTurn(key, value) {
+    try {
+      runCli(["--ai-turn-extra", key, JSON.stringify(value), "--format", "json"])
+        .catch((e) => { try { console.warn("[advisor] 附加字段写入失败", e); } catch (_) {} });
+    } catch (e) {
+      try { console.warn("[advisor] 附加字段写入异常", e); } catch (_) {}
+    }
+  }
+
   function advNowIso() {
     const d = new Date();
     const p2 = (n) => String(n).padStart(2, "0");
@@ -16425,22 +16446,43 @@ let LOADING = false;
        但输入框必须固定贴底（否则滚到底才能打字）。
        所以 `chatPanel` 返回 `{ history, composer }` 两段，
        分别挂到滚动区和固定槽。 */
-    /* 尾部追加区（2026-12-11）。
-       ## 三块内容
-       ① `tailErr` —— 上次发送失败的原因。放这里而**不是**只插在
-          `#adv-thread` 里：重绘会重建 thread，插进去的错误会被冲掉，
-          用户就只看到「发了没反应」。
-       ② `tailPending` —— 模型提议的破坏性操作，等用户点确认。
-       ③ 其余（无）。
-       ## 为什么用独立的 div 而不是塞进 thread
+    /* 尾部追加区（2026-12-11 第二次重构）。
+       ## 现在全部从**历史**读，不再依赖内存变量
+       上一版的断点：
+       · `tailErr` 读 `ADVISOR_LAST_ERROR`（内存）→ 重启后消失
+       · `tailPending` 读 `ADVISOR_PENDING_TOOL_UI`（内存）→ 重启后消失
+       而 tools 已经改成从 `h.tools` 读了。三条路径不一致，
+       就会出现「有的东西重启还在、有的没了」。
+
+       用户的要求是「完整的信息流，有上下关系，有提交和显示的关系」，
+       所以统一成：**历史是唯一数据源**。后端 `chat_with_tools`
+       已把 tools / pending / error 一起写进条目。
+
+       ## 取哪一条
+       「待确认」「失败」都只关心**最后一条** AI 回合 —— 更早的已经
+       处理过或已被后续覆盖。所以从后往前找第一条带该字段的 assistant。
+
+       ## 为什么用独立 div 而不是塞进 thread
        thread 有 `hidden` 条件（无历史时隐藏）。这些内容与「是否有历史」
        无关，必须始终可见。 */
-    const tailErr = ADVISOR_LAST_ERROR
+    let _lastPending = null;
+    let _lastErr = "";
+    for (let i = hist.length - 1; i >= 0; i--) {
+      const e = hist[i];
+      if (!e || e.role !== "assistant") continue;
+      if (!_lastErr && e.error) _lastErr = String(e.error);
+      if (!_lastPending && e.pending) _lastPending = e.pending;
+      if (_lastErr && _lastPending) break;
+    }
+    /* 内存里的错误优先（本次会话刚失败，历史里还没有） */
+    if (!_lastErr && ADVISOR_LAST_ERROR) _lastErr = ADVISOR_LAST_ERROR;
+
+    const tailErr = _lastErr
       ? `<div class="adv-tail-err"><span class="adv-tail-err-h">`
         + escapeHtml(t("adv.sendFailed")) + `</span>`
-        + escapeHtml(String(ADVISOR_LAST_ERROR).slice(0, 400)) + `</div>`
+        + escapeHtml(String(_lastErr).slice(0, 400)) + `</div>`
       : "";
-    const tailPending = renderPendingTool(ADVISOR_PENDING_TOOL_UI);
+    const tailPending = renderPendingTool(_lastPending);
 
     return {
       history: `<div class="adv-thread" id="adv-thread"${turns ? "" : " hidden"}>${turns}</div>${tailErr}${tailPending}${hints}`,
@@ -17291,6 +17333,17 @@ let LOADING = false;
          有了 `_at` 就能算出它属于哪一轮，插在那一轮之后。 */
       payload._at = advNowIso();
       ADVISOR_RUN[kind] = payload;
+      /* 同时落盘（2026-12-11）。
+         ## 为什么要写进历史
+         `ADVISOR_RUN` 是内存变量，重启就丢 —— 用户分析完关掉 App
+         再打开，结论没了。而对话文字还在，两者不一致。
+         现在把结果挂到**最后一条 assistant** 上（`advice` / `organize`
+         字段），与工具结果同一个机制：时间线是唯一数据源。 */
+      advAttachToLastTurn(kind === "advise" ? "advice" : "organize",
+                          { _at: payload._at, ok: true, source: payload.source,
+                            summary: payload.summary,
+                            findings: payload.findings || [],
+                            recommendations: payload.recommendations || [] });
     } else {
       /* 失败时把**真实原因**放进去（2026-12-09）。
          ## 上一版的问题
@@ -17307,6 +17360,8 @@ let LOADING = false;
         recommendations: [], findings: [],
         _at: advNowIso(),
       };
+      advAttachToLastTurn(kind === "advise" ? "advice" : "organize",
+                          { _at: ADVISOR_RUN[kind]._at, ok: false, reason: detail });
     }
     renderAdvisor();
   }

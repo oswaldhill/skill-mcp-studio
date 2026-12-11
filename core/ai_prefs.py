@@ -171,13 +171,42 @@ def read_image_data_url(name: str) -> str:
     return f"data:{mime};base64,{_b64.b64encode(raw).decode()}"
 
 
+#: 历史条目里允许携带的「结构化附加字段」（2026-12-11）。
+#:
+#: ## 为什么需要
+#: 顾问页原来有 14 个内存变量（`ADVISOR_RUN` / `ADVISOR_PENDING_TOOL_UI` /
+#: `ADVISOR_LAST_ERROR` …），只有 `history` 是持久化的。结果是：
+#:
+#: · 工具调用结果只挂在**内存**的 history 对象上，从未写回磁盘
+#: · 待确认卡、错误、分析结果全在内存，重启即丢
+#:
+#: 用户的原话：「确保所有的内容都是一个完整的信息流，有上下关系，
+#: 有提交和显示的关系」—— 断点就在这里。
+#:
+#: ## 设计
+#: **时间线是唯一数据源**。一条 AI 回复携带它这一轮发生的全部事情：
+#: 文字、思考、用量、引用图片、工具调用、待确认操作、失败原因。
+#: 前端只负责渲染，不再维护第二份状态。
+_EXTRA_FIELDS = (
+    "tools",      # 本轮的 CLI 工具调用（含结果）
+    "pending",    # 模型提议、等用户确认的破坏性操作
+    "error",      # 本轮失败原因
+    "advice",     # 推荐结果（原 ADVISOR_RUN.advise）
+    "organize",   # 整理结果（原 ADVISOR_RUN.organize）
+)
+
+
 def add_turn(role: str, text: str, at: str = "",
              reasoning: str = "", tokens: Optional[Dict[str, Any]] = None,
-             images: Optional[List[str]] = None) -> Dict[str, Any]:
+             images: Optional[List[str]] = None,
+             extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """追加一轮对话。
 
     `at` 是 ISO8601 时间戳。聊天界面要给用户看「什么时候说的」，
     但**不显示绝对时间**（同一天只显示时分），所以存全量、展示时再裁。
+
+    `extra` 携带结构化附加字段（工具结果 / 待确认 / 错误 / 分析结果），
+    见 `_EXTRA_FIELDS`。这些字段随消息一起落盘，刷新后仍能完整重建时间线。
     """
     import time as _time
     prefs = load()
@@ -191,6 +220,12 @@ def add_turn(role: str, text: str, at: str = "",
         entry["reasoning"] = str(reasoning)
     if tokens:
         entry["tokens"] = dict(tokens)
+    # 结构化附加字段（2026-12-11）：工具结果 / 待确认 / 错误 / 分析结果。
+    # 白名单过滤 —— 不接受任意键，避免前端把内部状态写进历史。
+    if extra:
+        for k in _EXTRA_FIELDS:
+            if k in extra and extra[k] not in (None, "", [], {}):
+                entry[k] = extra[k]
     # 图片（2026-12-10）：存文件名，不存 dataURL —— 见 `_IMG_SUBDIR` 注释。
     if images:
         names = []
@@ -257,6 +292,37 @@ def constraint_block() -> str:
     lines.append("建议里**不得**再出现被否决的包；若某个否决让原本的缺口",
                  )
     return "\n".join(lines[:-1]) + "\n建议里不得再出现被否决的包；若否决导致原本的缺口无法填补，直接说明「按你的要求不做」。"
+
+
+def attach_extra(key: str, value: Any) -> Dict[str, Any]:
+    """给**最后一条 assistant** 补一个结构化字段（2026-12-11）。
+
+    ## 为什么需要独立接口
+    前端拿到分析结果（`--ai-advise` / `--ai-organize`）时，
+    `--ai-feedback` 那一轮已经结束、历史已经写完了。要让结果跟着
+    那条 AI 回复走，只能**追加修改**最后一条。
+
+    ## 为什么不让前端提交整份历史
+    那会把并发写变成「读-改-写」，两次操作并发时后写者覆盖前者。
+    这里只改一个字段，且在同一个 `save()` 里完成。
+
+    ## 白名单
+    只接受 `_EXTRA_FIELDS` 里的键 —— 不接受任意字段名，
+    避免前端把内部状态写进用户历史。
+    """
+    k = str(key or "").strip()
+    if k not in _EXTRA_FIELDS:
+        return {"ok": False, "reason": f"不支持的字段 {k!r}",
+                "allowed": list(_EXTRA_FIELDS)}
+    prefs = load()
+    hist = prefs.get("history") or []
+    for i in range(len(hist) - 1, -1, -1):
+        if str(hist[i].get("role")) == "assistant":
+            hist[i][k] = value
+            prefs["history"] = hist
+            save(prefs)
+            return {"ok": True, "updated": i, "key": k}
+    return {"ok": False, "reason": "历史里没有 assistant 条目"}
 
 
 def digest() -> Dict[str, Any]:

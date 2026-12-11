@@ -1042,6 +1042,7 @@ async fn run_cli(args: Vec<String>) -> Result<String, String> {
         "--ai-images",
         "--ai-stream-file",
         "--ai-confirm-tool",
+        "--ai-turn-extra",
         "--ai-tools",
         "--clone-git-source",
         "--update",

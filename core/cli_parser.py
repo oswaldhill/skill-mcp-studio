@@ -729,6 +729,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="查看已记录的偏好（否决 / 要求 / 对话历史）",
     )
     parser.add_argument(
+        "--ai-turn-extra", nargs=2, default=None, metavar=("KEY", "JSON"),
+        help="给最后一条 assistant 补结构化字段（tools/pending/error/advice/organize）",
+    )
+    parser.add_argument(
         "--ai-confirm-tool", type=str, default=None, metavar="JSON",
         help="配合 --ai-feedback：用户已确认的工具调用 {tool,args}，传即真执行",
     )

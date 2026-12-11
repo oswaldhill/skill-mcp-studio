@@ -1113,6 +1113,8 @@ def chat_with_tools(text: str, inv: Optional[Dict[str, Any]] = None,
     tool_runs: List[Dict[str, Any]] = []
     pending: Optional[Dict[str, Any]] = None
     reply = ""
+    _usage: Dict[str, Any] = {}
+    _reasoning = ""
 
     # 若前端带来了「用户已确认」的工具，先执行它（不经过模型再决策）
     if confirm_tool and confirm_tool.get("tool"):
@@ -1132,6 +1134,8 @@ def chat_with_tools(text: str, inv: Optional[Dict[str, Any]] = None,
         raw = res.get("raw_message") or {}
         calls = raw.get("tool_calls") or []
         reply = str(res.get("text") or "").strip() or reply
+        _usage = res.get("usage") or _usage      # 最后一次的用量代表整轮
+        _reasoning = res.get("reasoning") or _reasoning
 
         if not calls:
             break
@@ -1164,8 +1168,51 @@ def chat_with_tools(text: str, inv: Optional[Dict[str, Any]] = None,
                                        if k != "pending"}, ensure_ascii=False)[:4000],
             })
 
+    # 一轮结束：把整条回合落盘（2026-12-11）。
+    #
+    # 为什么必须在这里写，而不是让前端回填：
+    #   上一版前端拿到 payload 后把 tool_runs 挂到内存的
+    #   ADVISOR_PREFS.history[i].tools 上，从未调用任何接口写回磁盘。
+    #   结果：重启后工具调用记录全丢，用户看到「操作过但查不到」。
+    #
+    # 用户的要求是「完整的信息流，有上下关系，有提交和显示的关系」。
+    # 要做到这点，时间线必须是唯一数据源：一条 AI 回复携带它这一轮
+    # 发生的全部事情（文字 / 思考 / 用量 / 工具 / 待确认 / 错误）。
+    #
+    # 顺序：先写 user 再写 assistant —— user 在前，时间线才对。
+    #       assistant 条目带 extra，刷新后前端能完整重建。
+    try:
+        from ai_prefs import add_turn, digest as _digest
+
+        add_turn("user", text, images=images)
+
+        _extra: Dict[str, Any] = {}
+        if tool_runs:
+            # 压薄：只留前端渲染需要的字段，别把整个 CLI payload 写进历史。
+            _extra["tools"] = [{
+                "tool": x.get("tool"),
+                "args": x.get("args"),
+                "confirmed": bool(x.get("confirmed")),
+                "result": {
+                    k2: v2 for k2, v2 in ((x.get("result") or {}).items())
+                    if k2 in ("ok", "preview", "summary", "results")
+                },
+            } for x in tool_runs]
+        if pending:
+            _extra["pending"] = pending
+
+        add_turn("assistant", reply, extra=_extra,
+                 tokens=(_usage or {}) if isinstance(_usage, dict) else None)
+        prefs_after = _digest()
+    except Exception as exc:  # noqa: BLE001
+        # 落盘失败不能让回复丢掉 —— 但要如实报告。
+        return {"ok": True, "reply": reply, "tool_runs": tool_runs,
+                "pending": pending, "source": "ai",
+                "persist_error": str(exc)[:300]}
+
     return {"ok": True, "reply": reply, "tool_runs": tool_runs,
-            "pending": pending, "source": "ai"}
+            "pending": pending, "source": "ai",
+            "prefs": prefs_after}
 
 
 #: 工具模式的系统提示（2026-12-10）。
