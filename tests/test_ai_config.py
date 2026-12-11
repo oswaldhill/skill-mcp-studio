@@ -1804,3 +1804,47 @@ class AdvisorRepaintGuardTest(unittest.TestCase):
         seg = self.HTML[i:i + 3000]
         self.assertIn("ni.value = keepText", seg, "要还原输入内容")
         self.assertIn("setSelectionRange", seg, "要还原光标位置")
+
+
+class SendLockFinallyTest(unittest.TestCase):
+    """发送锁必须在 finally 里复位（2026-12-11 用户反馈）。
+
+    ## 用户反馈
+
+    > 我刚发送的新信息又被吞了
+
+    数据侧：`ai_prefs.json` 还是 09:12 的 2 条 —— 新消息**根本没写进去**。
+    App 日志里也**没有 `--ai-feedback` 的调用**，说明请求没到 CLI。
+
+    根因：`ADVISOR_SENDING = false` 只写在「成功」与「payload 失败」
+    两个正常分支里。任何一处 throw 都会让锁永远停在 true，
+    之后每次发送都被入口 `if (ADVISOR_SENDING) return;` 静默吞掉。
+
+    ## 不变量
+
+    1. 锁的复位必须在 `finally` 里（覆盖异常路径）
+    2. 入口不能静默 return（要么给提示，要么允许自愈）
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_lock_released_in_finally(self):
+        """锁必须在**最外层** finally 里复位。
+
+        注意：函数内部还有一处 `try { await runCli } finally { advStreamPoll }`
+        —— 那是流式收尾，不是发送锁。所以要找**最后一个** finally。
+        """
+        i = self.HTML.index("async function advisorSendFeedback")
+        body = self.HTML[i:i + 16000]
+        j = body.rfind("} finally {")
+        self.assertGreater(j, 0, "发送流程必须有外层 finally")
+        seg = body[j:j + 400]
+        self.assertIn("ADVISOR_SENDING = false", seg,
+                      "锁必须在最外层 finally 里复位，否则异常后退不出来")
+
+    def test_entry_not_silent(self):
+        """卡住时不能静默 return，且要能自愈。"""
+        i = self.HTML.index("async function advisorSendFeedback")
+        body = self.HTML[i:i + 2500]
+        self.assertIn("ADVISOR_SENDING_AT", body, "要记录开始时刻用于自愈")
+        self.assertIn("stillSending", body, "卡住时要给可见提示")

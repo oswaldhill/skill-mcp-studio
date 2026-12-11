@@ -15868,6 +15868,9 @@ let LOADING = false;
   let ADVISOR_TIMER = null;
   /* 发送中标志：防重复提交（同一时刻只允许一次 AI 调用在飞行中）。 */
   let ADVISOR_SENDING = false;
+  /* 开始发送的时刻（2026-12-11）。用于检测「发送锁卡死」：
+     正常一次最多 100 秒，超过 3 分钟说明上一次已失联。 */
+  let ADVISOR_SENDING_AT = 0;
 
   /* 顾问页渲染（2026-12-07 按确认的设计稿重构）。
      ## 结构：一条时间线
@@ -17348,269 +17351,319 @@ let LOADING = false;
        ## 现在
        用一个模块级标志挡住并发调用。第一次还在等 AI 时，
        第二次直接返回，不重复渲染也不重复计费。 */
-    if (ADVISOR_SENDING) return;
+    /* 提交中：不能静默吞掉（2026-12-11 第二次修正）。
+       ## 用户反馈
+       > 我刚发送的新信息又被吞了
+
+       ## 上一版的问题
+       `if (ADVISOR_SENDING) return;` —— 什么都不做就返回。
+       更要命的是：只要有一次发送**异常退出**（`runCli` 抛错、
+       或中途 throw），`ADVISOR_SENDING` 就永远是 true，
+       **之后所有发送都被静默吞掉**，用户只能重开 App。
+
+       ## 现在
+       ① 卡住超过 3 分钟自动解锁（正常一次最多 100 秒）
+       ② 真的在提交中时给出可见提示，而不是无声无息 */
+    const _now = Date.now();
+    if (ADVISOR_SENDING) {
+      const _elapsed = _now - (ADVISOR_SENDING_AT || 0);
+      if (_elapsed < 180000) {
+        advStep(t("adv.stillSending"));
+        return;
+      }
+      /* 超过 3 分钟：判定上一次已失联，强制解锁继续。 */
+      ADVISOR_SENDING = false;
+    }
     const inp = $("adv-feedback");
     const text = ((inp || {}).value || "").trim();
     if (!text) return;
     ADVISOR_SENDING = true;
+    ADVISOR_SENDING_AT = _now;
     /* 用户主动发消息 = 想看新内容，恢复自动跟随（2026-12-09）。
        否则他之前滚上去看过历史，新回复就会在看不见的地方出现。 */
     ADVISOR_PIN = true;
 
-    /* 乐观渲染：用户气泡 + 思考占位。等 AI 的 5-20 秒里输入框已清空，
-       不先画点东西用户会以为消息丢了。 */
-    const th = $("adv-thread");
-    const emptyEl = th && th.querySelector(".adv-thread-empty");
-    if (emptyEl) emptyEl.remove();
-    if (th) {
-      /* 乐观渲染（2026-12-07 按新结构）。
-         用户行 + AI 的「信息流」占位：把「做了什么」逐步列出，
-         与思考过程不同 —— 信息流是工具/步骤，思考是模型内部推理。 */
-      /* 流式占位（2026-12-10）。三块：
-         · `adv-stream-reason` —— 思考过程，逐字长出来
-         · `adv-stream-content` —— 正文，逐字长出来
-         · `adv-stream-count` —— 已接收字符数（让用户看到「在动」）
-         一次性返回时这里不显示（见 advAfterResult）。 */
-      th.insertAdjacentHTML("beforeend",
-        `<div class="adv-turn me"><div class="bubble">${formatChatText(text)}</div></div>` +
-        `<div class="adv-turn ai" id="adv-thinking">
-           <details class="adv-think" id="adv-stream-think" open>
-             <summary><span class="adv-think-dot"></span>${escapeHtml(t("adv.thinking"))}` +
-             `<span class="adv-think-n" id="adv-stream-count">0</span></summary>
-             <div id="adv-stream-reason"></div>
-           </details>
-           <div class="bubble" id="adv-stream-content">
-             <span class="adv-stream-wait">正在生成…</span>
-           </div>
-         </div>`);
-      scrollChatToEnd(true);
-    }
-    advStep(t("adv.stepSend"));
-    if (inp) { inp.value = ""; inp.style.height = "auto"; }
-    /* 图片已随本条发走，清空预览（失败时下面会还原）。 */
-    const sentImages = ADVISOR_IMAGES.slice();
-    ADVISOR_IMAGES = [];
-    renderAdvAttach();
-
-    /* 带当前现状摘要 —— AI 才能引用真实数据回答 */
-    /* 现状摘要要传给 AI（2026-12-08 第十七次修正）。
-       ## 上一版的致命问题
-       旧实现把 160 个技能的 JSON（实测 53990 字符）切成前四千字符，成了非法 JSON，
-       后端 `json.loads` 失败 → 模型拿到的清单是空的 →
-       它连续 4 轮回复「我拿不到你的技能清单」，让用户自己去点按钮。
-
-       这正是用户质问「你为什么没有读取自己所有信息的能力」的真实原因。
-
-       ## 现在
-       不截断 —— 完整传给后端，由 `core/ai_advisor._inventory_context`
-       做有预算的压缩（按领域分组、focus 领域完整列出）。
-       CLI 参数走 argv，几十 KB 完全在系统限制内（实测 macOS ARG_MAX 1MB）。 */
-    const invArg = ADVISOR_INV ? JSON.stringify(ADVISOR_INV) : "";
-    const args = ["--ai-feedback", text, "--format", "json"];
-    if (invArg) args.push("--ai-inv-json", invArg);
-    /* 图片一起发（2026-12-09）。已在后端验证该端点真的读图
-       （`prompt_tokens_details.image_tokens` = 184 非 0）。 */
-    if (ADVISOR_IMAGES.length) {
-      args.push("--ai-images", JSON.stringify(ADVISOR_IMAGES.map((x) => x.dataUrl)));
-    }
-    /* 工具调用（2026-12-10）：用户勾了「允许动手」才传 --ai-tools。
-       勾了之后模型能真删/真装，所以这是**用户显式授权**，不是默认行为。 */
-    if (ADVISOR_TOOLS) {
-      args.push("--ai-tools");
-    }
-    /* 用户点了确认卡：把那次工具调用回传，后端真执行。 */
-    if (ADVISOR_PENDING_TOOL) {
-      args.push("--ai-confirm-tool", JSON.stringify(ADVISOR_PENDING_TOOL));
-    }
-    advStep(invArg ? t("adv.stepWithCtx") : t("adv.stepNoCtx"));
-    advStep(t("adv.stepWait"));
-    /* 并发：先起流式轮询，再 await 命令（2026-12-10）。
-       ## 顺序不能反
-       先 await 再读文件就退化成「等 60 秒 → 一次性显示」，等于没流式。
-       ## 为什么这段必须放这里
-       上一版用 `const res = await runCli(args);` 做锚点替换，
-       而那行在**另一个函数**里也出现过（批量纳入客户端），
-       结果流式代码被插到了错误的位置 —— 运行时
-       `Can't find variable: stream`（用户截图报的错）。
-       现在用带 `advStep` 的三行组合做锚点，全文件唯一。 */
-    const stream = advStreamStart();
-    const pollStream = () => {
-      if (!stream || stream.done) return;
-      advStreamPoll(stream);
-      requestAnimationFrame(pollStream);
-    };
-    requestAnimationFrame(pollStream);
-    let res = null;
+    /* 整段包进 try/finally（2026-12-11）。
+       ## 为什么必须兜底
+       此前 `ADVISOR_SENDING = false` 只在「成功」与「payload 失败」
+       两个正常分支里复位。任何一处 throw（`runCli` 抛错、
+       `formatChatText` 遇到意外输入、`renderToolRuns` 出错…）
+       都会让锁永远停在 true ——
+       之后每次发送都被入口静默吞掉，用户只能重开 App。
+       ## 现在的行为
+       无论成功、失败、还是抛异常，锁一定复位。
+       异常本身记进 console，并在界面上给出可见错误。 */
     try {
-      res = await runCli(args);
-    } finally {
-      /* 命令结束再补读一次，收尾可能还有未消费的增量。 */
-      advStreamPoll(stream);
-    }
+      /* 用户主动发消息 = 想看新内容，恢复自动跟随（2026-12-09）。
+         否则他之前滚上去看过历史，新回复就会在看不见的地方出现。 */
+      ADVISOR_PIN = true;
 
-    /* 收尾：移除流式占位（2026-12-10）。
-       正式消息由 `renderAdvisorChat()` 从历史渲染 —— 它已包含
-       reasoning 与 tokens。占位留着就会一条消息显示两遍。 */
-    if (stream && !stream.done) {
-      /* 命令已返回但流没写完（异常退出）：把已收到的补上，别丢内容。 */
-      advStreamPoll(stream);
-    }
-    const thinking = $("adv-thinking");
-    if (thinking) thinking.remove();
-
-    let payload = null;
-    try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
-
-    if (!payload || payload.ok === false) {
+      /* 乐观渲染：用户气泡 + 思考占位。等 AI 的 5-20 秒里输入框已清空，
+         不先画点东西用户会以为消息丢了。 */
+      const th = $("adv-thread");
+      const emptyEl = th && th.querySelector(".adv-thread-empty");
+      if (emptyEl) emptyEl.remove();
       if (th) {
+        /* 乐观渲染（2026-12-07 按新结构）。
+           用户行 + AI 的「信息流」占位：把「做了什么」逐步列出，
+           与思考过程不同 —— 信息流是工具/步骤，思考是模型内部推理。 */
+        /* 流式占位（2026-12-10）。三块：
+           · `adv-stream-reason` —— 思考过程，逐字长出来
+           · `adv-stream-content` —— 正文，逐字长出来
+           · `adv-stream-count` —— 已接收字符数（让用户看到「在动」）
+           一次性返回时这里不显示（见 advAfterResult）。 */
         th.insertAdjacentHTML("beforeend",
-          `<div class="adv-turn ai">` +
-          `<div class="bubble adv-turn-err">${escapeHtml(t("adv.feedbackFail"))}</div></div>`);
+          `<div class="adv-turn me"><div class="bubble">${formatChatText(text)}</div></div>` +
+          `<div class="adv-turn ai" id="adv-thinking">
+             <details class="adv-think" id="adv-stream-think" open>
+               <summary><span class="adv-think-dot"></span>${escapeHtml(t("adv.thinking"))}` +
+               `<span class="adv-think-n" id="adv-stream-count">0</span></summary>
+               <div id="adv-stream-reason"></div>
+             </details>
+             <div class="bubble" id="adv-stream-content">
+               <span class="adv-stream-wait">正在生成…</span>
+             </div>
+           </div>`);
         scrollChatToEnd(true);
       }
-      if (inp) inp.value = text;   /* 失败还原，不丢用户输入 */
-      ADVISOR_IMAGES = sentImages;  /* 图片也还原 */
+      advStep(t("adv.stepSend"));
+      if (inp) { inp.value = ""; inp.style.height = "auto"; }
+      /* 图片已随本条发走，清空预览（失败时下面会还原）。 */
+      const sentImages = ADVISOR_IMAGES.slice();
+      ADVISOR_IMAGES = [];
       renderAdvAttach();
-      ADVISOR_SENDING = false;
-      return;
-    }
 
-    /* 工具调用结果（2026-12-10）。
-       ## 为什么要落 history
-       模型这一轮做过什么，必须刷新后还能看到 —— 否则用户无法回溯
-       「上次到底删了没有」。所以把 `tool_runs` 附到刚写入的
-       assistant 条目后面（后端已写 history，这里补字段）。
-       ## 待确认卡
-       `pending` 非空说明模型提议了破坏性操作但没执行 ——
-       渲染成确认卡，等用户点。 */
-    const _runs = payload.tool_runs || [];
-    if (_runs.length) {
-      const hs = ADVISOR_PREFS && ADVISOR_PREFS.history;
-      if (hs && hs.length) {
-        /* 只给最后一条 assistant 挂，避免串轮次。 */
-        for (let i = hs.length - 1; i >= 0; i--) {
-          if (hs[i].role === "assistant") {
-            hs[i].tools = _runs.map((x) => ({
-              tool: x.tool, args: x.args,
-              result: x.result ? {
-                ok: x.result.ok, preview: x.result.preview,
-                summary: x.result.summary,
-                pending: x.result.pending,
-                results: (x.result.results || []).map((r) => ({ ok: r.ok, reason: r.reason })),
-              } : null,
-            }));
-            break;
+      /* 带当前现状摘要 —— AI 才能引用真实数据回答 */
+      /* 现状摘要要传给 AI（2026-12-08 第十七次修正）。
+         ## 上一版的致命问题
+         旧实现把 160 个技能的 JSON（实测 53990 字符）切成前四千字符，成了非法 JSON，
+         后端 `json.loads` 失败 → 模型拿到的清单是空的 →
+         它连续 4 轮回复「我拿不到你的技能清单」，让用户自己去点按钮。
+
+         这正是用户质问「你为什么没有读取自己所有信息的能力」的真实原因。
+
+         ## 现在
+         不截断 —— 完整传给后端，由 `core/ai_advisor._inventory_context`
+         做有预算的压缩（按领域分组、focus 领域完整列出）。
+         CLI 参数走 argv，几十 KB 完全在系统限制内（实测 macOS ARG_MAX 1MB）。 */
+      const invArg = ADVISOR_INV ? JSON.stringify(ADVISOR_INV) : "";
+      const args = ["--ai-feedback", text, "--format", "json"];
+      if (invArg) args.push("--ai-inv-json", invArg);
+      /* 图片一起发（2026-12-09）。已在后端验证该端点真的读图
+         （`prompt_tokens_details.image_tokens` = 184 非 0）。 */
+      if (ADVISOR_IMAGES.length) {
+        args.push("--ai-images", JSON.stringify(ADVISOR_IMAGES.map((x) => x.dataUrl)));
+      }
+      /* 工具调用（2026-12-10）：用户勾了「允许动手」才传 --ai-tools。
+         勾了之后模型能真删/真装，所以这是**用户显式授权**，不是默认行为。 */
+      if (ADVISOR_TOOLS) {
+        args.push("--ai-tools");
+      }
+      /* 用户点了确认卡：把那次工具调用回传，后端真执行。 */
+      if (ADVISOR_PENDING_TOOL) {
+        args.push("--ai-confirm-tool", JSON.stringify(ADVISOR_PENDING_TOOL));
+      }
+      advStep(invArg ? t("adv.stepWithCtx") : t("adv.stepNoCtx"));
+      advStep(t("adv.stepWait"));
+      /* 并发：先起流式轮询，再 await 命令（2026-12-10）。
+         ## 顺序不能反
+         先 await 再读文件就退化成「等 60 秒 → 一次性显示」，等于没流式。
+         ## 为什么这段必须放这里
+         上一版用 `const res = await runCli(args);` 做锚点替换，
+         而那行在**另一个函数**里也出现过（批量纳入客户端），
+         结果流式代码被插到了错误的位置 —— 运行时
+         `Can't find variable: stream`（用户截图报的错）。
+         现在用带 `advStep` 的三行组合做锚点，全文件唯一。 */
+      const stream = advStreamStart();
+      const pollStream = () => {
+        if (!stream || stream.done) return;
+        advStreamPoll(stream);
+        requestAnimationFrame(pollStream);
+      };
+      requestAnimationFrame(pollStream);
+      let res = null;
+      try {
+        res = await runCli(args);
+      } finally {
+        /* 命令结束再补读一次，收尾可能还有未消费的增量。 */
+        advStreamPoll(stream);
+      }
+
+      /* 收尾：移除流式占位（2026-12-10）。
+         正式消息由 `renderAdvisorChat()` 从历史渲染 —— 它已包含
+         reasoning 与 tokens。占位留着就会一条消息显示两遍。 */
+      if (stream && !stream.done) {
+        /* 命令已返回但流没写完（异常退出）：把已收到的补上，别丢内容。 */
+        advStreamPoll(stream);
+      }
+      const thinking = $("adv-thinking");
+      if (thinking) thinking.remove();
+
+      let payload = null;
+      try { payload = JSON.parse(stripAnsi((res && res.stdout) || "{}")); } catch (e) { payload = null; }
+
+      if (!payload || payload.ok === false) {
+        if (th) {
+          th.insertAdjacentHTML("beforeend",
+            `<div class="adv-turn ai">` +
+            `<div class="bubble adv-turn-err">${escapeHtml(t("adv.feedbackFail"))}</div></div>`);
+          scrollChatToEnd(true);
+        }
+        if (inp) inp.value = text;   /* 失败还原，不丢用户输入 */
+        ADVISOR_IMAGES = sentImages;  /* 图片也还原 */
+        renderAdvAttach();
+        ADVISOR_SENDING = false;
+        return;
+      }
+
+      /* 工具调用结果（2026-12-10）。
+         ## 为什么要落 history
+         模型这一轮做过什么，必须刷新后还能看到 —— 否则用户无法回溯
+         「上次到底删了没有」。所以把 `tool_runs` 附到刚写入的
+         assistant 条目后面（后端已写 history，这里补字段）。
+         ## 待确认卡
+         `pending` 非空说明模型提议了破坏性操作但没执行 ——
+         渲染成确认卡，等用户点。 */
+      const _runs = payload.tool_runs || [];
+      if (_runs.length) {
+        const hs = ADVISOR_PREFS && ADVISOR_PREFS.history;
+        if (hs && hs.length) {
+          /* 只给最后一条 assistant 挂，避免串轮次。 */
+          for (let i = hs.length - 1; i >= 0; i--) {
+            if (hs[i].role === "assistant") {
+              hs[i].tools = _runs.map((x) => ({
+                tool: x.tool, args: x.args,
+                result: x.result ? {
+                  ok: x.result.ok, preview: x.result.preview,
+                  summary: x.result.summary,
+                  pending: x.result.pending,
+                  results: (x.result.results || []).map((r) => ({ ok: r.ok, reason: r.reason })),
+                } : null,
+              }));
+              break;
+            }
           }
         }
       }
-    }
-    ADVISOR_PENDING_TOOL_UI = payload.pending || null;
+      ADVISOR_PENDING_TOOL_UI = payload.pending || null;
 
-    ADVISOR_PREFS = payload.prefs || ADVISOR_PREFS;
-    renderAdvisorChat(advResultHtml());
+      ADVISOR_PREFS = payload.prefs || ADVISOR_PREFS;
+      renderAdvisorChat(advResultHtml());
 
-    /* 发完消息后自动跑分析（2026-12-07 第十六次修正）。
-       ## 用户反馈
-       「我下面发送的信息好像没有生效 上面没有更新」
-       实测：消息存进了历史（prefs.history），但上方信息流没有变化 ——
-       因为当时 `ADVISOR_RUN` 为空（还没跑过分析），
-       旧逻辑只调 `renderAdvisor()`，不会触发分析。
+      /* 发完消息后自动跑分析（2026-12-07 第十六次修正）。
+         ## 用户反馈
+         「我下面发送的信息好像没有生效 上面没有更新」
+         实测：消息存进了历史（prefs.history），但上方信息流没有变化 ——
+         因为当时 `ADVISOR_RUN` 为空（还没跑过分析），
+         旧逻辑只调 `renderAdvisor()`，不会触发分析。
 
-       ## 用户的真实意图
-       用户在对话里说「帮我检查所有 UI 相关 skills，给建议」，
-       期望的是**看到结果**，不是被告知「需要先跑分析」。
+         ## 用户的真实意图
+         用户在对话里说「帮我检查所有 UI 相关 skills，给建议」，
+         期望的是**看到结果**，不是被告知「需要先跑分析」。
 
-       ## 现在
-       只要 AI 从这条消息里抽出了约束（exclude / include 非空），就自动跑：
-       · 已有分析结果 → 重跑同一类（保持视图不变）
-       · 没有 → 默认跑「整理」（用户的诉求多是"该怎么整理/哪些过时"）
-       如果只是闲聊（没抽到约束），仍只重渲染，不浪费一次调用。 */
-    /* 什么情况下自动跑分析（2026-12-07 第十六次修正）。
-       ## 两个触发条件
-       1. AI 抽出约束（exclude / include 非空）—— 约束变了，旧结果失效
-       2. 用户**表达了分析意图**（含「检查 / 整理 / 建议 / 过时 / 更新」等词）——
-          实测用户说「帮我检查所有 UI 相关 skills，给建议，怎么整理，哪些过时了」
-          时 AI 只回复「需要先跑一次分析」，但**用户要的是结果**，
-          不该让他再手动点一次按钮。
-       ## 选哪一类分析
-       含「整理 / 过时 / 冗余 / 重叠」→ organize；否则 → advise。
-       已有结果时优先沿用上次那一类（保持视图不变）。 */
-    /* 消费 AI 的 action（2026-12-08 第十七次修正）。
-       ## 优先级
-       1. AI 明确要求的 action（它看过清单，比前端关键词更准）
-       2. 前端兜底的关键词识别（防止模型漏设 action）
-       3. 都没有 → 只重渲染
+         ## 现在
+         只要 AI 从这条消息里抽出了约束（exclude / include 非空），就自动跑：
+         · 已有分析结果 → 重跑同一类（保持视图不变）
+         · 没有 → 默认跑「整理」（用户的诉求多是"该怎么整理/哪些过时"）
+         如果只是闲聊（没抽到约束），仍只重渲染，不浪费一次调用。 */
+      /* 什么情况下自动跑分析（2026-12-07 第十六次修正）。
+         ## 两个触发条件
+         1. AI 抽出约束（exclude / include 非空）—— 约束变了，旧结果失效
+         2. 用户**表达了分析意图**（含「检查 / 整理 / 建议 / 过时 / 更新」等词）——
+            实测用户说「帮我检查所有 UI 相关 skills，给建议，怎么整理，哪些过时了」
+            时 AI 只回复「需要先跑一次分析」，但**用户要的是结果**，
+            不该让他再手动点一次按钮。
+         ## 选哪一类分析
+         含「整理 / 过时 / 冗余 / 重叠」→ organize；否则 → advise。
+         已有结果时优先沿用上次那一类（保持视图不变）。 */
+      /* 消费 AI 的 action（2026-12-08 第十七次修正）。
+         ## 优先级
+         1. AI 明确要求的 action（它看过清单，比前端关键词更准）
+         2. 前端兜底的关键词识别（防止模型漏设 action）
+         3. 都没有 → 只重渲染
 
-       ## 为什么以 AI 的为准
-       前端的关键词表只能猜；AI 拿到完整清单后，能判断
-       「用户要的是整理还是推荐」。实测它会对
-       「帮我看看 UI 相关的 skills，哪些过时了」正确给出 organize。 */
-    const parsed = payload.parsed || {};
-    const got = (parsed.exclude || []).length + (parsed.include || []).length;
-    const aiAction = String(parsed.action || "none");
+         ## 为什么以 AI 的为准
+         前端的关键词表只能猜；AI 拿到完整清单后，能判断
+         「用户要的是整理还是推荐」。实测它会对
+         「帮我看看 UI 相关的 skills，哪些过时了」正确给出 organize。 */
+      const parsed = payload.parsed || {};
+      const got = (parsed.exclude || []).length + (parsed.include || []).length;
+      const aiAction = String(parsed.action || "none");
 
-    let runKind = null;
-    if (aiAction === "organize" || aiAction === "advise") {
-      runKind = aiAction;
-    } else if (aiAction === "inventory") {
-      /* inventory 不是终点（2026-12-08）。
-         ## 为什么读完还要继续分析
-         模型对「看看有哪些」会返回 inventory —— 语义上没错，
-         但用户点进对话是想看**分析结果**，不是想再看一遍数字摘要。
-         所以读完现状后，按用户话里的意图继续跑一类分析：
-         含「过时/整理/重叠」→ organize，否则 → advise。 */
-      await advisorLoadInventory();
-      const wantsOrganize = /过时|整理|冗余|重叠|梳理|盘点/i.test(text);
-      runKind = wantsOrganize ? "organize" : "advise";
-    } else {
-      /* 兜底：关键词识别 */
-      const wantsAnalysis = /检查|整理|分析|建议|过时|更新|冗余|重叠|梳理|盘点/i.test(text);
-      const prefersOrganize = /整理|过时|冗余|重叠|梳理|盘点/i.test(text);
-      if (got || wantsAnalysis) {
-        runKind = (ADVISOR_RUN && ADVISOR_RUN.organize) ? "organize"
-                : (ADVISOR_RUN && ADVISOR_RUN.advise) ? "advise"
-                : (prefersOrganize ? "organize" : "advise");
+      let runKind = null;
+      if (aiAction === "organize" || aiAction === "advise") {
+        runKind = aiAction;
+      } else if (aiAction === "inventory") {
+        /* inventory 不是终点（2026-12-08）。
+           ## 为什么读完还要继续分析
+           模型对「看看有哪些」会返回 inventory —— 语义上没错，
+           但用户点进对话是想看**分析结果**，不是想再看一遍数字摘要。
+           所以读完现状后，按用户话里的意图继续跑一类分析：
+           含「过时/整理/重叠」→ organize，否则 → advise。 */
+        await advisorLoadInventory();
+        const wantsOrganize = /过时|整理|冗余|重叠|梳理|盘点/i.test(text);
+        runKind = wantsOrganize ? "organize" : "advise";
+      } else {
+        /* 兜底：关键词识别 */
+        const wantsAnalysis = /检查|整理|分析|建议|过时|更新|冗余|重叠|梳理|盘点/i.test(text);
+        const prefersOrganize = /整理|过时|冗余|重叠|梳理|盘点/i.test(text);
+        if (got || wantsAnalysis) {
+          runKind = (ADVISOR_RUN && ADVISOR_RUN.organize) ? "organize"
+                  : (ADVISOR_RUN && ADVISOR_RUN.advise) ? "advise"
+                  : (prefersOrganize ? "organize" : "advise");
+        }
       }
-    }
 
-    /* 发送锁在这里释放（2026-12-09）。
-       ## 为什么锁要提前放
-       上一版把 `ADVISOR_SENDING = false` 放在整条链路末尾：
-       `--ai-feedback`（60-100 秒）→ 分析（40-60 秒）→ 才解锁。
-       这 100+ 秒里用户再发消息会被入口直接吞掉，一句提示都没有。
-       现在锁只覆盖「这条消息本身在提交中」，消息落库即解锁。
-       ## 为什么这样才安全
-       锁要防的是「同一句话被提交两次」。消息一旦落库，
-       再提交就是新的一条，不构成重复。 */
-    ADVISOR_SENDING = false;
+      /* 发送锁在这里释放（2026-12-09）。
+         ## 为什么锁要提前放
+         上一版把 `ADVISOR_SENDING = false` 放在整条链路末尾：
+         `--ai-feedback`（60-100 秒）→ 分析（40-60 秒）→ 才解锁。
+         这 100+ 秒里用户再发消息会被入口直接吞掉，一句提示都没有。
+         现在锁只覆盖「这条消息本身在提交中」，消息落库即解锁。
+         ## 为什么这样才安全
+         锁要防的是「同一句话被提交两次」。消息一旦落库，
+         再提交就是新的一条，不构成重复。 */
+      ADVISOR_SENDING = false;
 
-    if (runKind) {
-      /* 分析在**当前流程里 await**，不是 fire-and-forget（2026-12-10）。
-         ## 用户明确要求
-         > 这里不应该生成后台任务啊，都应该直接在当前任务中继续进行，
-         > 没有授权他使用子任务
+      if (runKind) {
+        /* 分析在**当前流程里 await**，不是 fire-and-forget（2026-12-10）。
+           ## 用户明确要求
+           > 这里不应该生成后台任务啊，都应该直接在当前任务中继续进行，
+           > 没有授权他使用子任务
 
-         上一版写成 `advisorRun(runKind).catch(...)` 不 await ——
-         那是**发起一个游离的后台任务**：函数立刻返回，分析在无人看管
-         的情况下自己跑，出错也没人知道。
+           上一版写成 `advisorRun(runKind).catch(...)` 不 await ——
+           那是**发起一个游离的后台任务**：函数立刻返回，分析在无人看管
+           的情况下自己跑，出错也没人知道。
 
-         现在 await：这是同一条消息处理的下一步，只是不占发送锁。
-         界面上仍有「AI 正在分析 + 秒数」节点，用户知道在等什么。 */
-      try {
-        await advisorRun(runKind);
-      } catch (e) {
-        /* 分析失败不该让整条链路炸掉，但要留下可诊断的痕迹。 */
-        ADVISOR_RUN = ADVISOR_RUN || {};
-        ADVISOR_RUN[runKind] = {
-          ok: false, source: "rules",
-          reason: String((e && e.message) || e),
-          recommendations: [], findings: [],
-          _at: advNowIso(),   /* 失败结果也要能定位到那一轮 */
-        };
+           现在 await：这是同一条消息处理的下一步，只是不占发送锁。
+           界面上仍有「AI 正在分析 + 秒数」节点，用户知道在等什么。 */
+        try {
+          await advisorRun(runKind);
+        } catch (e) {
+          /* 分析失败不该让整条链路炸掉，但要留下可诊断的痕迹。 */
+          ADVISOR_RUN = ADVISOR_RUN || {};
+          ADVISOR_RUN[runKind] = {
+            ok: false, source: "rules",
+            reason: String((e && e.message) || e),
+            recommendations: [], findings: [],
+            _at: advNowIso(),   /* 失败结果也要能定位到那一轮 */
+          };
+          renderAdvisor();
+        }
+      } else {
         renderAdvisor();
       }
-    } else {
-      renderAdvisor();
+    } catch (e) {
+      const th2 = $("adv-thread");
+      if (th2) {
+        th2.insertAdjacentHTML("beforeend",
+          `<div class="adv-turn ai"><div class="bubble adv-turn-err">` +
+          escapeHtml(String((e && e.message) || e)) + `</div></div>`);
+      }
+      if (inp) inp.value = text;   /* 不丢用户输入 */
+    } finally {
+      /* 无论哪条路径退出，锁必须复位（这是本轮 bug 的核心）。 */
+      ADVISOR_SENDING = false;
     }
   }
 
