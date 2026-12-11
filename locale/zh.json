@@ -831,5 +831,6 @@
   "adv.confirmNeeded": "需要你确认才会执行",
   "btn.execNow": "执行",
   "btn.newChat": "新对话",
-  "adv.sendFailed": "上次发送失败"
+  "adv.sendFailed": "上次发送失败",
+  "adv.loadingHistory": "正在读取对话记录…"
 }

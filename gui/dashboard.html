@@ -3626,6 +3626,23 @@
   .adv-tool-warn .adv-tool-tag { color: var(--warn); }
   .adv-tool-err .adv-tool-tag { color: var(--err); }
 
+  /* 首屏加载骨架（2026-12-11）。
+     内置 CLI 冷启动要 7-20 秒，这期间显示「还没有分析过」会让人
+     以为历史丢了。骨架明确表达「正在读」，与「确实为空」区分开。 */
+  .adv-loading { display: flex; align-items: center; gap: var(--gap-2);
+                 margin-top: var(--sp-5); font-size: var(--fs-2xs);
+                 color: var(--faint); }
+
+  .adv-loading-dot { width: var(--sp-2); height: var(--sp-2);
+                     border-radius: var(--r-pill);
+                     background: var(--accent);
+                     animation: advPulse 1.2s ease-in-out infinite; }
+
+  @keyframes advPulse {
+    0%, 100% { opacity: .25; transform: scale(.8); }
+    50% { opacity: 1; transform: scale(1); }
+  }
+
   /* 尾部错误条（2026-12-11）。
      发送失败必须**持久可见** —— 否则重绘冲掉气泡后，
      用户只看到「发了没反应」，无从判断是网络、锁、还是参数问题。 */
@@ -15886,6 +15903,14 @@ let LOADING = false;
      渲染时挂到时间线上 —— 否则重绘会把错误气泡冲掉，
      用户只看到「没反应」而没有任何线索。 */
   let ADVISOR_LAST_ERROR = "";
+  /* 首屏数据是否已加载（2026-12-11）。
+     ## 为什么需要
+     `--ai-prefs` 冷启动要解包内置 CLI（实测 7-20 秒）。这期间
+     `ADVISOR_PREFS` 是 null，界面显示「还没有分析过 161 个…」——
+     用户以为历史丢了。实际是**还没加载完**。
+     ## 现在
+     加载完成前显示骨架 + 「正在读取对话记录…」，避免误判。 */
+  let ADVISOR_LOADED = false;
 
   /* 顾问页渲染（2026-12-07 按确认的设计稿重构）。
      ## 结构：一条时间线
@@ -16491,6 +16516,16 @@ let LOADING = false;
       </div>${extra}`;
     }).join("") + _pending.map((x) => x.html).join("") + _tailOnly.join("");
 
+    /* 首屏骨架（2026-12-11）。
+       数据没回来时不要显示「还没有分析过」—— 那是「已加载但为空」
+       的语义，会让人以为历史丢了。 */
+    const loadSkeleton = !ADVISOR_LOADED
+      ? `<div class="adv-loading" id="adv-loading">
+           <span class="adv-loading-dot"></span>
+           <span>${escapeHtml(t("adv.loadingHistory"))}</span>
+         </div>`
+      : "";
+
     const hints = hist.length ? "" : `<div class="adv-hints">
       ${["我不做 PPT", "不用飞书那套", "只关注本地文件"].map((s) =>
         `<button class="adv-hint" data-action="adv-hint" data-text="${escapeHtml(s)}">${escapeHtml(s)}</button>`).join("")}
@@ -16541,7 +16576,7 @@ let LOADING = false;
     const tailPending = renderPendingTool(_lastPending);
 
     return {
-      history: `<div class="adv-thread" id="adv-thread"${turns ? "" : " hidden"}>${turns}</div>${tailErr}${tailPending}${hints}`,
+      history: `<div class="adv-thread" id="adv-thread"${turns ? "" : " hidden"}>${turns}</div>${loadSkeleton}${tailErr}${tailPending}${hints}`,
       composer: `<div class="adv-input">
         <div class="adv-attach" id="adv-attach" hidden></div>
         <textarea id="adv-feedback" rows="1"
@@ -17530,6 +17565,8 @@ let LOADING = false;
       payload = res ? JSON.parse(stripAnsi((res && res.stdout) || "{}")) : null;
     } catch (e) { payload = null; }
     ADVISOR_PREFS = payload || { exclude: [], include: [], history: [], history_count: 0 };
+    /* 标记已加载（2026-12-11）：骨架换成真实内容，或换成「确实为空」。 */
+    ADVISOR_LOADED = true;
   }
 
   /* 发送一条反馈 → 抽成偏好 → 自动重跑上次的分析。

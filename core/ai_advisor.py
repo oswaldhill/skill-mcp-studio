@@ -1187,6 +1187,10 @@ def chat_with_tools(text: str, inv: Optional[Dict[str, Any]] = None,
         add_turn("user", text, images=images)
 
         _extra: Dict[str, Any] = {}
+        # 确认执行之后不能再留 pending（2026-12-11 用户反馈）。
+        # 前端 `advLastField("pending")` 从后往前找第一条带 pending 的
+        # assistant —— 若旧的没清，确认卡永远不消失，用户"没办法去掉这个提示"。
+        # 这里靠 `attach_extra` 在写完 assistant 后把它清空（见下方）。
         if tool_runs:
             # 压薄：只留前端渲染需要的字段，别把整个 CLI payload 写进历史。
             _extra["tools"] = [{
@@ -1201,8 +1205,38 @@ def chat_with_tools(text: str, inv: Optional[Dict[str, Any]] = None,
         if pending:
             _extra["pending"] = pending
 
+        # 空回复兜底（2026-12-11）。
+        # ## 问题
+        # 确认执行那一轮，模型可能只调工具、不产出正文
+        # （实测 `completion_tokens.text_tokens=106` 但解析后为空）。
+        # 于是历史里出现一条 `text: ""` 的 assistant ——
+        # 界面上什么都不显示，用户以为「点了执行没反应」。
+        # ## 现在
+        # 有空工具结果时，用工具结果合成一句可读的回报。
+        if not reply and tool_runs:
+            parts = []
+            for x in tool_runs:
+                r = x.get("result") or {}
+                rs = r.get("results") or []
+                good = sum(1 for q in rs if q.get("ok"))
+                label = x.get("tool") or "工具"
+                if r.get("preview"):
+                    parts.append(f"{label}：已生成预览（未执行）")
+                elif rs:
+                    parts.append(f"{label}：{good}/{len(rs)} 项成功")
+                else:
+                    parts.append(f"{label}：{'成功' if r.get('ok') else '失败'}")
+            reply = "已按你的确认执行：" + "；".join(parts) + "。"
+
         add_turn("assistant", reply, extra=_extra,
                  tokens=(_usage or {}) if isinstance(_usage, dict) else None)
+        # 执行过确认操作 → 把更早那条的 pending 清掉
+        if confirm_tool and confirm_tool.get("tool"):
+            try:
+                from ai_prefs import clear_extra as _clear
+                _clear("pending")
+            except Exception:  # noqa: BLE001
+                pass
         prefs_after = _digest()
     except Exception as exc:  # noqa: BLE001
         # 落盘失败不能让回复丢掉 —— 但要如实报告。

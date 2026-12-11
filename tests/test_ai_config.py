@@ -2050,3 +2050,55 @@ class TimelineSingleSourceTest(unittest.TestCase):
         body = src[i:j if j > 0 else len(src)]
         self.assertIn('_extra["pending"] = pending', body,
                       "pending 必须并进 extra，随 assistant 条目落盘")
+
+
+class ConfirmExecFeedbackTest(unittest.TestCase):
+    """执行确认后的反馈与清理（2026-12-11 用户反馈）。
+
+    ## 用户的原话
+
+    > 点击了执行却一直没有反应，又没办法去掉这个提示
+
+    ## 两个根因
+
+    **① 空回复**：确认执行那一轮，模型只调工具、不产出正文
+    （实测 `text_tokens=106` 但解析后为空）。历史里出现 `text: ""`
+    的 assistant —— 界面上什么都不显示，用户以为没执行。
+
+    **② pending 不清**：前端 `advLastField("pending")` 从后往前找
+    第一条带 pending 的 assistant。执行完新条目没有 pending，
+    于是找到**旧的**那条 → 确认卡永远不消失。
+
+    ## 修法
+
+    · 空回复时用工具结果合成一句可读回报
+    · 执行过确认操作后调 `clear_extra("pending")` 清全部旧提议
+    """
+
+    def test_empty_reply_fallback(self):
+        from pathlib import Path as _P
+        src = (_P(__file__).resolve().parents[1] / "core" / "ai_advisor.py").read_text(
+            encoding="utf-8")
+        self.assertIn("已按你的确认执行", src,
+                      "空回复必须有兜底文案")
+
+    def test_clear_pending_after_confirm(self):
+        from pathlib import Path as _P
+        src = (_P(__file__).resolve().parents[1] / "core" / "ai_advisor.py").read_text(
+            encoding="utf-8")
+        self.assertIn("clear_extra", src,
+                      "执行确认后必须清掉旧 pending")
+        self.assertIn('_clear("pending")', src,
+                      "必须实际调用 clear_extra('pending')")
+
+    def test_clear_extra_rejects_base_fields(self):
+        import ai_prefs
+        r = ai_prefs.clear_extra("text")
+        self.assertFalse(r["ok"], "不允许删 text 这类基础字段")
+
+    def test_loading_placeholder(self):
+        """首屏加载期间要有骨架，不能显示「还没有分析过」。"""
+        html = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+        self.assertIn("ADVISOR_LOADED", html)
+        self.assertIn("adv-loading", html)
+        self.assertIn("adv.loadingHistory", html)
