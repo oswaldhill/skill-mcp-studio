@@ -1286,7 +1286,9 @@ class AdvisorAutoAnalyzeTest(unittest.TestCase):
         """后端加相邻去重兜底（防止历史被重复消息污染）。"""
         self.assertIn("去重", self.PREFS)
         i = self.PREFS.index("def add_turn")
-        seg = self.PREFS[i:i + 1800]
+        # 窗口要够大：docstring 与 extra/images 分支加起来约 2.5k，
+        # 去重在函数尾部。小于这个数会误判「代码不在」。
+        seg = self.PREFS[i:i + 4000]
         self.assertIn("hist[-1] = entry", seg,
                       "相邻重复时用新条目覆盖旧条目")
 
@@ -1899,3 +1901,83 @@ class ToolConfirmOrderTest(unittest.TestCase):
         seg = self.HTML[max(0, i - 400):i + 500]
         self.assertIn("ADVISOR_PENDING_TOOL = null", seg,
                       "确认参数必须在发送后清空，否则每条消息都重放")
+
+
+class AdvisorTimelineUnifiedTest(unittest.TestCase):
+    """时间线是**唯一数据源**（2026-12-11 用户要求）。
+
+    ## 用户的原话
+
+    > 问题你已经前前后后修了很久了，请你确保所有的内容都是一个
+    > 完整的信息流，有上下关系，有提交和显示的关系
+
+    ## 之前的断点
+
+    顾问页有 14 个内存变量，只有 `history` 持久化。于是：
+
+    · `ADVISOR_RUN`（分析结果）重启即丢
+    · `ADVISOR_PENDING_TOOL_UI`（待确认卡）重启即丢
+    · `ADVISOR_LAST_ERROR`（失败原因）重启即丢
+    · 工具结果只挂在**内存**的 history 对象上，从未写回磁盘
+
+    用户看到的：「有的东西重启还在，有的没了」。
+
+    ## 现在的模型
+
+    一条 AI 回复携带它这一轮发生的**全部**事情，一起落盘：
+
+    | 字段 | 内容 |
+    |---|---|
+    | text / reasoning / tokens | 说话、思考、用量 |
+    | images | 引用的图片文件名 |
+    | tools | CLI 工具调用及结果 |
+    | pending | 模型提议、等用户确认的破坏性操作 |
+    | error | 本轮失败原因 |
+    | advice / organize | 分析结果 |
+
+    前端只负责渲染，不再维护第二份状态。
+    """
+
+    def test_extra_fields_whitelist(self):
+        import ai_prefs
+        for k in ("tools", "pending", "error", "advice", "organize"):
+            self.assertIn(k, ai_prefs._EXTRA_FIELDS)
+
+    def test_add_turn_accepts_extra(self):
+        import inspect
+        import ai_prefs
+        sig = inspect.signature(ai_prefs.add_turn)
+        self.assertIn("extra", sig.parameters,
+                      "add_turn 必须支持 extra 参数")
+
+    def test_attach_extra_rejects_unknown_key(self):
+        import ai_prefs
+        r = ai_prefs.attach_extra("role", "user")
+        self.assertFalse(r["ok"], "不允许改写 role 这类基础字段")
+        self.assertIn("allowed", r)
+
+    def test_chat_with_tools_persists(self):
+        """`chat_with_tools` 必须自己落盘，不能依赖前端回填。"""
+        from pathlib import Path as _P
+        src = (_P(__file__).resolve().parents[1] / "core" / "ai_advisor.py").read_text(
+            encoding="utf-8")
+        i = src.index("def chat_with_tools")
+        j = src.find("\ndef ", i + 10)
+        body = src[i:j if j > 0 else len(src)]
+        self.assertIn('add_turn("user"', body, "必须写 user 回合")
+        self.assertIn('add_turn("assistant"', body, "必须写 assistant 回合")
+        self.assertIn("extra=_extra", body, "assistant 必须带结构化字段")
+
+    def test_frontend_renders_pending_and_error_from_history(self):
+        """前端必须从历史读 pending / error，不能只看内存变量。"""
+        html = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+        i = html.index("let _lastPending = null")
+        seg = html[i:i + 1200]
+        self.assertIn("e.pending", seg, "pending 要从历史条目读")
+        self.assertIn("e.error", seg, "error 要从历史条目读")
+
+    def test_analysis_result_persisted(self):
+        """分析结果要调 attach 写盘，不能只放 ADVISOR_RUN。"""
+        html = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+        self.assertIn("advAttachToLastTurn", html)
+        self.assertIn("--ai-turn-extra", html)

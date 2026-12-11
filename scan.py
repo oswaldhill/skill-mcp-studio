@@ -2494,7 +2494,7 @@ def _dispatch_early(args, config, config_path):
                    for k in ("ai_set", "ai_base_url", "ai_api_key", "ai_model"))
             or any(getattr(args, k, False) for k in
                    ("ai_status", "ai_test", "ai_models", "ai_advise", "ai_organize",
-                    "ai_inventory", "ai_prefs", "ai_prefs_reset", "ai_history_clear",
+                    "ai_inventory", "ai_prefs", "ai_prefs_reset", "ai_history_clear", "ai_turn_extra",
                     "ai_enable", "ai_disable", "ai_model_spec"))):
         return _run_ai(args)
 
