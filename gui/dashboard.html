@@ -16488,18 +16488,30 @@ let LOADING = false;
       cb.addEventListener("change", () => { ADVISOR_TOOLS = !!cb.checked; });
     }
     if (!inp) return;
-    /* 多行输入的标准键盘语义（与 ChatGPT / Claude 一致）：
-       · Enter 发送
-       · Shift+Enter 换行
-       中文输入法组词期间不能触发发送 —— 否则打完拼音按 Enter 就会
-       把半成品发出去（`isComposing` 判定）。 */
-    inp.addEventListener("keydown", (e) => {
-      if (e.isComposing || e.keyCode === 229) return;
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        advisorSendFeedback();
-      }
-    });
+    /* 防重复绑定（2026-12-11）。
+       ## 问题
+       `bindAdvisorChat()` 每次 `renderAdvisorChat()` 都会调用。
+       `inp` 是重建后的新节点，所以监听器不会叠加 —— **但**如果某次
+       重绘没换节点（例如只更新了槽位内容），同一个 textarea 就会被
+       绑上第二个 keydown。一次 Enter 触发两次 `advisorSendFeedback`：
+       第二次被 `ADVISOR_SENDING` 挡住，看起来像「发送没反应」。
+       ## 现在
+       用节点级标记保证只绑一次。 */
+    if (!inp.__bound) {
+      inp.__bound = true;
+      /* 多行输入的标准键盘语义（与 ChatGPT / Claude 一致）：
+         · Enter 发送
+         · Shift+Enter 换行
+         中文输入法组词期间不能触发发送 —— 否则打完拼音按 Enter 就会
+         把半成品发出去（`isComposing` 判定）。 */
+      inp.addEventListener("keydown", (e) => {
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          advisorSendFeedback();
+        }
+      });
+    }
     /* 粘贴图片（2026-12-09 用户要求）。
        ## 为什么拦截 paste
        `<textarea>` 原生只接受文本。用户从截图工具 / 浏览器复制图片后
