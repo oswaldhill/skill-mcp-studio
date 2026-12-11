@@ -2169,3 +2169,55 @@ class AdvisorLoadStateTest(unittest.TestCase):
         i = self.HTML.index('if (page === "advisor")')
         seg = self.HTML[i:i + 700]
         self.assertIn("ADVISOR_LOADED = false", seg)
+
+
+class ConfirmRoundNoPendingTest(unittest.TestCase):
+    """确认执行那一轮不能再产生 pending（2026-12-11 第二次反馈）。
+
+    ## 用户的原话
+
+    > 又出现了点执行一直无法执行的情况
+
+    ## 实际问题：执行成功了，但界面又弹出一张新确认卡
+
+    数据核对：
+
+    ```
+    技能数 158 → 153
+    5 个技能全部进了 _trash
+    ```
+
+    **删除真的做了。** 但那一轮历史里，模型的工具调用是：
+
+    ```
+    remove_skills [失败] names 为空
+    remove_skills [预览] 5/5 项成功      ← 模型又预览了一次
+    ```
+
+    它没意识到「用户已经确认过」，于是重新生成了 pending。
+    前端 `advLastField("pending")` 找到了这个新的 pending →
+    确认卡刚消失又冒出来，看起来像「点了执行没反应」。
+
+    ## 修法（双保险）
+
+    1. **后端**：带 `confirm_tool` 的那一轮，`pending` 一律不写回历史、
+       不返回给前端
+    2. **提示词**：明确告诉模型「确认之后绝对不要再调一次同名工具」
+    """
+
+    SRC = (ROOT / "core" / "ai_advisor.py").read_text(encoding="utf-8")
+
+    def test_confirm_round_skips_pending_in_history(self):
+        self.assertIn(
+            'if pending and not (confirm_tool and confirm_tool.get("tool")):',
+            self.SRC, "确认轮不应把 pending 写进历史")
+
+    def test_confirm_round_returns_no_pending(self):
+        i = self.SRC.index('return {"ok": True, "reply": reply, "tool_runs": tool_runs,')
+        seg = self.SRC[i:i + 400]
+        self.assertIn('None if (confirm_tool and confirm_tool.get("tool"))', seg,
+                      "确认轮不应把 pending 返回前端")
+
+    def test_prompt_forbids_repeat_after_confirm(self):
+        self.assertIn("确认之后绝对不要再调一次同名工具", self.SRC,
+                      "提示词必须禁止确认后重复预览")
