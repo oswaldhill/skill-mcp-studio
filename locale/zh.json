@@ -830,5 +830,6 @@
   "adv.toolsRan": "工具调用",
   "adv.confirmNeeded": "需要你确认才会执行",
   "btn.execNow": "执行",
-  "btn.newChat": "新对话"
+  "btn.newChat": "新对话",
+  "adv.sendFailed": "上次发送失败"
 }

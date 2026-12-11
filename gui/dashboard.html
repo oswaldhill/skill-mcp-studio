@@ -3626,6 +3626,17 @@
   .adv-tool-warn .adv-tool-tag { color: var(--warn); }
   .adv-tool-err .adv-tool-tag { color: var(--err); }
 
+  /* 尾部错误条（2026-12-11）。
+     发送失败必须**持久可见** —— 否则重绘冲掉气泡后，
+     用户只看到「发了没反应」，无从判断是网络、锁、还是参数问题。 */
+  .adv-tail-err { margin-top: var(--sp-4); padding: var(--sp-3) var(--sp-4);
+                  border: 1px solid var(--err); border-radius: var(--r-card);
+                  background: var(--panel-2); font-size: var(--fs-2xs);
+                  color: var(--text); word-break: break-word; }
+
+  .adv-tail-err-h { display: block; margin-bottom: var(--sp-1);
+                    font-weight: 600; color: var(--err); }
+
   /* 确认卡：可能是删除，必须显眼 */
   .adv-confirm { margin-top: var(--sp-4); padding: var(--sp-4);
                  border: 1px solid var(--warn); border-radius: var(--r-card);
@@ -15871,6 +15882,10 @@ let LOADING = false;
   /* 开始发送的时刻（2026-12-11）。用于检测「发送锁卡死」：
      正常一次最多 100 秒，超过 3 分钟说明上一次已失联。 */
   let ADVISOR_SENDING_AT = 0;
+  /* 最近一次发送失败的原因（2026-12-11）。
+     渲染时挂到时间线上 —— 否则重绘会把错误气泡冲掉，
+     用户只看到「没反应」而没有任何线索。 */
+  let ADVISOR_LAST_ERROR = "";
 
   /* 顾问页渲染（2026-12-07 按确认的设计稿重构）。
      ## 结构：一条时间线
@@ -16410,8 +16425,25 @@ let LOADING = false;
        但输入框必须固定贴底（否则滚到底才能打字）。
        所以 `chatPanel` 返回 `{ history, composer }` 两段，
        分别挂到滚动区和固定槽。 */
+    /* 尾部追加区（2026-12-11）。
+       ## 三块内容
+       ① `tailErr` —— 上次发送失败的原因。放这里而**不是**只插在
+          `#adv-thread` 里：重绘会重建 thread，插进去的错误会被冲掉，
+          用户就只看到「发了没反应」。
+       ② `tailPending` —— 模型提议的破坏性操作，等用户点确认。
+       ③ 其余（无）。
+       ## 为什么用独立的 div 而不是塞进 thread
+       thread 有 `hidden` 条件（无历史时隐藏）。这些内容与「是否有历史」
+       无关，必须始终可见。 */
+    const tailErr = ADVISOR_LAST_ERROR
+      ? `<div class="adv-tail-err"><span class="adv-tail-err-h">`
+        + escapeHtml(t("adv.sendFailed")) + `</span>`
+        + escapeHtml(String(ADVISOR_LAST_ERROR).slice(0, 400)) + `</div>`
+      : "";
+    const tailPending = renderPendingTool(ADVISOR_PENDING_TOOL_UI);
+
     return {
-      history: `<div class="adv-thread" id="adv-thread"${turns ? "" : " hidden"}>${turns}</div>${hints}`,
+      history: `<div class="adv-thread" id="adv-thread"${turns ? "" : " hidden"}>${turns}</div>${tailErr}${tailPending}${hints}`,
       composer: `<div class="adv-input">
         <div class="adv-attach" id="adv-attach" hidden></div>
         <textarea id="adv-feedback" rows="1"
@@ -17666,11 +17698,24 @@ let LOADING = false;
         renderAdvisor();
       }
     } catch (e) {
+      /* 错误必须**持久可见**（2026-12-11）。
+         ## 为什么不能只插一个气泡
+         紧接着的 `renderAdvisor()`（在 `advisorRun` 或后续重绘里）
+         会重建 `#advisor-chat`，把刚插的错误气泡冲掉 ——
+         用户看到的就是「发了没反应」，且没有任何线索。
+
+         ## 现在
+         ① 存进 `ADVISOR_LAST_ERROR`（下次渲染时挂到时间线上）
+         ② console.error 留档（Safari Web Inspector 可查）
+         ③ 同时插气泡（成功渲染时也能立即看到） */
+      const msg = String((e && e.stack) || (e && e.message) || e);
+      ADVISOR_LAST_ERROR = msg.slice(0, 500);
+      try { console.error("[advisor] 发送失败:", e); } catch (_) { /* 忽略 */ }
       const th2 = $("adv-thread");
       if (th2) {
         th2.insertAdjacentHTML("beforeend",
           `<div class="adv-turn ai"><div class="bubble adv-turn-err">` +
-          escapeHtml(String((e && e.message) || e)) + `</div></div>`);
+          escapeHtml(msg.slice(0, 300)) + `</div></div>`);
       }
       if (inp) inp.value = text;   /* 不丢用户输入 */
     } finally {
