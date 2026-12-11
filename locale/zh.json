@@ -829,5 +829,6 @@
   "adv.toolsTip": "开启后 AI 可调用工具真正执行（删除/升级/安装）。默认关闭，只给建议不动手。",
   "adv.toolsRan": "工具调用",
   "adv.confirmNeeded": "需要你确认才会执行",
-  "btn.execNow": "执行"
+  "btn.execNow": "执行",
+  "btn.newChat": "新对话"
 }

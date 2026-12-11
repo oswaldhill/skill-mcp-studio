@@ -829,5 +829,6 @@
   "adv.toolsTip": "When on, the AI can call tools to actually execute (delete/upgrade/install). Off by default.",
   "adv.toolsRan": "Tool calls",
   "adv.confirmNeeded": "Needs your confirmation before running",
-  "btn.execNow": "Run"
+  "btn.execNow": "Run",
+  "btn.newChat": "New chat"
 }
