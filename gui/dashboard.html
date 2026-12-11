@@ -4240,6 +4240,12 @@
             <div class="hint" data-i18n="page.advisor.hint">基于当前安装情况，分析该装什么、现有该怎么整理</div>
           </div>
           <div class="page-actions">
+            <!-- 「新对话」按钮（2026-12-11）。
+                 此前 `advisorClearChat()` 有实现、有 `adv-clear` 事件分支，
+                 却**没有任何按钮调用它**，用户根本找不到入口。
+                 同时把启动时清历史去掉了，历史会一直累积，
+                 必须给用户一个主动清理的方式。 -->
+            <button class="ghost" data-action="adv-clear" data-i18n="btn.newChat">新对话</button>
             <button class="ghost" data-action="advisor-settings" data-i18n="btn.advisorSettings">AI 配置</button>
             <button class="btn-soft" data-action="advisor-inventory" data-i18n="btn.advisorInventory">读取现状</button>
           </div>
@@ -19843,28 +19849,30 @@ window.addEventListener("unhandledrejection", (ev) => {
   restoreSkillUpdates();
   loadPatrolSettings();
 
-  /* 每次启动清空 AI 对话历史（2026-12-09 用户要求）。
-     ## 用户的原话
-     > 我重新打开了之前的聊天记录，应该是没有的。这里不需要保留之前的记录。
-     > 即使有的话，要么就是一直有，每次打开都一直有；
-     > 要么就是每次关闭再打开之后都是全新的。
-     > 而不应该是一开始没有，在我输入了一个信息或者做了什么操作之后，
-     > 又把之前的聊天记录都导出来。
+  /* 启动时**不再**清空对话历史（2026-12-11 修正）。
+     ## 用户反馈
+     > 我刚刚让他进行了操作，但是操作的文字、内容以及结果都没有了
 
-     ## 取「每次打开都是全新的」
-     这个选择还顺带消掉了用户看到的「闪一下」：此前进顾问页先渲染空壳
-     （`ADVISOR_PREFS` 还没加载），等 CLI 回来再补上历史 —— 于是
-     「一开始没有，操作之后旧记录全冒出来」。清空后两态一致，都是空。
+     日志对上了：App 启动于 00:33:49，历史文件在 00:34:15 被清空
+     （启动后 26 秒）。用户在那之前刚做完操作 —— **一次重启把记录抹掉了**。
 
-     ## 只清历史，不清约束
-     `exclude` / `include` / `notes` 是**设置**，不是聊天记录，
-     下次分析仍要带约束。所以调 `--ai-history-clear` 而不是
-     `--ai-prefs-reset`。
+     ## 为什么上一版要清
+     2026-12-09 用户说过「重新打开时的聊天记录应该是没有的」，
+     而且此前存在「先空、几秒后旧记录冒出来」的观感问题。
 
-     ## 为什么不等它
-     这是清理动作，不产出要展示的数据。失败也不影响使用，
-     所以不 await（避免多等一次 CLI 冷启动的 7 秒）。 */
-  runCli(["--ai-history-clear", "--format", "json"]).catch(() => {});
+     ## 为什么这个方案错了
+     「每次启动全新」的隐含前提是「用户不依赖历史」。
+     但 AI 工具调用会留下**操作证据**：刚才删了什么、改了什么、成没成。
+     用户关掉再打开就想回看 —— 一次重启全没了，这是数据丢失。
+
+     现在改为：**保留历史，由用户主动「清空对话」开始新的一轮**。
+     ## 那「先空后冒」怎么办
+     已经修掉了 —— `switchPage("advisor")` 现在先渲染壳再加载数据，
+     且 `renderAdvisorChat` 不再被 `typing` 整体拦住。两态一致，
+     不需要靠清空来遮掩。
+
+     ## 只清历史的那条命令仍保留
+     `--ai-history-clear` 供「清空对话」按钮使用（用户主动触发）。 */
 
   loadManagement();
 })();
