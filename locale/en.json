@@ -830,5 +830,6 @@
   "adv.toolsRan": "Tool calls",
   "adv.confirmNeeded": "Needs your confirmation before running",
   "btn.execNow": "Run",
-  "btn.newChat": "New chat"
+  "btn.newChat": "New chat",
+  "adv.sendFailed": "Last send failed"
 }
