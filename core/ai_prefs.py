@@ -325,6 +325,38 @@ def attach_extra(key: str, value: Any) -> Dict[str, Any]:
     return {"ok": False, "reason": "历史里没有 assistant 条目"}
 
 
+def clear_extra(key: str) -> Dict[str, Any]:
+    """把所有历史条目里的某个结构化字段删掉（2026-12-11）。
+
+    ## 场景
+    用户点了「执行」确认卡上的破坏性操作。执行完成后，那张卡必须消失 ——
+    否则一直挂在那里，用户「没办法去掉这个提示」。
+
+    ## 为什么清全部而不是只清一条
+    `pending` 语义是「等你决定的下一件事」。一旦执行过，
+    之前所有未处理的提议都过期了（它们是同一批操作的重述）。
+    留着任何一条都会让确认卡反复出现。
+
+    ## 白名单
+    只接受 `_EXTRA_FIELDS`，不能删 role / text / at 这类基础字段。
+    """
+    k = str(key or "").strip()
+    if k not in _EXTRA_FIELDS:
+        return {"ok": False, "reason": f"不支持的字段 {k!r}",
+                "allowed": list(_EXTRA_FIELDS)}
+    prefs = load()
+    hist = prefs.get("history") or []
+    n = 0
+    for h in hist:
+        if k in h:
+            del h[k]
+            n += 1
+    if n:
+        prefs["history"] = hist
+        save(prefs)
+    return {"ok": True, "cleared": n, "key": k}
+
+
 def digest() -> Dict[str, Any]:
     """给设置/顾问页看的摘要（历史最多回 60 条）。
 
