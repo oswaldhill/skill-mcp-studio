@@ -1848,3 +1848,54 @@ class SendLockFinallyTest(unittest.TestCase):
         body = self.HTML[i:i + 2500]
         self.assertIn("ADVISOR_SENDING_AT", body, "要记录开始时刻用于自愈")
         self.assertIn("stillSending", body, "卡住时要给可见提示")
+
+
+class ToolConfirmOrderTest(unittest.TestCase):
+    """确认执行按钮的调用顺序（2026-12-11 用户反馈）。
+
+    ## 用户的原话
+
+    > 刚刚点击执行确认按钮之后，输入的内容没有了，结果也没有展示
+
+    ## 根因
+
+    ```js
+    inp.value = "确认执行：…";     // ① 写在**当前** textarea 上
+    renderAdvisorChat(...);        // ② 重建 DOM，textarea 被换成新节点
+    advisorSendFeedback();         // ③ 读新节点 → 空 → if (!text) return
+    ```
+
+    第 ② 步冲掉了第 ① 步。第 ③ 步读到空字符串，入口直接返回 ——
+    所以「什么都没发生」，而且连错误提示都没有（不是异常路径）。
+
+    ## 不变量
+
+    1. `renderAdvisorChat` 必须在 `inp.value =` **之前**
+    2. `ADVISOR_PENDING_TOOL` 发送后必须清空，否则每条消息都重放确认
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def _code_only(self, seg: str) -> str:
+        import re
+        s = re.sub(r'/\*.*?\*/', '', seg, flags=re.S)
+        return re.sub(r'//[^\n]*', '', s)
+
+    def test_repaint_before_writing_input(self):
+        i = self.HTML.index("function advToolConfirm")
+        seg = self._code_only(self.HTML[i:i + 2500])
+        rc = seg.find("renderAdvisorChat(advResultHtml())")
+        v = seg.find("inp.value =")
+        s = seg.find("advisorSendFeedback()")
+        self.assertGreater(rc, 0, "必须先重绘")
+        self.assertGreater(v, 0, "必须写占位文本")
+        self.assertGreater(s, 0, "必须发送")
+        self.assertLess(rc, v, "重绘必须在写内容之前，否则内容被冲掉")
+        self.assertLess(v, s, "写内容必须在发送之前，否则读到空值")
+
+    def test_confirm_param_consumed(self):
+        """`--ai-confirm-tool` 只该用一次，发完清空。"""
+        i = self.HTML.index('"--ai-confirm-tool"')
+        seg = self.HTML[max(0, i - 400):i + 500]
+        self.assertIn("ADVISOR_PENDING_TOOL = null", seg,
+                      "确认参数必须在发送后清空，否则每条消息都重放")

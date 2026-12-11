@@ -16864,12 +16864,32 @@ let LOADING = false;
     if (!pending) return;
     ADVISOR_PENDING_TOOL = { tool: pending.tool, args: pending.args || {} };
     ADVISOR_PENDING_TOOL_UI = null;
+
+    /* 顺序至关重要（2026-12-11 用户反馈）。
+       ## 用户的原话
+       > 刚刚点击执行确认按钮之后，输入的内容没有了，结果也没有展示
+
+       ## 上一版的 bug
+       ```js
+       inp.value = "确认执行：…";     // ① 写在**当前**的 textarea 上
+       renderAdvisorChat(...);        // ② 重建 DOM，textarea 被换成新节点
+       advisorSendFeedback();         // ③ 读新节点 → 空 → if (!text) return
+       ```
+       第 ② 步把第 ① 步写的内容冲掉了。第 ③ 步读到空字符串，
+       `advisorSendFeedback` 开头的 `if (!text) return;` 直接返回 ——
+       所以「什么都没发生」，而且连错误提示都没有（不是异常路径）。
+
+       ## 现在
+       ① 先重绘（重建 DOM）
+       ② 再往**新**的 textarea 写占位文本
+       ③ 最后发送 */
+    renderAdvisorChat(advResultHtml());
     const inp = $("adv-feedback");
     if (inp) {
       const names = (pending.args && pending.args.names) || [];
       inp.value = names.length ? `确认执行：${names.join("、")}` : "确认执行";
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
     }
-    renderAdvisorChat(advResultHtml());
     advisorSendFeedback();
   }
 
@@ -17504,8 +17524,14 @@ let LOADING = false;
         args.push("--ai-tools");
       }
       /* 用户点了确认卡：把那次工具调用回传，后端真执行。 */
+      /* 确认参数只用于**这一次**发送（2026-12-11）。
+         ## 为什么必须消费掉
+         `ADVISOR_PENDING_TOOL` 一旦设上就一直是那个值，若不清空，
+         之后每条消息都会重复带 `--ai-confirm-tool` —— 相当于把同一次
+         删除/升级反复重放。这里取完就置空。 */
       if (ADVISOR_PENDING_TOOL) {
         args.push("--ai-confirm-tool", JSON.stringify(ADVISOR_PENDING_TOOL));
+        ADVISOR_PENDING_TOOL = null;
       }
       advStep(invArg ? t("adv.stepWithCtx") : t("adv.stepNoCtx"));
       advStep(t("adv.stepWait"));
