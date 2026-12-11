@@ -16374,10 +16374,19 @@ let LOADING = false;
             `<img class="adv-msg-img" src="ai-image://${encodeURIComponent(n)}"`
             + ` alt="" loading="lazy" />`)).join("")}</div>`
         : "";
-      /* AI 回合末尾挂工具结果与确认卡（2026-12-10）。
+      /* AI 回合末尾挂工具结果（2026-12-10）。
          挂在这里而不是独立节点：它们属于「这一轮 AI 做了什么」，
-         跟着消息走才不会与对话脱节。 */
-      const toolHtml = mine ? "" : toolExtra;
+         跟着消息走才不会与对话脱节。
+         ## 数据来源
+         工具结果存在历史条目的 `tools` 字段里（`advisorSendFeedback`
+         拿到 payload 后回填），所以刷新后仍能看到做过什么。
+         ## 踩的坑（2026-12-11）
+         上一版只写了 `const toolHtml = mine ? "" : toolExtra;`
+         却没声明 `toolExtra` —— 运行时 `Can't find variable: toolExtra`。
+         和之前 `stream` 那次同一类错：插入代码时只落了一半。 */
+      const toolRuns = (!mine && Array.isArray(h.tools)) ? h.tools : [];
+      const toolExtra = toolRuns.length ? renderToolRuns(toolRuns) : "";
+      const toolHtml = toolExtra;
       return `<div class="adv-turn ${mine ? "me" : "ai"}">
         ${think}
         ${thumbs}
