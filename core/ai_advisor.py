@@ -1202,7 +1202,22 @@ def chat_with_tools(text: str, inv: Optional[Dict[str, Any]] = None,
                     if k2 in ("ok", "preview", "summary", "results")
                 },
             } for x in tool_runs]
-        if pending:
+        # 确认执行的那一轮，**不再**产生新 pending（2026-12-11 第二次修正）。
+        #
+        # ## 问题
+        # 用户点「执行」后，模型常常又调一次 `remove_skills`（预览），
+        # 于是 `pending` 被重新赋值 —— 确认卡刚消失又冒出来，
+        # 看起来像「点了执行没反应」。
+        #
+        # 截图实测：同一条消息里既有
+        #   `remove_skills [失败] names 为空`
+        #   `remove_skills [预览] 5/5 项成功`
+        # 而删除**已经成功**（技能数 158 → 153）。
+        #
+        # ## 现在
+        # 带 confirm_tool 的那一轮，pending 一律不写回历史。
+        # 用户在确认后理应看到「结果」，而不是又一张确认卡。
+        if pending and not (confirm_tool and confirm_tool.get("tool")):
             _extra["pending"] = pending
 
         # 空回复兜底（2026-12-11）。
@@ -1245,7 +1260,10 @@ def chat_with_tools(text: str, inv: Optional[Dict[str, Any]] = None,
                 "persist_error": str(exc)[:300]}
 
     return {"ok": True, "reply": reply, "tool_runs": tool_runs,
-            "pending": pending, "source": "ai",
+            # 确认轮不返回 pending —— 否则前端会把确认卡重新挂上。
+            "pending": (None if (confirm_tool and confirm_tool.get("tool"))
+                        else pending),
+            "source": "ai",
             "prefs": prefs_after}
 
 
@@ -1290,7 +1308,16 @@ _TOOLS_HINT = """## 你可以调用工具（这是本轮新增的能力）
 2. **破坏性操作必须先预览**。`remove_skills` / `upgrade_skills` /
    `install_skill` / `fix_skill_links` 会在你调用时**只做 dry-run**，
    返回「将要发生什么」。把这个结果如实告诉用户，然后**等用户确认**。
-   用户确认后前端会自动重放同一次调用（带 confirm），你不需要再调一次。
+
+   **确认之后绝对不要再调一次同名工具**。用户点「执行」时，
+   系统会带着 confirm 重放那次调用（你可以从消息里的
+   「确认执行：…」看出来）。此时工具结果里 `preview: false`
+   就是**真的执行了**，你只需报告结果，例如：
+
+       「已删除 5 个，总数从 158 变成 153。」
+
+   实测踩过的坑：确认后又调一次 `remove_skills`，产生新的预览
+   → 界面上确认卡刚消失又冒出来，用户以为「点了执行没反应」。
 3. **不要把工具调用当成回答**。调完工具要用自然语言总结：
    「已删除 X 个，现在总数 157」。只返回工具结果、不解释，用户看不懂。
 4. **只读问题别动工具**。用户问「哪些可以删」→ 用 `list_skills` 回答，
