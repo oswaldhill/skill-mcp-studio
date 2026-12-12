@@ -3742,6 +3742,17 @@
   .adv-tail-err-h { display: block; margin-bottom: var(--sp-1);
                     font-weight: 600; color: var(--err); }
 
+  /* 消息内的结论卡（2026-12-12）。
+     `.adv-node` 本来是**时间线节点**：`padding-bottom: --sp-8` 是给
+     下一个节点留的间距。嵌进消息气泡后会多出一大块空白。
+
+     这里把它的间距压掉，只保留卡片本身。卡片宽度也放开 ——
+     外层 `.adv-turn` 是 `max-width: 85%`，结论卡要撑满可用宽度，
+     否则数字和条形图会被挤扁。 */
+  .adv-inline-analysis { margin-top: var(--sp-4); }
+  .adv-inline-analysis > .adv-node { padding-left: 0; padding-bottom: 0; }
+  .adv-inline-analysis .adv-card { max-width: 100%; }
+
   /* 执行中提示（2026-12-12 用户要求）。
      ## 用户的原话
      > 应该是点击了之后直接有反馈，如果在执行中，
@@ -16519,51 +16530,47 @@ let LOADING = false;
        ## 为什么要按时间而不是按轮次
        历史里没有轮次编号，只有时间戳。两次分析如果落在同一秒，
        顺序按插入先后稳定排列（Array.sort 是稳定的）。 */
-    /* 分析结果：**优先从历史读**，内存只作兜底（2026-12-11 完整化）。
-       ## 上一版的断点
-       这里只读 `ADVISOR_RUN`（内存）。后端已经把结果写进历史的
-       `advice` / `organize` 字段，但前端从不读那些字段 ——
-       于是「落盘了但界面不显示」，重启后依然是空。
+    /* 分析结果**跟着它所属的消息走**（2026-12-12 顺序修正）。
+       ## 用户反馈
+       > 最终的结论应该是放在最下面的，推荐的应该在结论的上面。
+       > 但是你现在好像顺序有点问题
 
-       用户的原话是「确保所有的内容都是一个完整的信息流」，
-       所以渲染必须和时间线同源。
+       ## 上一版的错误
+       用 `_at` 时间区间把结果插到「该轮结束后、下一条开始前」。
+       但 `_at` 是**结果产出的时刻**，比那条 AI 消息的 `at` 晚 20-60 秒 ——
+       于是它掉进了「最后一条之后」的区间，渲染成最底部一块。
 
-       ## 顺序
-       历史里的结果带 `_at`，按时间插进对应轮次；内存里的新结果
-       （刚落盘、历史还没刷新）放末尾，避免「分析完了看不到」。 */
+       而 `advAttachToLastTurn` 本来就把 advice/organize 挂在
+       **最后一条 assistant** 的字段上（`attach_extra` 就是这么实现的）。
+       既然数据已经明确归属某条消息，就不该再用时间猜位置。
+
+       ## 现在
+       在 `turns` 里直接读 `h.advice` / `h.organize`，紧随该条消息渲染。
+       顺序天然正确：用户 → AI 回复 → 工具 → 结论卡。
+
+       ## 内存兜底
+       本次会话刚跑完、历史还没回写时，`ADVISOR_RUN` 里的结果放在末尾
+       （用 `_at` 去重，避免与历史里的重复）。 */
     const _pending = [];
     const _run = ADVISOR_RUN || {};
     const _hist = (ADVISOR_PREFS && ADVISOR_PREFS.history) || [];
 
-    /* ① 历史里的结果（跨重启有效） */
+    /* 历史里已有结果对应的 `_at` 集合 —— 内存兜底时用它去重 */
+    const _seenAt = new Set();
     _hist.forEach((e) => {
       if (!e || e.role !== "assistant") return;
-      if (e.organize) {
-        _pending.push({ at: String(e.organize._at || e.at || ""),
-                        html: renderOrganizeCard(e.organize) });
-      } else if (e.advice) {
-        _pending.push({ at: String(e.advice._at || e.at || ""),
-                        html: renderAdviseCard(e.advice) });
-      }
+      if (e.advice && e.advice._at) _seenAt.add(String(e.advice._at));
+      if (e.organize && e.organize._at) _seenAt.add(String(e.organize._at));
     });
 
-    /* ② 内存里的结果（本次会话刚跑完，历史可能还没回来）。
-       用 `_at` 去重：同一条结果只渲染一次。 */
-    const _seenAt = new Set(_pending.map((x) => x.at));
+    /* 只把「历史里还没有」的内存结果放到末尾 */
     if (_run.advise && _run.advise._at && !_seenAt.has(String(_run.advise._at))) {
       _pending.push({ at: String(_run.advise._at), html: renderAdviseCard(_run.advise) });
     }
     if (_run.organize && _run.organize._at && !_seenAt.has(String(_run.organize._at))) {
       _pending.push({ at: String(_run.organize._at), html: renderOrganizeCard(_run.organize) });
     }
-    /* 没有 `_at` 的（更早的数据）：退回末尾，保证不丢 */
     const _tailOnly = [];
-    if (_run.advise && !_run.advise._at && !_hist.some((e) => e && e.advice)) {
-      _tailOnly.push(renderAdviseCard(_run.advise));
-    }
-    if (_run.organize && !_run.organize._at && !_hist.some((e) => e && e.organize)) {
-      _tailOnly.push(renderOrganizeCard(_run.organize));
-    }
 
     const turns = hist.map((h, idx) => {
       const mine = h.role === "user";
@@ -16655,11 +16662,28 @@ let LOADING = false;
       const toolRuns = (!mine && Array.isArray(h.tools)) ? h.tools : [];
       const toolExtra = toolRuns.length ? renderToolRuns(toolRuns) : "";
       const toolHtml = toolExtra;
+
+      /* 该条消息自带的分析结果（2026-12-12 顺序修正）。
+         ## 为什么放在这里
+         `advAttachToLastTurn` 把 advice/organize 挂在最后一条 assistant
+         上，所以它天然属于这条消息。直接读 `h.advice` / `h.organize`
+         比按时间猜位置可靠得多。
+
+         ## 顺序
+         用户气泡 → AI 正文 → 工具调用 → **结论卡**
+         结论在最后，符合「先看结论的来龙去脉，再看结论详情」。 */
+      const analysis = (!mine && (h.advice || h.organize))
+        ? `<div class="adv-inline-analysis">`
+          + (h.organize ? renderOrganizeCard(h.organize) : renderAdviseCard(h.advice))
+          + `</div>`
+        : "";
+
       return `<div class="adv-turn ${mine ? "me" : "ai"}">
         ${think}
         ${thumbs}
         <div class="bubble">${formatChatText(h.text || "")}</div>
         ${toolHtml}
+        ${analysis}
         ${tools}
       </div>${extra}`;
     }).join("") + _pending.map((x) => x.html).join("") + _tailOnly.join("");

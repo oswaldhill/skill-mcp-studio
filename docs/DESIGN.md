@@ -2488,6 +2488,19 @@ DSH 插件页的表格与 profile 摘要（2026-12-05 自适应重做）。
 先确认后端能不能跑，再怀疑其它。状态用颜色区分（`--ok` / `--err`），
 一眼能看出是否连通。
 
+#### 2.6b9f 消息内结论卡（`.adv-inline-analysis`）
+
+分析结果（`advice` / `organize`）挂在**最后一条 assistant 的字段**上，
+所以直接嵌在那条消息里渲染，不再按 `_at` 时间猜位置。
+
+`.adv-node` 本是时间线节点（`padding-bottom: --sp-8` 给下一个节点留空）。
+嵌进消息后需要压掉：
+
+| 规则 | 作用 |
+|---|---|
+| `.adv-inline-analysis > .adv-node` | `padding-left/bottom: 0` |
+| `.adv-inline-analysis .adv-card` | `max-width: 100%`（外层 85% 会挤扁卡片） |
+
 #### 2.6b9e 执行中提示（`.adv-exec*`）
 
 用户点「执行」确认卡后要等 30-60 秒。这块**替代确认卡**出现在同一位置，
