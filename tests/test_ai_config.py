@@ -2546,3 +2546,46 @@ class ScrollTargetAndJumpTest(unittest.TestCase):
     def test_pin_bound_to_scroller(self):
         self.assertIn("bindAdvisorScrollPin(newScroller)", self.HTML,
                       "滚动监听要绑在真正的容器上")
+
+
+class InlineAnalysisNotSplitTest(unittest.TestCase):
+    """结论卡不能被工具条切成「另一条消息」（2026-12-12 第三次反馈）。
+
+    ## 用户的原话
+
+    > 红色部分是最新的返回内容，黄色部分是之前的提示整理内容，
+    > 应该是红色在黄色的下面。但是现在红色在黄色的上面
+
+    ## 核对结论：顺序本来就对，问题是视觉割裂
+
+    数据里红框与黄框是**同一轮**：
+
+    ```
+    [59] assistant at=21:17:32  正文「从描述看，这两个技能的分工…」
+         advice._at=21:17:57    推荐结果卡
+    ```
+
+    但渲染时「复制/点赞」工具条排在正文与结论卡之间，
+    一条消息被切成两段，读起来像两条独立记录。
+
+    ## 现在
+
+    顺序固定为：正文 → 工具调用 → 工具条 → 结论卡。
+    工具条紧跟正文（复制/点赞的对象是文字，不是结论卡），
+    结论卡放在最后并与上文用左边线连成一体。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_toolbar_before_analysis(self):
+        i = self.HTML.index('return `<div class="adv-turn ${mine')
+        seg = self.HTML[i:i + 280]
+        tools_at = seg.index("${tools}")
+        analysis_at = seg.index("${analysis}")
+        self.assertLess(tools_at, analysis_at,
+                        "工具条必须在结论卡之前，否则把一条消息切成两半")
+
+    def test_analysis_visually_attached(self):
+        i = self.HTML.index(".adv-inline-analysis {")
+        seg = self.HTML[i:i + 400]
+        self.assertIn("border-left", seg, "结论卡要与上文有视觉连接")

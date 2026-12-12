@@ -3847,7 +3847,19 @@
      这里把它的间距压掉，只保留卡片本身。卡片宽度也放开 ——
      外层 `.adv-turn` 是 `max-width: 85%`，结论卡要撑满可用宽度，
      否则数字和条形图会被挤扁。 */
-  .adv-inline-analysis { margin-top: var(--sp-4); }
+  /* 结论卡与上文的视觉连接（2026-12-12）。
+     ## 为什么需要
+     用户把「正文 + 结论卡」看成了两条独立消息，因为它们之间
+     只有 `--sp-7` 的空白，而消息与消息之间是 `--gap-7` ——
+     差距太小，读起来像同级并列。
+
+     ## 现在
+     · 上间距缩到 `--sp-2`（贴着上文）
+     · 加一条极淡的左边线，从视觉上「挂」在上一条消息上
+     · 与下一条消息的 `--gap-7` 间距天然形成分组 */
+  .adv-inline-analysis { margin-top: var(--sp-2);
+                         padding-left: var(--sp-3);
+                         border-left: 1px solid var(--line); }
   .adv-inline-analysis > .adv-node { padding-left: 0; padding-bottom: 0; }
   .adv-inline-analysis .adv-card { max-width: 100%; }
 
@@ -16778,13 +16790,28 @@ let LOADING = false;
           + `</div>`
         : "";
 
+      /* 渲染顺序（2026-12-12 第三次修正）。
+         ## 用户反馈
+         > 红色部分是最新的返回内容，黄色部分是之前的提示整理内容，
+         > 应该是红色在黄色的下面。但是现在红色在黄色的上面
+
+         ## 真正的问题不是顺序，是**割裂**
+         红框（正文）和黄框（结论卡）其实是**同一轮**的产物 ——
+         数据核对：`assistant at=21:17:32` + `advice._at=21:17:57`。
+         顺序本身没错，但「复制/点赞」工具条夹在两者中间，
+         把一条消息视觉上切成了两段，看起来像两条独立的记录。
+
+         ## 现在
+         工具条紧跟正文（用户复制/点赞的对象是**文字**，不是结论卡），
+         结论卡放在最后 —— 一条消息 = 正文 + 工具条 + 结论。
+         视觉上不可再分。 */
       return `<div class="adv-turn ${mine ? "me" : "ai"}">
         ${think}
         ${thumbs}
         <div class="bubble">${formatChatText(h.text || "")}</div>
         ${toolHtml}
-        ${analysis}
         ${tools}
+        ${analysis}
       </div>${extra}`;
     }).join("") + _pending.map((x) => x.html).join("") + _tailOnly.join("");
 
