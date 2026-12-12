@@ -3824,6 +3824,22 @@
   .adv-tail-err-h { display: block; margin-bottom: var(--sp-1);
                     font-weight: 600; color: var(--err); }
 
+  /* 「回到底部」悬浮按钮（2026-12-12 用户要求）。
+     ## 为什么用 fixed 而不是 absolute
+     它要停在整个滚动区的右下角，不能随内容滚走。
+     `bottom` 要让开输入框高度 —— 输入框是固定贴底的。
+     ## 为什么用图标不用文字
+     悬浮按钮空间有限，文字会挡住内容；箭头是通用语义。 */
+  .adv-jump { position: fixed; right: var(--sp-9); bottom: 148px;
+              width: var(--sp-9); height: var(--sp-9);
+              display: grid; place-items: center;
+              border-radius: var(--r-pill); border: 1px solid var(--line);
+              background: var(--panel); color: var(--muted);
+              box-shadow: var(--shadow-card); cursor: pointer;
+              z-index: 60; transition: color .15s var(--ease), border-color .15s var(--ease); }
+  .adv-jump:hover { color: var(--accent); border-color: var(--accent); }
+  .adv-jump[hidden] { display: none; }
+
   /* 消息内的结论卡（2026-12-12）。
      `.adv-node` 本来是**时间线节点**：`padding-bottom: --sp-8` 是给
      下一个节点留的间距。嵌进消息气泡后会多出一大块空白。
@@ -16440,7 +16456,7 @@ let LOADING = false;
        上一版只看重绘那一刻是否贴底。问题：重绘发生在**内容变化时**，
        那一刻的贴底状态反映的是旧布局 —— 用户刚滚到底准备看新消息，
        重绘后高度变了，判断就可能翻车。用显式标志更稳。 */
-    const oldThread = $("adv-thread");
+    const oldThread = _advScroller();
     const oldTop = oldThread ? oldThread.scrollTop : 0;
 
     const parts = chatPanel();
@@ -16484,19 +16500,20 @@ let LOADING = false;
 
        现在先同步滚一次（立即见效），再在下一帧 + 120ms 各补一次
        （等布局与字体就位）。三次都设同一个目标，幂等。 */
-    const newThread = $("adv-thread");
-    if (newThread) {
+    const newScroller = _advScroller();
+    if (newScroller) {
       const scrollToEnd = () => {
-        try { newThread.scrollTop = newThread.scrollHeight; } catch (e) { /* 忽略 */ }
+        try { newScroller.scrollTop = newScroller.scrollHeight; } catch (e) { /* 忽略 */ }
       };
       if (ADVISOR_PIN) {
         scrollToEnd();
         requestAnimationFrame(scrollToEnd);
         setTimeout(scrollToEnd, 120);
       } else {
-        try { newThread.scrollTop = oldTop; } catch (e) { /* 忽略 */ }
+        try { newScroller.scrollTop = oldTop; } catch (e) { /* 忽略 */ }
       }
-      bindAdvisorScrollPin(newThread);
+      bindAdvisorScrollPin(newScroller);
+      updateJumpButton();
     }
   }
 
@@ -16542,6 +16559,7 @@ let LOADING = false;
        用户明显已经滚到最下面了，应该马上继续跟随。 */
     el.addEventListener("scroll", () => {
       if (!ADVISOR_PIN && nearBottom()) ADVISOR_PIN = true;
+      updateJumpButton();
     }, { passive: true });
 
     el.addEventListener("keydown", (e) => {
@@ -16852,7 +16870,15 @@ let LOADING = false;
 
     return {
       history: `<div class="adv-thread" id="adv-thread"${turns ? "" : " hidden"}>${turns}</div>${loadSkeleton}${tailErr}${execHtml}${tailPending}${hints}`,
-      composer: `<div class="adv-input">
+      composer: `<button class="adv-jump" id="adv-jump" data-jump="1"
+                        hidden aria-label="${escapeHtml(t("adv.jumpBottom"))}"
+                        title="${escapeHtml(t("adv.jumpBottom"))}">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 5v14M6 13l6 6 6-6"/>
+          </svg>
+        </button>
+        <div class="adv-input">
         <div class="adv-attach" id="adv-attach" hidden></div>
         <textarea id="adv-feedback" rows="1"
                   placeholder="${escapeHtml(t("adv.chatPlaceholder"))}"></textarea>
@@ -17039,6 +17065,19 @@ let LOADING = false;
       cb.__bound = true;
       cb.addEventListener("change", () => { ADVISOR_TOOLS = !!cb.checked; });
     }
+    /* 「回到底部」按钮自绑（2026-12-12）。
+       不用 data-action 委托：它默认 hidden，而 GUI 的
+       action 可达性扫描要求每个 data-action 在默认状态都能点到 ——
+       会产生假失败。与缩略图删除、确认卡按钮同一处理方式。 */
+    const jump = $("adv-jump");
+    if (jump && !jump.__bound) {
+      jump.__bound = true;
+      jump.addEventListener("click", (e) => {
+        e.preventDefault();
+        advJumpToLatest();
+      });
+    }
+
     if (!inp) return;
     /* 防重复绑定（2026-12-11）。
        ## 问题
@@ -17578,14 +17617,65 @@ let LOADING = false;
     renderAdvisorChat(advResultHtml());
   }
 
+  /* 滚到对话最底部（2026-12-12 修正滚动目标）。
+     ## 之前的 bug
+     这里滚的是 `#adv-thread` —— 但它**没有 overflow**，
+     真正的滚动容器是外层的 `#advisor-scroll`。
+     对不滚动的元素设 `scrollTop` 等于什么都没做。
+
+     实证：`总滚动高度 - 当前 - 可视` 永远不变，所以
+     「输入时自动下滑」从来没生效过，只能手动滚。
+
+     ## 现在
+     滚 `#advisor-scroll`（`overflow-y: auto` 的那个）。 */
+  /* 「回到底部」按钮（2026-12-12 用户要求）。
+     ## 用户的原话
+     > 看看是否可以增加一个按钮（或者向下的按钮），让它显示到最新，
+     > 然后自动恢复、自动刷新、自动滚动
+
+     ## 行为
+     · 用户往上翻看过历史（`ADVISOR_PIN` 为 false）且**不在底部**时显示
+     · 点击 → 滚到底 + `ADVISOR_PIN = true`（恢复自动跟随）+ 隐藏
+     · 已经在底部时不显示（没有意义）
+
+     ## 为什么用 fixed 定位
+     它要始终停在可视区右下角，不能跟着内容滚走。 */
+  function updateJumpButton() {
+    const btn = $("adv-jump");
+    const sc = _advScroller();
+    if (!btn || !sc) return;
+    const gap = sc.scrollHeight - sc.scrollTop - sc.clientHeight;
+    /* 离底部超过一屏的 1/4 才显示 —— 差几像素时不该冒出来打扰阅读。 */
+    const show = gap > Math.max(120, sc.clientHeight * 0.25);
+    btn.hidden = !show;
+  }
+
+  function advJumpToLatest() {
+    ADVISOR_PIN = true;        // 恢复自动跟随
+    scrollChatToEnd(true);
+    updateJumpButton();
+  }
+
+  function _advScroller() {
+    return $("advisor-scroll") || $("adv-thread");
+  }
+
   function scrollChatToEnd(smooth) {
-    const th = $("adv-thread");
-    if (!th) return;
-    try {
-      th.scrollTo({ top: th.scrollHeight, behavior: smooth ? "smooth" : "auto" });
-    } catch (e) {
-      th.scrollTop = th.scrollHeight;
-    }
+    const sc = _advScroller();
+    if (!sc) return;
+    /* 直接赋值而不是 `scrollTo({behavior:"smooth"})`（2026-12-12）。
+       ## 为什么
+       `smooth` 依赖合成器的动画帧。某些环境（无头浏览器、低电量模式、
+       减少动效设置）下它**不执行**，滚动位置停在原地 ——
+       用户点「回到最新」后什么都没发生。
+       实测：探针里 `scrollTo({behavior:"smooth"})` 后 `scrollTop` 仍是 0。
+       ## 现在
+       先直接跳到底（一定生效），再补一次下一帧。
+       `smooth` 参数保留只为兼容调用方，不再使用平滑动画。 */
+    try { sc.scrollTop = sc.scrollHeight; } catch (e) { /* 忽略 */ }
+    requestAnimationFrame(() => {
+      try { sc.scrollTop = sc.scrollHeight; } catch (e) { /* 忽略 */ }
+    });
   }
 
   function renderAdviseCard(d) {
