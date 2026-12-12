@@ -2391,3 +2391,53 @@ class ExecutingFeedbackTest(unittest.TestCase):
         body = self.HTML[i:i + 16000]
         j = body.rfind("} finally {")
         self.assertIn("ADVISOR_EXECUTING = null", body[j:j + 500])
+
+
+class ChatTextMarkdownTest(unittest.TestCase):
+    """对话正文的轻量 Markdown 渲染（2026-12-12 用户反馈排版）。
+
+    ## 用户的原话
+
+    > 最终结论的输出是否可以优化一下排版？
+    > 目前全部挤在一起显得很奇怪，也很难看清楚到底想表达的所有内容
+
+    ## 上一版
+
+    ```js
+    const lines = safe.split("\n").filter(x => x.trim() !== "");
+    const m = ln.match(/^\s*(\d+[.、]|[-*])\s+(.*)$/);
+    // 只有列表标记，其余原样输出
+    ```
+
+    所以 `**粗体**` 显示成星号、段落无间距、400 字中文糊成一团。
+
+    ## 现在支持
+
+    段落 / 列表（有序无序）/ 标题 / 粗体 / 斜体 / 行内代码 / 表格。
+
+    **安全**：仍先 `escapeHtml` 再插标签，不执行任何用户输入。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_renders_structural_markup(self):
+        for cls in ("adv-md-list", "adv-md-h", "adv-md-table", "adv-code"):
+            self.assertIn(cls, self.HTML, f"缺少 {cls} 渲染")
+
+    def test_bold_and_italic(self):
+        i = self.HTML.index("function _mdInline")
+        seg = self.HTML[i:i + 1200]
+        self.assertIn("<strong>", seg)
+        self.assertIn("<em>", seg)
+
+    def test_inline_code_protected_from_italic(self):
+        """行内代码要先占位，否则代码里的 `*` 会被当斜体。"""
+        i = self.HTML.index("function _mdInline")
+        seg = self.HTML[i:i + 1200]
+        self.assertIn("codes.push", seg, "行内代码需要占位保护")
+
+    def test_escapes_first(self):
+        i = self.HTML.index("function formatChatText")
+        seg = self.HTML[i:i + 300]
+        self.assertIn("escapeHtml(String(raw", seg,
+                      "必须先转义再插标签")
