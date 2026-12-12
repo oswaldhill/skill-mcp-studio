@@ -2270,3 +2270,56 @@ class ToolRunExpandableTest(unittest.TestCase):
         i = src.index('_extra["tools"] = [{')
         seg = src[i:i + 400]
         self.assertIn("results", seg, "落盘时要保留 results 字段")
+
+
+class PendingNoArgToolTest(unittest.TestCase):
+    """无参工具的确认卡（2026-12-12 第三次反馈）。
+
+    ## 用户的原话
+
+    > 这个执行框还是一直存在，我点击执行了，点击了几次
+
+    ## 根因（日志核对）
+
+    ```json
+    "pending": { "tool": "fix_skill_links", "args": {}, "summary": "预览技能链接" }
+    ```
+
+    `pending` 是**无参工具**，`args` 为空对象。而：
+
+    · `renderPendingTool` 只渲染 `args.names` → 卡片变成**空框**
+      （只有标题 + 两个按钮，看不到要做什么）
+    · `advToolConfirm` 只拼 `names` → 占位文本为空 →
+      发送入口 `if (!text) return` 直接返回
+
+    所以「点了几次都没反应」，而且卡片永远在那儿（因为没发出去）。
+
+    ## 修法
+
+    1. 确认卡按工具形态取目标：`names` / `keys` / `package`，
+       都没有就用 `summary` 兜底，**绝不显示空框**
+    2. 点执行时占位文本同样兜底，保证非空
+    3. `fix_skill_links` 的 summary 改为自解释（说清要做什么）
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_card_supports_no_arg_tool(self):
+        i = self.HTML.index("function renderPendingTool")
+        seg = self.HTML[i:i + 1800]
+        self.assertIn("args.names || args.keys", seg,
+                      "要兼容 keys")
+        self.assertIn("fallback", seg, "无目标时必须有兜底文本")
+
+    def test_confirm_text_never_empty(self):
+        i = self.HTML.index("function advToolConfirm")
+        seg = self.HTML[i:i + 2200]
+        self.assertIn("确认执行：${label}", seg,
+                      "无目标时占位文本不能为空")
+
+    def test_fix_links_summary_explains(self):
+        src = (ROOT / "core" / "ai_tools.py").read_text(encoding="utf-8")
+        i = src.index('if name == "fix_skill_links"')
+        seg = src[i:i + 500]
+        self.assertIn("预览：修复断开的技能链接", seg,
+                      "无参工具的 summary 要自解释")
