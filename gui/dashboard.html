@@ -16772,8 +16772,6 @@ let LOADING = false;
          却没声明 `toolExtra` —— 运行时 `Can't find variable: toolExtra`。
          和之前 `stream` 那次同一类错：插入代码时只落了一半。 */
       const toolRuns = (!mine && Array.isArray(h.tools)) ? h.tools : [];
-      const toolExtra = toolRuns.length ? renderToolRuns(toolRuns) : "";
-      const toolHtml = toolExtra;
 
       /* 该条消息自带的分析结果（2026-12-12 顺序修正）。
          ## 为什么放在这里
@@ -16805,13 +16803,60 @@ let LOADING = false;
          工具条紧跟正文（用户复制/点赞的对象是**文字**，不是结论卡），
          结论卡放在最后 —— 一条消息 = 正文 + 工具条 + 结论。
          视觉上不可再分。 */
+      /* 一条消息内的成分按**时间**排序（2026-12-12 用户要求）。
+         ## 用户的原话
+         > 所有的展示信息，包括你生成的和大模型反馈，
+         > 都应该按照时间顺序进行展示
+
+         ## 之前的问题
+         顺序是**硬编码**的：正文 → 工具 → 工具条 → 结论卡。
+         它恰好对，但原因是「我写死了」，不是「时间上就该这样」。
+         一旦某轮先出结论再出工具（比如用户确认后补查一次），
+         硬编码顺序就错了。
+
+         ## 现在
+         给每个成分打 `_t`（ISO 时间），按时间升序排。
+         · AI 正文 —— 用条目的 `at`
+         · 工具调用 —— 用 `tool.at`（后端记录）
+         · 结论卡 —— 用 `advice._at` / `organize._at`
+         · 思考过程 —— 无独立时刻，视作与正文同时（排最前，它是产生正文的过程）
+         · 工具条 —— 无内容语义，固定在最后
+
+         ## 同刻的稳定排序
+         时间相同时按 `kind` 的优先级（思考 < 正文 < 工具 < 结论），
+         保证不乱跳。 */
+      const _parts = [];
+      if (think) _parts.push({ t: String(h.at || ""), p: 0, html: think });
+      if (thumbs) _parts.push({ t: String(h.at || ""), p: 1, html: thumbs });
+      _parts.push({
+        t: String(h.at || ""), p: 2,
+        html: `<div class="bubble">${formatChatText(h.text || "")}</div>`,
+      });
+      /* 工具整组作为一个成分，用**最早**那条的时间定位。
+         ## 为什么不逐个排
+         每条工具都包一层「工具调用 N」标题，一行一个标题视觉碎片化；
+         而且模型常连发 5-19 个工具，逐个插进时间线会把正文切碎。
+         整组放在它最早发生的时刻，符合「这一批操作是什么时候做的」。 */
+      if (toolRuns.length) {
+        const _times = toolRuns.map((x) => String(x.at || "")).filter(Boolean).sort();
+        _parts.push({
+          t: _times[0] || String(h.at || ""), p: 3,
+          html: renderToolRuns(toolRuns),
+        });
+      }
+      if (analysis) {
+        const _at = (h.organize && h.organize._at) || (h.advice && h.advice._at)
+          || String(h.at || "");
+        _parts.push({ t: String(_at), p: 4, html: analysis });
+      }
+      _parts.sort((a, b) => {
+        if (a.t !== b.t) return a.t < b.t ? -1 : 1;
+        return a.p - b.p;      // 同刻按语义优先级
+      });
+
       return `<div class="adv-turn ${mine ? "me" : "ai"}">
-        ${think}
-        ${thumbs}
-        <div class="bubble">${formatChatText(h.text || "")}</div>
-        ${toolHtml}
+        ${_parts.map((x) => x.html).join("")}
         ${tools}
-        ${analysis}
       </div>${extra}`;
     }).join("") + _pending.map((x) => x.html).join("") + _tailOnly.join("");
 

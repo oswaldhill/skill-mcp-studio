@@ -42,8 +42,8 @@ CRITICAL = [
     "stream", "runStream", "ADV_STREAM", "advStreamStart", "advStreamPoll",
     # 任务弹窗（用 rAF 链，不再有 taskPoll 定时器）
     "taskStopped", "taskLastAt",
-    # 工具调用
-    "toolExtra", "toolRuns",
+    # 工具调用（toolExtra 已在 2026-12-12 的时间线重排中移除，改为 _parts）
+    "toolRuns", "_parts",
     # 输入保护
     "keepText", "keepPos",
     # 顾问域状态
