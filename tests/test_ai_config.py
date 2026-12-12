@@ -2487,3 +2487,62 @@ class NoHorizontalScrollTest(unittest.TestCase):
         i = self.HTML.index(".bubble .adv-md-table {")
         seg = self.HTML[i:i + 300]
         self.assertIn("overflow-x: auto", seg)
+
+
+class ScrollTargetAndJumpTest(unittest.TestCase):
+    """自动滚动必须作用在真正的滚动容器上（2026-12-12 用户反馈）。
+
+    ## 用户的原话
+
+    > 现在还是输入的时候没有自动往下滑动，往下滚动还是需要手动。
+    > 看看是否可以增加一个按钮（或者向下的按钮），让它显示到最新
+
+    ## 根因：滚错了元素
+
+    ```js
+    const th = $("adv-thread");        // ← 没有 overflow
+    th.scrollTo({ top: th.scrollHeight });
+    ```
+
+    真正的滚动容器是外层的 `#advisor-scroll`（`overflow-y: auto`）。
+    对不滚动的元素设 `scrollTop` 等于什么都没做 —— 所以
+    「输入时自动下滑」从来没生效过。
+
+    同类错误：`bindAdvisorScrollPin` 之前也绑在 `adv-thread` 上，
+    连"用户滚动过"都收不到事件。
+
+    ## 另外
+
+    `scrollTo({behavior:"smooth"})` 在某些环境不执行 ——
+    探针里实测点完按钮 `scrollTop` 仍是 0。改为直接赋值。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_scroller_resolves_to_overflow_container(self):
+        i = self.HTML.index("function _advScroller")
+        seg = self.HTML[i:i + 200]
+        self.assertIn('advisor-scroll', seg,
+                      "必须滚 #advisor-scroll，不是 #adv-thread")
+
+    def test_scroll_uses_direct_assignment(self):
+        """不用 smooth 动画（某些环境不执行）。"""
+        i = self.HTML.index("function scrollChatToEnd")
+        seg = self.HTML[i:i + 900]
+        self.assertIn("sc.scrollTop = sc.scrollHeight", seg)
+        self.assertNotIn('behavior: "smooth"', seg.split("直接赋值")[0]
+                         if "直接赋值" in seg else seg)
+
+    def test_jump_button_exists(self):
+        for key in ("adv-jump", "updateJumpButton", "advJumpToLatest"):
+            self.assertIn(key, self.HTML, f"缺少 {key}")
+
+    def test_jump_restores_pin(self):
+        i = self.HTML.index("function advJumpToLatest")
+        seg = self.HTML[i:i + 300]
+        self.assertIn("ADVISOR_PIN = true", seg,
+                      "点按钮要恢复自动跟随")
+
+    def test_pin_bound_to_scroller(self):
+        self.assertIn("bindAdvisorScrollPin(newScroller)", self.HTML,
+                      "滚动监听要绑在真正的容器上")

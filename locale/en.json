@@ -836,5 +836,6 @@
   "adv.hintsLead": "Or start with a constraint",
   "adv.toolItemOk": "OK",
   "adv.toolItemFail": "Failed",
-  "adv.executing": "Executing"
+  "adv.executing": "Executing",
+  "adv.jumpBottom": "Jump to latest"
 }
