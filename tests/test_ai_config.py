@@ -2441,3 +2441,49 @@ class ChatTextMarkdownTest(unittest.TestCase):
         seg = self.HTML[i:i + 300]
         self.assertIn("escapeHtml(String(raw", seg,
                       "必须先转义再插标签")
+
+
+class NoHorizontalScrollTest(unittest.TestCase):
+    """顾问页不得出现水平滚动条（2026-12-12 用户反馈）。
+
+    ## 用户的原话
+
+    > 为什么会出现水平方向的滚动条？这个不对，不应该出现
+
+    ## 根因
+
+    `code-intelligence-doc-generator` 这类长包名在 `<code>` 里不换行，
+    一个词就把整行撑宽。而 `.adv-scroll` 只设了 `overflow-y: auto`，
+    没有约束 `overflow-x` —— 于是整页出现横向滚动条。
+
+    ## 三重防线
+
+    1. 行内代码 `overflow-wrap: anywhere`（长英文串没有空格，
+       只有这条规则能断开）
+    2. 正文 `.bubble` 同样的兜底
+    3. 容器 `overflow-x: hidden` —— 万一有元素漏了约束，
+       也不该让用户看到横向滚动条
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_inline_code_wraps(self):
+        i = self.HTML.index(".bubble .adv-code {")
+        seg = self.HTML[i:i + 500]
+        self.assertIn("overflow-wrap: anywhere", seg)
+
+    def test_bubble_wraps(self):
+        i = self.HTML.index(".adv-turn .bubble {")
+        seg = self.HTML[i:i + 400]
+        self.assertIn("overflow-wrap: anywhere", seg)
+
+    def test_scroll_container_hides_overflow_x(self):
+        i = self.HTML.index(".adv-scroll {")
+        seg = self.HTML[i:i + 400]
+        self.assertIn("overflow-x: hidden", seg)
+
+    def test_wide_table_scrolls_internally(self):
+        """宽表是特例：内部滚动优于撑破容器。"""
+        i = self.HTML.index(".bubble .adv-md-table {")
+        seg = self.HTML[i:i + 300]
+        self.assertIn("overflow-x: auto", seg)

@@ -3231,7 +3231,10 @@
      滚到最底时，最后一条消息紧贴滚动区下沿，与固定输入框只隔 0px ——
      视觉上像被压住（实测「检查 UI 相关 skills」只露出半截）。
      `padding-bottom` 让内容可以再往下多滚一点，最后一条完整露出。 */
-  .adv-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  /* `overflow-x: hidden` 是兜底（2026-12-12）。
+     理论上内容都该可断行；但只要有任何一个元素漏了约束，
+     用户就会看到横向滚动条 —— 那比裁掉几个像素难看得多。 */
+  .adv-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
                 display: flex; flex-direction: column;
                 padding-bottom: var(--sp-4); }
   /* 输入框固定槽：不参与滚动 */
@@ -3577,7 +3580,12 @@
   /* 正文行高 1.7 → 1.8（2026-12-10）。
      中文没有词间距，1.7 在大段正文里行与行会「粘」在一起；
      1.8 是中文长文可读性的常用下限。 */
-  .adv-turn .bubble { font-size: var(--fs-xs); line-height: 1.8; color: var(--text); }
+  /* 正文整体兜底（2026-12-12）。
+     任何超长内容（URL、包名、用户粘贴的长串）都不该把容器撑宽 ——
+     宁可断行，也不要横向滚动条。 */
+  .adv-turn .bubble { font-size: var(--fs-xs); line-height: 1.8; color: var(--text);
+                      overflow-wrap: anywhere; word-break: break-word;
+                      min-width: 0; }
 
   /* 正文排版（2026-12-12）。
      ## 用户反馈
@@ -3628,15 +3636,24 @@
                       color: var(--faint); }
 
   /* 行内代码：淡底 + 等宽，与正文区分但不抢眼 */
+  /* 行内代码必须可断行（2026-12-12 用户反馈横向滚动条）。
+     ## 问题
+     `code-intelligence-doc-generator` 这类长包名在 `<code>` 里不换行，
+     一个词就把整行撑宽 → 整个滚动容器出现水平滚动条。
+     ## 现在
+     `overflow-wrap: anywhere` 允许在任意位置断开（长英文串没有空格，
+     只有这个规则能换行）；`word-break: break-word` 作为老引擎兜底。 */
   .bubble .adv-code { font-family: var(--mono); font-size: .92em;
                       padding: 0 var(--sp-1a); border-radius: var(--r-hair);
-                      background: var(--panel-2); color: var(--text); }
+                      background: var(--panel-2); color: var(--text);
+                      overflow-wrap: anywhere; word-break: break-word; }
 
   .bubble strong { font-weight: 600; color: var(--text); }
   .bubble em { font-style: normal; color: var(--muted); }
 
   /* 表格：边框轻，单元格紧凑 */
-  .bubble .adv-md-table { width: 100%; margin: 0 0 var(--sp-3);
+  .bubble .adv-md-table { display: block; overflow-x: auto; max-width: 100%;
+                          width: 100%; margin: 0 0 var(--sp-3);
                           border-collapse: collapse; font-size: var(--fs-2xs); }
   .bubble .adv-md-table th,
   .bubble .adv-md-table td { padding: var(--sp-1a) var(--sp-2);
