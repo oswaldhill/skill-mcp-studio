@@ -835,5 +835,6 @@
   "adv.loadingHistory": "正在读取对话记录…",
   "adv.hintsLead": "或者从一个约束开始",
   "adv.toolItemOk": "成功",
-  "adv.toolItemFail": "失败"
+  "adv.toolItemFail": "失败",
+  "adv.executing": "正在执行"
 }

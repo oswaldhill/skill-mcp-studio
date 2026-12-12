@@ -835,5 +835,6 @@
   "adv.loadingHistory": "Loading history…",
   "adv.hintsLead": "Or start with a constraint",
   "adv.toolItemOk": "OK",
-  "adv.toolItemFail": "Failed"
+  "adv.toolItemFail": "Failed",
+  "adv.executing": "Executing"
 }

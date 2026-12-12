@@ -3742,6 +3742,38 @@
   .adv-tail-err-h { display: block; margin-bottom: var(--sp-1);
                     font-weight: 600; color: var(--err); }
 
+  /* 执行中提示（2026-12-12 用户要求）。
+     ## 用户的原话
+     > 应该是点击了之后直接有反馈，如果在执行中，
+     > 应该也有执行相关的提示或者交互
+
+     点「执行」后要等 30-60 秒。这块替代确认卡出现在同一位置，
+     用户不会觉得卡片"凭空消失"，而是"变成进度了"。 */
+  .adv-exec { margin-top: var(--sp-4); padding: var(--sp-4);
+              border: 1px solid var(--accent); border-radius: var(--r-card);
+              background: var(--panel-2); }
+
+  .adv-exec-h { display: flex; align-items: center; flex-wrap: wrap;
+                gap: var(--gap-2); font-size: var(--fs-xs); color: var(--text); }
+
+  /* 转圈：纯 CSS 圆环，不依赖图片或字符 */
+  .adv-exec-spin { flex: none; width: var(--sp-5); height: var(--sp-5);
+                   border-radius: var(--r-pill);
+                   border: 2px solid var(--line);
+                   border-top-color: var(--accent);
+                   animation: advSpin .8s linear infinite; }
+
+  @keyframes advSpin { to { transform: rotate(360deg); } }
+
+  .adv-exec-tool { font-family: var(--mono); font-size: var(--fs-2xs);
+                   color: var(--muted); }
+
+  .adv-exec-elapsed { margin-left: auto; min-width: var(--sp-7a);
+                      text-align: right; font-family: var(--mono);
+                      font-size: var(--fs-2xs); color: var(--accent); }
+
+  .adv-exec-u { font-size: var(--fs-2xs); color: var(--faint); }
+
   /* 确认卡：可能是删除，必须显眼 */
   .adv-confirm { margin-top: var(--sp-4); padding: var(--sp-4);
                  border: 1px solid var(--warn); border-radius: var(--r-card);
@@ -16002,6 +16034,23 @@ let LOADING = false;
      渲染时挂到时间线上 —— 否则重绘会把错误气泡冲掉，
      用户只看到「没反应」而没有任何线索。 */
   let ADVISOR_LAST_ERROR = "";
+  /* 正在执行确认卡上的操作（2026-12-12 用户要求）。
+     ## 用户的原话
+     > 应该是点击了之后直接有反馈，如果在执行中，
+     > 应该也有执行相关的提示或者交互
+
+     ## 为什么需要
+     点「执行」后：卡片瞬间消失 → 输入框被填文本 → 发送 →
+     等 30-60 秒才有结果。这中间**什么都没有**，
+     用户不知道是「已经开始跑了」还是「点了没反应」。
+
+     ## 现在
+     记下正在跑的操作，在确认卡位置显示一个「执行中」块：
+     · 工具名 + 目标
+     · 转圈动画（纯 CSS）
+     · 从点击开始计时 */
+  let ADVISOR_EXECUTING = null;
+  let ADVISOR_EXEC_TIMER = null;
   /* 首屏数据是否已加载（2026-12-11）。
      ## 为什么需要
      `--ai-prefs` 冷启动要解包内置 CLI（实测 7-20 秒）。这期间
@@ -16689,10 +16738,14 @@ let LOADING = false;
         + escapeHtml(t("adv.sendFailed")) + `</span>`
         + escapeHtml(String(_lastErr).slice(0, 400)) + `</div>`
       : "";
-    const tailPending = renderPendingTool(_lastPending);
+    /* 执行中优先于确认卡（2026-12-12）：
+       同一时刻只该看到一种状态 —— 要么「等你确认」，要么「正在执行」。
+       两者同时出现会让用户以为要点第二次。 */
+    const execHtml = renderExecuting(ADVISOR_EXECUTING);
+    const tailPending = ADVISOR_EXECUTING ? "" : renderPendingTool(_lastPending);
 
     return {
-      history: `<div class="adv-thread" id="adv-thread"${turns ? "" : " hidden"}>${turns}</div>${loadSkeleton}${tailErr}${tailPending}${hints}`,
+      history: `<div class="adv-thread" id="adv-thread"${turns ? "" : " hidden"}>${turns}</div>${loadSkeleton}${tailErr}${execHtml}${tailPending}${hints}`,
       composer: `<div class="adv-input">
         <div class="adv-attach" id="adv-attach" hidden></div>
         <textarea id="adv-feedback" rows="1"
@@ -17224,6 +17277,23 @@ let LOADING = false;
        ① 先重绘（重建 DOM）
        ② 再往**新**的 textarea 写占位文本
        ③ 最后发送 */
+    /* 立刻给出「执行中」反馈（2026-12-12）。
+       ## 为什么要在发送**之前**置位
+       `advisorSendFeedback` 会先乐观渲染再等 CLI（30-60 秒）。
+       如果不在这里置位，用户点完后卡片消失、界面静止 ——
+       和「点了没反应」在视觉上无法区分。 */
+    ADVISOR_EXECUTING = {
+      tool: ADVISOR_PENDING_TOOL.tool,
+      targets: (() => {
+        const a = ADVISOR_PENDING_TOOL.args || {};
+        return a.names || a.keys || (a.package ? [a.package] : []);
+      })(),
+      label: String(pending.summary || pending.tool || "该操作"),
+      at: Date.now(),
+    };
+    renderAdvisor();
+    advExecTimerStart();
+
     renderAdvisorChat(advResultHtml());
     const inp = $("adv-feedback");
     if (inp) {
@@ -17239,6 +17309,49 @@ let LOADING = false;
       inp.dispatchEvent(new Event("input", { bubbles: true }));
     }
     advisorSendFeedback();
+  }
+
+  /* 执行中的秒数计时（2026-12-12）。
+     每秒更新 `#adv-exec-elapsed`，让用户看到「确实在跑」。
+     与 `ADVISOR_TIMER` 分开：那个是分析计时，这个是确认执行计时。 */
+  function advExecTimerStart() {
+    if (ADVISOR_EXEC_TIMER) clearInterval(ADVISOR_EXEC_TIMER);
+    ADVISOR_EXEC_TIMER = setInterval(() => {
+      const el = $("adv-exec-elapsed");
+      if (!el || !ADVISOR_EXECUTING) {
+        clearInterval(ADVISOR_EXEC_TIMER);
+        ADVISOR_EXEC_TIMER = null;
+        return;
+      }
+      el.textContent = String(Math.round((Date.now() - ADVISOR_EXECUTING.at) / 1000));
+    }, 1000);
+  }
+
+  function advExecTimerStop() {
+    if (ADVISOR_EXEC_TIMER) clearInterval(ADVISOR_EXEC_TIMER);
+    ADVISOR_EXEC_TIMER = null;
+  }
+
+  /* 执行中提示块。
+     放在确认卡原来的位置 —— 视觉上「卡片变成了进度」，
+     用户不会觉得它凭空消失。 */
+  function renderExecuting(ex) {
+    if (!ex) return "";
+    const targets = ex.targets || [];
+    const list = targets.length
+      ? `<div class="adv-confirm-list">${targets.map((n) =>
+          `<code>${escapeHtml(String(n))}</code>`).join(" ")}</div>`
+      : `<div class="adv-confirm-list"><code>${escapeHtml(ex.label)}</code></div>`;
+    return `<div class="adv-exec" id="adv-exec">
+      <div class="adv-exec-h">
+        <span class="adv-exec-spin" aria-hidden="true"></span>
+        <span>${escapeHtml(t("adv.executing"))}</span>
+        <span class="adv-exec-tool">${escapeHtml(ex.tool || "")}</span>
+        <span class="adv-exec-elapsed" id="adv-exec-elapsed">0</span>
+        <span class="adv-exec-u" data-i18n="adv.seconds">秒</span>
+      </div>
+      ${list}
+    </div>`;
   }
 
   function advToolCancel() {
@@ -18135,6 +18248,12 @@ let LOADING = false;
     } finally {
       /* 无论哪条路径退出，锁必须复位（这是本轮 bug 的核心）。 */
       ADVISOR_SENDING = false;
+      /* 执行中状态也要清（2026-12-12）—— 否则转圈永远不停。 */
+      if (ADVISOR_EXECUTING) {
+        ADVISOR_EXECUTING = null;
+        advExecTimerStop();
+        try { renderAdvisor(); } catch (e) { /* 渲染失败不影响收尾 */ }
+      }
     }
   }
 
