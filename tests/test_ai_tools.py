@@ -37,7 +37,7 @@ class ToolDefinitionTest(unittest.TestCase):
         · 原生类：`fetch_url` 是纯 Python 能力，由 `execute` 直接拦截，
           不经过 `build_command`（它没有对应子命令）
         """
-        NATIVE = {"fetch_url"}
+        NATIVE = {"fetch_url", "read_file", "skill_detail", "restore_skill"}
         for tool in ai_tools.TOOLS:
             name = tool["function"]["name"]
             if name in NATIVE:
@@ -291,6 +291,77 @@ class FetchUrlToolTest(unittest.TestCase):
         """名单上限要够用（原来 80 个不够对比分析）。"""
         src = (ROOT / "core" / "ai_tools.py").read_text(encoding="utf-8")
         self.assertIn("LIMIT = 500", src)
+
+
+class FiveNewCapabilitiesTest(unittest.TestCase):
+    """A/B/C/D/E 五项能力 + 网页增强（2026-12-12 二期）。
+
+    用户点名要全部五项：
+
+    | 项 | 能力 | 工具 |
+    |---|---|---|
+    | A | 恢复误删技能 | `restore_skill` |
+    | B | 搜索技能市场 | `search_market` |
+    | C | 读本地文件 | `read_file` |
+    | D | 看技能详情 | `skill_detail` |
+    | E | 网页访问增强 | `fetch_url` + offset 分页 |
+
+    ## 安全边界（这三项都能读到「本不该给模型看的东西」）
+
+    · `read_file`：只能读用户目录与项目目录；拒绝 `/etc` 等系统路径；
+      拒绝 `.ssh` / `.env` / `id_rsa` 等凭据文件；二进制直接拒
+    · `fetch_url`：拒绝内网（SSRF）
+    · `restore_skill`：破坏性，走确认闸门
+    """
+
+    def test_all_five_exist(self):
+        names = {t["function"]["name"] for t in ai_tools.TOOLS}
+        for n in ("restore_skill", "search_market", "read_file",
+                  "skill_detail", "fetch_url"):
+            self.assertIn(n, names, f"缺少 {n}")
+
+    def test_read_file_blocks_outside_roots(self):
+        for bad in ("/etc/passwd", "/System/x", "/tmp/x"):
+            r = ai_tools.read_local_file(bad, 1000)
+            self.assertFalse(r["ok"], f"{bad} 必须被拒绝")
+
+    def test_read_file_blocks_credentials(self):
+        for bad in ("~/.ssh/id_rsa", "~/.env", "~/.netrc"):
+            r = ai_tools.read_local_file(bad, 1000)
+            self.assertFalse(r["ok"], f"{bad} 必须被拒绝")
+
+    def test_read_file_allows_project(self):
+        r = ai_tools.read_local_file("README.md", 500)
+        self.assertTrue(r["ok"], r.get("reason"))
+        self.assertIn("Skill MCP Studio", r["text"])
+
+    def test_read_file_rejects_directory(self):
+        r = ai_tools.read_local_file("/tmp", 100)
+        self.assertFalse(r["ok"])
+        self.assertIn("目录", r["reason"])
+
+    def test_restore_skill_previews_first(self):
+        """恢复是原生工具（走 _trash 文件操作），预览态要带 pending。"""
+        self.assertIn("restore_skill", ai_tools.DESTRUCTIVE)
+        r = ai_tools.execute("restore_skill", {"name": "lark-note"},
+                             confirm=False, runner=lambda a: (0, "{}", ""))
+        self.assertTrue(r["preview"], "第一次必须只预览")
+        self.assertIsNotNone(r["pending"], "预览要带 pending 供前端确认")
+
+    def test_list_restorable(self):
+        idx = ai_tools.list_restorable()
+        self.assertTrue(idx["ok"])
+        self.assertGreater(idx["count"], 0, "回收站里应有可恢复项")
+
+    def test_fetch_url_supports_pagination(self):
+        """长文档要能翻页，不能只说「看不到」。"""
+        src = (ROOT / "core" / "ai_tools.py").read_text(encoding="utf-8")
+        self.assertIn("next_offset", src)
+        self.assertIn("total_chars", src)
+
+    def test_skill_detail_reads_description(self):
+        src = (ROOT / "core" / "ai_tools.py").read_text(encoding="utf-8")
+        self.assertIn("skill_meta", src)
 
 
 if __name__ == "__main__":
