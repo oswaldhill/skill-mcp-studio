@@ -17154,10 +17154,28 @@ let LOADING = false;
   function renderPendingTool(pending) {
     if (!pending || !pending.tool) return "";
     const args = pending.args || {};
-    const names = args.names || (args.package ? [args.package] : []);
-    const list = names.length
-      ? `<div class="adv-confirm-list">${names.map((n) => `<code>${escapeHtml(String(n))}</code>`).join(" ")}</div>`
-      : "";
+
+    /* 目标列表（2026-12-12 第三次修正）。
+       ## 用户反馈
+       > 这个执行框还是一直存在，我点击执行了，点击了几次
+
+       ## 根因
+       `pending` 可能是**无参工具**（如 `fix_skill_links`，`args: {}`）。
+       上一版只渲染 `args.names`，于是卡片变成一个**空框** ——
+       只有标题和两个按钮，看不到要做什么。
+       点「执行」时也拼不出文本，被入口 `if (!text) return` 挡掉，
+       所以「点了几次都没反应」。
+
+       ## 现在
+       按工具形态取目标：
+       · names / keys 数组 → 逐个列出
+       · package 单个 → 列出
+       · 都没有 → 用 `summary` 或工具名兜底，绝不显示空框 */
+    const targets = args.names || args.keys || (args.package ? [args.package] : []);
+    const fallback = String(pending.summary || pending.tool || "");
+    const list = targets.length
+      ? `<div class="adv-confirm-list">${targets.map((n) => `<code>${escapeHtml(String(n))}</code>`).join(" ")}</div>`
+      : `<div class="adv-confirm-list"><code>${escapeHtml(fallback)}</code></div>`;
     return `<div class="adv-confirm">
       <div class="adv-confirm-h">${escapeHtml(t("adv.confirmNeeded"))}</div>
       ${list}
@@ -17209,8 +17227,15 @@ let LOADING = false;
     renderAdvisorChat(advResultHtml());
     const inp = $("adv-feedback");
     if (inp) {
-      const names = (pending.args && pending.args.names) || [];
-      inp.value = names.length ? `确认执行：${names.join("、")}` : "确认执行";
+      /* 占位文本必须**非空**，否则发送入口 `if (!text) return` 直接返回
+         （2026-12-12 用户反馈「点了几次都没反应」的第二个原因）。
+         无参工具（fix_skill_links / fix_mcp）用 summary 或工具名。 */
+      const args = pending.args || {};
+      const targets = args.names || args.keys || (args.package ? [args.package] : []);
+      const label = String(pending.summary || pending.tool || "该操作");
+      inp.value = targets.length
+        ? `确认执行：${targets.join("、")}`
+        : `确认执行：${label}`;
       inp.dispatchEvent(new Event("input", { bubbles: true }));
     }
     advisorSendFeedback();

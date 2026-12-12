@@ -484,7 +484,9 @@ def build_command(name: str, args: Dict[str, Any], *,
         if not confirm:
             one.append("--dry-run")
         return {"ok": True, "argv_list": [one], "preview": not confirm,
-                "summary": f"{'预览' if not confirm else '修复'}技能链接"}
+                # summary 必须自解释：这是无参工具，确认卡只能靠它说明「要做什么」
+                "summary": ("预览：修复断开的技能链接（带备份）" if not confirm
+                            else "修复技能链接")}
 
     # ── 客户端 / Agent ─────────────────────────────────────────
     if name == "list_clients":
