@@ -40,9 +40,11 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import json
 import re
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 #: 工具定义（OpenAI function-calling 格式）。
 #:
@@ -161,6 +163,86 @@ TOOLS: List[Dict[str, Any]] = [
     {
         "type": "function",
         "function": {
+            "name": "restore_skill",
+            "description": (
+                "从备份或回收站恢复技能（写操作）。"
+                "\n\n用户说「恢复刚才删的」「我误删了」时用它。"
+                "\n\n先 list_backups 看有哪些可恢复项，把名字告诉用户再调这个。"
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "description": "技能名"},
+                    "backup_path": {"type": "string",
+                                    "description": "指定备份路径（可选，缺省用最近一次）"},
+                },
+                "required": ["name"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "search_market",
+            "description": (
+                "搜索技能市场（只读，联网）。用户问「有没有 X 这种技能」"
+                "「推荐个能做 Y 的」时用。"
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string",
+                              "description": "关键词，如 pdf、design、testing"},
+                    "limit": {"type": "integer",
+                              "description": "最多返回几条，默认 10"},
+                },
+                "required": ["query"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "skill_detail",
+            "description": (
+                "看某些技能的详细说明（只读）。"
+                "\n\n判断「这个技能到底做什么」「和那个是不是重复」时用 —— "
+                "list_skills 只回名字，看不到描述。"
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "names": {"type": "array", "items": {"type": "string"},
+                              "description": "技能名列表（留空返回前 60 个）"},
+                },
+                "required": [],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_file",
+            "description": (
+                "读取本机文本文件（只读）。用户说「看看我的 CLAUDE.md」"
+                "「读一下这个配置」时用。"
+                "\n\n只能读文本（代码/配置/文档），上限 200KB；"
+                "不能读二进制，也不能写。"
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "路径，支持 ~ 开头"},
+                    "max_bytes": {"type": "integer",
+                                  "description": "最多读多少字节，默认 100000"},
+                },
+                "required": ["path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "fetch_url",
             "description": (
                 "抓取网页并转成纯文本（只读，联网）。"
@@ -174,6 +256,10 @@ TOOLS: List[Dict[str, Any]] = [
                 "properties": {
                     "url": {"type": "string",
                             "description": "完整 URL，如 https://open.feishu.cn/…"},
+                    "offset": {"type": "integer",
+                               "description": ("从第几个字符开始读（默认 0）。"
+                                               "返回里 next_offset 非空说明还有后续，"
+                                               "用它继续读。")},
                 },
                 "required": ["url"],
             },
@@ -672,6 +758,23 @@ def build_command(name: str, args: Dict[str, Any], *,
         return {"ok": True, "argv_list": [one], "preview": not confirm,
                 "summary": f"{'预览' if not confirm else '设置'} {key}={val}"}
 
+    # 恢复 / 市场 / 详情（2026-12-12 二期）
+    # 注意：`restore_skill` 不在这里 —— 它是原生工具（走 _trash/_backup
+    # 文件操作），由 execute() 直接处理。原因见 restore_skill 的注释。
+
+    if name == "search_market":
+        q = str(a.get("query") or "").strip()
+        if not q:
+            return {"ok": False, "reason": "query 为空"}
+        return {"ok": True,
+                "argv": ["--market", "search", "--market-query", q, "--format", "json"],
+                "preview": False, "summary": f"搜索市场 {q}"}
+
+    if name == "skill_detail":
+        # 只读：从 --management 的 skill_meta 取描述
+        return {"ok": True, "argv": ["--management", "--format", "json"],
+                "preview": False, "summary": "查技能详情"}
+
     return {"ok": False, "reason": f"未知工具 {name!r}"}
 
 
@@ -689,6 +792,8 @@ DESTRUCTIVE = frozenset({
     "clone_git_source", "pull_git_sources",
     # 备份与设置
     "backup_skill", "set_setting",
+    # 恢复（2026-12-12）：会写回技能目录，等同破坏性
+    "restore_skill",
 })
 
 
@@ -749,6 +854,32 @@ def summarize_tool_result(name: str, res: Dict[str, Any],
     # `--list-endpoints` / `--list-skill-backups` 打印的是给人看的表格。
     # 第一版按 JSON 解析 → 永远拿到空 → 模型说「端点库是空的」，
     # 而实际有 2 个端点。这里按行解析。
+    if name == "skill_detail":
+        # `--management` 的 `skills.skill_meta[name].description`
+        meta = ((d.get("skills") or {}).get("skill_meta") or {})
+        out = []
+        for nm in (keyword and [keyword] or []):
+            m = meta.get(nm) or {}
+            out.append({"name": nm,
+                        "description": str(m.get("description") or "")[:600]})
+        if not out:
+            # 没指定就把前 60 个都回出去，模型自己挑
+            out = [{"name": k, "description": str((v or {}).get("description") or "")[:300]}
+                   for k, v in list(meta.items())[:60]]
+        return {"ok": res.get("ok"), "count": len(out), "skills": out}
+
+    if name == "search_market":
+        rows = d.get("results") or d.get("skills") or d.get("items") or []
+        out = []
+        for r in rows[:20]:
+            if not isinstance(r, dict):
+                continue
+            # 实际字段（2026-12-12 实测）：package / installs / url
+            out.append({"package": r.get("package") or r.get("name"),
+                        "installs": r.get("installs"),
+                        "url": r.get("url")})
+        return {"ok": res.get("ok"), "count": len(out), "results": out}
+
     if name == "list_clients":
         # `--management` 的客户端在 `agents`（数组）。
         ags = d.get("agents") or []
@@ -897,15 +1028,75 @@ def execute(name: str, args: Dict[str, Any], *, confirm: bool,
     #
     # `fetch_url` 是纯 Python 能力，没有对应的 CLI 子命令。
     # 在 `build_command` 之前拦截，避免它被当成「未知工具」拒绝。
+    if name == "restore_skill":
+        nm = str(args.get("name") or "").strip()
+        bp = str(args.get("backup_path") or "").strip()
+        r = restore_skill(nm, bp, dry_run=not confirm)
+        if not r.get("ok"):
+            return {"ok": False, "preview": not confirm,
+                    "summary": r.get("reason") or "恢复失败",
+                    "results": [{"ok": False, "reason": r.get("reason")}],
+                    "pending": ({"tool": "restore_skill",
+                                 "args": {"name": nm, "backup_path": bp},
+                                 "summary": f"恢复 {nm}"} if not confirm else None)}
+        if not confirm:
+            return {"ok": True, "preview": True,
+                    "summary": f"预览：恢复 {nm}",
+                    "results": [{"ok": True, "preview": True,
+                                 "detail": f"将从 {r.get('from')}\n"
+                                           f"恢复到 {r.get('would_restore')}"}],
+                    "pending": {"tool": "restore_skill",
+                                "args": {"name": nm, "backup_path": bp},
+                                "summary": f"恢复 {nm}"}}
+        return {"ok": True, "preview": False,
+                "summary": f"已恢复 {nm}",
+                "results": [{"ok": True,
+                             "detail": f"已恢复到 {r.get('restored_to')}"}],
+                "pending": None}
+
+    if name == "read_file":
+        r = read_local_file(str(args.get("path") or ""),
+                            int(args.get("max_bytes") or 100000))
+        if not r.get("ok"):
+            return {"ok": False, "preview": False,
+                    "summary": r.get("reason") or "读取失败",
+                    "results": [{"ok": False, "reason": r.get("reason")}],
+                    "pending": None}
+        note = "（已截断）" if r.get("truncated") else ""
+        return {
+            "ok": True, "preview": False,
+            "summary": f"读取 {r.get('path')}{note}",
+            "results": [{"ok": True, "detail":
+                         f"{r.get('path')} · {r.get('bytes')} bytes\n\n{r.get('text')}"}],
+            "pending": None,
+        }
+
+    if name == "skill_detail":
+        # 把 names 作为 keyword 传下去（summarize 用它筛）
+        names = args.get("names") or []
+        return {
+            "ok": True, "preview": False, "summary": "查技能详情",
+            "results": [summarize_tool_result(
+                "skill_detail",
+                _run_argv(["--management", "--format", "json"], runner),
+                keyword=(names[0] if names else ""),
+            )],
+            "pending": None,
+        }
+
     if name == "fetch_url":
-        r = fetch_url(str(args.get("url") or ""))
+        r = fetch_url(str(args.get("url") or ""), args)
         if not r.get("ok"):
             return {"ok": False, "preview": False,
                     "summary": r.get("reason") or "抓取失败",
                     "results": [{"ok": False, "reason": r.get("reason")}],
                     "pending": None}
         head = r.get("title") or r.get("url") or ""
-        note = "（内容过长已截断）" if r.get("truncated") else ""
+        note = ""
+        if r.get("truncated"):
+            nxt = r.get("next_offset")
+            note = (f"（共 {r.get('total_chars')} 字，已读到 {nxt}；"
+                    f"用 offset={nxt} 继续）" if nxt else "（内容过长已截断）")
         return {
             "ok": True, "preview": False,
             "summary": f"抓取 {head}{note}",
@@ -1004,7 +1195,224 @@ def _is_private_host(host: str) -> bool:
     return False
 
 
-def fetch_url(url: str) -> Dict[str, Any]:
+#: 读文件允许的最大字节数。
+READ_MAX_BYTES = 200 * 1024
+
+
+#: 回收站/备份目录名（与 `--delete-skill` 的实现保持一致）。
+_TRASH_DIR = "_trash"
+_BACKUP_DIR = "_backup"
+
+
+def _skills_root() -> Path:
+    """统一技能目录（配置里的 `unified_skills_dir`，缺省 `~/.skills`）。"""
+    import os
+    from pathlib import Path as _P
+    try:
+        import yaml
+        from _bundle import data_dir
+        cfg = data_dir("config.yaml")
+        if cfg.exists():
+            d = yaml.safe_load(cfg.read_text(encoding="utf-8")) or {}
+            v = str(d.get("unified_skills_dir") or "").strip()
+            if v:
+                return _P(os.path.expanduser(v))
+    except Exception:  # noqa: BLE001
+        pass
+    return _P(os.path.expanduser("~/.skills"))
+
+
+def list_restorable() -> Dict[str, Any]:
+    """列出可恢复的技能（回收站 + 备份），按技能名归并。
+
+    ## 为什么要归并
+    同一个技能可能被删过多次（每次带不同的时间戳目录）。
+    对使用者来说它就是「一个可恢复的技能」，只需要知道最近一次。
+    """
+    root = _skills_root()
+    out: Dict[str, Dict[str, Any]] = {}
+    for kind, sub in (("trash", _TRASH_DIR), ("backup", _BACKUP_DIR)):
+        base = root / sub
+        if not base.is_dir():
+            continue
+        try:
+            entries = sorted(base.iterdir(), key=lambda x: x.name)
+        except OSError:
+            continue
+        for e in entries:
+            if not e.is_dir():
+                continue
+            # 目录名形如 `lark-note-20261211-190247-351134`
+            name, sep, _ts = e.name.rpartition("-2026")
+            if not sep:
+                # 兜底：按最后一个 `-<8位数字>` 切
+                import re as _re
+                m = _re.match(r"^(.*?)-(\d{8}-\d{6})", e.name)
+                name = m.group(1) if m else e.name
+            if not name:
+                continue
+            prev = out.get(name)
+            # 后出现的（名字更大 = 时间更晚）优先
+            if prev is None or e.name > prev["_dir"]:
+                out[name] = {"name": name, "kind": kind,
+                             "path": str(e), "_dir": e.name}
+    items = [{k: v for k, v in d.items() if k != "_dir"}
+             for d in sorted(out.values(), key=lambda x: x["name"])]
+    return {"ok": True, "count": len(items), "items": items}
+
+
+def restore_from_trash(name: str, src: str, dry_run: bool) -> Dict[str, Any]:
+    """把 `_trash/<...>` 目录移回统一技能目录。"""
+    import shutil
+
+    root = _skills_root()
+    dst = root / name
+    if dst.exists():
+        return {"ok": False,
+                "reason": f"{name} 已存在，不能覆盖（可能没被删掉）"}
+    if dry_run:
+        return {"ok": True, "dry_run": True,
+                "would_restore": str(dst),
+                "from": src}
+    try:
+        shutil.move(src, str(dst))
+    except OSError as exc:
+        return {"ok": False, "reason": f"移动失败：{exc}"}
+    return {"ok": True, "restored_to": str(dst)}
+
+
+def restore_skill(name: str, backup_path: str = "",
+                  dry_run: bool = True) -> Dict[str, Any]:
+    """恢复技能（2026-12-12 A 项）。
+
+    ## 两条路径
+    1. **回收站**（`--delete-skill` 的软删除）—— 目录还在，直接移回
+    2. **备份**（`_backup/`）—— 同理，但可能是升级前的旧版本
+
+    ## 为什么不用 `--skill-rollback`
+    那个命令是「回滚升级」，要求有 `_backup` 里同名的升级前副本。
+    实测对一个被 `--delete-skill` 删掉的技能会报「没有可回滚的备份」——
+    因为软删除进的是 `_trash` 而不是 `_backup` 的语义。
+    """
+    import os
+    from pathlib import Path as _P
+
+    nm = str(name or "").strip()
+    if not nm:
+        return {"ok": False, "reason": "技能名为空"}
+
+    src: Optional[str] = None
+    if backup_path:
+        cand = _P(os.path.expanduser(str(backup_path)))
+        if not cand.is_dir():
+            return {"ok": False, "reason": f"指定路径不是目录：{backup_path}"}
+        src = str(cand)
+    else:
+        idx = list_restorable()
+        for it in (idx.get("items") or []):
+            if it.get("name") == nm:
+                src = it.get("path")
+                break
+        if not src:
+            return {"ok": False,
+                    "reason": (f"{nm} 不在回收站或备份里。"
+                               f"用 list_backups 看有哪些可恢复项。")}
+    return restore_from_trash(nm, src, dry_run)
+
+
+def read_local_file(path: str, max_bytes: int = 100000) -> Dict[str, Any]:
+    """读取本机文本文件（2026-12-12 用户要求 C 项）。
+
+    ## 边界
+    · 只读，绝不写
+    · 只读文本：二进制（含 NUL 字节）直接拒绝，不回乱码
+    · 上限 200KB（防把整个日志/数据库读进上下文）
+    · 支持 `~` 展开
+
+    ## 为什么不做「目录遍历」
+    模型要读某个具体文件时会给出路径。给目录表会诱导它去乱翻 ——
+    真要列目录，让它用 `list_skills` 之类的专用工具。
+    """
+    import os
+    from pathlib import Path as _P
+
+    raw = str(path or "").strip()
+    if not raw:
+        return {"ok": False, "reason": "path 为空"}
+
+    p = _P(os.path.expanduser(raw))
+    try:
+        p = p.resolve()
+    except OSError:
+        pass
+
+    # 路径范围限制（2026-12-12）。
+    # ## 为什么
+    # 这个工具接受模型给定的任意路径。不加限制的话，
+    # `/etc/passwd`、`~/.ssh/id_rsa` 这类文件都能被读出来并回灌给模型
+    # —— 等于把本机凭据交给外部内容。
+    #
+    # ## 判据
+    # 必须落在「用户目录」或「项目目录」之内。
+    # 两者之外的（/etc、/System、其它用户的家目录）一律拒绝。
+    _allowed_roots = []
+    for _r in (os.path.expanduser("~"), os.getcwd()):
+        try:
+            _allowed_roots.append(_P(_r).resolve())
+        except OSError:
+            pass
+    if _allowed_roots and not any(
+            p == root or root in p.parents for root in _allowed_roots):
+        return {"ok": False,
+                "reason": f"只允许读取用户目录或当前项目内的文件：{raw}"}
+
+    # 常见凭据文件一律拒绝，即便落在允许范围内
+    _SENSITIVE = (".ssh/", ".aws/", ".gnupg/", "id_rsa", "id_ed25519",
+                  ".env", "credentials", ".netrc", "keychain")
+    low = str(p).lower()
+    if any(s in low for s in _SENSITIVE):
+        return {"ok": False, "reason": f"拒绝读取可能含凭据的文件：{p.name}"}
+
+    try:
+        if not p.exists():
+            return {"ok": False, "reason": f"文件不存在：{raw}"}
+        if p.is_dir():
+            return {"ok": False, "reason": f"这是目录不是文件：{raw}"}
+        size = p.stat().st_size
+        cap = min(max(int(max_bytes or 100000), 1000), READ_MAX_BYTES)
+        with p.open("rb") as fh:
+            chunk = fh.read(cap + 1)
+    except PermissionError:
+        return {"ok": False, "reason": f"没有读取权限：{raw}"}
+    except OSError as exc:
+        return {"ok": False, "reason": str(exc)[:200]}
+
+    truncated = len(chunk) > cap
+    chunk = chunk[:cap]
+
+    # 二进制判别：文本文件不该含 NUL
+    if b"\x00" in chunk[:4096]:
+        return {"ok": False,
+                "reason": f"看起来是二进制文件（含 NUL 字节），不支持：{raw}"}
+
+    try:
+        text = chunk.decode("utf-8")
+    except UnicodeDecodeError:
+        try:
+            text = chunk.decode("utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            return {"ok": False, "reason": f"无法解码为文本：{raw}"}
+
+    return {
+        "ok": True,
+        "path": str(p),
+        "bytes": size,
+        "truncated": truncated or size > cap,
+        "text": text,
+    }
+
+
+def fetch_url(url: str, args: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """抓取网页并转成纯文本。
 
     Returns:
@@ -1089,8 +1497,16 @@ def fetch_url(url: str) -> Dict[str, Any]:
         text = _html_to_text(text)
 
     text = _re.sub(r"\n{3,}", "\n\n", text).strip()
-    clipped = len(text) > FETCH_MAX_CHARS
-    text = text[:FETCH_MAX_CHARS]
+    total = len(text)
+
+    # 分页（2026-12-12 二期）：长文档一次读不完时，让模型自己翻页。
+    # ## 为什么需要
+    # 飞书/阿里那类文档站单页动辄几万字。截到 8000 字符后模型只能看到
+    # 开头，问「文档里关于 auth 的部分」它答不上来。
+    # 给 offset 之后可以「再看后面」。
+    start = max(int(args.get("offset") or 0), 0) if isinstance(args, dict) else 0
+    window = text[start:start + FETCH_MAX_CHARS]
+    clipped = (start + len(window)) < total
 
     return {
         "ok": True,
@@ -1098,8 +1514,11 @@ def fetch_url(url: str) -> Dict[str, Any]:
         "title": title,
         "content_type": ctype.split(";")[0],
         "bytes": len(chunk),
+        "total_chars": total,
+        "offset": start,
         "truncated": truncated or clipped,
-        "text": text,
+        "next_offset": (start + len(window)) if clipped else None,
+        "text": window,
     }
 
 
