@@ -3615,6 +3615,56 @@
                   padding: var(--sp-2) var(--sp-3);
                   border-radius: var(--r-control); border: 1px solid var(--line); }
 
+  /* 工具行改为可展开（2026-12-12）。
+     `summary` 里放「名称 + 标签 + 概述 + 箭头」，
+     展开后是参数与逐项结果。 */
+
+  .adv-tool-row { display: block; padding: 0; }
+  .adv-tool-row > summary { list-style: none; }
+  .adv-tool-row > summary::-webkit-details-marker { display: none; }
+
+  .adv-tool-sum { display: flex; align-items: baseline; flex-wrap: wrap;
+                  gap: var(--gap-2); cursor: pointer;
+                  padding: var(--sp-2) var(--sp-3); }
+  .adv-tool-sum:hover { background: var(--panel-2); }
+
+  /* 展开箭头：CSS 画的三角，不引入字符图标 */
+  .adv-tool-caret { margin-left: auto; flex: none; align-self: center;
+                    width: 0; height: 0;
+                    border-left: var(--sp-1a) solid currentColor;
+                    border-top: var(--sp-1) solid transparent;
+                    border-bottom: var(--sp-1) solid transparent;
+                    color: var(--faint); opacity: .7;
+                    transition: transform .15s ease; }
+  .adv-tool-row[open] .adv-tool-caret { transform: rotate(90deg); }
+
+  .adv-tool-body { padding: 0 var(--sp-3) var(--sp-3);
+                   display: flex; flex-direction: column; gap: var(--gap-2); }
+
+  /* 参数：键左值右，值可换行 */
+  .adv-tool-args { display: flex; flex-direction: column; gap: var(--gap-1);
+                   padding: var(--sp-2); border-radius: var(--r-control);
+                   background: var(--panel); }
+  .adv-tool-arg { display: flex; gap: var(--gap-2); font-size: var(--fs-2xs); }
+  .adv-tool-arg-k { flex: none; min-width: var(--sp-9e); color: var(--faint);
+                    font-family: var(--mono); }
+  .adv-tool-arg-v { color: var(--muted); word-break: break-all; }
+
+  /* 逐项结果：等宽 + 保留换行，路径与状态一眼可读 */
+  .adv-tool-item { border-left: 2px solid var(--line);
+                   padding-left: var(--sp-3); }
+  .adv-tool-item-ok { border-left-color: var(--ok); }
+  .adv-tool-item-err { border-left-color: var(--err); }
+
+  .adv-tool-item-h { display: flex; align-items: center; gap: var(--gap-2);
+                     font-size: var(--fs-2xs); color: var(--muted); }
+  .adv-tool-item-n { font-family: var(--mono); color: var(--faint); }
+
+  .adv-tool-pre { margin: var(--sp-1) 0 0; font-family: var(--mono);
+                  font-size: var(--fs-2xs); color: var(--muted);
+                  white-space: pre-wrap; word-break: break-all;
+                  line-height: 1.6; }
+
   .adv-tool-name { font-family: var(--mono); color: var(--text); }
 
   .adv-tool-tag { font-size: var(--fs-2xs); padding: 0 var(--sp-1a);
@@ -17033,11 +17083,64 @@ let LOADING = false;
         const bad = rs.find((r) => !r.ok && r.reason);
         if (bad) detail += `　原因：${bad.reason}`;
       }
-      return `<div class="adv-tool-row adv-tool-${cls}">
-        <span class="adv-tool-name">${escapeHtml(x.tool || "")}</span>
-        <span class="adv-tool-tag">${escapeHtml(label)}</span>
-        <span class="adv-tool-detail">${escapeHtml(detail)}</span>
-      </div>`;
+      /* 每条可展开看详情（2026-12-12 用户要求）。
+         ## 用户的原话
+         > 这些执行指令最好可以点开。查看具体执行的结果是怎么样的
+
+         ## 之前的问题
+         只显示「remove_skills [已执行] 5/5 项成功」——
+         用户看不到**具体删了什么**、备份在哪、能不能恢复。
+
+         ## 数据其实一直在
+         历史里每条 tool 的 `result.results[]` 带完整 `detail`：
+
+         ```
+         ✅ ok: 已软删除 lark-unified
+            [ok] 备份: ~/.skills/_backup/lark-unified-20261211-…
+            [ok] 移入回收: ~/.skills/_trash/lark-unified-20261211-…
+         ```
+
+         只是界面没展示。现在做成 `<details>` 展开。
+
+         ## 为什么用原生 details
+         · 不需要 JS 状态（重绘后展开态由浏览器保持）
+         · 键盘可访问（Enter/Space）
+         · 与思考块、工具块同一视觉语言 */
+      const args = x.args || {};
+      const argKeys = Object.keys(args);
+      const argsHtml = argKeys.length
+        ? `<div class="adv-tool-args">${argKeys.map((k) => {
+            const v = args[k];
+            const txt = Array.isArray(v) ? v.join("、") : String(v);
+            return `<div class="adv-tool-arg"><span class="adv-tool-arg-k">`
+              + `${escapeHtml(k)}</span><span class="adv-tool-arg-v">`
+              + `${escapeHtml(txt)}</span></div>`;
+          }).join("")}</div>`
+        : "";
+
+      const items = (res.results || []).map((r, i) => {
+        const mark = r.ok ? "ok" : "err";
+        const body = r.detail || r.reason || JSON.stringify(r);
+        const head = r.ok
+          ? `${t("adv.toolItemOk")}`
+          : `${t("adv.toolItemFail")}`;
+        return `<div class="adv-tool-item adv-tool-item-${mark}">`
+          + `<div class="adv-tool-item-h">${escapeHtml(head)}<span class="adv-tool-item-n">${i + 1}</span></div>`
+          + `<pre class="adv-tool-pre">${escapeHtml(String(body).slice(0, 1200))}</pre>`
+          + `</div>`;
+      }).join("");
+
+      const hasDetail = !!(argsHtml || items);
+
+      return `<details class="adv-tool-row adv-tool-${cls}"${hasDetail ? " open" : ""}>
+        <summary class="adv-tool-sum">
+          <span class="adv-tool-name">${escapeHtml(x.tool || "")}</span>
+          <span class="adv-tool-tag">${escapeHtml(label)}</span>
+          <span class="adv-tool-detail">${escapeHtml(detail)}</span>
+          ${hasDetail ? `<span class="adv-tool-caret" aria-hidden="true"></span>` : ""}
+        </summary>
+        ${hasDetail ? `<div class="adv-tool-body">${argsHtml}${items}</div>` : ""}
+      </details>`;
     }).join("");
     return `<details class="adv-tools" open>
       <summary><span class="adv-think-dot"></span>${escapeHtml(t("adv.toolsRan"))}<span class="adv-think-n">${runs.length}</span></summary>

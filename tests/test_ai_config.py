@@ -2221,3 +2221,52 @@ class ConfirmRoundNoPendingTest(unittest.TestCase):
     def test_prompt_forbids_repeat_after_confirm(self):
         self.assertIn("确认之后绝对不要再调一次同名工具", self.SRC,
                       "提示词必须禁止确认后重复预览")
+
+
+class ToolRunExpandableTest(unittest.TestCase):
+    """工具调用必须可展开看详情（2026-12-12 用户要求）。
+
+    ## 用户的原话
+
+    > 这些执行指令最好可以点开。查看具体执行的结果是怎么样的
+
+    ## 之前的问题
+
+    只显示「remove_skills [已执行] 5/5 项成功」——
+    用户看不到**具体删了什么**、备份在哪、能不能恢复。
+
+    ## 数据其实一直在
+
+    历史里每条 tool 的 `result.results[]` 带完整 `detail`：
+
+    ```
+    ✅ ok: 已软删除 lark-unified
+       [ok] 备份: ~/.skills/_backup/lark-unified-20261211-…
+       [ok] 移入回收: ~/.skills/_trash/lark-unified-20261211-…
+    ```
+
+    只是界面没展示。现在用 `<details>` 展开，原生支持键盘与展开状态。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_uses_details_element(self):
+        i = self.HTML.index("function renderToolRuns")
+        seg = self.HTML[i:i + 3500]
+        self.assertIn("<details", seg, "工具行必须是可展开的 details")
+        self.assertIn("adv-tool-sum", seg, "summary 承载折叠态")
+
+    def test_shows_args_and_items(self):
+        i = self.HTML.index("function renderToolRuns")
+        seg = self.HTML[i:i + 3500]
+        self.assertIn("adv-tool-arg-k", seg, "要显示参数键")
+        self.assertIn("adv-tool-pre", seg, "要显示逐项结果原文")
+        self.assertIn("adv-tool-item", seg)
+
+    def test_detail_field_preserved(self):
+        """后端落盘必须保留 results（detail 在其中）。"""
+        src = (ROOT / "core" / "ai_advisor.py").read_text(encoding="utf-8")
+        self.assertIn('"results"', src)
+        i = src.index('_extra["tools"] = [{')
+        seg = src[i:i + 400]
+        self.assertIn("results", seg, "落盘时要保留 results 字段")

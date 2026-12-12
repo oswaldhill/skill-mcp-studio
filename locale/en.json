@@ -833,5 +833,7 @@
   "btn.newChat": "New chat",
   "adv.sendFailed": "Last send failed",
   "adv.loadingHistory": "Loading history…",
-  "adv.hintsLead": "Or start with a constraint"
+  "adv.hintsLead": "Or start with a constraint",
+  "adv.toolItemOk": "OK",
+  "adv.toolItemFail": "Failed"
 }
