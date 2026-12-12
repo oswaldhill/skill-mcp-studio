@@ -2323,3 +2323,71 @@ class PendingNoArgToolTest(unittest.TestCase):
         seg = src[i:i + 500]
         self.assertIn("预览：修复断开的技能链接", seg,
                       "无参工具的 summary 要自解释")
+
+
+class ExecutingFeedbackTest(unittest.TestCase):
+    """点击执行后必须立即有反馈（2026-12-12 用户要求）。
+
+    ## 用户的原话
+
+    > 应该是点击了之后直接有反馈，如果在执行中，
+    > 应该也有执行相关的提示或者交互
+
+    ## 之前的行为
+
+    点「执行」后：卡片瞬间消失 → 输入框被填文本 → 发送 →
+    等 30-60 秒才有结果。中间**什么都没有**。
+
+    用户无法区分「已经开始跑了」和「点了没反应」——
+    这正是前几轮反复报「点执行没反应」的观感来源之一。
+
+    ## 现在
+
+    点击瞬间置 `ADVISOR_EXECUTING`，确认卡位置换成执行中块：
+    转圈 + 「正在执行」+ 工具名 + 秒数计时。完成或失败后清除。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_state_and_rendering_exist(self):
+        for key in ("let ADVISOR_EXECUTING = null",
+                    "function renderExecuting",
+                    "function advExecTimerStart",
+                    "function advExecTimerStop"):
+            self.assertIn(key, self.HTML, f"缺少 {key}")
+
+    def test_set_before_sending(self):
+        """置位必须发生在 advisorSendFeedback 之前。"""
+        i = self.HTML.index("function advToolConfirm")
+        d = 0
+        k = i
+        while k < len(self.HTML):
+            if self.HTML[k] == "{":
+                d += 1
+            elif self.HTML[k] == "}":
+                d -= 1
+                if d == 0:
+                    k += 1
+                    break
+            k += 1
+        body = self.HTML[i:k]
+        # 剥注释再比位置：注释里引用过 `advisorSendFeedback()`
+        # 这段代码（解释历史 bug），会把 index 找到注释里的那处。
+        import re
+        code = re.sub(r'/\*.*?\*/', '', body, flags=re.S)
+        code = re.sub(r'//[^\n]*', '', code)
+        set_at = code.index("ADVISOR_EXECUTING = {")
+        send_at = code.index("advisorSendFeedback()")
+        self.assertLess(set_at, send_at,
+                        "必须先置执行态再发送，否则用户看不到反馈")
+
+    def test_mutually_exclusive_with_confirm_card(self):
+        """执行中不显示确认卡，避免「要点第二次」的错觉。"""
+        self.assertIn('ADVISOR_EXECUTING ? "" : renderPendingTool', self.HTML)
+
+    def test_cleared_in_finally(self):
+        """无论成功失败都要清除，否则转圈不停。"""
+        i = self.HTML.index("async function advisorSendFeedback")
+        body = self.HTML[i:i + 16000]
+        j = body.rfind("} finally {")
+        self.assertIn("ADVISOR_EXECUTING = null", body[j:j + 500])
