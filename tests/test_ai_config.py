@@ -2577,15 +2577,75 @@ class InlineAnalysisNotSplitTest(unittest.TestCase):
 
     HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
 
-    def test_toolbar_before_analysis(self):
+    def test_toolbar_after_parts(self):
+        """工具条必须在所有内容成分之后（时间线重排后）。
+
+        2026-12-12 起成分顺序由**时间**决定（`_parts` 排序），
+        不再硬编码。工具条无内容语义，固定排在最后。
+        """
         i = self.HTML.index('return `<div class="adv-turn ${mine')
-        seg = self.HTML[i:i + 280]
+        seg = self.HTML[i:i + 300]
+        self.assertIn("_parts.map", seg, "内容成分要按时间线渲染")
+        parts_at = seg.index("_parts.map")
         tools_at = seg.index("${tools}")
-        analysis_at = seg.index("${analysis}")
-        self.assertLess(tools_at, analysis_at,
-                        "工具条必须在结论卡之前，否则把一条消息切成两半")
+        self.assertLess(parts_at, tools_at, "工具条在所有成分之后")
 
     def test_analysis_visually_attached(self):
         i = self.HTML.index(".adv-inline-analysis {")
         seg = self.HTML[i:i + 400]
         self.assertIn("border-left", seg, "结论卡要与上文有视觉连接")
+
+
+class TimelineOrderByTimeTest(unittest.TestCase):
+    """所有展示成分按时间排序（2026-12-12 用户要求）。
+
+    ## 用户的原话
+
+    > 所有的展示信息，包括你生成的和大模型反馈，
+    > 都应该按照时间顺序进行展示
+
+    ## 之前：硬编码顺序
+
+    ```
+    正文 → 工具 → 工具条 → 结论卡
+    ```
+
+    它恰好对，但原因是「我写死了」，不是「时间上就该这样」。
+    一旦某轮先出结论再出工具（用户确认后补查一次），硬编码就错了。
+
+    ## 现在：每个成分带 `_t`，按时间升序
+
+    | 成分 | 时间来源 |
+    |---|---|
+    | 思考 / 图片 / 正文 | 条目的 `at` |
+    | 工具调用 | `tool.at`（后端记录） |
+    | 结论卡 | `advice._at` / `organize._at` |
+
+    同刻按语义优先级（思考 < 正文 < 工具 < 结论），排序稳定。
+    工具**整组**定位在最早那条的时间 —— 逐个插会把正文切碎。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_parts_collected_with_time(self):
+        i = self.HTML.index("const _parts = [];")
+        seg = self.HTML[i:i + 1600]
+        for key in ("think", "thumbs", "bubble", "toolRuns", "analysis"):
+            self.assertIn(key, seg, f"成分 {key} 没有参与排序")
+
+    def test_sorted_by_time_then_priority(self):
+        i = self.HTML.index("_parts.sort(")
+        seg = self.HTML[i:i + 220]
+        self.assertIn("a.t < b.t", seg, "要按时间升序")
+        self.assertIn("a.p - b.p", seg, "同刻要按语义优先级稳定排序")
+
+    def test_backend_records_tool_time(self):
+        src = (ROOT / "core" / "ai_advisor.py").read_text(encoding="utf-8")
+        self.assertIn('"at": _now_iso()', src, "工具调用要记时间")
+        self.assertIn("def _now_iso", src)
+
+    def test_tool_time_persisted(self):
+        src = (ROOT / "core" / "ai_advisor.py").read_text(encoding="utf-8")
+        i = src.index('_extra["tools"] = [{')
+        seg = src[i:i + 400]
+        self.assertIn('"at": x.get("at")', seg, "落盘要保留工具时间")

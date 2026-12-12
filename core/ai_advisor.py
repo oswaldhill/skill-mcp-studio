@@ -970,6 +970,12 @@ def parse_feedback(text: str, inv: Optional[Dict[str, Any]] = None) -> Dict[str,
     return {**r, "source": r.get("source") or "rules"}
 
 
+def _now_iso() -> str:
+    """当前时间（与历史条目 `at` 同格式）。"""
+    import time
+    return time.strftime("%Y-%m-%dT%H:%M:%S")
+
+
 def _cli_runner(argv: List[str]):
     """跑一条 CLI 子命令，返回 (code, stdout, stderr)。
 
@@ -1123,7 +1129,8 @@ def chat_with_tools(text: str, inv: Optional[Dict[str, Any]] = None,
         if is_destructive(ct_name):
             r = execute(ct_name, ct_args, confirm=True, runner=run)
             tool_runs.append({"tool": ct_name, "args": ct_args,
-                              "result": r, "confirmed": True})
+                              "result": r, "confirmed": True,
+                              "at": _now_iso()})
 
     for _round in range(MAX_ROUNDS):
         res = chat(msgs, tools=TOOLS, max_tokens=2048, temperature=0.3)
@@ -1157,8 +1164,11 @@ def chat_with_tools(text: str, inv: Optional[Dict[str, Any]] = None,
                     and str(confirm_tool.get("tool") or "") == name:
                 confirm = True
             r = execute(name, args, confirm=confirm, runner=run)
+            # 记时间（2026-12-12）：前端要按时间排序所有成分，
+            # 工具调用没有时刻就无法插进时间线。
             tool_runs.append({"tool": name, "args": args, "result": r,
-                              "confirmed": confirm})
+                              "confirmed": confirm,
+                              "at": _now_iso()})
             if r.get("pending"):
                 pending = r["pending"]
             msgs.append({
@@ -1197,6 +1207,7 @@ def chat_with_tools(text: str, inv: Optional[Dict[str, Any]] = None,
                 "tool": x.get("tool"),
                 "args": x.get("args"),
                 "confirmed": bool(x.get("confirmed")),
+                "at": x.get("at") or "",
                 "result": {
                     k2: v2 for k2, v2 in ((x.get("result") or {}).items())
                     if k2 in ("ok", "preview", "summary", "results")
