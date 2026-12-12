@@ -30,11 +30,23 @@ import ai_tools  # noqa: E402
 
 class ToolDefinitionTest(unittest.TestCase):
     def test_每_个工具都有实现(self):
-        """定义了的工具必须能在 build_command 里被处理。"""
+        """定义了的工具必须能被处理。
+
+        ## 两类工具
+        · CLI 类：走 `build_command` 产出子命令
+        · 原生类：`fetch_url` 是纯 Python 能力，由 `execute` 直接拦截，
+          不经过 `build_command`（它没有对应子命令）
+        """
+        NATIVE = {"fetch_url"}
         for tool in ai_tools.TOOLS:
             name = tool["function"]["name"]
+            if name in NATIVE:
+                # 原生工具：确认 execute 里有专门分支
+                src = (ROOT / "core" / "ai_tools.py").read_text(encoding="utf-8")
+                self.assertIn(f'if name == "{name}":', src,
+                              f"{name} 没有 execute 分支")
+                continue
             plan = ai_tools.build_command(name, {}, confirm=True)
-            # 空参数时返回「参数缺失」是允许的，但不能是「未知工具」
             reason = str(plan.get("reason") or "")
             self.assertNotIn("未知工具", reason, f"{name} 没有实现")
 
@@ -214,6 +226,71 @@ class DryRunPositionTest(unittest.TestCase):
                                              "--delete-skill", "--market-upgrade",
                                              "--market-install", "--backup-skill"},
                         f"{name} 的 --dry-run 紧跟取值参数 {prev}，会被当成它的值：{argv}")
+
+
+class FetchUrlToolTest(unittest.TestCase):
+    """网页抓取能力（2026-12-12 用户要求「增加相关能力」）。
+
+    ## 背景
+
+    用户贴了飞书 CLI 安装指南链接让我对比，AI 回答：
+
+    > 我这个环境里没有抓取网页的工具，因此那个链接打不开
+
+    它说得对 —— 之前 26 个工具全是操作本机，没有一个能读外网。
+
+    ## 这是唯一访问任意 URL 的工具，安全边界必须收紧
+
+    · 只允许 http / https
+    · 拒绝内网地址（SSRF 防护）：否则模型可能被网页内容诱导去读本机服务
+    · 只读：不 POST、不带凭据
+    · 大小与字符双上限
+    """
+
+    def test_http_only(self):
+        for bad in ("file:///etc/passwd", "ftp://x/y",
+                    "javascript:alert(1)", "data:text/html,x"):
+            r = ai_tools.fetch_url(bad)
+            self.assertFalse(r["ok"], f"{bad} 必须被拒绝")
+            self.assertIn("reason", r)
+
+    def test_private_hosts_blocked(self):
+        """SSRF 防护：内网地址一律拒绝。"""
+        for bad in ("http://127.0.0.1/x", "http://localhost/x",
+                    "http://192.168.1.1/", "http://10.0.0.1/",
+                    "http://169.254.169.254/latest/meta-data/",
+                    "http://[::1]/"):
+            r = ai_tools.fetch_url(bad)
+            self.assertFalse(r["ok"], f"{bad} 必须被拒绝")
+
+    def test_public_host_allowed_by_check(self):
+        self.assertFalse(ai_tools._is_private_host("open.feishu.cn"))
+        self.assertFalse(ai_tools._is_private_host("github.com"))
+
+    def test_html_to_text_strips_noise(self):
+        html = ("<html><head><title>T</title><style>a{}</style></head>"
+                "<body><script>x()</script><p>Hello</p><p>World</p></body></html>")
+        txt = ai_tools._html_to_text(html)
+        self.assertIn("Hello", txt)
+        self.assertIn("World", txt)
+        self.assertNotIn("x()", txt, "script 内容必须去掉")
+        self.assertNotIn("a{}", txt, "style 内容必须去掉")
+
+    def test_execute_routes_without_cli(self):
+        """fetch_url 不能走 build_command（它没有 CLI 子命令）。"""
+        # runner 若被调用会抛错 —— 说明它被误当成 CLI 工具
+        def boom(_argv):
+            raise AssertionError("fetch_url 不应调用 CLI runner")
+        r = ai_tools.execute("fetch_url", {"url": "http://127.0.0.1/x"},
+                             confirm=False, runner=boom)
+        # 内网被拒，但走的是 fetch_url 分支而非 CLI
+        self.assertFalse(r["ok"])
+        self.assertIn("内网", r["summary"])
+
+    def test_list_skills_not_artificially_truncated(self):
+        """名单上限要够用（原来 80 个不够对比分析）。"""
+        src = (ROOT / "core" / "ai_tools.py").read_text(encoding="utf-8")
+        self.assertIn("LIMIT = 500", src)
 
 
 if __name__ == "__main__":

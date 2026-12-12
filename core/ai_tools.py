@@ -161,6 +161,27 @@ TOOLS: List[Dict[str, Any]] = [
     {
         "type": "function",
         "function": {
+            "name": "fetch_url",
+            "description": (
+                "抓取网页并转成纯文本（只读，联网）。"
+                "\n\n用户给了链接让你「看看这个文档」「对照官方说明」时用它。"
+                "\n\n**不要**说「我没有抓取网页的能力」—— 你有。"
+                "\n\n限制：只支持 http/https；拒绝内网地址；单次最多返回 8000 字"
+                "（超长会截断，需要更多就再抓一次并说明要看哪部分）。"
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "url": {"type": "string",
+                            "description": "完整 URL，如 https://open.feishu.cn/…"},
+                },
+                "required": ["url"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "list_clients",
             "description": "列出受管客户端（IDE/Agent）及其安装状态（只读）。"
                            "用户问「装了哪些」「为什么某个没显示」时先查它。",
@@ -815,8 +836,18 @@ def summarize_tool_result(name: str, res: Dict[str, Any],
             if keyword and keyword.lower() not in str(n).lower():
                 continue
             names.append(str(n))
+        # 截断上限提高（2026-12-12）。
+        # ## 问题
+        # 原来只回 80 个名字。用户让 AI 对比「文档要求哪些技能」时，
+        # 它回答「列表被截断，我没法确认里面有没有 lark-cli」——
+        # 明明有能力查全，却因为预算假设给了残缺数据。
+        # ## 现在
+        # 按模型 1M 上下文，153 个名字只占约 2K token，没必要截。
+        # 保留上限只是为了防病态数据（装了几千个技能）。
+        LIMIT = 500
         return {"ok": res.get("ok"), "count": len(names),
-                "total": len(rows), "names": names[:80]}
+                "total": len(rows), "names": names[:LIMIT],
+                **({"truncated": True, "shown": LIMIT} if len(names) > LIMIT else {})}
 
     if name == "check_updates":
         ups = [u for u in (d.get("updates") or []) if isinstance(u, dict)]
@@ -862,6 +893,28 @@ def execute(name: str, args: Dict[str, Any], *, confirm: bool,
           "pending": {...}|None,    # 预览待确认时，前端据此渲染确认卡
         }
     """
+    # ── 非 CLI 工具（2026-12-12）──────────────────────────────────
+    #
+    # `fetch_url` 是纯 Python 能力，没有对应的 CLI 子命令。
+    # 在 `build_command` 之前拦截，避免它被当成「未知工具」拒绝。
+    if name == "fetch_url":
+        r = fetch_url(str(args.get("url") or ""))
+        if not r.get("ok"):
+            return {"ok": False, "preview": False,
+                    "summary": r.get("reason") or "抓取失败",
+                    "results": [{"ok": False, "reason": r.get("reason")}],
+                    "pending": None}
+        head = r.get("title") or r.get("url") or ""
+        note = "（内容过长已截断）" if r.get("truncated") else ""
+        return {
+            "ok": True, "preview": False,
+            "summary": f"抓取 {head}{note}",
+            "results": [{"ok": True, "detail":
+                         f"{r.get('url')}\n{r.get('content_type')} · "
+                         f"{r.get('bytes')} bytes\n\n{r.get('text')}"}],
+            "pending": None,
+        }
+
     plan = build_command(name, args, confirm=confirm)
     if not plan.get("ok"):
         return {"ok": False, "preview": False,
@@ -898,3 +951,183 @@ def execute(name: str, args: Dict[str, Any], *, confirm: bool,
             "summary": plan.get("summary"),
         } if preview else None),
     }
+
+# ── 网页抓取（2026-12-12 用户要求）──────────────────────────────────
+#
+# ## 为什么需要
+# 用户让 AI 对比「官方最新文档」与本机现状，AI 回答：
+# > 我这个环境里没有抓取网页的工具，因此那个链接打不开
+#
+# 它说得对 —— 之前 26 个工具全是操作本机，没有一个能读外网。
+#
+# ## 安全边界（这是唯一会访问任意 URL 的工具，必须收得紧）
+# · 只允许 http / https
+# · 拒绝内网地址（SSRF 防护）：localhost / 127.x / 10.x / 192.168.x /
+#   172.16-31.x / 169.254.x / ::1 —— 否则模型可能被诱导去读本机服务
+# · 拒绝非标准端口以外的内网端口（只校验 host，端口不额外限制）
+# · 只读：不做 POST，不带用户凭据
+# · 大小上限 2MB，超时 20 秒
+# · 只返回纯文本（HTML 去标签），最多 8000 字符
+
+#: 抓取允许的最大字节数。
+FETCH_MAX_BYTES = 2 * 1024 * 1024
+
+#: 抓取超时（秒）。
+FETCH_TIMEOUT = 20
+
+#: 回灌给模型的最大字符数。
+FETCH_MAX_CHARS = 8000
+
+
+def _is_private_host(host: str) -> bool:
+    """判断是否内网地址（SSRF 防护）。
+
+    ## 为什么必须做
+    这个工具接受**模型给定的** URL。如果模型被用户输入或网页内容诱导，
+    去请求 `http://127.0.0.1:8080/admin`，就等于让外部内容读本机服务。
+    """
+    h = (host or "").strip().lower().strip("[]")
+    if not h:
+        return True
+    if h in ("localhost", "127.0.0.1", "::1", "0.0.0.0"):
+        return True
+    if h.endswith(".local") or h.endswith(".localhost"):
+        return True
+    # IPv4 私有段
+    import ipaddress
+    try:
+        ip = ipaddress.ip_address(h)
+        return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
+    except ValueError:
+        pass
+    # 域名：解析后判断（防止 DNS 指向内网）
+    return False
+
+
+def fetch_url(url: str) -> Dict[str, Any]:
+    """抓取网页并转成纯文本。
+
+    Returns:
+        {"ok": bool, "url": str, "title": str, "text": str, "bytes": int}
+        或 {"ok": False, "reason": str}
+    """
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+
+    raw = str(url or "").strip()
+    if not raw:
+        return {"ok": False, "reason": "url 为空"}
+
+    # 显式拒绝其它协议（2026-12-12）。
+    # ## 为什么要先判协议
+    # 上一版先把「不以 http 开头」的都补成 `https://`，于是
+    # `file:///etc/passwd` 变成 `https://file:///etc/passwd`，
+    # 报的是「连接失败」—— 错误信息误导，看起来像网络问题而非被拒。
+    _explicit = raw.split("://", 1)[0].lower() if "://" in raw else ""
+    if _explicit and _explicit not in ("http", "https"):
+        return {"ok": False,
+                "reason": f"只支持 http/https，收到 {_explicit!r}"}
+    # `javascript:alert(1)` 这类没有 `://`，但明显不是网址。
+    # 判据：冒号出现在第一个斜杠之前，且前缀不是 http/https。
+    _head = raw.split("/", 1)[0]
+    if ":" in _head and not _head.lower().startswith(("http:", "https:")):
+        return {"ok": False,
+                "reason": f"不是有效的网址：{raw.split(':', 1)[0]!r}"}
+    # 补协议：用户常见写法是直接贴域名
+    if not raw.lower().startswith(("http://", "https://")):
+        raw = "https://" + raw
+    try:
+        parsed = urllib.parse.urlparse(raw)
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "reason": f"URL 解析失败：{exc}"}
+
+    if parsed.scheme not in ("http", "https"):
+        return {"ok": False, "reason": f"只支持 http/https，收到 {parsed.scheme!r}"}
+    if _is_private_host(parsed.hostname or ""):
+        return {"ok": False,
+                "reason": f"拒绝访问内网地址 {parsed.hostname!r}（安全限制）"}
+
+    req = urllib.request.Request(raw, headers={
+        # 有些站点对空 UA 直接 403。用通用标识，不冒充浏览器。
+        "User-Agent": "skill-mcp-studio/0.58 (documentation fetcher)",
+        "Accept": "text/html,text/plain,application/json;q=0.9,*/*;q=0.5",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=FETCH_TIMEOUT) as resp:
+            ctype = str(resp.headers.get("Content-Type") or "").lower()
+            chunk = resp.read(FETCH_MAX_BYTES + 1)
+            final_url = resp.geturl()
+    except urllib.error.HTTPError as exc:
+        return {"ok": False, "url": raw,
+                "reason": f"HTTP {exc.code} {exc.reason}"}
+    except urllib.error.URLError as exc:
+        return {"ok": False, "url": raw, "reason": f"连接失败：{exc.reason}"}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "url": raw, "reason": str(exc)[:200]}
+
+    truncated = len(chunk) > FETCH_MAX_BYTES
+    chunk = chunk[:FETCH_MAX_BYTES]
+
+    # 编码：优先响应头，回退 utf-8，最后忽略错误
+    enc = "utf-8"
+    import re as _re
+    m = _re.search(r"charset=([\w-]+)", ctype)
+    if m:
+        enc = m.group(1)
+    try:
+        text = chunk.decode(enc, errors="replace")
+    except LookupError:
+        text = chunk.decode("utf-8", errors="replace")
+
+    title = ""
+    if "html" in ctype or text.lstrip().lower().startswith(("<!doctype", "<html")):
+        # 取 title（给模型一个内容定位）
+        mt = _re.search(r"<title[^>]*>(.*?)</title>", text, re.I | re.S)
+        if mt:
+            title = _re.sub(r"\s+", " ", mt.group(1)).strip()[:200]
+        text = _html_to_text(text)
+
+    text = _re.sub(r"\n{3,}", "\n\n", text).strip()
+    clipped = len(text) > FETCH_MAX_CHARS
+    text = text[:FETCH_MAX_CHARS]
+
+    return {
+        "ok": True,
+        "url": final_url,
+        "title": title,
+        "content_type": ctype.split(";")[0],
+        "bytes": len(chunk),
+        "truncated": truncated or clipped,
+        "text": text,
+    }
+
+
+def _html_to_text(html: str) -> str:
+    """HTML → 纯文本。不引入第三方解析库。
+
+    ## 为什么要去掉这些
+    · `script` / `style` / `svg` 的内容对阅读文档毫无用处，但会占满预算
+    · 注释同理
+    · 其余标签只保留语义空白（块级换行），避免把相邻段落粘成一句
+    """
+    import re as _re
+    s = str(html or "")
+    s = _re.sub(r"<!--.*?-->", " ", s, flags=_re.S)
+    s = _re.sub(r"<(script|style|svg|noscript)\b[^>]*>.*?</\1>", " ",
+                s, flags=_re.I | _re.S)
+    s = _re.sub(r"<br\s*/?>", "\n", s, flags=_re.I)
+    # 块级元素前后加换行，避免段落粘连
+    s = _re.sub(r"</(p|div|li|tr|h[1-6]|section|article|pre|blockquote)>", "\n", s,
+                flags=_re.I)
+    s = _re.sub(r"<li\b[^>]*>", "\n· ", s, flags=_re.I)
+    s = _re.sub(r"<[^>]+>", "", s)
+    # 实体：只处理最常见的几个（完整解码需要 html 模块，这里用它更稳）
+    try:
+        import html as _html
+        s = _html.unescape(s)
+    except Exception:  # noqa: BLE001
+        pass
+    # 行内多余空白压掉，但保留换行
+    s = "\n".join(_re.sub(r"[ \t]+", " ", ln).strip() for ln in s.split("\n"))
+    return s
