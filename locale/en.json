@@ -842,5 +842,7 @@
   "set.pickDirHint": "Click Browse to pick a folder, or type the path",
   "set.pickDirTitle": "Choose a local Git skills folder",
   "set.pickerUnavailable": "Folder picker unavailable here; type the path",
-  "set.gitRemote": "Repository"
+  "set.gitRemote": "Repository",
+  "stat.unifiedSkillsSub": "{top} top-level + {nested} nested",
+  "skill.summaryFull": "{total} skills ({top} top-level + {nested} nested), unified dir {dir}"
 }

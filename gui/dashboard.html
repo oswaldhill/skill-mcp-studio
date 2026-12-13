@@ -6076,8 +6076,18 @@ const SMS = (() => {
 
     function renderSkills() {
       const skills = (SNAP && SNAP.skills) || {};
-      $("count-skills").textContent = skills.skill_count || 0;
-      $("skills-summary").textContent = t("skill.summary", { n: skills.skill_count || 0, dir: skills.unified_dir || t("state.notSet") });
+      /* 侧栏用**实际总数**（2026-12-13）：与概览卡一致，
+         否则侧栏 165、概览 255，看起来像两套数据。 */
+      $("count-skills").textContent =
+        (skills.skill_counts && skills.skill_counts.total) || skills.skill_count || 0;
+      /* 摘要行同时给顶层与实际总数（2026-12-13）。 */
+      const _sc = skills.skill_counts || {};
+      $("skills-summary").textContent = t("skill.summaryFull", {
+        top: _sc.top_level || skills.skill_count || 0,
+        nested: _sc.nested || 0,
+        total: _sc.total || skills.skill_count || 0,
+        dir: skills.unified_dir || t("state.notSet"),
+      });
       syncUpgradeAllButton();
       renderSkillList();
     
@@ -8805,7 +8815,23 @@ const SMS = (() => {
           "只找到配置文件、没有可执行文件的客户端（多为已卸载残留）")
         + card(uncovered, t("filter.notInstalled"), "", false,
           "本机未安装的客户端：只在注册表中存在，不参与 Skills / MCP 页的运行时列表")
-        + card(skills.skill_count || 0, t("stat.unifiedSkills"), "", false)
+        + card(
+            /* 显示**实际总数**，副标题说明构成（2026-12-13 用户要求）。
+               ## 用户的原话
+               > 除了显示顶层数量，实际的全部数量也应该显示出来
+
+               之前这里只有 `skill_count`（顶层目录数 165）。
+               而 `~/.skills` 下还有 90 个嵌套技能（`apple/apple-notes` 这类），
+               实际能用的是 255 个 —— 「技能总数」和「顶层目录数」不是一回事。 */
+            (skills.skill_counts && skills.skill_counts.total) || skills.skill_count || 0,
+            t("stat.unifiedSkills"),
+            (skills.skill_counts
+              ? t("stat.unifiedSkillsSub", {
+                  top: skills.skill_counts.top_level,
+                  nested: skills.skill_counts.nested,
+                })
+              : ""),
+            false)
         + card(`${registered}/${mainstream.length}`, t("stat.mainstreamIncluded"), "", false)
         + "</div>" +
         '<div class="quickbox"><span class="quickbox-label" data-i18n="ov.quickActions">' + t("ov.quickActions") + '</span>' +
@@ -14798,7 +14824,10 @@ let LOADING = false;
       title.textContent = plan.source || "";
       const meta = document.createElement("div");
       meta.className = "list-meta";
-      meta.textContent = `共 ${skills.length} 个技能` +
+      const _scx = (SNAP && SNAP.skills && SNAP.skills.skill_counts) || {};
+      meta.textContent = (_scx.total
+        ? `共 ${_scx.total} 个技能（顶层 ${_scx.top_level} + 嵌套 ${_scx.nested}）`
+        : `共 ${skills.length} 个技能`) +
         (plan.count_mismatch
           ? `（注意：仓库声明 ${plan.declared_count} 个，解析出 ${skills.length} 个，清单可能不完整）`
           : "，勾选后点「安装所选」");

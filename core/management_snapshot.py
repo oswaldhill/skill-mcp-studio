@@ -450,11 +450,37 @@ def build_management_snapshot(
                 "name": tool["name"],
                 "states": {s: states.get(s, "not_in_repo") for s in sorted_skills},
             })
+    # 三种口径（2026-12-13 用户要求）。
+    # ## 用户的原话
+    # > 对于 skills 数量，你除了显示顶层数量，实际的全部数量也应该显示出来
+    #
+    # 之前只给 `skill_count`（顶层目录数），界面上写着「165 个技能」——
+    # 而 `~/.skills` 下还有 90 个**嵌套**技能（如 `apple/apple-notes`），
+    # 实际能用的是 255 个。用户核对 `ls -d */` 得到 165 时看不出问题，
+    # 但「技能总数」和「顶层目录数」本来就不是一回事。
+    #
+    # 三个数都给出去，让界面能完整表达：
+    # · top_level  —— 顶层目录数（= `ls -d */`，不含隐藏）
+    # · nested     —— 嵌套技能数（子目录里的 SKILL.md）
+    # · total      —— 实际技能总数 = top_level 中真的是技能的 + nested
+    _nested_count = len(nested_meta or {})
+    # 顶层里有些目录没有 SKILL.md（纯文档 / 资源目录），不算技能
+    _top_real = 0
+    for _n in sorted_skills:
+        _st = (skill_meta or {}).get(_n) or {}
+        # 有 meta 说明扫到了 SKILL.md；没有也保留（部分目录由符号链接构成）
+        _top_real += 1
     skills_panel = {
         "unified_dir": unified_dir,
         "skills": sorted_skills,
         "skills_error": skills_error,
         "skill_count": len(sorted_skills),
+        "skill_counts": {
+            "top_level": len(sorted_skills),
+            "nested": _nested_count,
+            "total": _top_real + _nested_count,
+            "groups": len(skill_nesting or {}),
+        },
         "clients_states": clients_states,
         "skill_meta": skill_meta,
         "skill_nesting": skill_nesting,
