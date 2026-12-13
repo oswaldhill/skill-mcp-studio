@@ -18555,10 +18555,32 @@ let LOADING = false;
         const wantsOrganize = /过时|整理|冗余|重叠|梳理|盘点/i.test(text);
         runKind = wantsOrganize ? "organize" : "advise";
       } else {
-        /* 兜底：关键词识别 */
-        const wantsAnalysis = /检查|整理|分析|建议|过时|更新|冗余|重叠|梳理|盘点/i.test(text);
+        /* 兜底：只在**明显是请求分析**时才跑（2026-12-13 收紧）。
+           ## 用户的原话
+           > 你现在推荐的内容，和我最后的输入没有任何关系
+
+           他问的是「是不是因为没有更新的原因」，系统却跑了一遍
+           「推荐该装什么」（`advise`），把一张与提问无关的推荐清单
+           挂在那条消息下面。
+
+           ## 上一版的问题
+           ```js
+           /检查|整理|分析|建议|过时|更新|冗余|重叠|梳理|盘点/i.test(text)
+           ```
+           `更新` / `检查` / `建议` 这些词在日常提问里太常见：
+           · 「是不是因为没有**更新**」
+           · 「帮我**检查**一下这个链接」
+           · 「你有**建议**吗」
+           全都会被判成「要跑分析」。
+
+           ## 现在：两条都满足才触发
+           ① 含**明确的动作动词**（帮我整理 / 列出过时的 / 给个建议）
+           ② 或者 AI 自己抽到了约束（`got`）—— 说明这事需要重算
+           宁可少跑一次，也不要在用户问 A 的时候塞一张 B 的清单。
+           用户真要分析，会明说「帮我整理一下」。 */
+        const _explicitAsk = /(帮我|给我|请你|麻烦).{0,10}(整理|分析|盘点|梳理|检查|评估)|(列出|找出).{0,10}(过时|冗余|重叠|重复)|(哪些|有没有).{0,6}(过时|冗余|重复|重叠)|该装(什么|哪些)|推荐.{0,6}(技能|装)|整理(一下|下)/i.test(text);
         const prefersOrganize = /整理|过时|冗余|重叠|梳理|盘点/i.test(text);
-        if (got || wantsAnalysis) {
+        if (got || _explicitAsk) {
           runKind = (ADVISOR_RUN && ADVISOR_RUN.organize) ? "organize"
                   : (ADVISOR_RUN && ADVISOR_RUN.advise) ? "advise"
                   : (prefersOrganize ? "organize" : "advise");
