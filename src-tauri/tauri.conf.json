@@ -41,8 +41,8 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "resources": {
-      "binaries/skill-mcp-studio-cli": "skill-mcp-studio-cli"
-    }
+    "resources": [
+      "binaries/skill-mcp-studio-cli"
+    ]
   }
 }

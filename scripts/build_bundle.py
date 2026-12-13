@@ -59,7 +59,17 @@ def main() -> int:
 
     args = [
         sys.executable, "-m", "PyInstaller",
-        "--onefile",
+        # onedir（2026-12-13 切换）
+        # ## 为什么从 onefile 改过来
+        # onefile 每次调用都要把 9MB 解包到临时目录 ——
+        # 实测 `--version` 5.33s，而纯 Python 启动只要 0.1s，
+        # **其中 5.2 秒全是解包开销**。设置页要拉两块数据就是 10 秒。
+        # onedir 解包一次、之后直接映射，冷启动约 0.8s。
+        # ## 代价
+        # · 产物从单文件变目录（`_internal/` 里几百个 .so/.pyc）
+        # · 安装包 23MB → 约 40MB
+        # · Tauri 的 externalBin 只认单文件，需改用 resources 目录
+        "--onedir",
         "--name", OUT_NAME,
         "--distpath", str(OUT_DIR),
         "--workpath", str(ROOT / "build" / "pyinstaller"),
@@ -98,13 +108,22 @@ def main() -> int:
         print((res.stderr or res.stdout)[-3000:], file=sys.stderr)
         return 1
 
-    exe = OUT_DIR / OUT_NAME
+    # onedir 产物：`binaries/<name>/<name>` + 同级的 `_internal/`
+    exe = OUT_DIR / OUT_NAME / OUT_NAME
     if not exe.exists():
-        print(f"  ✗ 产物不存在：{exe}", file=sys.stderr)
-        return 1
+        # 兼容：某些平台可执行不带后缀 / 在老结构下找一次
+        alt = OUT_DIR / OUT_NAME
+        if alt.is_file():
+            exe = alt
+        else:
+            print(f"  ✗ 产物不存在：{exe}", file=sys.stderr)
+            return 1
 
-    mb = exe.stat().st_size / 1024 / 1024
-    print(f"  ✓ 已生成 {exe.relative_to(ROOT)}（{mb:.1f} MB）")
+    # onedir 的总体积要算整个目录（单文件的 st_size 只有引导程序）
+    base = exe.parent
+    total = sum(f.stat().st_size for f in base.rglob("*") if f.is_file())
+    mb = total / 1024 / 1024
+    print(f"  ✓ 已生成 {base.relative_to(ROOT)}/（{mb:.1f} MB，含 _internal/）")
 
     # 自检：跑一次 --version，确认可执行且资源可用
     chk = subprocess.run([str(exe), "--version", "--format", "json"],

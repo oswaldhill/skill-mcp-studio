@@ -77,7 +77,23 @@ fn cli_candidates() -> Vec<String> {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             // macOS: Contents/MacOS/app → Contents/Resources/
-            let bundled = dir.join("../Resources/skill-mcp-studio-cli");
+            //
+            // onedir（2026-12-13）。`bundle.resources` 用**数组**写法时，
+            // Tauri 会保留源路径结构，所以可执行落在：
+            //   Resources/binaries/skill-mcp-studio-cli/skill-mcp-studio-cli
+            // 旧的单文件布局是 `Resources/skill-mcp-studio-cli`，
+            // 依次尝试，兼容两种。
+            let res_dir = dir.join("../Resources");
+            let mut bundled = res_dir.join("skill-mcp-studio-cli");
+            for cand in [
+                res_dir.join("binaries/skill-mcp-studio-cli/skill-mcp-studio-cli"),
+                res_dir.join("skill-mcp-studio-cli/skill-mcp-studio-cli"),
+            ] {
+                if cand.exists() {
+                    bundled = cand;
+                    break;
+                }
+            }
             if bundled.exists() {
                 if let Some(s) = bundled.to_str() {
                     candidates.push(s.to_string());
@@ -701,7 +717,14 @@ fn diagnose_env() -> Result<String, String> {
     let mut bundled: Option<PathBuf> = None;
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            let p = dir.join("../Resources/skill-mcp-studio-cli");
+            let _res = dir.join("../Resources");
+            let mut p = _res.join("skill-mcp-studio-cli");
+            for _c in [
+                _res.join("binaries/skill-mcp-studio-cli/skill-mcp-studio-cli"),
+                _res.join("skill-mcp-studio-cli/skill-mcp-studio-cli"),
+            ] {
+                if _c.exists() { p = _c; break; }
+            }
             if p.exists() {
                 bundled = Some(p);
             }
