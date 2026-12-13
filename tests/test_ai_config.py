@@ -2716,3 +2716,75 @@ class AnalysisTriggerScopeTest(unittest.TestCase):
         self.assertTrue(rx.search("哪些技能过时了"))
         self.assertFalse(rx.search("这个。是不是因为没有更新的原因。"))
         self.assertFalse(rx.search("你有建议吗"))
+
+
+class GitSourcesPathTest(unittest.TestCase):
+    """`git_sources.yaml` 必须放在用户数据目录（2026-12-13 真 bug）。
+
+    ## 用户的原话
+
+    > 为什么你这个登记的 skill 地址变成了这个，
+    > 而不是之前输入的 git 仓库地址？
+    > 本地输入登记目录的地方也应该有目录选择器。
+
+    ## 真 bug：路径用 `__file__` 推导
+
+    ```python
+    here = os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(here, "..", "data", "git_sources.yaml")
+    ```
+
+    | 运行方式 | 推出的 data/ |
+    |---|---|
+    | 源码 | 仓库 `data/` ✓ |
+    | **打包** | PyInstaller **临时解包目录** ✗ |
+
+    用户在界面登记的源写进了临时目录 —— **重启就没了**。
+    `--list-git-sources` 因此返回 0，而用户目录里的文件明明有记录。
+
+    ## 现在
+
+    统一走 `_bundle.data_dir()`，与 `config.yaml` / `ai_prefs.json`
+    等所有用户数据同一个根。
+    """
+
+    def test_uses_bundle_data_dir(self):
+        src = (ROOT / "core" / "git_sources.py").read_text(encoding="utf-8")
+        i = src.index("def sources_file")
+        seg = src[i:i + 1200]
+        self.assertIn("from _bundle import data_dir", seg,
+                      "必须走 _bundle.data_dir()，不能用 __file__ 推导")
+
+    def test_resolves_under_user_data_when_frozen(self):
+        """打包后应指向 ~/.local/share/skill-mcp-studio/data/。"""
+        import sys
+        sys.path.insert(0, str(ROOT / "core"))
+        import git_sources
+        p = git_sources.sources_file()
+        self.assertIn("git_sources.yaml", p)
+        # 源码模式下应是仓库 data/，不该落到临时目录
+        self.assertNotIn("_MEI", p, "不能是 PyInstaller 临时目录")
+
+    def test_dir_picker_in_add_git_source(self):
+        """登记本地目录要有系统目录选择器，不能只让手打。"""
+        html = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+        i = html.index("function openAddGitSourceModal")
+        d = 0
+        k = i
+        while k < len(html):
+            if html[k] == "{":
+                d += 1
+            elif html[k] == "}":
+                d -= 1
+                if d == 0:
+                    k += 1
+                    break
+            k += 1
+        body = html[i:k]
+        self.assertIn("gs-pick", body, "要有浏览按钮")
+        self.assertIn("__TAURI_PLUGIN_DIALOG__", body, "要调系统目录选择器")
+        self.assertIn("directory: true", body, "要选目录不是文件")
+
+    def test_shows_git_remote(self):
+        html = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+        self.assertIn("set.gitRemote", html, "要显示对应仓库地址")

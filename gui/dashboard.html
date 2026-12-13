@@ -9273,6 +9273,22 @@ const SMS = (() => {
         <h4 data-i18n="set.unifiedDirGit">${t("set.unifiedDirGit")}</h4>
         <div class="rows" style="font-size:var(--fs-sm)">
           <div class="row"><span class="k" data-i18n="set.unifiedDir">${t("set.unifiedDir")}</span><span class="v"><code class="mono" id="git-unified-dir">${escapeHtml(sk.unified_dir || "未设置")}</code></span></div>
+          ${(() => {
+            /* 显示主源的 Git remote（2026-12-13 用户反馈）。
+               ## 用户的疑问
+               > 为什么你这个登记的 skill 地址变成了这个，
+               > 而不是之前输入的 git 仓库地址
+
+               统一目录显示的是**本地路径**（`~/.skills`），
+               而用户记住的是**仓库地址**。两者是同一件事的两个面：
+               本地路径是这个仓库的工作区。
+               ## 现在
+               主源有 remote 就补一行，直接显示仓库地址。 */
+            const primary = (GIT_SOURCES.items || []).find((x) => x.primary);
+            const remote = primary && primary.remote;
+            if (!remote) return "";
+            return `<div class="row"><span class="k" data-i18n="set.gitRemote">${t("set.gitRemote")}</span><span class="v"><code class="mono" id="git-unified-remote">${escapeHtml(remote)}</code></span></div>`;
+          })()}
         </div>
         <div id="git-sources-body" style="margin-top:var(--sp-4)"><div class="empty" data-i18n="empty.loading">${t("empty.loading")}</div></div>
         <div class="form-actions" style="margin-top:var(--sp-4)">
@@ -13410,7 +13426,14 @@ let LOADING = false;
       <div class="form-title">${t("auto.0d5fb9a4")}</div>
       <div class="form-sub">${t("auto.45420be4")}</div>
       <div class="form-field"><label>${t("auto.16372782")}</label>
-        <input type="text" id="gs-path" placeholder="~/.my-skills" autocomplete="off" /></div>
+        <div class="form-row" style="align-items:stretch">
+          <input type="text" id="gs-path" placeholder="~/.my-skills"
+                 autocomplete="off" style="flex:1" />
+          <button type="button" id="gs-pick" class="btn-cancel"
+                  style="padding: var(--sp-3) var(--sp-5);font-size:var(--fs-sm);border-radius:var(--r-control);white-space:nowrap">${escapeHtml(t("btn.browse"))}</button>
+        </div>
+        <div class="note" style="margin-top:var(--sp-1)">${escapeHtml(t("set.pickDirHint"))}</div>
+      </div>
       <div class="form-field"><label>${t("auto.816de052")}</label>
         <input type="text" id="gs-label" placeholder="留空则用目录名" data-i18n-placeholder="ph.blankUsesDirName" autocomplete="off" /></div>
       <div id="gs-msg" class="note"></div>
@@ -13420,6 +13443,43 @@ let LOADING = false;
         <button id="gs-save" class="btn-save">${t("auto.1b4ce19a")}</button>
       </div>
     </div></div>`);
+
+    /* 目录选择器（2026-12-13 用户要求）。
+       ## 用户的原话
+       > 本地输入登记目录的地方也应该有目录选择器。
+       > 文件选择器不应该是只能输入文本的
+
+       原来只能手打路径 —— 用户很难记得完整路径，也容易打错。
+       这里调 Tauri 的 dialog 插件开系统原生目录选择器，
+       选中后回填到输入框（用户仍可手改）。
+       ## 为什么不是 `file` 输入
+       原生 `<input type="file" webkitdirectory>` 在 WKWebView 里
+       拿不到真实绝对路径（安全限制），只有 `dialog.open({directory:true})`
+       能给到能直接传给 CLI 的路径。 */
+    const _pickBtn = $("gs-pick");
+    if (_pickBtn) {
+      _pickBtn.onclick = async () => {
+        const dlg = window.__TAURI_PLUGIN_DIALOG__;
+        if (!dlg || !dlg.open) {
+          $("gs-msg").textContent = t("set.pickerUnavailable");
+          return;
+        }
+        try {
+          const picked = await dlg.open({
+            directory: true, multiple: false,
+            title: t("set.pickDirTitle"),
+          });
+          if (picked && typeof picked === "string") {
+            $("gs-path").value = picked;
+            /* 选完自动扫一次：用户马上知道这个目录里有几个技能，
+               不用再点「预览」。 */
+            $("gs-preview").click();
+          }
+        } catch (e) {
+          $("gs-msg").textContent = String((e && e.message) || e);
+        }
+      };
+    }
 
     $("gs-cancel").onclick = closeModal;
     $("gs-preview").onclick = async () => {

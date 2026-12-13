@@ -837,5 +837,10 @@
   "adv.toolItemOk": "OK",
   "adv.toolItemFail": "Failed",
   "adv.executing": "Executing",
-  "adv.jumpBottom": "Jump to latest"
+  "adv.jumpBottom": "Jump to latest",
+  "btn.browse": "Browse…",
+  "set.pickDirHint": "Click Browse to pick a folder, or type the path",
+  "set.pickDirTitle": "Choose a local Git skills folder",
+  "set.pickerUnavailable": "Folder picker unavailable here; type the path",
+  "set.gitRemote": "Repository"
 }

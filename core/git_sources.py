@@ -77,10 +77,51 @@ ORIGINS = ("clone", "local")
 # 配置读写
 # --------------------------------------------------------------------------
 def sources_file() -> str:
-    """``data/git_sources.yaml`` 的绝对路径。"""
-    here = os.path.dirname(os.path.abspath(__file__))
-    return os.path.normpath(os.path.join(here, "..", "data", "git_sources.yaml"))
+    """``data/git_sources.yaml`` 的绝对路径。
 
+    ## 这里曾经有个致命 bug（2026-12-13）
+
+    从 **`__file__`** 推路径：
+
+    ```python
+    here = os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(here, "..", "data", "git_sources.yaml")
+    ```
+
+    | 运行方式 | `__file__` 所在 | 推出的位置 |
+    |---|---|---|
+    | 源码 | 仓库 `core/` | 仓库 `data/` ✓ |
+    | **打包** | PyInstaller **临时解包目录** | 临时目录 ✗ |
+
+    后果：用户登记的源写进临时目录，**重启就没了**。
+    用户反馈「为什么登记的地址变成了这个」。
+
+    ## 打包与源码的层级不同
+
+    | 模式 | `data_dir()` | `git_sources.yaml` 实际位置 |
+    |---|---|---|
+    | 源码 | `<repo>/data` | `<repo>/data/git_sources.yaml`（就在 base 下）|
+    | 打包 | `~/.local/share/skill-mcp-studio` | `…/data/git_sources.yaml`（base 之下多一层 `data/`）|
+
+    所以不能直接 `data_dir("git_sources.yaml")` —— 打包后会指向
+    `~/.local/share/skill-mcp-studio/git_sources.yaml`，永远读不到。
+
+    ## 判据
+    两个候选都算出来，**谁已存在用谁**；都不存在时按模式选默认。
+    """
+    try:
+        from _bundle import data_dir, is_frozen
+        base = data_dir()
+        flat = base / "git_sources.yaml"              # 源码布局
+        nested = base / "data" / "git_sources.yaml"    # 打包布局
+        if flat.is_file():
+            return str(flat)
+        if nested.is_file():
+            return str(nested)
+        return str(nested if is_frozen() else flat)
+    except Exception:  # noqa: BLE001
+        here = os.path.dirname(os.path.abspath(__file__))
+        return os.path.normpath(os.path.join(here, "..", "data", "git_sources.yaml"))
 
 def _normalize_path(path: str) -> str:
     """展开 ``~`` 并规范化为绝对路径（不解析 symlink——用户加的就是那个路径）。"""
