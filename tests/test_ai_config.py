@@ -1248,18 +1248,22 @@ class AdvisorAutoAnalyzeTest(unittest.TestCase):
 
     def test_auto_analyze_on_constraint(self):
         """抽出约束时必须自动跑分析。"""
-        i = self.HTML.index("const wantsAnalysis")
-        seg = self.HTML[i:i + 600]
-        self.assertIn("if (got || wantsAnalysis)", seg,
-                      "旧逻辑只在 got 时跑，用户表达意图时不跑")
+        i = self.HTML.index("const _explicitAsk")
+        seg = self.HTML[i:i + 700]
+        self.assertIn("if (got || _explicitAsk)", seg,
+                      "抽到约束或明确请求时要跑分析")
 
     def test_auto_analyze_on_intent(self):
-        """用户表达分析意图时也要跑。"""
-        i = self.HTML.index("const wantsAnalysis")
-        seg = self.HTML[i:i + 300]
-        self.assertIn("检查", seg)
-        self.assertIn("整理", seg)
-        self.assertIn("过时", seg)
+        """明确请求分析时要跑。
+
+        2026-12-13 收紧后不再用裸关键词（「更新」「检查」「建议」在日常
+        提问里太常见，会误触发），改为「动词 + 对象」组合式判定。
+        这里验证那些**明确请求**仍能命中。
+        """
+        i = self.HTML.index("const _explicitAsk")
+        seg = self.HTML[i:i + 600]
+        for kw in ("帮我", "整理", "列出", "过时"):
+            self.assertIn(kw, seg, f"明确请求判定要覆盖 {kw}")
 
     def test_organize_preference(self):
         """含「整理/过时」类词时优先跑 organize。"""
@@ -2649,3 +2653,66 @@ class TimelineOrderByTimeTest(unittest.TestCase):
         i = src.index('_extra["tools"] = [{')
         seg = src[i:i + 400]
         self.assertIn('"at": x.get("at")', seg, "落盘要保留工具时间")
+
+
+class AnalysisTriggerScopeTest(unittest.TestCase):
+    """自动分析不能被日常提问误触发（2026-12-13 用户反馈）。
+
+    ## 用户的原话
+
+    > 你的推荐结果为什么还是在最下面？
+    > 你现在推荐的内容，和我最后的输入没有任何关系
+
+    ## 根因
+
+    ```js
+    /检查|整理|分析|建议|过时|更新|冗余|重叠|梳理|盘点/i.test(text)
+    ```
+
+    `更新` / `检查` / `建议` 在日常提问里太常见：
+
+    | 用户输入 | 是否该分析 |
+    |---|---|
+    | 这个。是不是因为没有**更新**的原因 | 否 |
+    | 帮我**检查**一下这个链接 | 否 |
+    | 你有**建议**吗 | 否 |
+
+    上一版全判成「要跑分析」，于是用户问 A 的时候系统塞了一张 B 的清单。
+
+    ## 现在：两条都满足才触发
+
+    ① 含**明确的动作动词**（帮我整理 / 列出过时的 / 该装什么 / 推荐几个技能）
+    ② 或者 AI 自己抽到了约束（`got`）
+
+    宁可少跑一次，也不在答非所问时堆一张无关清单。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_no_bare_keyword_trigger(self):
+        """不能只用「更新/检查/建议」这类泛词判定。"""
+        i = self.HTML.index("const _explicitAsk =")
+        seg = self.HTML[i:i + 600]
+        self.assertIn("_explicitAsk", seg)
+        # 旧的正则（裸关键词）不该再出现
+        self.assertNotIn('const wantsAnalysis = /检查|整理|分析|建议|过时|更新',
+                         self.HTML, "旧的关键词判定必须移除")
+
+    def test_explicit_verbs_included(self):
+        i = self.HTML.index("const _explicitAsk =")
+        seg = self.HTML[i:i + 600]
+        for kw in ("帮我", "列出", "该装", "推荐"):
+            self.assertIn(kw, seg, f"明确请求要包含 {kw}")
+
+    def test_still_triggers_on_real_ask(self):
+        """真正请求整理时仍要触发（否则功能退化）。"""
+        import re
+        i = self.HTML.index("const _explicitAsk =")
+        seg = self.HTML[i:i + 600]
+        m = re.search(r"const _explicitAsk = (/.*?/i)\.test", seg, re.S)
+        self.assertIsNotNone(m, "正则表达式要能被解析")
+        rx = re.compile(m.group(1)[1:-2], re.I)
+        self.assertTrue(rx.search("帮我整理一下目前的skills"))
+        self.assertTrue(rx.search("哪些技能过时了"))
+        self.assertFalse(rx.search("这个。是不是因为没有更新的原因。"))
+        self.assertFalse(rx.search("你有建议吗"))
