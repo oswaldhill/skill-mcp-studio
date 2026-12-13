@@ -837,5 +837,10 @@
   "adv.toolItemOk": "成功",
   "adv.toolItemFail": "失败",
   "adv.executing": "正在执行",
-  "adv.jumpBottom": "回到最新"
+  "adv.jumpBottom": "回到最新",
+  "btn.browse": "浏览…",
+  "set.pickDirHint": "可以直接点「浏览」选目录，也可以手打路径",
+  "set.pickDirTitle": "选择本地 Git 技能目录",
+  "set.pickerUnavailable": "当前环境不支持目录选择器，请手动输入路径",
+  "set.gitRemote": "对应仓库"
 }
