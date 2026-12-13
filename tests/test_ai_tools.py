@@ -349,9 +349,47 @@ class FiveNewCapabilitiesTest(unittest.TestCase):
         self.assertIsNotNone(r["pending"], "预览要带 pending 供前端确认")
 
     def test_list_restorable(self):
+        """结构合法即可，不依赖本机回收站里真有技能。
+
+        ## 为什么不能断言 count > 0
+        CI 是干净环境：`~/.skills/_trash` 不存在。
+        本地有 8 个可恢复项就过、CI 上就挂 —— 这类测试是假阳性来源。
+        这里只验证返回值形状与归并逻辑。
+        """
         idx = ai_tools.list_restorable()
         self.assertTrue(idx["ok"])
-        self.assertGreater(idx["count"], 0, "回收站里应有可恢复项")
+        self.assertIn("count", idx)
+        self.assertIn("items", idx)
+        self.assertIsInstance(idx["items"], list)
+        # 每项结构一致
+        for it in idx["items"][:3]:
+            for k in ("name", "kind", "path"):
+                self.assertIn(k, it)
+
+    def test_restorable_index_merges_by_name(self):
+        """同一技能多次删除只保留最近一次（不依赖真实数据）。"""
+        import tempfile
+        from pathlib import Path as _P
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _P(tmp)
+            for sub in ("_trash", "_backup"):
+                (root / sub).mkdir()
+            # 同一技能两个时间戳
+            (root / "_trash" / "demo-20260101-120000-000001").mkdir()
+            (root / "_trash" / "demo-20260102-120000-000002").mkdir()
+            (root / "_backup" / "other-20260101-120000-000003").mkdir()
+
+            orig = ai_tools._skills_root
+            ai_tools._skills_root = lambda: root
+            try:
+                idx = ai_tools.list_restorable()
+            finally:
+                ai_tools._skills_root = orig
+
+            names = {it["name"] for it in idx["items"]}
+            self.assertEqual(names, {"demo", "other"})
+            demo = next(it for it in idx["items"] if it["name"] == "demo")
+            self.assertIn("20260102", demo["path"], "应取最近那次")
 
     def test_fetch_url_supports_pagination(self):
         """长文档要能翻页，不能只说「看不到」。"""
