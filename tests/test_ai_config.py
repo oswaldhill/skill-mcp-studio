@@ -2788,3 +2788,55 @@ class GitSourcesPathTest(unittest.TestCase):
     def test_shows_git_remote(self):
         html = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
         self.assertIn("set.gitRemote", html, "要显示对应仓库地址")
+
+
+class SettingsLazyLoadTest(unittest.TestCase):
+    """设置页两块数据要主动加载 + 缓存（2026-12-13 用户反馈）。
+
+    ## 用户的原话
+
+    > 这两个加载有点慢
+
+    截图：设置页的「统一技能目录与 GIT 源」「市场源」两块
+    一直显示「加载中…」不动。
+
+    ## 根因：只渲染骨架，没人去取数据
+
+    ```js
+    <div id="git-sources-body"><div class="empty">加载中…</div></div>
+    ```
+
+    `renderSettings()` 只输出这个骨架，而真正调用的
+    `loadGitSources()` / `loadMarketSources()` 只在
+    「检查更新 / 拉取 / 提交 / 推送」这些按钮里。
+
+    **进设置页时没有任何人触发它们** —— 所以永远停在「加载中」。
+
+    ## 两个修法
+
+    1. 在 `refresh()`（切页/刷新的统一入口）里并发拉这两个
+    2. 内存缓存 60 秒：内置 CLI 每次调用要解包 9MB（实测 5.5-6.5 秒），
+       而这两块数据几乎不变。按钮触发时传 `force` 绕过缓存。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_refresh_loads_both(self):
+        i = self.HTML.index("const jobs = [];")
+        seg = self.HTML[i:i + 600]
+        self.assertIn("loadGitSources", seg, "refresh 要拉 Git 源")
+        self.assertIn("loadMarketSources", seg, "refresh 要拉市场源")
+
+    def test_concurrent(self):
+        """两个加载要并发，不能串行（各 5-7 秒）。"""
+        i = self.HTML.index("const jobs = [];")
+        seg = self.HTML[i:i + 600]
+        self.assertIn("Promise.all(jobs)", seg, "必须并发")
+
+    def test_cache_with_ttl(self):
+        for key in ("loadedAt", "_marketSourcesAt"):
+            self.assertIn(key, self.HTML, f"缺少缓存时刻 {key}")
+
+    def test_force_bypasses_cache(self):
+        self.assertIn("loadGitSources(true)", self.HTML,
+                      "按钮触发要绕过缓存")

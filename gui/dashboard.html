@@ -11561,6 +11561,30 @@ let _skillTabLoaded = false;     // Skill tab 的按需数据是否已拉过（2
       renderSharedAudit(parse(audit));
       if (typeof renderAgents === "function") renderAgents();
       if (typeof renderSettings === "function") renderSettings();
+      /* 设置页的两块数据要主动拉（2026-12-13 修「一直加载中」）。
+         ## 问题
+         `renderSettings()` 只渲染**骨架**（写着「加载中…」），
+         真正去取数据的 `loadGitSources()` / `loadMarketSources()`
+         只在「检查更新 / 拉取 / 提交」等按钮里被调 ——
+         进设置页时没有任何人触发它们。
+         于是「统一技能目录与 GIT 源」「市场源」永远停在「加载中…」。
+
+         ## 为什么放这里
+         这个 `refresh()` 是「刷新设置页数据」的统一入口，
+         切页、点刷新、改设置后都会走到。
+         ## 为什么并发
+         两个命令各要 5-7 秒（PyInstaller 每次解包）。
+         串行就是 12 秒；并发只等最慢那个。 */
+      try {
+        const jobs = [];
+        if (typeof loadGitSources === "function" && $("git-sources-body")) {
+          jobs.push(loadGitSources().catch(() => {}));
+        }
+        if (typeof loadMarketSources === "function" && $("market-sources-body")) {
+          jobs.push(Promise.resolve(loadMarketSources()).catch(() => {}));
+        }
+        if (jobs.length) await Promise.all(jobs);
+      } catch (e) { /* 加载失败不该让整页刷新失败 */ }
       console.info("[refresh]", label || "rules", { ok: true });
     }
 
@@ -12031,7 +12055,7 @@ let SNAP = null;
   // GitHub 仓库预览结果（2026-11-15）：来源 + 技能清单，供勾选安装使用。
   let REPO_PREVIEW = { source: "", skills: [] };
 // Git 技能源（2026-11-07）：登记表 + 最近一次检查结果。
-let GIT_SOURCES = { loading: false, items: [], summary: null, error: "", adoptTried: false, autoAdopted: null, adoptError: "" };
+let GIT_SOURCES = { loading: false, items: [], summary: null, error: "", adoptTried: false, autoAdopted: null, adoptError: "", loadedAt: 0 };
 // 约束文件数据（v0.37.9）：主表的「约束」列与设置页逐 Agent 行共用。
 let RULES_DATA = null;
 let SHARED_RULES = null;
@@ -13503,7 +13527,7 @@ let LOADING = false;
       closeModal();
       if (res && res.code === 0) {
         modalNotice("ok", "已登记", `${label || path} 已加入 Git 技能源`);
-        loadGitSources();
+        loadGitSources(true);
       } else {
         modalNotice("err", "登记失败", (res && (cliFailLines(res) || cliErrDetail(res))) || "未知错误");
       }
@@ -13603,8 +13627,19 @@ let LOADING = false;
     }
   }
 
-  async function loadGitSources() {
+  async function loadGitSources(force) {
     if (GIT_SOURCES.loading) return;
+    /* 本次会话已成功加载过就不重复跑（2026-12-13 性能）。
+       ## 为什么
+       内置 CLI 每次调用要解包 9MB，实测 5.5 秒。
+       而这两个区块的数据几乎不变（用户不会每秒改 Git 源登记）。
+       缓存到内存，切页/重渲染时直接用上次结果。
+       `force` 为真时强制重取（用户点「检查更新」「拉取」等按钮）。 */
+    const _fresh = GIT_SOURCES.loadedAt && (Date.now() - GIT_SOURCES.loadedAt < 60000);
+    if (!force && _fresh && Array.isArray(GIT_SOURCES.items)) {
+      renderGitSources();
+      return;
+    }
     const body = $("git-sources-body");
     if (!body) return;
     GIT_SOURCES.loading = true;
@@ -13635,6 +13670,7 @@ let LOADING = false;
       }
       GIT_SOURCES.summary = data.summary || null;
       GIT_SOURCES.error = "";
+      GIT_SOURCES.loadedAt = Date.now();
       renderGitSources();
     } finally {
       GIT_SOURCES.loading = false;
@@ -13849,7 +13885,7 @@ let LOADING = false;
         detail: structured ? "" : fallback,
         detailHtml: structured,
       };
-    }, () => loadGitSources());
+    }, () => loadGitSources(true));
   }
 
   // 清理登记残留（v0.37.1）：技能目录已删、来源登记表里还留着条目。
@@ -19408,6 +19444,7 @@ let LOADING = false;
 
   // ── 市场源卡片逻辑（v0.31.0 #4，设置页 Skill tab）────────────────────
   // 异步加载 --list-market-sources 渲染；增删改经 CLI 后重载。
+  let _marketSourcesAt = 0;   // 缓存时刻（2026-12-13）
   let _marketSourcesData = null;
   // 技能备份（v0.37.6）：只读统计 + 清理入口。
   // 升级每次都备份，实测 find-skills 攒了 327 份、326 份字节一致——纯占盘。
@@ -19718,15 +19755,21 @@ let LOADING = false;
     showBanner("ok", `界面语言已切换为 ${code}`);
   }
 
-  async function loadMarketSources(targetId) {
+  async function loadMarketSources(targetId, force) {
     const body = $(targetId || "market-sources-body");
     if (!body) return;
+    /* 缓存见 loadGitSources 的注释（同一原因：CLI 解包 5-7 秒）。 */
+    const _fresh = _marketSourcesAt && (Date.now() - _marketSourcesAt < 60000);
+    if (!force && _fresh && _marketSourcesData) {
+      renderMarketSources(targetId);
+      return;
+    }
     const res = await runCli(["--list-market-sources", "--format", "json"]);
     if (!res || res.code !== 0) {
       body.innerHTML = '<div class="empty">' + t("auto.f6b7a41e") + '</div>';
       return;
     }
-    try { _marketSourcesData = JSON.parse(res.stdout || "{}"); }
+    try { _marketSourcesData = JSON.parse(res.stdout || "{}"); _marketSourcesAt = Date.now(); }
     catch (e) { body.innerHTML = '<div class="empty">' + t("auto.0a951069") + '</div>'; return; }
     renderMarketSources(targetId);
   
@@ -19792,7 +19835,7 @@ let LOADING = false;
           if (!res) return { ok: false, message: "工具未能执行" };
           if (res.code === 0) return { ok: true, message: `源 ${id} 已删除` };
           return { ok: false, message: "删除失败", detail: cliErrDetail(res) };
-        }, () => loadMarketSources());
+        }, () => loadMarketSources(null, true));
       };
     });
     body.querySelectorAll("[data-ms-toggle]").forEach((b) => {
@@ -19808,7 +19851,7 @@ let LOADING = false;
           if (!res) return { ok: false, message: "工具未能执行" };
           if (res.code === 0) return { ok: true, message: `源 ${id} 已${enable ? "启用" : "停用"}` };
           return { ok: false, message: "操作失败", detail: cliErrDetail(res) };
-        }, () => loadMarketSources());
+        }, () => loadMarketSources(null, true));
       };
     });
     const addBtn = body.querySelector("[data-ms-add]");
@@ -19827,7 +19870,7 @@ let LOADING = false;
           if (!res) return { ok: false, message: "工具未能执行" };
           if (res.code === 0) return { ok: true, message: `源 ${id} 已添加` };
           return { ok: false, message: "添加失败", detail: cliErrDetail(res) };
-        }, () => loadMarketSources());
+        }, () => loadMarketSources(null, true));
       };
     }
   }
