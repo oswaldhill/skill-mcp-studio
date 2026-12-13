@@ -2840,3 +2840,56 @@ class SettingsLazyLoadTest(unittest.TestCase):
     def test_force_bypasses_cache(self):
         self.assertIn("loadGitSources(true)", self.HTML,
                       "按钮触发要绕过缓存")
+
+
+class SkillCountsThreeViewsTest(unittest.TestCase):
+    """技能数量要给三种口径（2026-12-13 用户要求）。
+
+    ## 用户的原话
+
+    > 对于 skills 数量，你除了显示顶层数量，实际的全部数量也应该显示出来
+
+    ## 之前只给一个数
+
+    ```python
+    "skill_count": len(sorted_skills)   # 165
+    ```
+
+    界面写着「165 个技能」，但 `~/.skills` 下还有 90 个**嵌套**技能
+    （`apple/apple-notes`、`creative/ascii-video` 这类）。
+
+    「技能总数」和「顶层目录数」不是一回事：
+    · 顶层目录 165 —— 等于 `ls -d */`，用户核对时看不出问题
+    · 嵌套技能 90
+    · **实际能用 255**
+
+    ## 现在
+
+    `skills.skill_counts` 给四个数：`top_level` / `nested` / `total` / `groups`。
+    界面同时展示总数与构成，侧栏与概览卡用同一个数（避免 165 vs 255 打架）。
+    """
+
+    SNAP = (ROOT / "core" / "management_snapshot.py").read_text(encoding="utf-8")
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_backend_emits_counts(self):
+        for key in ('"top_level"', '"nested"', '"total"', '"groups"'):
+            self.assertIn(key, self.SNAP, f"skill_counts 缺少 {key}")
+
+    def test_total_includes_nested(self):
+        i = self.SNAP.index('"total": _top_real + _nested_count')
+        self.assertGreater(i, 0, "total 必须包含嵌套")
+
+    def test_sidebar_uses_total(self):
+        i = self.HTML.index('$("count-skills").textContent')
+        seg = self.HTML[i:i + 260]
+        self.assertIn("skill_counts", seg, "侧栏要用总数")
+        self.assertIn("total", seg)
+
+    def test_overview_card_uses_total(self):
+        i = self.HTML.index("stat.unifiedSkills")
+        seg = self.HTML[max(0, i - 500):i + 100]
+        self.assertIn("skill_counts", seg, "概览卡要用总数")
+
+    def test_summary_shows_breakdown(self):
+        self.assertIn("skill.summaryFull", self.HTML, "摘要要展示构成")

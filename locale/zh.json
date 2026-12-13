@@ -842,5 +842,7 @@
   "set.pickDirHint": "可以直接点「浏览」选目录，也可以手打路径",
   "set.pickDirTitle": "选择本地 Git 技能目录",
   "set.pickerUnavailable": "当前环境不支持目录选择器，请手动输入路径",
-  "set.gitRemote": "对应仓库"
+  "set.gitRemote": "对应仓库",
+  "stat.unifiedSkillsSub": "顶层 {top} + 嵌套 {nested}",
+  "skill.summaryFull": "共 {total} 个技能（顶层 {top} + 嵌套 {nested}），统一目录 {dir}"
 }
