@@ -3069,7 +3069,67 @@ def _run_pipeline(args, config, config_path, profile_bundle, internal_errors, re
     return combined_result, unified_dir
 
 
+def _ensure_ca_bundle() -> None:
+    """确保 SSL 能找到根证书（macOS python.org 构建的坑）。
+
+    ## 为什么需要（2026-12-14）
+    python.org 的 framework 构建把 ``openssl_cafile`` 指向
+    ``/Library/Frameworks/Python.framework/Versions/3.x/etc/openssl/cert.pem``，
+    而那个文件**不存在**。于是 ``ssl.create_default_context()`` 拿不到任何根证书，
+    所有 HTTPS 请求都以 ``CERTIFICATE_VERIFY_FAILED`` 失败。
+
+    真机表现：DSH 插件市场、MCP 市场、技能市场、AI 配置一律报「请求失败」并
+    退出码 2，而终端里同一个 URL 用 curl 却完全正常 —— 极容易被误判成网络问题。
+
+    ## 做法
+    只在「平台默认 CA 确实不存在」且「用户没有显式指定」时才注入 ``SSL_CERT_FILE``
+    （ssl 模块会读这个环境变量，对所有 ``urlopen`` 生效，不必逐处改调用点）：
+
+      1. ``certifi`` —— 跨平台最一致，也是本项目的声明依赖与打包内容；
+      2. 系统 CA 包 —— certifi 缺失时的兜底。
+
+    一条信任库都找不到时**不静默改判**：保持原状，让请求按原样失败并报出真实
+    原因，而不是构造一个必然失败的上下文假装成功。
+    """
+    import ssl
+
+    try:
+        paths = ssl.get_default_verify_paths()
+    except Exception:
+        return
+    # 平台自带可用根证书（Linux 常见）→ 不干预
+    if paths.openssl_cafile and os.path.exists(paths.openssl_cafile):
+        return
+    if os.environ.get("SSL_CERT_FILE"):
+        return  # 用户/上游已显式指定
+
+    try:
+        import certifi
+    except ImportError:
+        certifi = None  # noqa: F841 - 下面按"有没有拿到可用路径"判断
+    else:
+        try:
+            where = certifi.where()
+            if where and os.path.exists(where):
+                os.environ["SSL_CERT_FILE"] = where
+                return
+        except Exception:
+            pass
+
+    for bundle in (
+        "/etc/ssl/cert.pem",                        # macOS
+        "/etc/ssl/certs/ca-certificates.crt",       # Debian/Ubuntu
+        "/etc/pki/tls/certs/ca-bundle.crt",         # RHEL/Fedora
+        "/etc/ssl/ca-bundle.pem",                   # openSUSE
+    ):
+        if os.path.exists(bundle):
+            os.environ["SSL_CERT_FILE"] = bundle
+            return
+
+
 def main() -> int:
+    # 必须在任何网络请求之前执行（DSH/MCP 市场、AI 配置都走 HTTPS）。
+    _ensure_ca_bundle()
     args = resolve_modes(build_parser().parse_args())
 
     # 阶段二 §7.2/ADR-10：工具自身运行错误（各 Phase 内部异常）→ 退出码 2，
