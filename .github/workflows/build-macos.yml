@@ -28,7 +28,7 @@ permissions:
 
 jobs:
   build-macos:
-    name: Build universal macOS app (Intel + Apple Silicon)
+    name: Build arm64 macOS app (Apple Silicon)
     # 2026-11-16：macos-14 → macos-15。
     #
     # 原标签 macos-14 自 2026-11-14 起全部 cancelled（10-30 之前同一标签全 success），
@@ -58,7 +58,7 @@ jobs:
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@1.98.1  # Q0-1: 钉具体版本；@stable 会在上游发版时无声切换编译器
         with:
-          # universal-apple-darwin 需要同时具备两个目标，Tauri 会自动 lipo 合并
+          # aarch64-apple-darwin 需要同时具备两个目标，Tauri 会自动 lipo 合并
           targets: aarch64-apple-darwin,x86_64-apple-darwin
 
       - name: Cache Cargo dependencies
@@ -122,11 +122,25 @@ jobs:
         run: echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
 
       # 项目前端为纯静态单文件（gui/dashboard.html，frontendDist=../gui/dist，由 beforeBuildCommand 生成），无 npm
-      # 构建步骤。universal-apple-darwin：Tauri 分别编译 arm64/x86_64 并 lipo 合并，
-      # 产出单一 .app，原生运行于 Intel 与 Apple Silicon。
-      - name: Build Tauri app (universal)
+      #
+      # ## 为什么从 universal 收窄到 arm64（2026-12-14）
+      # PyInstaller 只能打**当前 runner 架构**的 CLI，而 universal .app 需要
+      # universal CLI。若把 arm64-only 的 CLI 塞进 universal 包，Intel 机器上
+      # 内置 CLI 会直接崩 —— 比「没有内置 CLI」更糟。onedir 产物含 Python 运行时
+      # （数百个 .so），无法用 lipo 合并。故统一收窄到 arm64（runner 为 macos-15）。
+      # 如需 Intel 包：用 x86_64 runner 单独构建一份，不要试图混装。
+      # 内置 CLI（v0.57.0 起 App 自带命令行工具，见 tauri.conf.json 的
+      # `bundle.resources`）。`src-tauri/binaries/` 是 PyInstaller 产物、**不进
+      # 版本库**，所以必须在这里现打；否则 tauri-build 会报
+      # `resource path binaries/skill-mcp-studio-cli doesn't exist`。
+      - name: Bundle Python CLI (PyInstaller)
+        run: |
+          python3 -m pip install --upgrade pip pyinstaller
+          python3 scripts/build_bundle.py
+
+      - name: Build Tauri app (arm64)
         working-directory: src-tauri
-        run: tauri build --target universal-apple-darwin
+        run: tauri build --target aarch64-apple-darwin
 
       - name: Verify signature & notarization (when signed)
         if: ${{ env.ACTIONS_APPLE_CERTIFICATE != '' }}
@@ -157,7 +171,7 @@ jobs:
         # 一致（都含 .app + Applications 拖拽快捷方式）。
         run: |
           set -euo pipefail
-          APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/skill-mcp-studio.app"
+          APP="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/skill-mcp-studio.app"
           [ -d "$APP" ] || APP=$(find src-tauri/target -type d -name 'skill-mcp-studio.app' | head -1)
           echo "App bundle: $APP"
           mkdir -p dist/dmg
@@ -167,11 +181,11 @@ jobs:
             -volname "Skill MCP Studio" \
             -srcfolder dist/dmg \
             -ov -format UDZO \
-            "dist/Skill-MCP-Studio-universal.dmg"
+            "dist/Skill-MCP-Studio-arm64.dmg"
           # 将 .app 打包为 zip 供直接下载（保留 bundle 结构与符号链接）
-          ditto -c -k --keepParent "$APP" "dist/skill-mcp-studio-universal.app.zip"
+          ditto -c -k --keepParent "$APP" "dist/skill-mcp-studio-arm64.app.zip"
           # B-6: 生成 SHA256 校验和，供用户校验下载完整性。
-          (cd dist && shasum -a 256 Skill-MCP-Studio-universal.dmg skill-mcp-studio-universal.app.zip > SHA256SUMS)
+          (cd dist && shasum -a 256 Skill-MCP-Studio-arm64.dmg skill-mcp-studio-arm64.app.zip > SHA256SUMS)
           ls -la dist/
 
       # 非 tag 触发（push/PR/manual）：仅上传构建产物作为 artifact 校验
@@ -179,11 +193,11 @@ jobs:
         # 总是上传：tag 触发时由下面的 release job 取用（Q0-2 拆 job 后必需）。
         uses: actions/upload-artifact@v6
         with:
-          name: skill-mcp-studio-macos-universal
+          name: skill-mcp-studio-macos-arm64
           if-no-files-found: error
           path: |
-            dist/Skill-MCP-Studio-universal.dmg
-            dist/skill-mcp-studio-universal.app.zip
+            dist/Skill-MCP-Studio-arm64.dmg
+            dist/skill-mcp-studio-arm64.app.zip
             dist/SHA256SUMS
 
   release-macos:
@@ -201,14 +215,14 @@ jobs:
       - name: Download build artifacts
         uses: actions/download-artifact@v6
         with:
-          name: skill-mcp-studio-macos-universal
+          name: skill-mcp-studio-macos-arm64
           path: dist
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           files: |
-            dist/Skill-MCP-Studio-universal.dmg
-            dist/skill-mcp-studio-universal.app.zip
+            dist/Skill-MCP-Studio-arm64.dmg
+            dist/skill-mcp-studio-arm64.app.zip
             dist/SHA256SUMS
           # 正文由 release-notes.yml 统一写入。这里必须为 false：
           # 三个平台各自 generate_release_notes 会把正文重复追加三次

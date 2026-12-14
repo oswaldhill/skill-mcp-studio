@@ -76,6 +76,16 @@ jobs:
       - name: Install Tauri CLI
         run: npm install -g @tauri-apps/cli@2
 
+      # 内置 CLI（v0.57.0 起 App 自带命令行工具，见 tauri.conf.json 的
+      # `bundle.resources`）。`src-tauri/binaries/` 是 PyInstaller 产物、**不进
+      # 版本库**，必须在这里现打；否则 tauri-build 报
+      # `resource path binaries/skill-mcp-studio-cli doesn't exist`。
+      # Windows 的解释器名是 python（不是 python3）。
+      - name: Bundle Python CLI (PyInstaller)
+        run: |
+          python -m pip install --upgrade pip pyinstaller
+          python scripts/build_bundle.py
+
       # 前端为纯静态单文件（gui/dashboard.html，frontendDist=../gui/dist，由 beforeBuildCommand 生成），无 npm 构建。
       # 用 --bundles 覆盖 config 里 macOS 专属的 "app"，产出 Windows 安装包：
       #   nsis -> .exe 安装器；msi -> .msi（WiX）。

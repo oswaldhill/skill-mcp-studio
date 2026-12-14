@@ -109,14 +109,20 @@ def main() -> int:
         return 1
 
     # onedir 产物：`binaries/<name>/<name>` + 同级的 `_internal/`
-    exe = OUT_DIR / OUT_NAME / OUT_NAME
-    if not exe.exists():
-        # 兼容：某些平台可执行不带后缀 / 在老结构下找一次
+    #
+    # Windows 上 PyInstaller 产出的是 `<name>.exe`（2026-12-14 修）：
+    # 此前只找无后缀路径，Windows CI 会在这一步报「产物不存在」，
+    # 而实际上文件是好的 —— 纯粹是查找条件漏了平台后缀。
+    base_dir = OUT_DIR / OUT_NAME
+    candidates = [base_dir / OUT_NAME, base_dir / f"{OUT_NAME}.exe"]
+    exe = next((c for c in candidates if c.exists()), None)
+    if exe is None:
+        # 兼容：老结构下可执行直接落在 binaries/ 下
         alt = OUT_DIR / OUT_NAME
         if alt.is_file():
             exe = alt
         else:
-            print(f"  ✗ 产物不存在：{exe}", file=sys.stderr)
+            print(f"  ✗ 产物不存在：{candidates[0]}（也查过 .exe）", file=sys.stderr)
             return 1
 
     # onedir 的总体积要算整个目录（单文件的 st_size 只有引导程序）
