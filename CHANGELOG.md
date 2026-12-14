@@ -7,6 +7,65 @@
 
 ## [Unreleased]
 
+## [v0.59.6] - 2026-12
+
+当前发布版本（build 245）。本轮为缺陷修复，无新增功能。
+
+### 修复
+
+**冷启动后界面全空，且没有任何错误提示**
+
+表现为页脚停在 `…`、侧栏计数全 0、概览无统计卡、设置页空白。排查确认是
+四个独立缺陷叠加：
+
+- `profiles: []` 让 `--management` 退出码 2 —— 默认配置写成列表，读取端只接受
+  dict，于是每一份由默认配置播种出来的 config 都会让管理快照整体失败。
+  空列表语义等价于空 dict，不再抛错。
+- `I18N` 的 TDZ 打断整个脚本 —— 顶层 `applyInsight` 预热经 `t()` 读 `I18N`，
+  而 `let I18N` 声明在文件后段。只要 localStorage 里有 insight 缓存就抛
+  `Cannot access 'I18N' before initialization`，顶层异常直接中断脚本，
+  末尾的启动 IIFE 永不执行。
+- `#pop-root` 吞掉所有 `data-action` —— `closePop()` 被写成 if/else 链首分支，
+  浮层有残留时所有按钮都只关浮层、不执行动作。
+- 技能计数多算非技能目录 —— `_top_real` 无条件累加，`devops/`（只有子技能的
+  分组）被计成顶层技能、其子技能又计入嵌套，同一技能数两次；空目录也被算成
+  技能。真机表现 257，实际 255。
+
+**HTTPS 请求在 macOS 上全部证书失败**
+
+python.org 的 framework 构建把 `openssl_cafile` 指向不存在的路径，
+`ssl.create_default_context()` 拿不到根证书，所有 HTTPS 请求以
+`CERTIFICATE_VERIFY_FAILED` 失败 —— DSH 插件市场、MCP 市场、技能市场、AI 配置
+全部报「请求失败」，而同一个 URL 用 curl 完全正常。CLI 入口注入
+`SSL_CERT_FILE`（certifi → 系统 CA 包）修复。
+
+**诊断固定报「超过 40 秒未返回」**
+
+外层给 P 段 40 秒预算，而 `runCli` 默认 30 秒 + 重试 1 次 = 最坏 60.8 秒，
+必然先撞上 40 秒。实测 `--diagnose` 只要 1.42 秒，改为 12 秒 × 3 次。
+
+**打包版切换语言 100% 失败**
+
+`--set-language` 重跑自身时写死 `[sys.executable, "scan.py", ...]`。PyInstaller
+打包后 `sys.executable` 就是 CLI 自己，`scan.py` 被 argparse 当成位置参数，报
+`unrecognized arguments: scan.py`。按 `sys.frozen` 区分两种环境。
+
+### 变更
+
+**验收脚本口径与 App 对齐**
+
+`tools/app_visual_check.py` 改用 App 内置 CLI + 用户 config 取期望值（裸跑
+`scan.py` 少 1 个 agent，会误报不一致）；「统一技能」改用 `skill_counts.total`
+（界面自 v0.59.5 起显示实际总数）。
+
+### 移除
+
+**代码里的个人目录路径**
+
+`core/_bundle.py` 的数据迁移候选里删掉 `~/<old-user>/skill-mcp-studio/data`
+（某台开发机的个人布局，换机器必然失效）；`gui/dashboard.html` 注释里的真实
+用户名改为 `/Users/<用户>/...`。
+
 ## [v0.59.5] - 2026-12
 
 当前发布版本（build 244）。
@@ -7346,7 +7405,8 @@ build 96。
 - README 增加 badges、仓库结构树、文档索引与管理台 UI 截图；
 - README「开发」章节补充 CI/发布说明与 Apple 签名 secrets 配置表。
 
-[Unreleased]: https://github.com/oswaldhill/skill-mcp-studio/compare/v0.52.0...HEAD
+[Unreleased]: https://github.com/oswaldhill/skill-mcp-studio/compare/v0.59.6...HEAD
+[v0.59.6]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.59.6
 [v0.52.0]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.52.0
 [v0.51.0]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.51.0
 [v0.50.5]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.50.5
