@@ -83,7 +83,11 @@ jobs:
       # Windows 的解释器名是 python（不是 python3）。
       - name: Bundle Python CLI (PyInstaller)
         run: |
-          python -m pip install --upgrade pip pyinstaller
+          # PyYAML / certifi 是 **运行时** 依赖（见 pyproject.toml）：
+          # PyInstaller 只打包它找得到的模块，CI 环境不装就会打出
+          # `ModuleNotFoundError: No module named 'yaml'` 的坏包 ——
+          # 本地能过是因为开发机早就装了它们。
+          python -m pip install --upgrade pip pyyaml certifi pyinstaller
           python scripts/build_bundle.py
 
       # 前端为纯静态单文件（gui/dashboard.html，frontendDist=../gui/dist，由 beforeBuildCommand 生成），无 npm 构建。
