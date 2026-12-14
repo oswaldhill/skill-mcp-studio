@@ -135,7 +135,11 @@ jobs:
       # `resource path binaries/skill-mcp-studio-cli doesn't exist`。
       - name: Bundle Python CLI (PyInstaller)
         run: |
-          python3 -m pip install --upgrade pip pyinstaller
+          # PyYAML / certifi 是 **运行时** 依赖（见 pyproject.toml）：
+          # PyInstaller 只打包它找得到的模块，CI 环境不装就会打出
+          # `ModuleNotFoundError: No module named 'yaml'` 的坏包 ——
+          # 本地能过是因为开发机早就装了它们。
+          python3 -m pip install --upgrade pip pyyaml certifi pyinstaller
           python3 scripts/build_bundle.py
 
       - name: Build Tauri app (arm64)
