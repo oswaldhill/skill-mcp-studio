@@ -46,7 +46,23 @@ EXCLUDES = [
 ]
 
 
+def _force_utf8_stdout() -> None:
+    """强制 stdout/stderr 用 UTF-8（2026-12-14）。
+
+    ## 为什么需要
+    Windows 的 CI 控制台默认 cp936，本脚本的中文提示（`正在打包 CLI…`）
+    会抛 `UnicodeEncodeError: 'charmap' codec can't encode characters`，
+    整步直接失败 —— 而打包本身没问题，纯粹是打印编码。
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main() -> int:
+    _force_utf8_stdout()
     if shutil.which("pyinstaller") is None and not _module_available("PyInstaller"):
         print("  ✗ 未安装 PyInstaller。请先跑：pip3 install --user pyinstaller",
               file=sys.stderr)
