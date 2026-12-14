@@ -420,7 +420,18 @@ class PartialUninstallTest(unittest.TestCase):
             "dependencies": {name: "link:../nonexistent-dir"},
             "dsh": {"profile": {"bundles": [name, "@deepseek-ai/dsh-base"]}},
         }), encoding="utf-8")
-        with mock.patch.object(dsh_market, "_profile_dir", return_value=str(prof)):
+        # pnpm 调用必须 mock（2026-12-14）。
+        #
+        # ## 为什么不能跑真实 pnpm
+        # 这组测试要验证的是「pnpm 失败时，清单仍被正确改写并标记 partial」。
+        # 真实 pnpm 对 `link:../nonexistent-dir` 的处理随版本而变（本机实测
+        # 返回 0，于是走成 ok=True 分支，断言"已从 profile 移除"必然失败）。
+        # 把外部命令钉成失败，这条路径才在任何机器上确定性地被测到。
+        with mock.patch.object(dsh_market, "_profile_dir", return_value=str(prof)), \
+             mock.patch(
+                 "subprocess.run",
+                 return_value=mock.Mock(returncode=1, stderr="boom"),
+             ):
             plan = plan_uninstall("testprof", name)
             out = apply_plan(plan)
         manifest = json.loads((prof / "package.json").read_text(encoding="utf-8"))
