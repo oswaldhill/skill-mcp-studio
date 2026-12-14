@@ -126,5 +126,33 @@ class McpInventoryTest(unittest.TestCase):
         self.assertIsNone(entry.endpoint_key)
 
 
+class EmptyProfilesListTest(unittest.TestCase):
+    """2026-12-14：`profiles: []` 必须当作「还没有 profile」，不能抛错。
+
+    ## 为什么这条护栏值得单独立类
+    默认配置长期写成 `profiles: []`（见 config.default.yaml），而读取端只接受
+    dict。于是**每一份由默认配置播种出来的 config** 都会让 `--management` 以
+    退出码 2 结束，管理台拿不到快照 —— 界面停在静态占位：页脚 `…`、侧栏计数
+    全 0、概览无统计卡、设置页空白，且只有一个
+    `{"kind":"management","error":"'profiles:' must be a mapping"}` 的输出。
+
+    真机上的表现是「这台设备什么都读不到，其他设备却正常」：全新安装时
+    config 还不存在（不带 `--config`，走内置默认值，正常）；一旦被播种出
+    config，下次启动就必然失败。
+    """
+
+    def test_empty_list_is_treated_as_no_profiles(self):
+        """空列表与空 dict 语义等价，都表示「没有配置任何 profile」。"""
+        self.assertEqual(endpoint_entries({"profiles": []}), [])
+
+    def test_empty_dict_still_works(self):
+        self.assertEqual(endpoint_entries({"profiles": {}}), [])
+
+    def test_non_empty_list_still_rejected(self):
+        """非空列表仍然是错误：那说明配置写坏了，不该静默吞掉。"""
+        with self.assertRaises(ProfileError):
+            endpoint_entries({"profiles": [{"key": "broken"}]})
+
+
 if __name__ == "__main__":
     unittest.main()

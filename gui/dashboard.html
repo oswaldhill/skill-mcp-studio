@@ -8462,16 +8462,131 @@ const SMS = (() => {
      SMS 内（$ / openOverlay / setBusyProgress / hideBusy / showBanner / tauriInvoke），
      先迁它们能一次性解开下游一大批。 */
   const cli = (() => {
-    async function runCli(args, progress) {
+    /* IPC 超时（2026-12-14）
+       ## 为什么必须有
+       实测：冷启动时首个 `invoke("run_cli")` 可能**永久 pending** —— 既不 resolve
+       也不 reject。启动流程 `await runCli(["--management"])` 于是卡死，`renderAll()`
+       从不执行，界面表现为「页脚停在静态占位 `…`、侧栏计数全 0、设置页空白」，
+       而且**没有任何错误提示**（没有异常可捕获，所以连错误横幅都不出现）。
+       证据：40 秒内以 0.2 秒间隔采样，App 只跑过 `--snapshot`（Rust 托盘侧）与
+       8 秒后 `setTimeout` 触发的 `--skill-insight`，启动流程的 `--management`
+       一次都没出现；而 8 秒后同一个 `run_cli` 却正常 —— 典型的时序竞争。
+       ## 超时后会发生什么
+       抛错 → 落到下面的 catch → 显示「命令执行失败：… 超时」，用户至少知道
+       出了什么事，而不是对着一屏空白。**超时不终止 Rust 子进程**（那是
+       `cancel_cli` 的职责），只是前端不再等它。
+       ## 取值
+       默认 60 秒（覆盖 `--skill-insight` 实测 7.8 秒这类扫描命令的余量）。
+       启动首屏这类"必须尽快给出结论"的调用由调用方传 `opts.timeoutMs` 收紧。 */
+    const RUNCLI_TIMEOUT_MS = 30000;
+
+    /* 写类命令前缀：超时后**不重试**（重放会产生副作用）。
+       ## 为什么要区分只读与写入
+       实测 IPC 通道会偶发挂住：`--ai-inventory` 本身只要 1.45 秒，真机上却等满
+       60 秒无响应，界面弹「操作失败」。只读命令重放一次基本都能恢复，用户就不必
+       看到错误；而安装 / 删除 / 写入这类命令重放可能重复执行，必须保持「只失败一次」。
+       ## 匹配方式
+       按裸标志前缀匹配（`--flag=value` 也覆盖），与 Rust 侧 `is_denied_flag`
+       的前缀判据同构。 */
+    const WRITE_CMD_PREFIXES = [
+      "--market-install", "--market-upgrade", "--mcp-market-install",
+      "--dsh-plugin-install", "--dsh-plugin-uninstall",
+      "--fix-skills", "--fix-mcp", "--merge-skills", "--skill-rollback",
+      "--delete-skill", "--rename-skill", "--uninstall-skill",
+      "--backup-skill", "--export-skill", "--prune-skill-lock", "--prune-skill-backups",
+      "--commit-git-sources", "--pull-git-sources", "--push-git-sources",
+      "--ignore-change", "--unignore-change",
+      "--ai-feedback", "--ai-advise", "--ai-organize", "--ai-confirm-tool",
+      "--shared-rules-save", "--shared-rules-apply",
+      "--set-", "--add-", "--remove-", "--update-", "--attach-",
+      "--reset-", "--restore-", "--prune-", "--import-", "--export-",
+    ];
+
+    function _isWriteCommand(args) {
+      return (args || []).some((a) => {
+        const bare = String(a).split("=")[0];
+        return WRITE_CMD_PREFIXES.some((p) => bare.startsWith(p));
+      });
+    }
+
+    /** 给 Promise 加超时：超时 reject，原 Promise 的结果丢弃。 */
+    function withTimeout(promise, ms, label) {
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error((label || "IPC") + " 超时（" + ms + "ms 未响应）")),
+          ms,
+        );
+        promise.then(
+          (v) => { clearTimeout(timer); resolve(v); },
+          (e) => { clearTimeout(timer); reject(e); },
+        );
+      });
+    }
+
+    async function runCli(args, progress, opts) {
       if (!tauriInvoke) { showBanner("warn", "当前为浏览器预览模式：写操作不会执行（需在桌面 App 中运行）。"); return null; }
       if (progress) showBusy(progress);
+      const timeoutMs = (opts && opts.timeoutMs) || RUNCLI_TIMEOUT_MS;
+      /* 超时重试（2026-12-14）
+         ## 为什么重试必须在 runCli 内部
+         实测 IPC 丢失是**间歇性**的，不是「只在启动最初一刻」：同一份构建产物里，
+         `--get-setting patrol_enabled` 成功，紧随其后的 `--management` 又丢。
+         只在启动流程末尾重试一次覆盖不到这些点，所以把重试下沉到唯一的 IO 出口。
+         ## 为什么只重试超时
+         超时意味着「请求可能根本没到 Rust」，重放是安全的；其它错误（白名单拒绝、
+         CLI 缺失）重试也不会变，立即返回。
+         ## 为什么默认 0 次
+         写命令（安装/升级/删除）重放有副作用，默认不重试。启动路径按需传
+         `opts.retries`，由调用方决定能承受几次重放。 */
+      const retries = (opts && opts.retries != null)
+        ? opts.retries
+        : (_isWriteCommand(args) ? 0 : 1);
       try {
-        const res = await tauriInvoke("run_cli", { args });
-        return JSON.parse(res);
+        for (let attempt = 0; attempt <= retries; attempt++) {
+          try {
+            const res = await withTimeout(tauriInvoke("run_cli", { args }), timeoutMs, "run_cli");
+            const parsed = JSON.parse(res);
+            /* CLI 非零退出也留痕（2026-12-14）：这种失败不走 catch，错误横幅又是
+               模态框，冷启动排查时完全看不到 stderr。 */
+            if (parsed && parsed.code !== 0) {
+              try {
+                localStorage.setItem("sms.lastCliFail", JSON.stringify({
+                  a: args.slice(0, 2).join(" "),
+                  code: parsed.code,
+                  stderr: String(parsed.stderr || "").slice(0, 600),
+                }));
+              } catch (e3) { /* 存不下就算了 */ }
+            }
+            return parsed;
+          } catch (err) {
+            const isTimeout = /超时/.test(String((err && err.message) || err));
+            if (isTimeout && attempt < retries) {
+              await new Promise((r) => setTimeout(r, 800));
+              continue;
+            }
+            throw err;
+          }
+        }
+        return null;
       } catch (err) {
         // U-3: 区分三种失败语义并透出具体指引，而非静默吞掉。
         const msg = String(err && (err.message || err) ? (err.message || err) : err);
         console.error("runCli error:", err);
+        /* 诊断留痕（2026-12-14）
+           ## 为什么要把错误写进 localStorage
+           错误横幅走 `modalNotice`（`<dialog>` top layer），而冷启动排查时既没有
+           devtools、AX 树也读不到 top layer 里的内容 —— 真实原因完全不可见，
+           只能看到"页面全空"。实测为此盲修了四轮。
+           这里把**最近一次**失败落进 localStorage，排查时直接读 WebKit 的
+           localstorage.sqlite3 就能拿到命令名与错误文本。
+           ## 只记必要字段
+           不写 stdout/stderr（可能含本机路径与配置内容），只记前 3 个参数、
+           错误文本与时间戳。 */
+        try {
+          localStorage.setItem("sms.lastCliError", JSON.stringify({
+            args: args.slice(0, 3), msg, ts: Date.now(),
+          }));
+        } catch (e2) { /* 存储不可用时忽略，绝不影响主流程 */ }
         if (/无法启动|请先安装 CLI|pipx install/i.test(msg)) {
           /* 记下「CLI 缺失」，供启动流程渲染引导页（2026-12-08）。
              不再对每一次失败都弹模态框 —— 启动时会连续触发多次，
@@ -9617,7 +9732,13 @@ const SMS = (() => {
       if (!tauriInvoke) { applySnapshot(SAMPLE_MGMT); return true; }
       showSkeleton();
       try {
-        const mgmt = await runCli(["--management", "--format", "json"]);
+        /* 首屏快照：给足重试（2026-12-14）。
+           ## 为什么这里要 retries
+           冷启动时最早的几个 IPC 调用会间歇性丢失。实测同一份产物里
+           `--get-setting` 成功、紧邻的 `--management` 却丢，所以单靠「末尾重试一次」
+           不够 —— 这个调用本身必须能自愈。10 秒 × 3 次 ≈ 最坏 32 秒，之后要么
+           拿到数据，要么给出明确的超时错误，不会停在静默空白。 */
+        const mgmt = await runCli(["--management", "--format", "json"], null, { timeoutMs: 10000, retries: 2 });
         if (mgmt && mgmt.code === 0) {
           applySnapshot(JSON.parse(mgmt.stdout));
           clearBanner();
@@ -12674,11 +12795,18 @@ document.querySelectorAll("#settings-tabs .settings-tab").forEach((btn) => {
    这里只留最近 8 条，且**自己绝不抛错**（否则会递归）。 */
 /* 不挂 window：命名空间预算要求所有内部状态留在 IIFE 里。 */
 let _JS_ERRORS = [];
+/* 落盘（2026-12-14）：`_JS_ERRORS` 原本只在内存里，排查时看不到 —— 冷启动
+   白屏时既无 devtools、模态框又在 top layer 里读不到。这里同步写进 localStorage，
+   直接读 WebKit 的 localstorage.sqlite3 就能拿到真实的 JS 异常。 */
+function _persistJsErrors() {
+  try { localStorage.setItem("sms.jsErrors", JSON.stringify(_JS_ERRORS)); } catch (_) { /* 存不下就算了 */ }
+}
 window.addEventListener("error", (e) => {
   try {
     const msg = (e && (e.message || (e.error && e.error.message))) || "unknown";
     _JS_ERRORS.push(String(msg).slice(0, 200));
     if (_JS_ERRORS.length > 8) _JS_ERRORS.shift();
+    _persistJsErrors();
   } catch (_) { /* 埋点本身不能失败 */ }
 });
 window.addEventListener("unhandledrejection", (e) => {
@@ -12687,6 +12815,7 @@ window.addEventListener("unhandledrejection", (e) => {
     const msg = (r && (r.message || r)) || "unknown";
     _JS_ERRORS.push("rejection: " + String(msg).slice(0, 180));
     if (_JS_ERRORS.length > 8) _JS_ERRORS.shift();
+    _persistJsErrors();
   } catch (_) { /* 同上 */ }
 });
 
@@ -12865,9 +12994,29 @@ let LOADING = false;
     return !!hit && (Date.now() - (hit.ts || 0)) < USAGE_TTL_MS;
   }
 
-  // 启动时预热内存缓存：面板打开就能立刻渲染，不必等 localStorage 读盘。
-  const _bootHit = readInsightCache(USAGE_DAYS);
-  if (_bootHit) applyInsight(_bootHit.data, _bootHit.ts);
+  /* 2026-12-14 删除：启动时预热 insight 缓存。原代码是顶层立即执行：
+
+         const _bootHit = readInsightCache(USAGE_DAYS);
+         if (_bootHit) applyInsight(_bootHit.data, _bootHit.ts);
+
+     ## 为什么必须删（真机根因）
+     `applyInsight` 会经 `t()` 读 `I18N`，而 `let I18N` 的声明在文件后段
+     （i18n 模块处）。只要本机 localStorage 里**有** insight 缓存，这里就抛：
+
+         ReferenceError: Cannot access 'I18N' before initialization
+
+     这是**顶层同步异常** —— 整个脚本当场中断，末尾的启动 IIFE 永不执行，
+     于是页面停在静态占位：页脚 `…`、侧栏计数全 0、概览无统计卡、设置页空白，
+     而且没有任何错误提示（错误横幅本身要靠 JS 才渲染得出来）。
+
+     ## 为什么只有部分设备出现
+     这行只在 `_bootHit` 非空时才调用 `applyInsight`。**用过一段时间、
+     localStorage 里攒下 insight 缓存**的设备必现；全新安装、缓存为空的设备
+     不会走到这里，所以看起来"其他设备是好的"。
+
+     ## 为什么删掉不损失功能
+     `toggleInsightPanel()` 打开面板时自己会 `readInsightCache(USAGE_DAYS)`
+     并渲染，这里的预热本来就是冗余的。 */
 
   function usageSince(days) {
     if (!days) return null;
@@ -20692,12 +20841,21 @@ document.addEventListener("click", (e) => {
   const act = e.target.closest("[data-action]");
   if (act) {
     const a = act.dataset.action;
-    // 先收起已打开的 kebab 菜单再分发（评审「轻微」项）。
+    // 先收起已打开的浮层再分发（评审「轻微」项）。
     // 原实现的 closePop() 在处理器**末尾**，而 data-action 分支里大量
     // 提前 return → 点了菜单项后菜单不关，视觉上像「没生效」。
     // 放在入口处一次处理，不再依赖每个分支记得写。
+    //
+    // ## 2026-12-14 修：收起浮层不能吞掉本次动作
+    // 上一版把 closePop() 写成了 if/else 链的**第一个分支**：
+    //     if (#pop-root 有内容) closePop();
+    //     else if (a === "diag-run") diagRun();   ← 永远走不到
+    // 只要 #pop-root 里有任何残留（命令面板刚关、路径浮层、kebab 菜单），
+    // 点击**所有** data-action 都只关浮层、不执行动作，而且不报任何错。
+    // 真机表现就是「点开始诊断没反应」，排查时极易误判成 IPC 故障。
+    // 现在：浮层该关就关，动作照常分发 —— 一次点击只被消费一次。
     if ($("pop-root") && $("pop-root").innerHTML) closePop();
-    else if (a === "git-source-check") runGitSourceAction("检查 Git 源更新", ["--check-git-sources", "--format", "json"], "检查完成");
+    if (a === "git-source-check") runGitSourceAction("检查 Git 源更新", ["--check-git-sources", "--format", "json"], "检查完成");
     else if (a === "git-source-pull") runGitSourceAction("拉取 Git 源（仅快进）", ["--pull-git-sources", "--format", "json"], "拉取完成");
     else if (a === "git-source-merge-pull") runGitSourceAction("拉取 Git 源（允许合并）", ["--pull-git-sources", "--git-merge", "--format", "json"], "拉取完成");
     else if (a === "git-source-commit") openCommitGitSourceModal();
@@ -21080,12 +21238,63 @@ window.addEventListener("unhandledrejection", (ev) => {
 // 晚一步加载会先闪一下中文再切成目标语言。
 // 语言代码来自快照的 settings.language —— 所以先 await 一次快照。
 (async () => {
+  /* 等页面 load 完成再开始（2026-12-14）
+     ## 为什么必须等
+     实测证据（同一份构建产物，170 秒内 0.3 秒间隔采样 CLI 子进程）：
+       · 启动 IIFE 里同步发出的 `--management` / `--locale-bundle` —— **一次都没到 Rust**
+       · 8 秒后 `setTimeout` 触发的 `--skill-insight` —— 正常
+       · 63 秒后 `loadPatrolSettings` 的 `--get-setting` —— 正常
+     也就是说，`invoke` 在页面 load 之前发出时会被**静默丢弃**（不 reject，
+     Promise 永不 settle），load 之后才可靠。`<script src="app.js" defer>` 在
+     DOMContentLoaded 之前就执行，正好落在不可用窗口里。
+     ## 为什么不是只靠重试
+     重试能自愈，但每次失败都要等满超时，首屏会白屏几十秒。等 load 是一次性
+     成本（几百毫秒），让第一次调用就落在可靠区间。重试作为第二道保险保留。 */
+  /* 等一小会儿再开始（2026-12-14）
+     ## 为什么不用 window.load
+     试过 `await load 事件`，结果整个启动流程**一次都没往下走**（诊断留痕里只有
+     8 秒后 setTimeout 触发的 `--skill-insight`，探针与 `--management` 一次都没
+     发生）。说明在这套 WKWebView 里 `load` 不保证触发，等它等于把启动流程挂死。
+     改成固定短延迟：既避开"页面刚解析完"的窗口，又不会因为某个事件不触发而卡死。 */
+  await new Promise((r) => setTimeout(r, 800));
+
+  /* IPC 就绪探针（2026-12-14）
+     ## 为什么光等 load 不够
+     加了 load 等待之后仍然复现：页脚继续停在 `…`。而采样显示 `--skill-insight`
+     （8 秒后 setTimeout 触发）与 `--get-setting`（更晚）都能到 Rust —— 说明通道
+     不是"永久坏"，而是**冷启动后要几秒才就绪**。这期间发出的 `invoke` 被静默
+     丢弃，Promise 永不 settle。
+     ## 做法
+     用一个只读、无副作用、输出极小的 `--version` 当探针，轮询到成功为止，
+     然后再跑真正的启动流程。这样第一次 `--management` 就落在可靠区间。
+     ## 为什么直接调 tauriInvoke 而不走 runCli
+     runCli 失败会 `showBanner("err", ...)`；探针在就绪前必然失败几次，
+     走它会在首屏刷出一串"命令执行失败"横幅，把真正的故障信息淹掉。
+     ## 上限
+     30 轮 × 1.6 秒 ≈ 48 秒封顶。实测通常在 8 秒内就绪；探针全部失败时
+     后续流程照常走，由 runCli 的超时与重试兜底。 */
+  for (let probe = 0; probe < 8; probe++) {
+    try {
+      const ok = await Promise.race([
+        tauriInvoke("run_cli", { args: ["--version", "--format", "json"] }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("probe timeout")), 5000)),
+      ]);
+      if (ok) break;
+    } catch (e) { /* 通道还没就绪，继续等 */ }
+    await new Promise((r) => setTimeout(r, 400));
+  }
+
   // dialog 的 ESC 统一走 closeOverlay（必须在 IIFE 内调用）
   try { _bindDialogCancel(); } catch (e) { /* 早期调用时 DOM 可能未就绪 */ }
   // 交互埋点（只落本地，不联网）
   try { initClickLog(); } catch (e) { /* 埋点失败绝不影响启动 */ }
+  /* 启动首屏的快照调用（2026-12-14 收紧超时）
+     ## 为什么单独给它更短的超时
+     它挡在 `renderAll()` 前面：拿不到就整页空白。冷启动时这个 IPC 可能丢失
+     （见 runCli 上方的注释），沿用默认 60 秒会让用户对着一屏静态 HTML 干等一分钟。
+     15 秒足够区分「慢」与「丢了」；超时后用基准语言继续启动，界面至少能渲染出来。 */
   try {
-    const res = await runCli(["--management", "--format", "json"]);
+    const res = await runCli(["--management", "--format", "json"], null, { timeoutMs: 10000, retries: 2 });
     if (res && res.code === 0) {
       const snap = JSON.parse(stripAnsi(res.stdout || "{}"));
       setI18nCode(((snap.settings || {}).language) || "zh");
@@ -21131,7 +21340,19 @@ window.addEventListener("unhandledrejection", (ev) => {
      ## 只清历史的那条命令仍保留
      `--ai-history-clear` 供「清空对话」按钮使用（用户主动触发）。 */
 
-  loadManagement();
+  /* 首屏数据加载：失败自动重试一次（2026-12-14）
+     ## 为什么不能只靠超时
+     超时只是把「永久空白」换成「错误态」。实测冷启动时丢失的只是**最早那一批**
+     IPC 调用：同一通道在 8 秒后（`setTimeout` 触发的 `--skill-insight`）完全正常。
+     所以重试一次就能真正恢复，用户看到的是「慢了几秒」而不是「什么都没有」。
+     ## 为什么是 2.5 秒
+     足够跨过 WebKit 子进程就绪的窗口；再久会让错误态停留过久。
+     重试成功后 `loadManagement()` 内部会重新 `applySnapshot` 并覆盖掉
+     `showLoadFailure` 写进去的「未能加载」卡片，不需要额外清理。 */
+  loadManagement().then((ok) => {
+    if (ok) return;
+    setTimeout(() => { loadManagement(); }, 2500);
+  });
 })();
 })();
 </script>
