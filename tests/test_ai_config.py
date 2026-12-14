@@ -2961,3 +2961,55 @@ class CleanDeviceFirstRunTest(unittest.TestCase):
         """装了客户端但还没装技能，不该判成异常。"""
         i = self.DIAG.index("lvl = OK if (n_managed or n_installed or n_skills)")
         self.assertGreater(i, 0, "判定要包含受管/已装客户端")
+
+
+class DiagEntryOnOverviewTest(unittest.TestCase):
+    """诊断入口必须在概览页（2026-12-14 用户要求）。
+
+    ## 用户的原话
+
+    > 你的诊断根本进不去。其实应该把它放在概览页上，
+    > 不然的话根本无法点击到
+
+    ## 为什么必须挪
+
+    原来只在「设置 → 通用」里。但设置页依赖快照数据 ——
+    快照取不到时那一页**整个空白**，诊断按钮跟着消失。
+
+    恰恰是「什么都读不到」的时候最需要诊断，结果反而进不去。
+
+    概览是默认首页，不依赖任何分区数据加载成功。
+
+    ## 附带修的第二个坑
+
+    ```js
+    const box = $("diag-body");
+    if (!box) return;
+    ```
+
+    概览页没有 `diag-body` 这个 id —— 即使按钮加上了，
+    点击也会静默返回。现在同时认两个容器，取可见的那个。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_button_on_overview(self):
+        i = self.HTML.index('id="page-overview"')
+        seg = self.HTML[i:i + 1200]
+        self.assertIn('data-action="diag-run"', seg, "概览页要有诊断按钮")
+
+    def test_box_on_overview(self):
+        self.assertIn('id="diag-body-overview"', self.HTML)
+
+    def test_diag_run_resolves_visible_box(self):
+        i = self.HTML.index("async function diagRun")
+        seg = self.HTML[i:i + 700]
+        self.assertIn("diag-body-overview", seg, "要认概览页的容器")
+        self.assertIn("offsetParent", seg, "要取可见的那个")
+
+    def test_diag_layers_do_not_depend_on_snap(self):
+        """两层采集都不能依赖 SNAP —— 快照空时诊断才最该能用。"""
+        for fn in ("diagCollectHost", "diagCollectCli"):
+            i = self.HTML.index("function " + fn)
+            seg = self.HTML[i:i + 700]
+            self.assertNotIn("SNAP", seg, f"{fn} 不该依赖 SNAP")
