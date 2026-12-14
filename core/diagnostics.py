@@ -240,15 +240,37 @@ def _business_checks() -> List[Dict[str, Any]]:
     try:
         from ai_advisor import _collect_inventory
         inv = _collect_inventory() or {}
-        n_clients = len(inv.get("clients") or [])
+        # `inv["clients"]` 的口径是「**有技能目录**的客户端」
+        # （见 `ai_advisor._collect_inventory` 的注释），
+        # 不是「受管客户端总数」。
+        #
+        # 新设备上用户看到「客户端 0」，而设置页明明有 19 个受管、
+        # 5 个已安装 —— 措辞把人误导成「一个客户端都没识别到」。
+        # 所以这里并列给出**受管数**与**已安装数**，名字也写清楚。
+        n_clients_with_skills = len(inv.get("clients") or [])
         n_skills = int(inv.get("skill_count") or 0)
         n_mcp = len(inv.get("mcp_endpoints") or [])
         n_dsh = len(inv.get("dsh_plugins") or [])
 
-        lvl = OK if (n_clients or n_skills) else WARN
+        n_managed = 0
+        n_installed = 0
+        try:
+            from management_snapshot import build_management_snapshot
+            from scanner import load_config as _load_cfg
+            _snap = build_management_snapshot(_load_cfg()) or {}
+            _ags = _snap.get("agents") or []
+            n_managed = len(_ags)
+            n_installed = len([a for a in _ags if a.get("installed")])
+        except Exception:  # noqa: BLE001
+            pass
+
+        # 判定用「受管客户端或已装客户端或技能」——单看「有技能目录的客户端」
+        # 会把「客户端都装了但还没装任何技能」误判成异常。
+        lvl = OK if (n_managed or n_installed or n_skills) else WARN
         out.append(_check(
             "biz.inventory", "本机探测", lvl,
-            f"客户端 {n_clients} · 技能 {n_skills} · MCP {n_mcp} · DSH {n_dsh}",
+            f"受管客户端 {n_managed}（已装 {n_installed}，其中有技能目录 "
+            f"{n_clients_with_skills}）· 技能 {n_skills} · MCP {n_mcp} · DSH {n_dsh}",
             "" if lvl == OK else
             "一个都没发现：确认本机确实装了 IDE / AI Agent；"
             "或在设置里打开「自动发现」并检查扫描路径",

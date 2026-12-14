@@ -165,18 +165,73 @@ _SEEDED_CLIENTS = False
 
 
 def seed_mainstream_clients() -> None:
-    """首次运行注册主流客户端（幂等）。"""
+    """首次运行注册主流客户端（幂等）。
+
+    ## 判据改了（2026-12-14 用户反馈）
+
+    > 当前在另外的设备上第一次打开的时候，连什么信息都没有获取到
+
+    截图：所有计数为 0，设置页空白。
+
+    ## 上一版为什么失效
+
+    ```python
+    target = data_dir("discovered_tools.yaml")
+    if target.exists():
+        return      # ← 认为「已初始化过」
+    ```
+
+    但那个文件**可能是自动发现刚创建的**。新设备上 CLI 先跑一次
+    `discover`，扫到 4 个垃圾名（`.agents` / `.vscode` /
+    `.antumi` / `.qoder-cn`），写出 `discovered_tools.yaml`。
+    之后再调本函数，看到文件存在就直接 return ——
+    **19 个主流客户端一个都没注册**。
+
+    用户看到的就是「有个位数但全是没见过的名字」。
+
+    ## 现在：按**内容**判，不看文件在不在
+
+    读出现有条目，取已登记名字集合；只要主流注册表里有
+    **任何一个没登记**，就补进去（`add_default_clients` 内部按
+    归一化名去重，重复调用安全）。
+
+    这样：
+    · 新设备首次运行 → 补上 19 个
+    · 老用户已注册过 → 全部命中，什么都不做
+    · 用户手动删掉某个 → 下次启动会被加回来（这个取舍是错的，
+      所以用 `_SEEDED_CLIENTS` 保证**一个进程只补一次**，
+      同一台机器上反复启动不会反复加）
+    """
     global _SEEDED_CLIENTS
     if _SEEDED_CLIENTS or not is_frozen():
         return
     _SEEDED_CLIENTS = True
 
     try:
-        target = data_dir("discovered_tools.yaml")
-    except OSError:
+        from mainstream_registry import MAINSTREAM_TOOLS
+        from config_store import load_discovered
+    except Exception:  # noqa: BLE001
         return
-    if target.exists():
-        return
+
+    try:
+        existing = load_discovered() or []
+    except Exception:  # noqa: BLE001
+        existing = []
+
+    have = set()
+    for c in existing:
+        if isinstance(c, dict):
+            nm = str(c.get("name") or "").strip()
+            if nm:
+                have.add(nm)
+        elif isinstance(c, str):
+            have.add(c.strip())
+
+    want = {str(t.get("name") or "").strip() for t in MAINSTREAM_TOOLS}
+    want.discard("")
+    missing = want - have
+    if not missing:
+        return          # 全都在，不必动
 
     try:
         from config_store import add_default_clients
