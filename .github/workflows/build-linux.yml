@@ -79,6 +79,15 @@ jobs:
           python3 scripts/build_gui.py
           python3 scripts/build_gui.py --check
 
+      # 内置 CLI（v0.57.0 起 App 自带命令行工具，见 tauri.conf.json 的
+      # `bundle.resources`）。`src-tauri/binaries/` 是 PyInstaller 产物、**不进
+      # 版本库**，必须在这里现打；否则 tauri-build 报
+      # `resource path binaries/skill-mcp-studio-cli doesn't exist`。
+      - name: Bundle Python CLI (PyInstaller)
+        run: |
+          python3 -m pip install --upgrade pip pyinstaller
+          python3 scripts/build_bundle.py
+
       # 前端为纯静态单文件（gui/dashboard.html，frontendDist=../gui/dist，由 beforeBuildCommand 生成），无 npm 构建。
       # 用 --bundles 覆盖 config 里 macOS 专属的 "app"，产出 Linux 安装包：
       #   deb -> .deb；rpm -> .rpm；appimage -> .AppImage。
