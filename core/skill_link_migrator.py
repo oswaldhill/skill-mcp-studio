@@ -15,11 +15,25 @@ from __future__ import annotations
 
 import os
 import shutil
+import uuid
 import tempfile
 from typing import Any, Dict, List
 
 from mcp_fixer import _backup_path
 from skill_state import read_skill_states, repo_skill_names, skill_link_form
+
+#: staging 目录的身份标记（2026-12-14）。
+#:
+#: ## 为什么不再只靠 (st_dev, st_ino)
+#: 原实现用 inode 比对判断「skills_dir 还是不是我刚放上去的那个目录」。
+#: 但 ext4 会**复用刚释放的 inode**：外部进程删掉目录再立即重建，很可能
+#: 拿到同一个 inode，于是回滚逻辑误判成「还是我的 staging」并 rmtree ——
+#: 正好删掉用户真实数据（S4 要防的就是这个）。APFS 不复用，所以本机测不出来，
+#: CI 的 Linux runner 上必现。
+#:
+#: 改为写入一个随机 token 文件：外部重建的目录里不会有这个 token，
+#: 与 inode 是否复用无关。
+STAGING_MARKER = ".sms-staging-token"
 
 
 def _result(name: str, skills_dir: str, status: str, message: str) -> Dict[str, str]:
@@ -92,15 +106,18 @@ def migrate_client_links(
         shutil.rmtree(staging, ignore_errors=True)
         return _result(name, skills_dir, "error", f"staging build failed: {exc}")
 
-    backup_name = _backup_path(skills_dir)
-    # 记录 staging 的 (st_dev, st_ino)：回滚时用它确认 skills_dir 仍是**我们放上去的
-    # 那个目录**，而不是被外部重建的真实目录（评审 S4）。
+    # 身份标记：回滚时用它确认 skills_dir 仍是**我们放上去的那个目录**。
+    staging_token = uuid.uuid4().hex
     try:
-        staging_stat = os.stat(staging)
-        staging_identity = (staging_stat.st_dev, staging_stat.st_ino)
-    except OSError:
+        with open(os.path.join(staging, STAGING_MARKER), "w", encoding="utf-8") as fh:
+            fh.write(staging_token)
+    except OSError as exc:
         shutil.rmtree(staging, ignore_errors=True)
-        return _result(name, skills_dir, "error", "staging disappeared before swap")
+        return _result(name, skills_dir, "error", f"staging marker failed: {exc}")
+
+    backup_name = _backup_path(skills_dir)
+    # 身份改由 staging_token 记录（见 STAGING_MARKER）：inode 在 ext4 上会被
+    # 复用，不再作为判据。
     try:
         os.replace(skills_dir, backup_name)  # atomic unlink of the root symlink
         os.replace(staging, skills_dir)      # atomic placement of the per-skill dir
@@ -120,6 +137,12 @@ def migrate_client_links(
                 os.unlink(backup_name)
         except OSError:
             pass
+        # 身份标记只在 staging 期间有意义，成功落地后必须清掉，
+        # 否则会残留在用户的 skills 目录里。
+        try:
+            os.unlink(os.path.join(skills_dir, STAGING_MARKER))
+        except OSError:
+            pass
         return _result(
             name, skills_dir, "migrated",
             f"migrated root symlink to {len(skills)} per-skill symlinks",
@@ -136,9 +159,10 @@ def migrate_client_links(
     #
     # 改为先比对 (st_dev, st_ino)：一致才删；不一致说明已不是我们的目录，
     # 只做备份回填、不删除任何内容，并如实报告冲突。
+    # 以 token 为准（inode 在 ext4 上会被复用，见 STAGING_MARKER 的说明）。
     try:
-        current = os.stat(skills_dir)
-        same_as_staging = (current.st_dev, current.st_ino) == staging_identity
+        with open(os.path.join(skills_dir, STAGING_MARKER), encoding="utf-8") as fh:
+            same_as_staging = fh.read().strip() == staging_token
     except OSError:
         # skills_dir 已不存在（被外部删除）：直接回填备份，无需 rmtree
         same_as_staging = False

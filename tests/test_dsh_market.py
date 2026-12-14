@@ -127,8 +127,24 @@ class InstallPlanTest(unittest.TestCase):
         self.assertIn("安装会覆盖它", self.src)
 
     def test_refuses_to_uninstall_builtin_bundle(self):
-        """DSH 内置 bundle 删了宿主起不来，必须拒绝。"""
-        plan = plan_uninstall("desktop", "@deepseek-ai/dsh-base")
+        """DSH 内置 bundle 删了宿主起不来，必须拒绝。
+
+        ## 2026-12-14 改用临时 profile
+        此前直接读本机 `~/.dsh/profiles/desktop`。开发机上有这个 profile，
+        测试拿到的是「内置」；而 CI runner 上没有 → 拿到「profile 不存在」，
+        断言 `assertIn("内置", ...)` 必然失败 —— 典型的「本地过、CI 挂」。
+        现在构造一份最小 profile 并 mock `_profile_dir`，任何机器结果一致。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            prof = Path(tmp) / "profiles" / "desktop"
+            prof.mkdir(parents=True)
+            (prof / "package.json").write_text(json.dumps({
+                "name": "desktop",
+                "dependencies": {"@deepseek-ai/dsh-base": "1.0.0"},
+                "dsh": {"profile": {"bundles": ["@deepseek-ai/dsh-base"]}},
+            }), encoding="utf-8")
+            with mock.patch.object(dsh_market, "_profile_dir", return_value=str(prof)):
+                plan = plan_uninstall("desktop", "@deepseek-ai/dsh-base")
         self.assertFalse(plan["ok"])
         self.assertIn("内置", plan["reason"])
 

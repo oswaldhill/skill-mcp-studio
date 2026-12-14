@@ -7,6 +7,37 @@
 
 ## [Unreleased]
 
+### 修复
+
+**迁移回滚可能误删用户技能目录（ext4 上必现）**
+
+`skill_link_migrator` 用 `(st_dev, st_ino)` 判断「skills_dir 还是不是我刚放上去
+的 staging 目录」。但 ext4 会**复用刚释放的 inode**：外部进程删掉目录再立即
+重建，很可能拿到同一个 inode，于是回滚逻辑误判成「还是我的」并 `rmtree` ——
+正好删掉用户真实数据。APFS 不复用，所以开发机测不出来，Linux CI 上必现
+（`test_rollback_refuses_to_delete_foreign_directory` 稳定失败）。
+
+改用随机 token 标记文件（`.sms-staging-token`）判定身份：外部重建的目录里
+不会有这个 token，与 inode 是否复用无关。
+
+### 变更
+
+**CI 三个平台构建打通 + 测试不再依赖本机数据**
+
+- 三个 build workflow 补 `Bundle Python CLI` 步骤（v0.57.0 起 App 内置 CLI，
+  而 `src-tauri/binaries/` 不进版本库，CI 不现打就报
+  `resource path binaries/skill-mcp-studio-cli doesn't exist`）
+- 该步骤补装运行时依赖 `pyyaml` / `certifi`（缺则打出 `No module named 'yaml'`）
+- macOS 从 universal 收窄到 arm64（PyInstaller 只能打当前 runner 架构，
+  universal 包塞 arm64-only CLI 会让 Intel 上内置 CLI 崩溃）
+- `build_bundle.py` 支持 Windows 的 `.exe` 后缀，并强制 UTF-8 输出
+  （Windows 控制台 cp936 会让中文提示抛 `UnicodeEncodeError`）
+- Test workflow 补 `build_gui.py` 前置（部分用例断言 `gui/dist` 产物）
+- `test_refuses_to_uninstall_builtin_bundle` 改用临时 profile（原先依赖本机
+  `~/.dsh/profiles/desktop`，CI 上拿到的是「profile 不存在」）
+- JavaScriptCore 检查限定 macOS（引擎本身只在 Apple 平台；
+  `jsc_smoke.py` 改用 `shutil.which("swift")` 而非硬编码 `/usr/bin/swift`）
+
 ## [v0.59.6] - 2026-12
 
 当前发布版本（build 245）。本轮为缺陷修复，无新增功能。
