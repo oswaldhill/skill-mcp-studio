@@ -756,6 +756,12 @@
 
   .diag-body { margin-top: var(--sp-5); }
 
+  /* 概览页的诊断结果容器（2026-12-14）。
+     `.diag-body` 的 `margin-top` 是给设置页卡片内用的；
+     概览页这块夹在 `#overview-body` 与「最近变更」之间，
+     需要与上下卡片都留出间距。 */
+  .diag-body-ov { margin-top: var(--sp-5); margin-bottom: var(--sp-5); }
+
   .diag-running {
     font-size: var(--fs-xs); color: var(--faint);
     padding: var(--sp-5) 0; display: flex; align-items: center; gap: var(--gap-3);
@@ -4186,9 +4192,26 @@
     <section id="page-overview">
       <div class="page-head">
         <div class="hd"><h2 data-i18n="nav.overview">概览</h2><div class="hint" data-i18n="page.overview.hint">客户端、技能、MCP 健康总览</div></div>
-        <div class="page-actions"><button class="btn-soft" data-action="refresh" data-i18n="btn.refreshAudit">刷新审计</button></div>
+        <div class="page-actions">
+          <!-- 诊断入口放概览（2026-12-14 用户要求）。
+               ## 用户的原话
+               > 你的诊断根本进不去。其实应该把它放在概览页上，
+               > 不然的话根本无法点击到
+
+               ## 为什么必须放这儿
+               原来只在「设置 → 通用」里。可设置页本身依赖快照数据，
+               快照取不到时那一页**整个空白**，诊断按钮也跟着消失了。
+               恰恰是「什么都读不到」的时候最需要它，结果反而进不去。
+
+               概览是默认首页，不依赖任何分区数据加载成功。 -->
+          <button class="btn-soft" data-action="diag-run" data-i18n="diag.run">开始诊断</button>
+          <button class="ghost" data-action="refresh" data-i18n="btn.refreshAudit">刷新审计</button>
+        </div>
       </div>
       <div id="overview-body"></div>
+
+      <!-- 诊断结果（2026-12-14）：点「开始诊断」后填这里 -->
+      <div id="diag-body-overview" class="diag-body diag-body-ov"></div>
 
       <!-- ===== 最近变更（2026-11-15）=====
            变更详情原本只挂在「系统 → 变更详情」。那是低频但关键时刻很重要的
@@ -19048,8 +19071,18 @@ let LOADING = false;
   }
 
   async function diagRun() {
-    const box = $("diag-body");
+    /* 诊断结果容器有两个（2026-12-14）。
+       ## 为什么
+       诊断从「设置 → 通用」搬到了概览页（用户要求，见那边的注释），
+       但设置页那份仍保留 —— 两处都要能点。
+       ## 取可见的那个
+       设置页的容器在隐藏的 tab 面板里时 `offsetParent` 为 null，
+       优先写可见的那个；都在隐藏状态（极少见）就退回设置页那份。 */
+    const _boxes = [$("diag-body-overview"), $("diag-body")].filter(Boolean);
+    const box = _boxes.find((b) => b.offsetParent !== null) || _boxes[0];
     if (!box) return;
+    /* 历史：这里曾经是 `const box = $("diag-body"); if (!box) return;` ——
+       概览页没有那个 id，于是点「开始诊断」静默返回，什么都不发生。 */
     box.innerHTML = `<div class="diag-running">正在诊断…（内置工具首次启动需数秒）</div>`;
 
     /* 三层并发：任一层慢/挂都不拖住其余 */
