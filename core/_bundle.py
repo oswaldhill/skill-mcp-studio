@@ -301,8 +301,12 @@ def migrate_legacy_user_data() -> None:
     candidates.append(Path.home() / ".local" / "share" / "skill-mcp-studio")
 
     # ② 开发机 / 从源码跑过的机器：常见放仓库的位置
+    #
+    # 2026-12-14 清理：这里原本还有一条 `~/oswaldhill/skill-mcp-studio/data`
+    # —— 那是某台开发机的个人目录布局，换机器或换用户名必然失效，属于
+    # 「写死路径导致无法通用」。下面三条是通用约定；「直接从源码目录运行」
+    # 这一场景另由 ③（`__file__` 推导）兜底，所以删掉它不影响迁移能力。
     for guess in (
-        Path.home() / "oswaldhill" / "skill-mcp-studio" / "data",
         Path.home() / "Projects" / "skill-mcp-studio" / "data",
         Path.home() / "code" / "skill-mcp-studio" / "data",
         Path.home() / "src" / "skill-mcp-studio" / "data",
