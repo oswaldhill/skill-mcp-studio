@@ -110,11 +110,29 @@ def switch_page(pid: int, page: str, retries: int = 4) -> bool:
     return False
 
 
+def _app_cli() -> list[str]:
+    """取期望值时优先用 **App 内置的 CLI**。
+
+    ## 为什么不能用 `python3 scan.py`（2026-12-14 修）
+    裸跑 `scan.py` 不带 `--config`，走的是内置默认配置；而 App 调 CLI 时
+    Rust 侧会注入用户配置（`~/.local/share/skill-mcp-studio/config.yaml`）。
+    两者数据源不同 —— 实测同一台机器：内置 CLI 返回 19 个 agent，裸 scan.py
+    只有 18 个。于是脚本报「受管客户端显示 18、真实值 17」，其实是脚本口径错。
+    """
+    bundled = APP / "Contents" / "Resources" / "binaries" / "skill-mcp-studio-cli" / "skill-mcp-studio-cli"
+    if bundled.exists():
+        return [str(bundled)]
+    return [sys.executable, str(ROOT / "scan.py")]
+
+
 def real_expectations() -> dict:
     """从真实 CLI 取期望值（不是 fixture）。"""
+    cmd = _app_cli() + ["--management", "--format", "json"]
+    cfg = Path.home() / ".local" / "share" / "skill-mcp-studio" / "config.yaml"
+    if cfg.exists() and cmd[0] != sys.executable:
+        cmd += ["--config", str(cfg)]
     mgmt = subprocess.run(
-        [sys.executable, str(ROOT / "scan.py"), "--management", "--format", "json"],
-        capture_output=True, text=True, timeout=300, cwd=ROOT,
+        cmd, capture_output=True, text=True, timeout=300, cwd=ROOT,
     )
     snap = json.loads(mgmt.stdout)
     agents = snap.get("agents") or []
@@ -133,7 +151,10 @@ def real_expectations() -> dict:
         "managed": len(panel),
         "excluded_non_agent": excluded,
         "installed": sum(1 for a in panel if a.get("installed")),
-        "skills": len(skills.get("skills") or []),
+        # 界面显示的是 `skill_counts.total`（顶层 + 嵌套，2026-12-13 用户要求
+        # 「除了顶层数量，实际的全部数量也应该显示出来」），不是 skills 数组长度。
+        "skills": (skills.get("skill_counts") or {}).get("total")
+        or len(skills.get("skills") or []),
         "mcp_endpoints": len(mcp.get("endpoint_keys") or []),
         "version": ver["version"],
         "build": ver["build"],
