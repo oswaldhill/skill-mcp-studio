@@ -1385,8 +1385,17 @@ def _run_locale(args, config, config_path) -> int:
         import subprocess
 
         here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        argv = [sys.executable, "scan.py", "--set-setting",
-                f"language={result['language']}"]
+        # 打包（PyInstaller）后 `sys.executable` 就是 CLI 自己，
+        # 再跟一个 "scan.py" 会把脚本名当成**位置参数**传给 argparse，
+        # 报 `unrecognized arguments: scan.py`（2026-12-14 真机复现：
+        # 语言切换在打包版里 100% 失败，源码版却正常）。
+        # 冻结环境下直接调自己，源码运行才需要显式脚本名。
+        if getattr(sys, "frozen", False):
+            argv = [sys.executable, "--set-setting",
+                    f"language={result['language']}"]
+        else:
+            argv = [sys.executable, "scan.py", "--set-setting",
+                    f"language={result['language']}"]
         if getattr(args, "config", None):
             argv += ["--config", str(args.config)]
         try:
