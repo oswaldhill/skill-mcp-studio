@@ -464,19 +464,44 @@ def build_management_snapshot(
     # · nested     —— 嵌套技能数（子目录里的 SKILL.md）
     # · total      —— 实际技能总数 = top_level 中真的是技能的 + nested
     _nested_count = len(nested_meta or {})
-    # 顶层里有些目录没有 SKILL.md（纯文档 / 资源目录），不算技能
-    _top_real = 0
-    for _n in sorted_skills:
-        _st = (skill_meta or {}).get(_n) or {}
-        # 有 meta 说明扫到了 SKILL.md；没有也保留（部分目录由符号链接构成）
-        _top_real += 1
+    # 顶层里有些目录不是技能，不该计入数量（2026-12-14 修）。
+    #
+    # ## 原来的写法为什么错
+    # 上一版是 `for _n in sorted_skills: _top_real += 1` —— 无条件累加，
+    # 等价于 `len(sorted_skills)`，这段"过滤"完全没生效。
+    #
+    # ## 为什么会多算
+    # `repo_skill_names()` 的语义是「所有非隐藏子目录都算技能」（决策 D11），
+    # 前提是 2026-09-04 那次调查的 175/175 目录都带 SKILL.md。分类目录出现后
+    # 这个前提不再成立：
+    #   · `devops/` 只有 `devops/sdlc-review/` 子目录，自己既无 SKILL.md
+    #     也无 DESCRIPTION.md —— 它是个**分组**，却被计成 1 个顶层技能，
+    #     而它的子技能又计入嵌套 → 同一个技能被数了两次；
+    #   · 空目录（只有 .DS_Store）同样会被算成 1 个技能。
+    # 真机表现：界面显示 257，而实际技能是 255（顶层 165 + 嵌套 90）。
+    #
+    # ## 现在的判据
+    # 顶层算技能，要求它自己是技能（有 SKILL.md）或是有描述的分组
+    # （有 DESCRIPTION.md，如 apple/creative/web 这类）。两者都没有的
+    # 目录只当容器，不计数。
+    # `skills` 数组本身保持完整 —— 前端要靠它渲染嵌套分组，也供
+    # toggle 矩阵等其它功能使用，这里只修「数量」这一层。
+    _root = os.path.expanduser(unified_dir)
+    _skill_dirs = [
+        _n for _n in sorted_skills
+        if os.path.isfile(os.path.join(_root, _n, "SKILL.md"))
+        or os.path.isfile(os.path.join(_root, _n, "DESCRIPTION.md"))
+    ]
+    _top_real = len(_skill_dirs)
     skills_panel = {
         "unified_dir": unified_dir,
         "skills": sorted_skills,
         "skills_error": skills_error,
-        "skill_count": len(sorted_skills),
+        # 数量口径统一到「真的是技能的目录」（见上方 _skill_dirs 的说明）。
+        # skills 数组仍保持完整：前端靠它渲染嵌套分组。
+        "skill_count": _top_real,
         "skill_counts": {
-            "top_level": len(sorted_skills),
+            "top_level": _top_real,
             "nested": _nested_count,
             "total": _top_real + _nested_count,
             "groups": len(skill_nesting or {}),

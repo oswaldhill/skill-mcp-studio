@@ -151,6 +151,17 @@ def endpoint_entries(config: Dict[str, Any], *, mask_secrets: bool = False) -> L
 
         wrapped = _wrap_legacy(config)
         entries = [{"key": key, **dict(profile)} for key, profile in wrapped.items()]
+    elif isinstance(profiles, (list, tuple)) and not profiles:
+        # 空列表 = 没有 profile（2026-12-14）。
+        #
+        # 默认配置长期写成 `profiles: []`（见 config.default.yaml），而这里此前
+        # 只接受 dict，于是**每一份由默认配置播种出来的 config 都会在读取时抛**
+        # `'profiles:' must be a mapping`。`--management` 因此以退出码 2 结束，
+        # 管理台拿不到快照，界面停在静态占位（页脚 `…`、计数全 0、设置页空白），
+        # 且只有一个 `{"kind":"management","error":...}` 的输出，用户完全看不懂。
+        #
+        # 语义上空列表与空 dict 等价，都属于"还没配任何 profile"，不该是错误。
+        entries = []
     elif not isinstance(profiles, dict):
         raise ProfileError("'profiles:' must be a mapping")
     else:

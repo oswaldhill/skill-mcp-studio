@@ -62,7 +62,7 @@ profile_sources:
 - ~/.skills-manager/profiles.local.yaml
 - data/local_overrides.yaml
 
-profiles: []
+profiles: {}
 mcp_tools:
 - name: Claude Code
   aliases: [claude, claude-code]
@@ -273,7 +273,7 @@ tools:
   skills_paths:
   - ~/.cc-switch/skills
   type: 配置工具
-unified_skills_dir: ~/.skills
+unified_skills_dir: ~/.skills-manager/skills
 
 # ── 后台巡检设置（Phase D）──────────────────────────────────
 # patrol_enabled：后台巡检总开关，默认关闭；启用后每隔 patrol_interval_minutes
