@@ -3013,3 +3013,57 @@ class DiagEntryOnOverviewTest(unittest.TestCase):
             i = self.HTML.index("function " + fn)
             seg = self.HTML[i:i + 700]
             self.assertNotIn("SNAP", seg, f"{fn} 不该依赖 SNAP")
+
+
+class DiagClickFeedbackTest(unittest.TestCase):
+    """点诊断必须有可见反应（2026-12-14 用户反馈）。
+
+    ## 用户的原话
+
+    > 点击开始诊断按钮之后没有任何反应
+
+    ## 真正的原因：结果渲染在首屏之外
+
+    概览页上方是 6 张统计卡 + 快捷操作，占满一屏。
+    诊断结果插在它们**下面** —— 用户点完按钮，视线还停在右上角，
+    页面看起来没有任何变化。
+
+    功能是好的（探针实测点击后结果区被填满），只是**看不见**。
+
+    ## 两道修正
+
+    ① 按钮文字立刻变「诊断中…」并禁用 —— 原地反馈，视线不用移
+    ② 结果写进容器后 `scrollIntoView` 滚进视野（完成后再滚一次，
+       因为内容比「正在诊断…」高得多）
+
+    ## 顺序很关键
+
+    `scrollIntoView` 对**高度为 0 的空容器**无效 —— 必须先写内容
+    再滚。第一版把 `_revealBox()` 放在了 `box.innerHTML = …` 之前，
+    滚了个寂寞。
+    """
+
+    HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_button_feedback(self):
+        i = self.HTML.index("async function diagRun")
+        seg = self.HTML[i:i + 2200]
+        self.assertIn("_btn.disabled = true", seg, "点击后要禁用按钮")
+        self.assertIn('t("diag.running")', seg, "按钮文字要变成诊断中")
+
+    def test_button_restored(self):
+        i = self.HTML.index("async function diagRun")
+        seg = self.HTML[i:i + 5000]
+        self.assertIn("_restoreBtn()", seg, "结束后要恢复按钮")
+
+    def test_scroll_after_content(self):
+        """必须先写内容再 scrollIntoView（空容器滚不动）。"""
+        i = self.HTML.index("async function diagRun")
+        seg = self.HTML[i:i + 2200]
+        write_at = seg.index("box.innerHTML = `<div class=\"diag-running\"")
+        scroll_at = seg.index("_revealBox();", write_at)
+        self.assertLess(write_at, scroll_at,
+                        "先写内容再滚，否则空容器 scrollIntoView 无效")
+
+    def test_scroll_into_view_used(self):
+        self.assertIn("scrollIntoView", self.HTML)
