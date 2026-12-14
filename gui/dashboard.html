@@ -19133,7 +19133,15 @@ let LOADING = false;
   async function diagCollectCli() {
     const out = [];
     try {
-      const res = await runCli(["--diagnose", "--format", "json"]);
+      /* 诊断专用超时（2026-12-14）。
+         ## 为什么不能沿用 runCli 默认值
+         外层 `withTimeout(..., 40000, "P 诊断")` 给这一层 40 秒预算，而 runCli
+         默认 30 秒 + 重试 1 次 = 最坏 60.8 秒 —— **必然先撞上 40 秒**，
+         于是 IPC 偶发挂住时诊断固定报「超过 40 秒未返回」，看起来像 CLI 卡死。
+         实测 `--diagnose` 本身只要 1.42 秒，给它 12 秒 × 3 次足够：
+         最坏 12 + 0.8 + 12 + 0.8 + 12 = 37.6 秒，仍在 40 秒预算内。 */
+      const res = await runCli(["--diagnose", "--format", "json"], null,
+        { timeoutMs: 12000, retries: 2 });
       if (!res) {
         out.push(_diagItem("fail", "P 诊断", "命令行诊断",
           "CLI 未返回结果（未安装或无法执行）",
