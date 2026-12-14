@@ -243,8 +243,12 @@ console.log(leaked.length ? 'LEAKED:' + leaked.join(',') : 'NONE_LEAKED');
 
         只验证引擎级执行，不含 DOM 渲染与 IPC。真机验收仍不可替代。
         """
-        node_or_swift = shutil.which("swift")
-        if not node_or_swift:
+        # JavaScriptCore 是 Apple 平台的引擎（WKWebView 用的就是它）。
+        # Linux/Windows runner 上即便装了 swift 也没有 JSC 运行时，
+        # 此前只判 `which("swift")` 会在 Linux CI 上误入执行分支并失败。
+        if sys.platform != "darwin":
+            self.skipTest("JavaScriptCore 检查仅在 macOS 上执行")
+        if not shutil.which("swift"):
             self.skipTest("未安装 swift，跳过 JavaScriptCore 检查")
         dist = ROOT / "gui" / "dist" / "app.js"
         if not dist.exists():

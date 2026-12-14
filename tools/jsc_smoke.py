@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import subprocess
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -120,7 +121,9 @@ def main(argv: list[str]) -> int:
     if not APP_JS.exists():
         print(f"✗ 找不到 {APP_JS}；先跑 python3 scripts/build_gui.py", file=sys.stderr)
         return 2
-    if not Path("/usr/bin/swift").exists():
+    # 用 which 而不是硬编码 /usr/bin/swift：swift 也可能装在
+    # /usr/local/bin 或 Xcode toolchain 下（2026-12-14）。
+    if not shutil.which("swift"):
         print("✗ 未找到 swift（本工具依赖系统 Swift 调用 JavaScriptCore）", file=sys.stderr)
         return 2
 

@@ -269,6 +269,13 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install PyYAML certifi
 
+      # 部分用例断言**构建产物**（gui/dist/dashboard.html 与 app.js）：
+      # test_gui_all_actions 的 action 覆盖数、test_js_namespace_budget 的
+      # 脚本可执行性检查都依赖它。CI 不先构建就会报「缺少构建产物」——
+      # 本地过是因为开发机早就跑过 build_gui.py。
+      - name: Generate frontend dist (gui/dist)
+        run: python scripts/build_gui.py
+
       # 统一入口：discover 全部 test_*.py。
       # 失败即阻断，防止 mcp_fixer 写操作 / workspace_cleaner 删除等回归在合入前漏过。
       - name: Run unit tests
