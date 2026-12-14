@@ -77,7 +77,7 @@ APP_BUNDLE="src-tauri/target/release/bundle/macos/skill-mcp-studio.app"
 if [[ "$SKIP_COLD_START" == "1" ]]; then
   echo "==> 4/5 跳过冷启动冒烟（--skip-cold-start）"
 elif [[ ! -d "$APP_BUNDLE" ]]; then
-  echo "==> 4/5 跳过冷启动冒烟（未找到 $APP_BUNDLE）" >&2
+  echo "==> 4/5 跳过冷启动冒烟（未找到 ${APP_BUNDLE}）" >&2
 else
   echo "==> 4/5 冷启动冒烟（干净 HOME + 全新 WebKit 数据）"
   set +e

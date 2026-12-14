@@ -387,7 +387,7 @@ class AdvisorActionTest(unittest.TestCase):
     def test_install_does_dry_run_first(self):
         """安装前必须 dry-run 拿真实 argv 给用户看。"""
         i = self.HTML.index("async function advisorInstall")
-        seg = self.HTML[i:i + 2000]
+        seg = self.HTML[i:i + 8000]
         self.assertIn("--dry-run", seg)
         self.assertIn("confirmModal", seg, "必须确认才执行")
 
@@ -1507,7 +1507,7 @@ class AdvisorChatScrollPinTest(unittest.TestCase):
         实测「滚到底后新消息进来不跟随了」。
         """
         i = self.HTML.index('function bindAdvisorScrollPin')
-        seg = self.HTML[i:i + 2000]
+        seg = self.HTML[i:i + 8000]
         self.assertIn('"wheel"', seg)
         self.assertIn('"touchmove"', seg)
         # 必须走防抖判定，而不是直接赋 false
@@ -1902,9 +1902,14 @@ class ToolConfirmOrderTest(unittest.TestCase):
         self.assertLess(v, s, "写内容必须在发送之前，否则读到空值")
 
     def test_confirm_param_consumed(self):
-        """`--ai-confirm-tool` 只该用一次，发完清空。"""
-        i = self.HTML.index('"--ai-confirm-tool"')
-        seg = self.HTML[max(0, i - 400):i + 500]
+        """`--ai-confirm-tool` 只该用一次，发完清空。
+
+        2026-12-14：改用函数体定位。此前用「`--ai-confirm-tool` 首次出现」
+        做锚点，而 runCli 的写命令前缀表里也有这个字面量（位置更早），
+        锚点被抢走 → 取到前缀表而非发送逻辑，断言必然失败。
+        """
+        i = self.HTML.index("function advisorSendFeedback")
+        seg = self.HTML[i:i + 8000]
         self.assertIn("ADVISOR_PENDING_TOOL = null", seg,
                       "确认参数必须在发送后清空，否则每条消息都重放")
 

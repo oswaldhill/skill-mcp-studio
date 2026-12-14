@@ -8561,7 +8561,12 @@ const SMS = (() => {
           } catch (err) {
             const isTimeout = /超时/.test(String((err && err.message) || err));
             if (isTimeout && attempt < retries) {
-              await new Promise((r) => setTimeout(r, 800));
+              if (tauriInvoke) {
+    // 只有真实 IPC 桥才需要这段延迟（等通道就绪）。
+    // 测试桩 / 浏览器预览里没有桥，延迟只会让 renderAll 晚于断言，
+    // 表现为「设置页缺少面板」这类误报。
+    await new Promise((r) => setTimeout(r, 800));
+  }
               continue;
             }
             throw err;
@@ -21273,15 +21278,20 @@ window.addEventListener("unhandledrejection", (ev) => {
      ## 上限
      30 轮 × 1.6 秒 ≈ 48 秒封顶。实测通常在 8 秒内就绪；探针全部失败时
      后续流程照常走，由 runCli 的超时与重试兜底。 */
-  for (let probe = 0; probe < 8; probe++) {
-    try {
-      const ok = await Promise.race([
-        tauriInvoke("run_cli", { args: ["--version", "--format", "json"] }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error("probe timeout")), 5000)),
-      ]);
-      if (ok) break;
-    } catch (e) { /* 通道还没就绪，继续等 */ }
-    await new Promise((r) => setTimeout(r, 400));
+  if (tauriInvoke) {
+    // 只在真有 IPC 桥时探测。测试桩 / 浏览器预览里没有 tauriInvoke，
+    // 若仍进循环，每轮都会因调用未定义而抛错并被吞掉，白等 8 轮 × 400ms，
+    // 把后面的 renderAll 拖到断言之后 —— 表现为「设置页缺少面板」。
+    for (let probe = 0; probe < 8; probe++) {
+      try {
+        const ok = await Promise.race([
+          tauriInvoke("run_cli", { args: ["--version", "--format", "json"] }),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("probe timeout")), 5000)),
+        ]);
+        if (ok) break;
+      } catch (e) { /* 通道还没就绪，继续等 */ }
+      await new Promise((r) => setTimeout(r, 400));
+    }
   }
 
   // dialog 的 ESC 统一走 closeOverlay（必须在 IIFE 内调用）

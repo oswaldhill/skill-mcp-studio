@@ -107,7 +107,9 @@ class BusyOverlayTest(unittest.TestCase):
 
     def test_runcli_progress_with_finally(self):
         s = _script()
-        self.assertRegex(s, r"async function runCli\(args,\s*progress\)")
+        # 允许可选的第三个参数 opts（2026-12-14 起用于传 timeoutMs / retries）。
+        # 形状约束保留：前两个参数仍是 args 与 progress。
+        self.assertRegex(s, r"async function runCli\(args,\s*progress(?:,\s*opts)?\)")
         body = _body("runCli")
         self.assertIn("if (progress) showBusy(progress);", body)
         # finally 收框：异常路径不得把全屏对话框留在页面上
