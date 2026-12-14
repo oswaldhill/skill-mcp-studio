@@ -2893,3 +2893,71 @@ class SkillCountsThreeViewsTest(unittest.TestCase):
 
     def test_summary_shows_breakdown(self):
         self.assertIn("skill.summaryFull", self.HTML, "摘要要展示构成")
+
+
+class CleanDeviceFirstRunTest(unittest.TestCase):
+    """新设备首次运行必须注册主流客户端（2026-12-14 用户反馈）。
+
+    ## 用户的原话
+
+    > 当前在另外的设备上第一次打开的时候，连什么信息都没有获取到，
+    > 甚至连诊断的按钮都无法打开
+
+    截图：所有计数 0，设置页 MCP 标签空白。
+
+    ## 根因：播种判据看「文件在不在」
+
+    ```python
+    target = data_dir("discovered_tools.yaml")
+    if target.exists():
+        return      # 认为「已初始化过」
+    ```
+
+    但那个文件**可能是自动发现刚创建的** —— 新设备上 CLI 先跑一次
+    `discover`，扫到 4 个垃圾名（`.agents` / `.vscode` /
+    `.antumi` / `.qoder-cn`），写出文件。之后再调播种，看到文件存在
+    就 return，**19 个主流客户端一个都没注册**。
+
+    用户看到「有个位数但全是没见过的名字」。
+
+    ## 现在：按**内容**判
+
+    读出现有条目，取已登记名字集合；主流注册表里有任何一个没登记就补。
+    `add_default_clients` 内部按归一化名去重，重复调用安全。
+
+    ## 附带修的诊断措辞
+
+    `biz.inventory` 原来说「客户端 0」，用的是「**有技能目录**的客户端」
+    这个口径 —— 新设备上技能目录还不存在，于是显示 0，
+    而实际有 19 个受管、5 个已安装。措辞把人误导成「一个都没识别到」。
+    """
+
+    BUNDLE = (ROOT / "core" / "_bundle.py").read_text(encoding="utf-8")
+    DIAG = (ROOT / "core" / "diagnostics.py").read_text(encoding="utf-8")
+
+    def test_seed_checks_content_not_file(self):
+        i = self.BUNDLE.index("def seed_mainstream_clients")
+        seg = self.BUNDLE[i:i + 2600]
+        self.assertIn("load_discovered", seg, "要读现有条目而不是只看文件在不在")
+        self.assertIn("missing", seg, "要算出缺哪些")
+        self.assertIn("MAINSTREAM_TOOLS", seg)
+
+    def test_seed_still_idempotent(self):
+        """全都在时不应重复写。"""
+        i = self.BUNDLE.index("def seed_mainstream_clients")
+        seg = self.BUNDLE[i:i + 2600]
+        self.assertIn("if not missing:", seg)
+        self.assertIn("return", seg)
+
+    def test_diagnostics_reports_managed_count(self):
+        """诊断要区分「受管客户端」与「有技能目录的客户端」。"""
+        i = self.DIAG.index('"biz.inventory"')
+        seg = self.DIAG[max(0, i - 1600):i]
+        self.assertIn("n_managed", seg, "要给受管客户端数")
+        self.assertIn("n_installed", seg, "要给已安装数")
+        self.assertIn("受管客户端", self.DIAG, "措辞要写清楚口径")
+
+    def test_diagnostics_ok_when_clients_installed(self):
+        """装了客户端但还没装技能，不该判成异常。"""
+        i = self.DIAG.index("lvl = OK if (n_managed or n_installed or n_skills)")
+        self.assertGreater(i, 0, "判定要包含受管/已装客户端")
