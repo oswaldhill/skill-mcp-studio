@@ -223,7 +223,7 @@ def main(argv: list[str]) -> int:
     # ---- 干净 HOME：等价「新机器首次安装」 ----
     tmp_home = Path(tempfile.mkdtemp(prefix="sms-coldstart-"))
     log_path = tmp_home / "app.log"
-    print(f"== 冷启动冒烟 ==")
+    print("== 冷启动冒烟 ==")
     print(f"  App      : {app}")
     print(f"  临时 HOME: {tmp_home}")
     print(f"  超时     : {args.timeout:.0f}s")
@@ -241,7 +241,8 @@ def main(argv: list[str]) -> int:
     env.pop("SMS_GUI_DEV", None)  # 必须是生产路径（嵌入资源），不是开发静态服务
 
     with open(log_path, "w", encoding="utf-8") as logf:
-        proc = subprocess.Popen(
+        # 不保存返回值：进程在后台跑，由 app_pids() 按命令行匹配管理生命周期。
+        subprocess.Popen(
             [str(binary)],
             env=env,
             stdout=logf,
