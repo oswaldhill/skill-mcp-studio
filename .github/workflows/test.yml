@@ -335,6 +335,16 @@ jobs:
           python3 scripts/build_gui.py
           python3 scripts/build_gui.py --check
 
+      # 内置 CLI 是 `bundle.resources` 要求的资源（`binaries/skill-mcp-studio-cli`），
+      # 而该目录是 PyInstaller 产物、不进版本库。tauri-build 在 build.rs 里就会
+      # 校验它，缺了会让 `cargo test` 以 `failed to run tauri-build` panic ——
+      # 测试函数本身都是纯函数，问题从来不在断言。
+      - name: Bundle Python CLI (PyInstaller)
+        run: |
+          set -euo pipefail
+          python3 -m pip install --upgrade pip pyyaml certifi pyinstaller
+          python3 scripts/build_bundle.py
+
       # T-3: 运行 lib.rs 的 #[cfg(test)]（cli_candidates 路径解析 + open_url 注入
       # 校验）。与 build-linux 相同的 webkit2gtk 系统依赖。
       - name: Install Linux system dependencies (webkit2gtk)

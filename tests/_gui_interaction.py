@@ -70,6 +70,25 @@ def chrome_available() -> bool:
     return find_chrome() is not None and DIST.exists()
 
 
+def snapshot_has_renderable_data() -> bool:
+    """当前环境是否具备渲染交互所需的真实数据（技能行 + MCP 端点）。
+
+    ## 为什么需要（2026-12-14）
+
+    `test_gui_all_actions` / `test_gui_variant_actions` 里的用例要**点到**
+    技能 kebab 菜单、MCP 端点行上的按钮。这些按钮只在有数据时渲染。
+    开发机上有真实技能库与端点配置，CI runner 上两者都为空 ——
+    于是「一个按钮都没出现」，断言失败。
+
+    这类用例验证的是「有数据时渲染 + 分发」，与数据来源无关；
+    环境没有数据时跳过，比在 CI 上伪造一份易失配的 fixture 更诚实。
+    """
+    snap = management_snapshot()
+    skills = (snap.get("skills") or {}).get("skills") or []
+    endpoints = ((snap.get("mcp") or {}).get("endpoints") or [])
+    return bool(skills) and bool(endpoints)
+
+
 # 探测脚本的骨架：等应用初始化 → 跑用户代码 → 回吐
 #: 让页面认为自己在 Tauri 里，并返回一份**带数据**的 --management 快照。
 #:

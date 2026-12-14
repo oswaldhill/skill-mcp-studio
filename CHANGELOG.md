@@ -37,6 +37,10 @@
   `~/.dsh/profiles/desktop`，CI 上拿到的是「profile 不存在」）
 - JavaScriptCore 检查限定 macOS（引擎本身只在 Apple 平台；
   `jsc_smoke.py` 改用 `shutil.which("swift")` 而非硬编码 `/usr/bin/swift`）
+- Test workflow 的 Rust job 也补 CLI 打包（`build.rs` 的 `tauri-build`
+  会在编译期校验 `binaries/skill-mcp-studio-cli`，缺了 `cargo test` 直接 panic）
+- 技能/MCP 交互用例加数据前置条件：没有可渲染数据时跳过，不再在 CI 上
+  因「一个按钮都没出现」而失败（本地有真实数据时照常全跑）
 
 ## [v0.59.6] - 2026-12
 
