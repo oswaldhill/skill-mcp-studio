@@ -844,5 +844,6 @@
   "set.pickerUnavailable": "Folder picker unavailable here; type the path",
   "set.gitRemote": "Repository",
   "stat.unifiedSkillsSub": "{top} top-level + {nested} nested",
-  "skill.summaryFull": "{total} skills ({top} top-level + {nested} nested), unified dir {dir}"
+  "skill.summaryFull": "{total} skills ({top} top-level + {nested} nested), unified dir {dir}",
+  "diag.running": "Diagnosing…"
 }

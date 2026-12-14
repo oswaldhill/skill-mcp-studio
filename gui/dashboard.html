@@ -19081,9 +19081,43 @@ let LOADING = false;
     const _boxes = [$("diag-body-overview"), $("diag-body")].filter(Boolean);
     const box = _boxes.find((b) => b.offsetParent !== null) || _boxes[0];
     if (!box) return;
-    /* 历史：这里曾经是 `const box = $("diag-body"); if (!box) return;` ——
-       概览页没有那个 id，于是点「开始诊断」静默返回，什么都不发生。 */
+
+    /* 点了必须有可见反应（2026-12-14 用户反馈）。
+       ## 用户的原话
+       > 点击开始诊断按钮之后没有任何反应
+
+       ## 真正的原因：结果渲染在**首屏之外**
+       概览页上方是 6 张统计卡 + 快捷操作，占满一屏。
+       诊断结果插在它们**下面**，用户点完按钮视线还停在右上角，
+       页面没有任何变化 —— 看起来就是「没反应」。
+
+       ## 两道修正
+       ① 按钮文字立刻变「诊断中…」并禁用（原地反馈，视线不用移）
+       ② 结果开始渲染时把它滚进视野（诊断完再滚一次，内容变高了） */
+    const _btn = document.querySelector('#page-overview [data-action="diag-run"]');
+    const _btnText = _btn ? _btn.textContent : "";
+    if (_btn) {
+      _btn.disabled = true;
+      _btn.textContent = t("diag.running");
+    }
+    const _restoreBtn = () => {
+      if (!_btn) return;
+      _btn.disabled = false;
+      _btn.textContent = _btnText || t("diag.run");
+    };
+    const _revealBox = () => {
+      try {
+        box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      } catch (e) {
+        try { box.scrollIntoView(); } catch (e2) { /* 忽略 */ }
+      }
+    };
+    /* 先写「正在诊断…」再滚（2026-12-14）。
+       ## 为什么顺序不能反
+       `scrollIntoView` 对**高度为 0 的空容器**无效 —— 空 div 在文档流里
+       没有位置，浏览器不知道滚到哪。必须先填内容它才有高度。 */
     box.innerHTML = `<div class="diag-running">正在诊断…（内置工具首次启动需数秒）</div>`;
+    _revealBox();
 
     /* 三层并发：任一层慢/挂都不拖住其余 */
     const [host, cli, ui] = await Promise.all([
@@ -19167,6 +19201,10 @@ let LOADING = false;
         <span class="diag-first-f">${escapeHtml(first.fix)}</span>
       </div>` : ""}
       ${groupHtml}`;
+    /* 渲染完再滚一次 + 恢复按钮（2026-12-14）。
+       内容比「正在诊断…」高得多，第一次滚动时底部还在视野外。 */
+    _revealBox();
+    _restoreBtn();
   }
 
   /* 复制诊断报告：用户求助时把它贴出来即可，比口头描述准确得多。 */
