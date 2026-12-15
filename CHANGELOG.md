@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+## [v0.59.7] - 2026-12
+
+当前发布版本（build 246）。本版为缺陷修复与 CI 修复，无新增功能。
+
 ### 修复
 
 **迁移回滚可能误删用户技能目录（ext4 上必现）**
@@ -44,7 +48,7 @@
 
 ## [v0.59.6] - 2026-12
 
-当前发布版本（build 245）。本轮为缺陷修复，无新增功能。
+历史发布版本（build 245）。本轮为缺陷修复，无新增功能。
 
 ### 修复
 
@@ -103,7 +107,7 @@ python.org 的 framework 构建把 `openssl_cafile` 指向不存在的路径，
 
 ## [v0.59.5] - 2026-12
 
-当前发布版本（build 244）。
+历史发布版本（build 244）。
 
 ### 修复
 
@@ -126,7 +130,7 @@ python.org 的 framework 构建把 `openssl_cafile` 指向不存在的路径，
 
 ## [v0.59.4] - 2026-12
 
-当前发布版本（build 243）。
+历史发布版本（build 243）。
 
 ### 修复
 
@@ -153,7 +157,7 @@ python.org 的 framework 构建把 `openssl_cafile` 指向不存在的路径，
 
 ## [v0.59.3] - 2026-12
 
-当前发布版本（build 242）。
+历史发布版本（build 242）。
 
 ### 修复
 
@@ -208,7 +212,7 @@ if target.exists():
 
 ## [v0.59.2] - 2026-12
 
-当前发布版本（build 241）。
+历史发布版本（build 241）。
 
 ### 变更
 
@@ -225,7 +229,7 @@ v0.59.1 之前的性能改造（onefile → onedir，CLI 5.5s → 0.07s）
 
 ## [v0.59.1] - 2026-12
 
-当前发布版本（build 240）。
+历史发布版本（build 240）。
 
 ### 修复
 
@@ -250,7 +254,7 @@ v0.59.1 之前的性能改造（onefile → onedir，CLI 5.5s → 0.07s）
 
 ## [v0.59.0] - 2026-12
 
-当前发布版本（build 239）。
+历史发布版本（build 239）。
 
 **CLI 启动从 5.5 秒降到 0.07 秒**（onefile → onedir），
 外加 AI 顾问的时间线重做与设置页数据加载修复。
@@ -318,7 +322,7 @@ v0.59.1 之前的性能改造（onefile → onedir，CLI 5.5s → 0.07s）
 
 ## [v0.58.0] - 2026-12
 
-当前发布版本（build 238）。
+历史发布版本（build 238）。
 
 新增**诊断功能**：任何情况下都能快速定位当前问题。
 
@@ -373,7 +377,7 @@ v0.59.1 之前的性能改造（onefile → onedir，CLI 5.5s → 0.07s）
 
 ## [v0.57.0] - 2026-12
 
-当前发布版本（build 237）。
+历史发布版本（build 237）。
 
 修复 **DMG 装到新设备后完全不可用**的问题：界面全空、没有任何引导。
 
@@ -407,7 +411,7 @@ v0.59.1 之前的性能改造（onefile → onedir，CLI 5.5s → 0.07s）
 
 ## [v0.56.1] - 2026-12
 
-当前发布版本（build 236）。
+历史发布版本（build 236）。
 
 修 v0.56.0 里「拉取后界面空白」的真实根因，并补 7 例防回归测试。
 
@@ -431,7 +435,7 @@ v0.59.1 之前的性能改造（onefile → onedir，CLI 5.5s → 0.07s）
 
 ## [v0.56.0] - 2026-12
 
-当前发布版本（build 235）。
+历史发布版本（build 235）。
 
 本版本把**模型容量规格**从 CLI 搬进界面，并修掉三个会阻断功能的 bug。
 
@@ -465,7 +469,7 @@ v0.59.1 之前的性能改造（onefile → onedir，CLI 5.5s → 0.07s）
 
 ## [v0.55.0] - 2026-12
 
-当前发布版本（build 234）。
+历史发布版本（build 234）。
 
 本版本补齐 **AI 对话的能力接入** 与 **模型容量的自动发现**。
 
@@ -507,7 +511,7 @@ v0.59.1 之前的性能改造（onefile → onedir，CLI 5.5s → 0.07s）
 
 ## [v0.54.0] - 2026-12
 
-当前发布版本（build 233）。
+历史发布版本（build 233）。
 
 本版本是 **AI 顾问页专项重构**：从「三个等重方块」改为「三段式信息流」，
 并按用户逐轮标注修了 8 项视觉对齐。
@@ -542,7 +546,7 @@ v0.59.1 之前的性能改造（onefile → onedir，CLI 5.5s → 0.07s）
 
 ## [v0.53.1] - 2026-12
 
-当前发布版本（build 232）。
+历史发布版本（build 232）。
 
 本版本是 v0.53.0 之后的 **DSH 插件页专项修复**：布局自适应的三次纠错、
 profile 管理能力、以及一个静默失效的 CSS 变量 bug。
@@ -577,7 +581,7 @@ profile 管理能力、以及一个静默失效的 CSS 变量 bug。
 
 ## [v0.53.0] - 2026-12
 
-当前发布版本（build 231）。
+历史发布版本（build 231）。
 
 本版本主体是**交互体验修复 + 全量 i18n 补齐 + 观测能力**。
 
@@ -618,7 +622,7 @@ profile 管理能力、以及一个静默失效的 CSS 变量 bug。
 
 ## [v0.52.0] - 2026-12
 
-当前发布版本（build 230）。
+历史发布版本（build 230）。
 
 本版本主体是**深度评审后的缺陷清理**：修掉 4 个严重、7 个中等、10 个轻微缺陷，
 并把「GUI 交互零覆盖」补到 100%。无破坏性变更。
@@ -7440,7 +7444,8 @@ build 96。
 - README 增加 badges、仓库结构树、文档索引与管理台 UI 截图；
 - README「开发」章节补充 CI/发布说明与 Apple 签名 secrets 配置表。
 
-[Unreleased]: https://github.com/oswaldhill/skill-mcp-studio/compare/v0.59.6...HEAD
+[Unreleased]: https://github.com/oswaldhill/skill-mcp-studio/compare/v0.59.7...HEAD
+[v0.59.7]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.59.7
 [v0.59.6]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.59.6
 [v0.52.0]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.52.0
 [v0.51.0]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.51.0
