@@ -107,7 +107,12 @@ jobs:
           find "$bundle" -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) \
             -exec cp {} dist/ \;
           # B-6: 为发布产物生成 SHA256 校验和，供用户校验下载完整性。
-          (cd dist && sha256sum *.deb *.rpm *.AppImage > SHA256SUMS)
+          # 校验和文件带**平台后缀**（2026-12-15 修）：
+          # 三个平台的 workflow 各自生成同名 `SHA256SUMS` 并上传到同一个
+          # Release，后传的会覆盖前面的 —— 实测 v0.59.7 的 SHA256SUMS 里
+          # 只剩 Linux 的 5 条，macOS/Windows 的校验和全丢了。
+          # 加后缀后三份共存，各自只列本平台产物。
+          (cd dist && sha256sum *.deb *.rpm *.AppImage > SHA256SUMS.linux)
           ls -la dist/
 
       # 非 tag 触发（push/PR/manual）：仅上传构建产物作为 artifact 校验
@@ -121,7 +126,7 @@ jobs:
             dist/*.deb
             dist/*.rpm
             dist/*.AppImage
-            dist/SHA256SUMS
+            dist/SHA256SUMS.linux
 
   release-linux:
     # Q0-2：发布单独成 job，只有它持有 contents: write。
@@ -148,7 +153,7 @@ jobs:
             dist/*.deb
             dist/*.rpm
             dist/*.AppImage
-            dist/SHA256SUMS
+            dist/SHA256SUMS.linux
           # 正文由 release-notes.yml 统一写入。这里必须为 false：
           # 三个平台各自 generate_release_notes 会把正文重复追加三次
           # （v0.23.0 的 Release 正文即为三份重复内容）。
