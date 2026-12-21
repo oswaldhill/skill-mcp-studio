@@ -308,7 +308,7 @@ def fix_mcp_tool(
         # 直接放在消息里。此前这种情况被谎报成 unchanged「already configured」，
         # 于是审计说未配置、修复器说已配置，GUI 会一直显示「修复 MCP」而点了没反应。
         return _result(tool, "unsupported", str(exc))
-    except (ValueError, TypeError, json.JSONDecodeError) as exc:
+    except (ValueError, TypeError, json.JSONDecodeError, yaml.YAMLError) as exc:
         detail = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
         return _result(
             tool,
@@ -353,7 +353,7 @@ def fix_mcp_tool(
             and _toml_target_is_stdio(original, f"mcp_servers.{name}")
         )
         _validate_written_config(tool, name, url, expect_stdio=_expect_stdio)
-    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+    except (OSError, ValueError, TypeError, json.JSONDecodeError, yaml.YAMLError):
         try:
             if existed:
                 _restore_backup(backup_path, path, mode)

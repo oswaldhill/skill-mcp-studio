@@ -135,6 +135,50 @@ def load_mcp_servers(config_path: str, config_format: str, key_path: List[str]) 
         return {}
 
 
+def prefer_url_entry(existing: Any, incoming: Any) -> Any:
+    """合并候选配置的同名条目时，别让「另一种方式」抹掉真实接入。
+
+    客户端主配置与只读兼容候选可能**同名但不同方式**。例如 DSH 主配置
+    ``profiles/acp/cordis.patch.yml`` 的 ``hermes`` 是 streamable-http + url，
+    旧候选 ``~/.dsh/mcp.json`` 的 ``hermes`` 可能是本地 stdio 桥（只有 command/args）。
+    合并时必须让带 url 的条目胜出，否则会把已接入的 HTTP 端点报成未接入。
+
+    两者都有 url 时仍以候选（后合并）为准，保持既有覆盖层语义；两者都无 url
+    时同样以候选为准。
+    """
+    if isinstance(existing, dict) and existing.get("url"):
+        if not (isinstance(incoming, dict) and incoming.get("url")):
+            return existing
+    return incoming
+
+
+def load_tool_servers(tool: Dict[str, Any]) -> Dict[str, Any]:
+    """读取一个客户端的主 ``config_path`` 与全部 ``config_candidates``。
+
+    ``config_candidates`` 仅用于只读发现兼容入口（例如 DSH 的 desktop、web 与
+    旧 ``mcp.json``），不会改变 ``--fix-mcp`` 的写入目标；写入始终走主
+    ``config_path``。检查器与管理台 inventory 共用本函数，避免两套合并规则漂移。
+    """
+    servers: Dict[str, Any] = {}
+    primary = load_mcp_servers(
+        tool.get("config_path", ""),
+        tool.get("format", "json"),
+        tool.get("mcp_key_path", ["mcpServers"]),
+    )
+    servers.update(primary)
+    for candidate in tool.get("config_candidates", []) or []:
+        if not isinstance(candidate, dict):
+            continue
+        candidate_servers = load_mcp_servers(
+            candidate.get("path", ""),
+            candidate.get("format", "json"),
+            candidate.get("key_path", tool.get("mcp_key_path", ["mcpServers"])),
+        )
+        for name, entry in candidate_servers.items():
+            servers[name] = prefer_url_entry(servers.get(name), entry)
+    return servers
+
+
 def inspect_mcp_configuration(
     servers: Dict[str, Any],
     *,

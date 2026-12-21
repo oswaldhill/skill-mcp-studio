@@ -41,9 +41,9 @@ FIELD_NAMES: List[str] = list(_FIELDS)
 
 
 def _overrides_file() -> str:
-    return os.path.normpath(
-        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "local_overrides.yaml")
-    )
+    from _bundle import data_dir
+
+    return str(data_dir("local_overrides.yaml"))
 
 
 def _read_file() -> Dict[str, Any]:

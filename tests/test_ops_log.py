@@ -23,11 +23,13 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "core"
 sys.path.insert(0, str(CORE))
 
+import _bundle  # noqa: E402
 import ops_log  # noqa: E402
 
 
@@ -115,6 +117,31 @@ class FormatRecordTest(unittest.TestCase):
 
     def test_empty_dict_gives_empty_string(self):
         self.assertEqual(ops_log.format_record({}), "")
+
+
+class OpsLogPathTest(unittest.TestCase):
+    def test_source_mode_uses_repo_data_dir(self):
+        with mock.patch.object(_bundle, "is_frozen", return_value=False):
+            self.assertEqual(
+                Path(ops_log._log_path()),
+                ROOT / "data" / "operations.log",
+            )
+
+    def test_frozen_mode_uses_user_data_dir(self):
+        """打包后不得写进已签名的 App 包，否则会破坏 codesign。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            user_data = Path(tmp) / "user-data"
+            with (
+                mock.patch.object(_bundle, "is_frozen", return_value=True),
+                mock.patch.object(_bundle, "_app_data_root", return_value=user_data),
+            ):
+                path = Path(ops_log._log_path())
+                written = ops_log.ops_log("evt_frozen", ok=True)
+
+            self.assertEqual(path, user_data / "operations.log")
+            self.assertEqual(Path(written), path)
+            self.assertTrue(path.is_file())
+            self.assertNotIn(Path(ops_log.__file__).resolve().parents[1], path.parents)
 
 
 if __name__ == "__main__":

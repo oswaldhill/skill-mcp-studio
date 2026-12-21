@@ -154,6 +154,19 @@ class CombinedCheckerTest(unittest.TestCase):
         self.assertTrue(is_tool_installed("DSH"))
         self.assertTrue(is_tool_installed("dsh"))
 
+    def test_dsh_install_signs_cover_acp_primary_and_legacy_candidates(self):
+        from checker import TOOL_INSTALL_SIGNS
+
+        configs = TOOL_INSTALL_SIGNS["dsh"]["config"]
+        for expected in (
+            "~/.dsh/profiles/acp/cordis.patch.yml",
+            "~/.dsh/profiles/desktop/cordis.patch.yml",
+            "~/.dsh/profiles/web/cordis.patch.yml",
+            "~/.dsh/settings.yaml",
+            "~/.dsh/mcp.json",
+        ):
+            self.assertIn(expected, configs)
+
     def test_native_disable_marker_flows_into_record_states(self):
         # A registry-declared native_disable spec (read-only marker owned by the
         # client runtime) must override an otherwise-valid enable link in the
@@ -348,6 +361,97 @@ class CombinedCheckerTest(unittest.TestCase):
             dsh = next(r for r in result["records"] if r["name"] == "DSH")
             self.assertTrue(dsh["mcp_configured"])
             self.assertFalse(dsh["legacy_channels"])
+
+    def test_dsh_acp_primary_reads_js_and_merges_compat_candidates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            acp = tmp_path / "acp.cordis.patch.yml"
+            desktop = tmp_path / "desktop.cordis.patch.yml"
+            web = tmp_path / "web.cordis.patch.yml"
+            legacy_json = tmp_path / "mcp.json"
+            acp.write_text(
+                "# ACP profile patch with DSH custom !!js expression\n"
+                "- id: llm-pi-ai\n"
+                "  config:\n"
+                '    resolver: !!js "() => `route`"\n'
+                "- id: mcp-hermes\n"
+                "  config:\n"
+                "    serverName: hermes\n"
+                "    transport: streamable-http\n"
+                "    url: https://mcp.example.com/mcp\n",
+                encoding="utf-8",
+            )
+            desktop.write_text(
+                "- id: mcp-K8s\n"
+                "  config:\n"
+                "    serverName: K8s\n"
+                "    url: https://k8s.example.com/mcp\n",
+                encoding="utf-8",
+            )
+            web.write_text(
+                "- id: mcp-web\n"
+                "  config:\n"
+                "    serverName: web-endpoint\n"
+                "    url: https://web.example.com/mcp\n",
+                encoding="utf-8",
+            )
+            legacy_json.write_text(
+                json.dumps(
+                    {"mcpServers": {"legacy": {"url": "https://legacy.example.com/mcp"}}}
+                ),
+                encoding="utf-8",
+            )
+            tool = {
+                "name": "DeepSeek Harness",
+                "aliases": ["dsh"],
+                "install": {"config_paths": [str(acp), str(desktop), str(web), str(legacy_json)]},
+                "config_path": str(acp),
+                "format": "cordis_yaml",
+                "mcp_key_path": ["hermes"],
+                "config_candidates": [
+                    {"path": str(desktop), "format": "cordis_yaml", "key_path": ["hermes"]},
+                    {"path": str(web), "format": "cordis_yaml", "key_path": ["hermes"]},
+                    {"path": str(legacy_json), "format": "json", "key_path": ["mcpServers"]},
+                ],
+                "fix_supported": True,
+            }
+            before = {
+                "acp": acp.read_text(encoding="utf-8"),
+                "desktop": desktop.read_text(encoding="utf-8"),
+                "web": web.read_text(encoding="utf-8"),
+                "legacy": legacy_json.read_text(encoding="utf-8"),
+            }
+
+            servers = _load_tool_servers(tool)
+
+            self.assertEqual(
+                set(servers),
+                {"hermes", "K8s", "web-endpoint", "legacy"},
+            )
+            self.assertEqual(servers["hermes"]["url"], "https://mcp.example.com/mcp")
+            after = {
+                "acp": acp.read_text(encoding="utf-8"),
+                "desktop": desktop.read_text(encoding="utf-8"),
+                "web": web.read_text(encoding="utf-8"),
+                "legacy": legacy_json.read_text(encoding="utf-8"),
+            }
+            self.assertEqual(after, before, "只读候选合并不得改写任何配置文件")
+
+            config = {
+                "schema_version": 2,
+                "active_profile": "hermes-home",
+                "profiles": {
+                    "hermes-home": {
+                        "name": "hermes",
+                        "url": "https://mcp.example.com/mcp",
+                        "required_capabilities": {},
+                    }
+                },
+                "mcp_tools": [tool],
+            }
+            result = check_agents(config, {"results": []})
+            dsh = next(r for r in result["records"] if r["name"] == "DeepSeek Harness")
+            self.assertTrue(dsh["mcp_configured"])
 
 
 class ResultOkTest(unittest.TestCase):

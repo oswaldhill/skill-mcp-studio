@@ -22,7 +22,8 @@
 
 ## 数据落点
 
-`data/click_events.log`，JSONL，每行一条。与 `operations.log`（业务写操作）
+操作日志，JSONL，每行一条。源码模式落在 `data/click_events.log`，打包后落在
+用户数据目录，不能写进已签名的 App 包体。与 `operations.log`（业务写操作）
 分开：那份是审计用的，这份是体验分析用的，混在一起两边都难查。
 
 ## 为什么不自动上报
@@ -47,8 +48,6 @@ import os
 import time
 from typing import Any, Dict, List, Optional
 
-_LOG_RELPATH = os.path.join("data", "click_events.log")
-
 #: 单文件上限。交互日志比业务日志大得多，但也不该无限增长。
 _MAX_BYTES = 16 * 1024 * 1024
 
@@ -65,7 +64,10 @@ _ALLOWED_FIELDS = frozenset({
 
 
 def _log_path() -> str:
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", _LOG_RELPATH)
+    """返回交互日志路径，避免打包后写入已签名的 App 包体。"""
+    from _bundle import data_dir
+
+    return str(data_dir("click_events.log"))
 
 
 def _rotate_if_needed(path: str) -> None:
@@ -119,8 +121,8 @@ def append_events(events: List[Dict[str, Any]]) -> Optional[str]:
     """
     if not events:
         return None
-    path = _log_path()
     try:
+        path = _log_path()
         cleaned = [c for c in (_clean(e) for e in events if isinstance(e, dict)) if c]
         if not cleaned:
             return None

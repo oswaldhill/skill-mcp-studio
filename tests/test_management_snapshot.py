@@ -451,6 +451,146 @@ class NonAgentClientTest(unittest.TestCase):
         )
 
 
+class DshAcpSnapshotTest(unittest.TestCase):
+    def test_dsh_reports_acp_primary_and_merges_read_only_candidates(self):
+        import json
+        import tempfile
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            tmp = Path(temp_dir)
+            acp = tmp / "profiles" / "acp" / "cordis.patch.yml"
+            desktop = tmp / "profiles" / "desktop" / "cordis.patch.yml"
+            web = tmp / "profiles" / "web" / "cordis.patch.yml"
+            legacy_json = tmp / "mcp.json"
+            skills_dir = tmp / "skills"
+            acp.parent.mkdir(parents=True)
+            desktop.parent.mkdir(parents=True)
+            web.parent.mkdir(parents=True)
+            skills_dir.mkdir()
+            acp.write_text(
+                "# ACP profile\n"
+                "- id: llm-pi-ai\n"
+                "  config:\n"
+                '    resolver: !!js "() => `route`"\n'
+                "- id: mcp-hermes\n"
+                "  config:\n"
+                "    serverName: hermes\n"
+                "    transport: streamable-http\n"
+                "    url: https://mcp.example.com/mcp\n",
+                encoding="utf-8",
+            )
+            desktop.write_text(
+                "- id: mcp-K8s\n"
+                "  config:\n"
+                "    serverName: K8s\n"
+                "    url: https://k8s.example.com/mcp\n",
+                encoding="utf-8",
+            )
+            web.write_text(
+                "- id: mcp-web\n"
+                "  config:\n"
+                "    serverName: web-endpoint\n"
+                "    url: https://web.example.com/mcp\n",
+                encoding="utf-8",
+            )
+            legacy_json.write_text(
+                json.dumps(
+                    {"mcpServers": {"legacy": {"url": "https://legacy.example.com/mcp"}}}
+                ),
+                encoding="utf-8",
+            )
+            dsh_tool = {
+                "name": "DeepSeek Harness",
+                "type": "AI Agent",
+                "config_path": str(acp),
+                "format": "cordis_yaml",
+                "mcp_key_path": ["hermes"],
+                "config_candidates": [
+                    {"path": str(desktop), "format": "cordis_yaml", "key_path": ["hermes"]},
+                    {"path": str(web), "format": "cordis_yaml", "key_path": ["hermes"]},
+                    {"path": str(legacy_json), "format": "json", "key_path": ["mcpServers"]},
+                ],
+                "install": {
+                    "app_bundles": [],
+                    "commands": [],
+                    "config_paths": [str(acp), str(desktop), str(web), str(legacy_json)],
+                },
+                "skills_paths": [],
+            }
+            config = {
+                "schema_version": 2,
+                "active_profile": "a",
+                "profiles": {
+                    "a": {
+                        "name": "hermes",
+                        "url": "https://mcp.example.com/mcp",
+                        "required_capabilities": {},
+                    }
+                },
+                "mcp_tools": [dsh_tool],
+                "tools": [],
+                "unified_skills_dir": str(skills_dir),
+            }
+            fake_detect = {
+                "installed": True,
+                "install_state": "installed",
+                "evidence": [],
+                "app_paths": [],
+                "cli_paths": [],
+                "config_paths": [],
+            }
+            scan_result = {
+                "unified_dir": str(skills_dir),
+                "results": [],
+                "summary": {},
+                "new_tools": [],
+            }
+            with patch("config_store.load_discovered", return_value=[]), \
+                 patch("management_snapshot.detect_installation", return_value=fake_detect), \
+                 patch("management_snapshot.run_scan", return_value=scan_result):
+                snap = build_management_snapshot(
+                    config,
+                    config_path="",
+                    live_probe=False,
+                    auto_discover=False,
+                    only=["agents", "mcp", "mainstream"],
+                )
+
+            agent = next(
+                item for item in snap["agents"] if item["name"] == "DeepSeek Harness"
+            )
+            self.assertEqual(agent["mcp_config_path"], str(acp))
+
+            client = next(
+                item for item in snap["mcp"]["clients"] if item["name"] == "DeepSeek Harness"
+            )
+            self.assertEqual(client["config_path"], str(acp))
+            self.assertEqual(client["format"], "cordis_yaml")
+            self.assertEqual(client["mcp_key_path"], ["hermes"])
+            self.assertEqual(client["observed_attach"], ["a"])
+            self.assertEqual(
+                {row["key"] for row in client["inventory"]},
+                {"hermes", "K8s", "web-endpoint", "legacy"},
+            )
+
+            mainstream = next(
+                item
+                for item in snap["mainstream_tools"]
+                if item["name"] == "DeepSeek Harness"
+            )
+            self.assertEqual(
+                mainstream["config_path"],
+                "~/.dsh/profiles/acp/cordis.patch.yml",
+            )
+            self.assertEqual(
+                mainstream["mcp_config_path"],
+                "~/.dsh/profiles/acp/cordis.patch.yml",
+            )
+            self.assertEqual(mainstream["format"], "cordis_yaml")
+            self.assertEqual(mainstream["mcp_key_path"], ["hermes"])
+
+
 class DriftDetectionTest(unittest.TestCase):
     """DATA-8: 区分「被外部工具改写」与「尚未应用」。
 

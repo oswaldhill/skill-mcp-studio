@@ -8,6 +8,9 @@
 >
 > 对照的 PRD 版本：**v1.8**（2026-11-07，移除 Hook 后由 80 条减为 75 条）。PRD 本身见
 > [`PRD-产品需求文档.md`](./PRD-产品需求文档.md)。
+>
+> 2026-12-21 复核：本表覆盖 PRD v1.8 的 75 条基线需求，状态计数与 JSON 数据一致。
+> v1.8 之后新增的 AI 顾问、MCP/DSH 市场、i18n、内置 CLI 等能力不在本表统计内。
 
 ## 1. 总览
 
@@ -110,7 +113,7 @@
 | 6.9-03 | §6.9 | 插件类型分类 builtin / local / registry | 读 | ✅ 已实现 | `core/dsh_plugins.py` → `BUILTIN_SCOPE`；GUI `DSH_KIND_LABEL` | — |
 | 6.9-04 | §6.9 | patch 层结构统计（条目/禁用/插入），且 config 值绝不回显 | 读 | ✅ 已实现 | `core/dsh_plugins.py` → `secrets_redacted`；GUI `patch 值已脱敏` | 样本含伪造 apiKey，JSON 与文本两出口均断言查不到；见 tests/test_dsh_plugins.py |
 | 6.9-05 | §6.9 | DSH 根目录可指定（--dsh-home，默认 ~/.dsh） | 读 | ✅ 已实现 | `--dsh-home`；`core/dsh_plugins.py` → `DSH_HOME_ENV` | — |
-| 6.9-06 | §6.9 | 第八页接入：导航 / PAGES 映射 / 命令面板 / Rust 白名单 | 读 | ✅ 已实现 | GUI `data-page="dsh"`；`gui/dashboard.html` → `dsh: "page-dsh"`；`src-tauri/src/lib.rs` → `"--dsh-plugins"` | 不在 Rust 白名单会被安全边界拦下，该断言防止回退 |
+| 6.9-06 | §6.9 | DSH 插件页接入：导航 / PAGES 映射 / 命令面板 / Rust 白名单 | 读 | ✅ 已实现 | GUI `data-page="dsh"`；`gui/dashboard.html` → `dsh: "page-dsh"`；`src-tauri/src/lib.rs` → `"--dsh-plugins"` | 不在 Rust 白名单会被安全边界拦下，该断言防止回退 |
 | 6.9-07 | §6.9 | 在 GUI 启用/禁用 DSH 插件、编辑 patch 层 | 边界 | 🚫 刻意不做 | 写 bundles / patch 属 DSH 自身配置写入面，需单独立项 | 只读是刻意边界：patch 文件含密钥，写入边界须另行设计 |
 | 8-01 | §8 | 不做技能市场 / 商店平台（只做消费方） | 边界 | 🚫 刻意不做 | 自建索引/排行/托管分发不做；--market search/install/upgrade 属消费方 | 判据：成为分发方=不做；仅消费上游=做 |
 | 8-02 | §8 | 不做多用户权限体系与云端托管 | 边界 | 🚫 刻意不做 | 本地工具；WebDAV 只搬用户自己的配置文件 | WebDAV 只搬用户自己的配置小层，不搬技能资产与凭据 |

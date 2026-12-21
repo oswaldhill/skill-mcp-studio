@@ -1646,6 +1646,14 @@ def _run_fix_skills_preview(args, config, config_path) -> int:
 
 
 
+def _github_token_path():
+    from pathlib import Path
+
+    from _bundle import data_dir
+
+    return Path(data_dir("github_token"))
+
+
 def _run_set_github_token(args) -> int:
     """--set-github-token <token>：写 data/github_token（空=清除）。
 
@@ -1653,13 +1661,10 @@ def _run_set_github_token(args) -> int:
     shell 的 ~/.zshrc——纯 env 配置对 GUI 无效；文件通道 GUI/CLI 一致。
     环境变量 GITHUB_TOKEN 仍优先（CI/脚本场景）。
     """
-    import pathlib as _pl
-
     # 只读状态（--get-github-token）：脱敏显示，供 GUI 状态行
     if getattr(args, "get_github_token", False):
-        import pathlib as _pl2
         import os as _os
-        path = _pl2.Path(__file__).resolve().parent / "data" / "github_token"
+        path = _github_token_path()
         env_set = bool(_os.environ.get("GITHUB_TOKEN"))
         file_token = ""
         if path.exists():
@@ -1679,7 +1684,7 @@ def _run_set_github_token(args) -> int:
         return 0
 
     token = (getattr(args, "set_github_token", "") or "").strip()
-    path = _pl.Path(__file__).resolve().parent / "data" / "github_token"
+    path = _github_token_path()
     if not token:
         if path.exists():
             path.unlink()

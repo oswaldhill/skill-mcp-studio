@@ -11,6 +11,8 @@
 | v1.6 | 2026-10-25 | **补齐三页需求 + 建立实现对照**：§6 此前只覆盖 IDE/Skills/MCP/设置，Hook、变更详情、概览三页有页面无需求，本版补 §6.6–§6.8；§5.3 概览「MCP 探活」KPI 实已移除（探活独立成「端点状态」区），改正；新增 §6 开头的状态口径指引与 [`PRD-实现对照清单.md`](./PRD-实现对照清单.md)（73 条逐项对照，证据由门禁自动核验） |
 | v1.7 | 2026-10-25 | 新增 §6.9「DSH 插件」页需求（第八页）：DSH 的插件是 cordis bundle 体系，与前七页的技能/MCP 模型不同，此前完全没有入口；三态 enabled/installed/broken 必须分开，且 patch 层明文密钥绝不回显 |
 | v1.8 | 2026-10-29 | **实现↔文档一致性审计收口**：修正 §6.9 `broken` 判据的单边表述（v1.7 只写了 `link:` 目标失效，实际实现是「version 缺失」主路径与「link 目标失效」防御路径**两条并存**，且本机实际触发的 3 例全走主路径）；删除已无法验证的 `dsh-plugin-model-guard` 举例（本机两个 profile 均无 `link:` 依赖）；§8 缺口看板补「与实现矩阵的对应关系」；新增 §12.5 本轮审计结论。**本次不新增任何需求条目**，只做勘正 |
+| v1.9 | 2026-12-21 | **当前事实口径同步**：页面结构改为当前七页侧栏导航（新增「AI 顾问」，变更详情保留为非侧栏容器）；修正矩阵计数为 75 条、注册表类型分布、交付物与 macOS runner；补记已上线的 AI 顾问能力。v1.8 的 75 条需求基线条目与状态不变 |
+| v1.10 | 2026-12-21 | **DeepSeek Harness ACP 配置纳管**：主写入目标切到 `~/.dsh/profiles/acp/cordis.patch.yml`；desktop、web 与 `~/.dsh/mcp.json` 明确为只读兼容候选；检查、修复、备份回滚、管理快照与注册表口径统一，并划清 DSH 插件页只读边界 |
 
 > **版本口径**：本文**不再内嵌「当前版本 = vX.Y.Z」快照**——版本号以仓库 `version.json`（及 `CHANGELOG.md`）为单一真相，本文只描述产品能力而不随版本号漂移。
 
@@ -27,15 +29,15 @@ skill-mcp-studio 是**跨平台**的本地桌面工具，同一份代码在三�
 
 | 环境 | 口径 | 路径规范 | 交付形态 |
 |------|------|----------|----------|
-| **Windows** | 支持 | `%USERPROFILE%`（家目录）、`%APPDATA%`（Roaming）、`%LOCALAPPDATA%`（Local） | **MSI 安装器** |
-| **macOS** | 支持（当前已实现） | `~`、`/Applications`、`~/Library`、`~/.config` | `.app` / `.dmg` |
-| **Linux** | 支持「主流」口径 = Ubuntu / Debian / Fedora(RPM) + XDG + portable(AppImage) | `~`、`~/.config`（XDG 优先）、`~/.local`、`/usr/share/applications`、`/opt` | `.deb` `.rpm` `.AppImage` |
+| **Windows** | 支持（x64） | `%USERPROFILE%`（家目录）、`%APPDATA%`（Roaming）、`%LOCALAPPDATA%`（Local） | `.exe` / **MSI 安装器** |
+| **macOS** | 支持（当前发布为 arm64） | `~`、`/Applications`、`~/Library`、`~/.config` | `.app` / `.dmg` |
+| **Linux** | 支持「主流」口径（x64） = Ubuntu / Debian / Fedora(RPM) + XDG + portable(AppImage) | `~`、`~/.config`（XDG 优先）、`~/.local`、`/usr/share/applications`、`/opt` | `.deb` `.rpm` `.AppImage` |
 
 > 架构结论：必须摒弃「macOS 中心」的路径硬编码，采用**跨平台分派**（决策 A，见 §1.3）。
 >
 > **实况勘正（v1.5，2026-10-25 实测）**：本节此前写「当前代码仅含 macOS 路径，且全项目无 `sys.platform` 分派逻辑，Windows/Linux 支持为空白」——**该表述已不成立**，属未回写的历史状态：
 > - 注册表已按平台分派：`core/mainstream_registry_data.py` 的 `_current_os()` + `by_os` 覆盖，实测含 **20 处 `windows`、21 处 `linux`** 路径覆盖；
-> - CI 三平台构建已就位：`.github/workflows/build-macos.yml`（`macos-14`）、`build-windows.yml`（`windows-latest`）、`build-linux.yml`（`ubuntu-22.04`）全绿；
+> - CI 三平台构建已就位：`.github/workflows/build-macos.yml`（`macos-15`，当前产物为 arm64）、`build-windows.yml`（`windows-latest`）、`build-linux.yml`（`ubuntu-22.04`）全绿；
 > - 仍**未闭合**的是「运行时冒烟」：本轮开发机为 macOS，Windows/Linux 侧只验到构建与单测通过，未做真机 GUI 冒烟。该项保留在缺口看板（#6）。
 
 ### 1.2 三类扫描路径
@@ -62,13 +64,13 @@ skill-mcp-studio 是**跨平台**的本地桌面工具，同一份代码在三�
 
 内置默认清单分两类（国际 / 通用 + 国产），**实测 39 条**（v1.5 勘正：本文此前写「22 个」，那是 v0.7 时代的设计目标快照，此后新增的 QwenWork、TraeWork、Trae CN、Cherry Studio 等均未回写）。完整路径 + 确定度 + 来源 URL 见 [`跨平台路径矩阵-Windows-Linux.md`](../design/跨平台路径矩阵-Windows-Linux.md)。**条目数量与路径以 `core/mainstream_registry.py`（`register_mainstream_tools()` 返回值）为唯一事实源**，本文的「38」同样是快照，后续新增以注册表为准，不再回写本段落计数。
 
-实测条目类型分布（v0.39.1，`register_mainstream_tools()` 共 39 条，v0.39.1 新增 Claude Desktop）：AI Agent 16 / IDE Plugin 12 / AI IDE 8 / AI Assistant 2。其中本机已发现 23 个、Skills 侧有挂载的 5 个——**「注册表条数」≠「本机受管客户端数」≠「有 Skills 挂载的客户端数」**，三者不得混用（旧文本把三者当成一个数）。
+实测条目类型分布（v0.39.1，`register_mainstream_tools()` 共 39 条，v0.39.1 新增 Claude Desktop）：AI Agent 16 / IDE Plugin 12 / AI IDE 8 / AI Assistant 3。其中本机已发现 23 个、Skills 侧有挂载的 5 个——**「注册表条数」≠「本机受管客户端数」≠「有 Skills 挂载的客户端数」**，三者不得混用（旧文本把三者当成一个数）。
 
 **国际 / 通用（15 个）**：Claude Code、Cursor、VS Code、Windsurf、Codex、Gemini CLI、OpenCode、Aider、Cline、Roo Code、JetBrains(IDEA/PyCharm/WebStorm)、Zed、TRAE、Goose、Cherry Studio。
 
 **国产（7 个）**：CodeBuddy、WorkBuddy（腾讯）；Qoder、QwenWork 千问办公（阿里）；Trae、TraeWork、豆包 Doubao（字节）。
 
-> **为什么下面只列 22 个名字、注册表却有 39 条（v0.39.1 说明）**：注册表把**同一产品的多个变体拆成独立条目**——JetBrains 族的 IDEA / PyCharm / WebStorm 各算一条、Trae 与 Trae CN 分开、QwenWork 与其办公版分开，加上每条还可能带 `aliases`（别名不新增条目）。因此「产品名 22 个」与「注册表条目 38 条」都是对的，**但它们是两个口径，不能互相印证**。需要精确数字时以 `register_mainstream_tools()` 为准。
+> **为什么下面只列 22 个名字、注册表却有 39 条（v0.39.1 说明）**：注册表把**同一产品的多个变体拆成独立条目**——JetBrains 族的 IDEA / PyCharm / WebStorm 各算一条、Trae 与 Trae CN 分开、QwenWork 与其办公版分开，加上每条还可能带 `aliases`（别名不新增条目）。因此「产品名 22 个」与「注册表条目 39 条」都是对的（v1.5 时为 38 条，v0.39.1 新增 Claude Desktop 后为 39 条），**但它们是两个口径，不能互相印证**。需要精确数字时以 `register_mainstream_tools()` 为准。
 
 > **无 Linux 桌面版，Linux 扫描直接跳过**：QwenWork 千问办公（仅 macOS/Win/HarmonyOS）、TraeWork（桌面版仅 macOS/Win）、豆包（仅网页版）。
 > **无本地 skills/MCP 语义，只判安装不参与 skills/MCP 检查**：豆包（通用对话助手，非编程 IDE）。
@@ -96,6 +98,7 @@ skill-mcp-studio 是一台面向开发者的**管理型桌面应用**（Tauri 2 
 3. **MCP**：管理多个 MCP endpoint（端点库 + 每客户端多端点挂载 + 逐端点探活与能力验证）；
 4. **跨设备**：用用户自己的 WebDAV 空间同步「个人配置」这一小层（不是技能本体，也不是凭据）；
 5. **可运维**：启停矩阵与漂移审计、GitHub token 通道提升检查配额、配置导入导出。
+6. **AI 顾问**：结合本机技能、MCP、DSH 等快照给出推荐与整理建议，支持流式对话和经确认的本地工具调用。
 
 核心方法论是「**四层独立验证**」，把「配置对了」和「真的能用」分开，逐项独立报告、不做短路合并。所有写操作复用统一的「备份 → 原子写 → 校验 → 回滚」安全链。
 
@@ -104,7 +107,7 @@ skill-mcp-studio 是一台面向开发者的**管理型桌面应用**（Tauri 2 
 | 产品形态 | 桌面 App（Tauri 2），webview 装载单文件 `gui/dashboard.html` |
 | 引擎层 | Python CLI（`scan.py`，≥ 3.11），core/ 审计引擎 |
 | 当前版本 | 见 `version.json` / `CHANGELOG.md`（单一真相，不在文档内快照） |
-| 交付物 | `.app`（macOS）+ `skill-mcp-studio` 控制台命令 |
+| 交付物 | macOS arm64 `.dmg` / `.app.zip`、Windows x64 `.exe` / `.msi`、Linux x64 `.deb` / `.rpm` / `.AppImage`，以及 App 内置或独立的 `skill-mcp-studio` CLI |
 | 数据源 | `config.yaml`（客户端注册表 + endpoint 库）+ 仓库外 `profile_sources` 覆盖 |
 
 ---
@@ -158,7 +161,7 @@ skill-mcp-studio 是一台面向开发者的**管理型桌面应用**（Tauri 2 
 2. **单一 source of truth**：客户端注册表 + endpoint 库是唯一事实源，CLI 与 GUI 共享同一引擎产出，结论一致（`scripts/verify_gui_consistency.sh` 作为回归 gate）。
 3. **形态向上兼容**：每个形态复用下一层引擎与数据契约，不做推翻式二次实现。
 
-### 5.3 页面结构（六页导航）
+### 5.3 页面结构（七页侧栏导航 + 独立变更详情容器）
 
 | 页面 | 职责 | 性质 |
 |------|------|------|
@@ -166,10 +169,11 @@ skill-mcp-studio 是一台面向开发者的**管理型桌面应用**（Tauri 2 
 | **IDE / Agent** | 客户端安装状态、Skills 路径合规、挂载端点 | 业务（纳入 / 移出客户端） |
 | **Skills** | 技能清单、每客户端启停状态、客户端挂载矩阵 | 业务（一键合并、逐技能启停） |
 | **MCP** | 每客户端 MCP 条目分类（已挂载 / 旧通道 / 未纳管）与覆盖矩阵 | 业务（挂载视图） |
+| **AI 顾问** | 推荐与整理共用一页；展示本机清单洞察，对话可调用本地工具与网页抓取 | 业务（分析 + 经确认执行） |
 | **DSH 插件** | DeepSeek Harness 各 profile 的插件、启用状态与 patch 层结构（只读） | 只读 |
 | **设置** | 通用配置：统一技能目录、MCP 端点库、自动发现、关于 | 通用（集中管理） |
 
-> **页面演进说明**：变更详情页自 v0.25.0 起交付；Hook 页也曾同期交付，但**已于 v0.33.0 整体移除**（该功能不再需要，CLI、GUI、配置与代码全部删除）。本文 v1.2 及之前写「五页」系未回写的过期口径，v1.3 勘正；v1.8 因移除 Hook 页由八页回落为七页；**2026-11-15 移除「变更详情」左侧导航项**，导航由七页变六页（该功能未形成使用习惯，改由概览页「最近变更」卡片点「查看详情」进入；`page-changes` 页面本体保留，承载「保持」忽略清单与完整变更清单）。
+> **页面演进说明**：变更详情页自 v0.25.0 起交付；Hook 页也曾同期交付，但**已于 v0.33.0 整体移除**（该功能不再需要，CLI、GUI、配置与代码全部删除）。本文 v1.2 及之前写「五页」系未回写的过期口径，v1.3 勘正；v1.8 因移除 Hook 页由八页回落为七页；**2026-11-15 移除「变更详情」左侧导航项**，导航由七页变六页（该功能未形成使用习惯，改由概览页「最近变更」卡片点「查看详情」进入；`page-changes` 页面本体保留，承载「保持」忽略清单与完整变更清单）；**2026-12-06 新增「AI 顾问」页（`page-advisor`）**，侧栏导航回到七页（概览 / IDE·Agent / Skills / MCP / AI 顾问 / DSH 插件 / 设置）。当前 DOM 有七个侧栏入口与八个页面容器，`page-changes` 是唯一不在侧栏的容器。
 
 > **概览页不含「MCP 探活」KPI（v1.6 勘正）**：此前本节写概览含「MCP 探活」，实际该卡片已被**移除**（代码注释明确记录「探活统计已整体移出本函数」）。原因是它会让用户误以为总览的颜色把端口通断也算进了配置合规结论。现在概览只放六项配置侧 KPI，端点连通性在概览页下方**独立的「端点状态」区**呈现（`--endpoint-status`，与后台巡检同源）。职责分离：**配置审计与连通性探测不混在一个数字里**。
 
@@ -180,7 +184,7 @@ skill-mcp-studio 是一台面向开发者的**管理型桌面应用**（Tauri 2 
 ## 6. 核心功能需求
 
 > **每条能力的实现状态与证据见 [`PRD-实现对照清单.md`](./PRD-实现对照清单.md)**：
-> 80 条逐项对照，状态分「已实现 / 部分实现 / 未实现（已立需求）/ 刻意不做」，
+> 75 条基线需求逐项对照，状态分「已实现 / 部分实现 / 未实现（已立需求）/ 刻意不做」，
 > 每条 ✅ 都附可机器核验的证据（CLI flag、代码符号、GUI 选择器）。该清单的证据由
 > `tests/test_prd_impl_matrix.py` 自动核对，代码改名或文档虚标都会让门禁报红。
 > 本节只写「要什么」，状态以那份清单为准，不在两处各写一份。
@@ -297,6 +301,13 @@ skill-mcp-studio 是一台面向开发者的**管理型桌面应用**（Tauri 2 
 | 端点 × 客户端覆盖矩阵 | 读 | MCP 页 |
 | 端点库增 / 删 / 改 | 写（通用） | `--add-endpoint` / `--remove-endpoint` / `--update-endpoint`（设置页） |
 | 客户端挂载端点调整 | 写（业务） | `--attach-endpoints <key,...> --client <name>` |
+
+> **DeepSeek Harness 配置入口（v1.10）**：主写入目标固定为
+> `~/.dsh/profiles/acp/cordis.patch.yml`（ACP profile，Orca 等宿主以
+> `dsh --profile acp` 启动时读取）；`~/.dsh/profiles/desktop/cordis.patch.yml`、
+> `~/.dsh/profiles/web/cordis.patch.yml` 与 `~/.dsh/mcp.json` 保留为只读
+> `config_candidates`，用于兼容旧入口的发现与挂载审计。检查、`--fix-mcp`、
+> 备份/回滚与管理快照统一以 ACP 主路径为准。
 
 ### 6.4 设置（通用配置）
 
@@ -428,9 +439,28 @@ skill-mcp-studio 是一台面向开发者的**管理型桌面应用**（Tauri 2 
 - [x] `--dsh-plugins` 已进 Rust `run_cli` 白名单，GUI 调用不被安全边界拦截；
 - [x] 只读：不写任何 DSH 文件、不执行 `pnpm install`、不碰 lock 文件。
 
-**刻意不做**：在 GUI 里启用/禁用 DSH 插件（那要改 `package.json` 的 bundles 数组，
-属 DSH 自己的配置写入面，风险与「本工具管自己的技能」不同，需单独立项）；编辑
-patch 层（同上，且该文件含密钥，写入边界必须另行设计）；跨设备同步 DSH 配置。
+**刻意不做（DSH 插件页边界）**：在 GUI 里启用/禁用 DSH 插件（那要改 `package.json`
+的 bundles 数组，属 DSH 自己的配置写入面，风险与「本工具管自己的技能」不同，需
+单独立项）；在本页编辑 patch 层的非 MCP 插件配置（同上，且该文件含密钥，写入边界
+必须另行设计）；跨设备同步 DSH 配置。
+
+> **与 MCP 页的边界**：上文「不在本页编辑 patch 层」不改变既有 MCP 配置管理链路。
+> MCP 页对 DeepSeek Harness 仍只维护受管 `mcp-*` 条目，主写入目标为 ACP profile
+> （见 §6.3）；不借此开放任意插件配置写入。
+
+### 6.10 AI 顾问（2026-12-06 上线，v1.9 回写）
+
+AI 顾问在 2026-12-06 新增并持续迭代，不在 v1.8 的 75 条基线需求矩阵中。
+
+| 能力 | 要求 |
+|------|------|
+| 统一入口 | 推荐与整理共用一页，归入管理组（位于 MCP 之后、DSH 插件之前） |
+| 进入页面 | 只渲染页面壳和已有状态，不自动调用模型；由用户显式发起分析或对话 |
+| 数据来源 | 可读本机管理快照中的技能、MCP、DSH、Git 源、备份与诊断信息 |
+| 信息流 | 一条回复中的正文、思考过程、工具调用、待确认操作与结论按时间顺序展示 |
+| 工具调用 | 默认关闭「允许动手」；开启后仍须对破坏性操作逐项确认，执行结果可展开查看 |
+| 工具范围 | 覆盖本地 CLI 相关查询/操作与网页抓取，具体工具清单以实现为准 |
+| 接入配置 | AI 密钥保存在本机 `data/ai_config.json`（0600）；界面只显示脱敏后的尾 4 位 |
 
 ---
 
@@ -485,9 +515,9 @@ patch 层（同上，且该文件含密钥，写入边界必须另行设计）�
 
 > **本看板与实现矩阵是两个口径，不要混读**（v1.8 补充）：
 > - 本看板是**产品层缺口**（含「能力已全、但体验/验证不足」的软缺口，如 #8 的日志覆盖度提示）；
-> - [`PRD-实现对照清单.md`](./PRD-实现对照清单.md) / `prd_impl_matrix.json` 是**需求条目层**（80 条，逐条带可机检证据）。
+> - [`PRD-实现对照清单.md`](./PRD-实现对照清单.md) / `prd_impl_matrix.json` 是**需求条目层**（75 条，逐条带可机检证据）。
 >
-> 当前对应关系（2026-10-29 实测）：
+> 当前对应关系（2026-12-21 复核，矩阵行数自 2026-10-29 未变）：
 >
 > | 本看板 | 矩阵中的体现 |
 > |---|---|
@@ -497,7 +527,7 @@ patch 层（同上，且该文件含密钥，写入边界必须另行设计）�
 > | #7 `root` 形态无引导 | 无独立条目，是 `6.2.1-R4` 的前置阻塞（矩阵内以备注体现） |
 > | #8 日志覆盖度自检 | 无独立条目（属增强建议，未立需求） |
 >
-> 矩阵总计：**80 行 = 66 `done` + 8 `planned` + 1 `partial` + 5 `wontfix`**。
+> 矩阵总计：**75 行 = 61 `done` + 8 `planned` + 1 `partial` + 5 `wontfix`**。
 > 因此「还有多少没做」的准确答案是：**8 条未实现（全是技能关闭）+ 1 条部分实现（三平台真机）**，
 > 而不是看板里 4 个 ⬜（看板粒度更粗，一个 ⬜ 可能覆盖多条需求）。
 
@@ -526,8 +556,8 @@ patch 层（同上，且该文件含密钥，写入边界必须另行设计）�
 |--------------|--------|----------------------|
 | 《产品定位与路线图规划》§4 路线图「L2 桌面 GUI（只读看板）」 | 产品已是可写管理台 | 形态更新为七页管理台（本文 §5.3）；「只读看板」表述废弃 |
 | 《产品形态与开发计划》§6「阶段三之前不做任何写入型 GUI 按钮」 | 阶段五起已推翻 | GUI 直接写操作（含备份回滚），此项删除 |
-| 两份文档 §4 阶梯表「L2 三栏（IDE/Skills/MCP）」 | 实际是七页 | 七页：概览 / IDE·Agent / Skills / MCP / 变更详情 / DSH 插件 / 设置（本文 §5.3；Hook 页已于 v0.33.0 移除） |
-| README §180「三栏管理台」 | 同上 | 同为七页（DSH 插件页 v0.31.4 增、Hook 页 v0.33.0 移除） |
+| 两份文档 §4 阶梯表「L2 三栏（IDE/Skills/MCP）」 | 实际是七页侧栏导航 | 当前七页：概览 / IDE·Agent / Skills / MCP / AI 顾问 / DSH 插件 / 设置；变更详情为独立的非侧栏容器（本文 §5.3；Hook 页已于 v0.33.0 移除） |
+| README §180「三栏管理台」 | 同上 | 同为七页侧栏导航 + 一个独立变更详情容器（DSH 插件页 v0.31.4 增、Hook 页 v0.33.0 移除、变更详情移出导航、AI 顾问新增） |
 | 「一句话定位 = 审计与修复工具」 | 已转向管理型 | 定位更新为「通用管理台」（本文 §2） |
 | 缺少「通用 / 业务设置分离」 | 设置页为新结构 | 加入 §5.3 通用/业务分离原则 |
 | 缺少主题 / 命令面板 / 抽屉 / 开关等交互描述 | GUI 二轮演进补充 | 加入 §6.5 |
@@ -624,6 +654,19 @@ PRD、DESIGN、SKILL.md、docs 索引与 CHANGELOG）。方法：每条可疑声
 - `DESIGN.md` §3 自定「禁用 em-dash」但正文仍有 101 处 `—`（适用范围未写明）
 - `docs/superpowers/plans/` 两篇正文仍用 `pytest` 命令（与 unittest 现状不符，文首已自标）
 - 跨平台路径矩阵仍是 22 客户端快照，PRD 已实测注册表 38 条
+
+### 12.6 当前事实口径同步（v1.9，2026-12-21）
+
+本节只校正当前文档与代码、CI、矩阵的事实一致性，不改 v1.8 需求基线的行数和状态：
+
+- **矩阵计数**：统一为 75 条基线需求 = 61 `done` + 1 `partial` + 8 `planned` + 5 `wontfix`。
+- **页面口径**：当前侧栏七页（含 2026-12-06 新增的 AI 顾问），另有 `page-changes`
+  非侧栏容器；§5.3 与 §10 已同步，§12.3 / §12.5 保留为历史记录。
+- **注册表**：`register_mainstream_tools()` 当前返回 39 条，type 分布为 AI Agent 16 /
+  IDE Plugin 12 / AI IDE 8 / AI Assistant 3；§1.4 的分布与条目解释已修正。
+- **发布与构建**：交付物覆盖 Windows x64、macOS arm64、Linux x64；macOS CI 使用
+  `macos-15`，当前不提供 universal `.app`。
+- **历史项现状**：v0.30.0 之后已补齐独立 tag，`v0.30.0` 标签存在；其余历史未处理项按 §12.5 原文留档。
 
 ---
 

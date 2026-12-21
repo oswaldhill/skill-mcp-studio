@@ -20,7 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from mcp_checker import load_mcp_servers
+from mcp_checker import load_tool_servers
 
 
 @dataclass
@@ -49,26 +49,11 @@ def _entry_to_dict(entry: Any, key: str) -> McpEntry:
 def list_client_mcp_entries(tool: Dict[str, Any]) -> List[McpEntry]:
     """All MCP entries configured by one client, in file-load order.
 
-    Merges the primary ``config_path`` and every ``config_candidates`` entry
-    (same merge as ``combined_checker._load_tool_servers``), then normalises each
-    server into an ``McpEntry``.
+    Reuses :func:`mcp_checker.load_tool_servers` so the management inventory and
+    combined checker merge the primary ``config_path`` and read-only
+    ``config_candidates`` with the exact same precedence rules.
     """
-    servers: Dict[str, Any] = {}
-    primary = load_mcp_servers(
-        tool.get("config_path", ""),
-        tool.get("format", "json"),
-        tool.get("mcp_key_path", ["mcpServers"]),
-    )
-    servers.update(primary)
-    for candidate in tool.get("config_candidates", []) or []:
-        if not isinstance(candidate, dict):
-            continue
-        candidate_servers = load_mcp_servers(
-            candidate.get("path", ""),
-            candidate.get("format", "json"),
-            candidate.get("key_path", tool.get("mcp_key_path", ["mcpServers"])),
-        )
-        servers.update(candidate_servers)
+    servers = load_tool_servers(tool)
     return [_entry_to_dict(value, key) for key, value in servers.items()]
 
 

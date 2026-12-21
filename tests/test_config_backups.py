@@ -125,6 +125,51 @@ class RestoreBackupTest(unittest.TestCase):
             self.assertEqual(result["status"], "dry-run")
             self.assertEqual(path.read_text(encoding="utf-8"), current)
 
+    def test_restore_cordis_yaml_acp_backup_roundtrip(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "cordis.patch.yml"
+            original = (
+                "# ACP profile header\n"
+                "- id: llm-pi-ai\n"
+                "  config:\n"
+                '    resolver: !!js "() => `route`"\n'
+            )
+            current = original + (
+                "- id: mcp-hermes\n"
+                "  config:\n"
+                "    serverName: hermes\n"
+                "    url: https://mcp.example.com/mcp\n"
+            )
+            backup_path = Path(str(path) + ".bak-20261221-100000-000000")
+            backup_path.write_text(original, encoding="utf-8")
+            path.write_text(current, encoding="utf-8")
+            client = tool(path, format="cordis_yaml", mcp_key_path=["hermes"])
+
+            backups = list_config_backups(str(path))
+            self.assertEqual([item["path"] for item in backups], [str(backup_path)])
+
+            result = restore_config_backup(client, str(backup_path))
+
+            self.assertEqual(result["status"], "updated")
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
+            self.assertEqual(Path(result["backup"]).read_text(encoding="utf-8"), current)
+
+    def test_refuses_unparsable_cordis_backup_as_structured_error(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "cordis.patch.yml"
+            path.write_text("- id: mcp-hermes\n  config:\n    serverName: hermes\n", encoding="utf-8")
+            bad_backup = Path(str(path) + ".bak-20261221-100000-000000")
+            bad_backup.write_text("- id: [broken\n", encoding="utf-8")
+            before = path.read_text(encoding="utf-8")
+
+            result = restore_config_backup(
+                tool(path, format="cordis_yaml", mcp_key_path=["hermes"]),
+                str(bad_backup),
+            )
+
+            self.assertEqual(result["status"], "refused")
+            self.assertEqual(path.read_text(encoding="utf-8"), before)
+
 
 if __name__ == "__main__":
     unittest.main()

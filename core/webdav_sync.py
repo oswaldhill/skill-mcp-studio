@@ -63,13 +63,10 @@ CONFIG_NAME = "webdav_config.yaml"
 CRED_NAME = "webdav_credential"
 
 
-def _root() -> Path:
-    """仓库根（独立成函数便于测试替换）。"""
-    return Path(__file__).resolve().parents[1]
-
-
 def _data_dir() -> Path:
-    return _root() / "data"
+    from _bundle import data_dir
+
+    return data_dir()
 
 
 def config_path() -> Path:

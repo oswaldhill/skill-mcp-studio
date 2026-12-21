@@ -175,13 +175,17 @@ mcp_tools:
     # 最小 PATH（没有 /opt/homebrew/bin），只写裸名 dsh 会被误判成「仅配置」。
     app_bundles: [/Applications/DeepSeek Harness.app, /Applications/DeepSeek AI Assistant.app]
     commands: [dsh, /opt/homebrew/bin/dsh]
-    config_paths: [~/.dsh/settings.yaml, ~/.dsh/profiles/desktop/cordis.patch.yml, ~/.dsh/profiles/web/cordis.patch.yml, ~/.dsh/mcp.json]
-  config_path: ~/.dsh/profiles/desktop/cordis.patch.yml
+    config_paths: [~/.dsh/settings.yaml, ~/.dsh/profiles/acp/cordis.patch.yml, ~/.dsh/profiles/desktop/cordis.patch.yml, ~/.dsh/profiles/web/cordis.patch.yml, ~/.dsh/mcp.json]
+  config_path: ~/.dsh/profiles/acp/cordis.patch.yml
   format: cordis_yaml
   mcp_key_path: [hermes]
-  # 桌面原生配置为主；web 与旧 JSON 仅作为只读发现候选。
+  # ACP profile 是主写入目标（Orca 等 ACP 宿主使用）；desktop、web 与旧 JSON
+  # 仅作为只读发现候选，兼容其他入口与既有挂载。
   # 原生身份写入由 native adapter 管理，不走通用 --fix-mcp。
   config_candidates:
+    - path: ~/.dsh/profiles/desktop/cordis.patch.yml
+      format: cordis_yaml
+      key_path: [hermes]
     - path: ~/.dsh/profiles/web/cordis.patch.yml
       format: cordis_yaml
       key_path: [hermes]

@@ -1159,7 +1159,7 @@
     {
       "id": "6.9-06",
       "prd": "§6.9",
-      "capability": "第八页接入：导航 / PAGES 映射 / 命令面板 / Rust 白名单",
+      "capability": "DSH 插件页接入：导航 / PAGES 映射 / 命令面板 / Rust 白名单",
       "type": "读",
       "status": "done",
       "evidence": [

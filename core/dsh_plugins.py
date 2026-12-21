@@ -269,8 +269,9 @@ _PROTECTED_PROFILES = frozenset({"desktop"})
 
 
 def _profile_backup_dir() -> str:
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
-                        _PROFILE_BACKUP_RELPATH)
+    from _bundle import data_dir
+
+    return str(data_dir("dsh_profile_backups"))
 
 
 def _dir_size(path: str) -> int:

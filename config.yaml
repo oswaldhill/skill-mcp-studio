@@ -179,14 +179,19 @@ mcp_tools:
     - /opt/homebrew/bin/dsh
     config_paths:
     - ~/.dsh/settings.yaml
+    - ~/.dsh/profiles/acp/cordis.patch.yml
     - ~/.dsh/profiles/desktop/cordis.patch.yml
     - ~/.dsh/profiles/web/cordis.patch.yml
     - ~/.dsh/mcp.json
-  config_path: ~/.dsh/profiles/desktop/cordis.patch.yml
+  config_path: ~/.dsh/profiles/acp/cordis.patch.yml
   format: cordis_yaml
   mcp_key_path:
   - hermes
   config_candidates:
+  - path: ~/.dsh/profiles/desktop/cordis.patch.yml
+    format: cordis_yaml
+    key_path:
+    - hermes
   - path: ~/.dsh/profiles/web/cordis.patch.yml
     format: cordis_yaml
     key_path:

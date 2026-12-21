@@ -60,6 +60,20 @@ def _config_yaml_mcp_identity(name):
                 "config_path": entry.get("config_path", ""),
                 "format": entry.get("format", "json"),
                 "mcp_key_path": entry.get("mcp_key_path", ["mcpServers"]),
+                "_config_paths": (entry.get("install") or {}).get("config_paths", []),
+            }
+    return None
+
+
+def _default_config_mcp_identity(name):
+    config = yaml.safe_load((ROOT / "config.default.yaml").read_text(encoding="utf-8"))
+    for entry in config.get("mcp_tools", []) or []:
+        if _norm(entry.get("name", "")) == _norm(name):
+            return {
+                "config_path": entry.get("config_path", ""),
+                "format": entry.get("format", "json"),
+                "mcp_key_path": entry.get("mcp_key_path", ["mcpServers"]),
+                "_config_paths": (entry.get("install") or {}).get("config_paths", []),
             }
     return None
 
@@ -102,6 +116,28 @@ class RegistryConsistencyTest(unittest.TestCase):
         legacy = _legacy_mcp_identity("Reasonix")
         self.assertNotEqual(legacy["format"], "reasonix-json")
         self.assertEqual(legacy["format"], "reasonix_toml")
+
+    def test_dsh_acp_identity_consistent_across_surfaces(self):
+        """DSH 的主路径、格式与 key 在 config.yaml / 默认配置 / 主流注册表必须同源。"""
+        surfaces = {
+            "config.yaml": _config_yaml_mcp_identity("DeepSeek Harness"),
+            "config.default.yaml": _default_config_mcp_identity("DeepSeek Harness"),
+            "mainstream_registry": _mainstream_mcp_identity("DeepSeek Harness"),
+        }
+        expected_path = "~/.dsh/profiles/acp/cordis.patch.yml"
+        for surface, identity in surfaces.items():
+            with self.subTest(surface=surface):
+                self.assertIsNotNone(identity, f"{surface} 缺少 DeepSeek Harness 条目")
+                self.assertEqual(identity["config_path"], expected_path)
+                self.assertEqual(identity["format"], "cordis_yaml")
+                self.assertEqual(identity["mcp_key_path"], ["hermes"])
+                for required in (
+                    expected_path,
+                    "~/.dsh/profiles/desktop/cordis.patch.yml",
+                    "~/.dsh/profiles/web/cordis.patch.yml",
+                    "~/.dsh/mcp.json",
+                ):
+                    self.assertIn(required, identity["_config_paths"])
 
 
 if __name__ == "__main__":

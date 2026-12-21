@@ -39,10 +39,18 @@ TYPE_KEYWORDS = {
 }
 
 
-DISCOVERED_FILE = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)),
-    "..", "data", "discovered_tools.yaml"
-)
+def _resolve_discovered_file() -> str:
+    """返回已发现客户端清单路径。
+
+    打包后的 onedir CLI 位于已签名的 App 包内，不能把运行时状态写回
+    ``__file__`` 旁的 ``data/``；统一由 ``_bundle.data_dir`` 决定落点。
+    """
+    from _bundle import data_dir
+
+    return str(data_dir("discovered_tools.yaml"))
+
+
+DISCOVERED_FILE = _resolve_discovered_file()
 
 
 def infer_tool_type(tool_name: str) -> str:

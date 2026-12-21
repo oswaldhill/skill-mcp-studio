@@ -77,9 +77,9 @@ def _default_config_path() -> str:
 
 
 def _discovered_file() -> str:
-    return os.path.normpath(
-        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "discovered_tools.yaml")
-    )
+    from _bundle import data_dir
+
+    return str(data_dir("discovered_tools.yaml"))
 
 
 def _app_version() -> str:

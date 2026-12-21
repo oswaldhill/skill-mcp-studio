@@ -2453,8 +2453,9 @@ DSH 插件页的表格与 profile 摘要（2026-12-05 自适应重做）。
 
 **为什么不做「当前 profile」高亮**（2026-12-05 查证后放弃）：
 `dsh` CLI 必须显式 `--profile`（`--dump-config` 报 `--profile <name> is required`，
-无默认值），该参数不落盘；DSH 桌面 App 进程命令行无 `--profile`、也不加载
-`~/.dsh/profiles/*`（该目录最后修改停在 12-02）。
+无默认值），该参数不落盘；DSH 桌面 App 壳进程本身不加载 `~/.dsh/profiles/*`，
+但 Orca 等宿主会以 `dsh --profile acp --patch ...` 启动独立 Agent，并读取 ACP
+profile（2026-12-21 进程实测）。
 **没有可靠数据源，就不标状态**，只把「PROFILE 列是横向归属」这个语义说清楚。
 
 **为什么弃用 `nth-child` 固定列号**：列会按内容动态隐藏（版本全空不渲染、

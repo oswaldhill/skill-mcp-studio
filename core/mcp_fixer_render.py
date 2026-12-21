@@ -864,7 +864,20 @@ def _render_cordis_yaml(
             if re.match(r"^- id:\s", lines[j]):
                 block_end = j
                 break
-        rendered = "".join(lines[:start]) + _cordis_entry_block(url, name, token, auth) + "".join(lines[block_end:])
+        # 保留旧块末尾的空行：多个端点连续写入时，新块之间会由追加逻辑留出
+        # 一个空行；若替换时不保留它，下一次修复会认为「可以再次更新」，
+        # dry-run 与幂等性都会被破坏。
+        trailing_blank: List[str] = []
+        for line in reversed(lines[start + 1:block_end]):
+            if line.strip():
+                break
+            trailing_blank.insert(0, line)
+        rendered = (
+            "".join(lines[:start])
+            + _cordis_entry_block(url, name, token, auth)
+            + "".join(trailing_blank)
+            + "".join(lines[block_end:])
+        )
     else:
         separator = "" if not text or text.endswith("\n\n") else ("\n" if text.endswith("\n") else "\n\n")
         rendered = text + separator + _cordis_entry_block(url, name, token, auth)
@@ -1030,22 +1043,49 @@ def _render_without_legacy(
 
 
 def _render_cordis_without_entries(text: str, keys: List[str]) -> str:
-    """Remove only the named legacy MCP entries from a cordis YAML array."""
-    data = yaml.safe_load(text)
-    if not isinstance(data, list):
-        return text
+    """Remove named top-level cordis MCP entries while preserving unrelated text.
+
+    ``cordis.patch.yml`` may carry comments and custom ``!!js`` expressions used by
+    DSH. Round-tripping the whole file through ``yaml.safe_load``/``safe_dump``
+    both crashes on that tag and strips comments, so removal operates on top-level
+    list blocks and validates the rewritten document with the cordis-aware parser.
+    """
     targets = set(keys)
-    filtered = [
-        entry for entry in data
-        if not (
-            isinstance(entry, dict)
-            and isinstance(entry.get("config"), dict)
-            and entry["config"].get("serverName") in targets
-        )
+    if not targets:
+        return text
+    lines = text.splitlines(keepends=True)
+    starts = [
+        index for index, line in enumerate(lines)
+        if re.match(r"^-(?:[ \t]|$)", line)
     ]
-    if len(filtered) == len(data):
+    if not starts:
+        return text
+
+    prefix = "".join(lines[:starts[0]])
+    kept_blocks: List[str] = []
+    removed = False
+    for pos, start in enumerate(starts):
+        end = starts[pos + 1] if pos + 1 < len(starts) else len(lines)
+        block = "".join(lines[start:end])
+        parsed = _load_cordis_yaml(block)
+        matched = False
+        if isinstance(parsed, list) and len(parsed) == 1 and isinstance(parsed[0], dict):
+            config = parsed[0].get("config")
+            matched = isinstance(config, dict) and config.get("serverName") in targets
+        if matched:
+            removed = True
+        else:
+            kept_blocks.append(block)
+    if not removed:
         return text  # nothing removed; keep original (preserves comments/format)
-    return yaml.safe_dump(filtered, sort_keys=False, allow_unicode=True)
+
+    if kept_blocks:
+        rendered = prefix + "".join(kept_blocks)
+    else:
+        head = prefix.rstrip("\n")
+        rendered = (head + "\n" if head else "") + "[]\n"
+    _load_cordis_yaml(rendered)
+    return rendered
 
 
 def _reasonix_servers(path: str, key_path: List[str]) -> Dict[str, Dict[str, str]]:

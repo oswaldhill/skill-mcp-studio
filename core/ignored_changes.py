@@ -45,8 +45,15 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import yaml
 
-#: 相对仓库根的默认位置；调用方可覆盖。
-DEFAULT_IGNORED_PATH = os.path.join("data", "ignored_changes.yaml")
+def _resolve_ignored_path() -> str:
+    """返回忽略清单路径，避免打包后写入 App 包体。"""
+    from _bundle import data_dir
+
+    return str(data_dir("ignored_changes.yaml"))
+
+
+#: 默认位置（源码模式为仓库 data/，打包模式为用户数据目录）；调用方可覆盖。
+DEFAULT_IGNORED_PATH = _resolve_ignored_path()
 
 #: 指纹三元组的字段名，供 GUI/CLI 复用，避免各处手写字符串。
 FINGERPRINT_FIELDS = ("dim", "name", "type")

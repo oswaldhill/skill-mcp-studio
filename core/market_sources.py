@@ -45,9 +45,9 @@ DEFAULT_SOURCES: List[Dict[str, Any]] = [
 
 
 def _sources_file() -> str:
-    return os.path.normpath(
-        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "market_sources.yaml")
-    )
+    from _bundle import data_dir
+
+    return str(data_dir("market_sources.yaml"))
 
 
 def _normalize(entry: Dict[str, Any]) -> Dict[str, Any]:

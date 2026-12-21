@@ -326,7 +326,17 @@ TOOL_INSTALL_SIGNS = {
     "lingma":       {"cli": ["lingma"], "apps": ["Lingma.app"]},
     "windsurf":     {"cli": ["windsurf"], "apps": ["Windsurf.app"]},
     "claude":       {"cli": ["claude"], "apps": ["Claude.app"]},
-    "dsh":          {"cli": ["dsh"], "apps": [], "config": ["~/.dsh/profiles/web/cordis.patch.yml"]},
+    "dsh":          {
+        "cli": ["dsh"],
+        "apps": [],
+        "config": [
+            "~/.dsh/profiles/acp/cordis.patch.yml",
+            "~/.dsh/profiles/desktop/cordis.patch.yml",
+            "~/.dsh/profiles/web/cordis.patch.yml",
+            "~/.dsh/settings.yaml",
+            "~/.dsh/mcp.json",
+        ],
+    },
     "vscode":       {"cli": ["code"], "apps": ["Visual Studio Code.app", "VS Code.app"]},
 }
 

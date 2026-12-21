@@ -441,8 +441,9 @@ _FEATURED_TTL = 6 * 3600
 
 
 def _featured_cache_path() -> str:
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
-                        _FEATURED_CACHE_RELPATH)
+    from _bundle import data_dir
+
+    return str(data_dir("market_featured.json"))
 
 
 def _load_featured_cache() -> Optional[Dict[str, Any]]:
@@ -556,7 +557,9 @@ _AVATAR_MAX_BYTES = 256 * 1024   # 单图上限，防超大响应撑爆磁盘
 
 
 def _avatar_dir() -> str:
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", _AVATAR_DIR)
+    from _bundle import data_dir
+
+    return str(data_dir("market_avatars"))
 
 
 def _avatar_path(owner: str) -> str:
@@ -673,7 +676,9 @@ _DESC_CACHE_TTL = 24 * 3600        # 描述变化不频繁，一天足够
 
 
 def _desc_cache_path() -> str:
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", _DESC_CACHE_RELPATH)
+    from _bundle import data_dir
+
+    return str(data_dir("market_descriptions.json"))
 
 
 def _load_desc_cache() -> Dict[str, Any]:

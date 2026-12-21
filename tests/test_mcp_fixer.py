@@ -821,6 +821,10 @@ class McpFixerTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "cordis.patch.yml"
             correct = (
+                "# header comment preserved\n"
+                "- id: llm-pi-ai\n"
+                "  config:\n"
+                '    resolver: !!js "() => `route`"\n'
                 "- id: mcp-hermes\n"
                 "  name: '@deepseek-ai/dsh-mcp-client'\n"
                 "  config:\n"
@@ -833,6 +837,107 @@ class McpFixerTest(unittest.TestCase):
                 tool(path, "cordis_yaml", mcp_key_path=["hermes"]), EXPECTED
             )
             self.assertEqual(result["status"], "unchanged")
+            self.assertEqual(path.read_text(encoding="utf-8"), correct)
+
+    def test_cordis_yaml_acp_write_preserves_js_and_leaves_candidates_untouched(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            tmp = Path(temp_dir)
+            acp = tmp / "profiles" / "acp" / "cordis.patch.yml"
+            desktop = tmp / "profiles" / "desktop" / "cordis.patch.yml"
+            web = tmp / "profiles" / "web" / "cordis.patch.yml"
+            legacy_json = tmp / "mcp.json"
+            acp.parent.mkdir(parents=True)
+            desktop.parent.mkdir(parents=True)
+            web.parent.mkdir(parents=True)
+            original = (
+                "# ACP profile patch\n"
+                "- id: llm-pi-ai\n"
+                '  name: "@deepseek-ai/dsh-llm-pi-ai"\n'
+                "  config:\n"
+                '    resolver: !!js "() => `route`"\n'
+                "    providers:\n"
+                "      - id: provider-a\n"
+                "        name: Provider A\n"
+            )
+            desktop_text = (
+                "- id: mcp-K8s\n"
+                "  config:\n"
+                "    serverName: K8s\n"
+                "    url: https://k8s.example.com/mcp\n"
+            )
+            web_text = (
+                "- id: mcp-web\n"
+                "  config:\n"
+                "    serverName: web-endpoint\n"
+                "    url: https://web.example.com/mcp\n"
+            )
+            legacy_text = '{"mcpServers":{"legacy":{"url":"https://legacy.example.com/mcp"}}}\n'
+            acp.write_text(original, encoding="utf-8")
+            desktop.write_text(desktop_text, encoding="utf-8")
+            web.write_text(web_text, encoding="utf-8")
+            legacy_json.write_text(legacy_text, encoding="utf-8")
+            client = tool(
+                acp,
+                "cordis_yaml",
+                mcp_key_path=["hermes"],
+                config_candidates=[
+                    {"path": str(desktop), "format": "cordis_yaml", "key_path": ["hermes"]},
+                    {"path": str(web), "format": "cordis_yaml", "key_path": ["hermes"]},
+                    {"path": str(legacy_json), "format": "json", "key_path": ["mcpServers"]},
+                ],
+            )
+
+            result = fix_mcp_tool(client, EXPECTED)
+
+            self.assertEqual(result["status"], "updated")
+            text = acp.read_text(encoding="utf-8")
+            self.assertIn("# ACP profile patch", text)
+            self.assertIn('resolver: !!js "() => `route`"', text)
+            self.assertIn("provider-a", text)
+            self.assertIn("mcp-hermes", text)
+            self.assertEqual(
+                load_mcp_servers(str(acp), "cordis_yaml", ["hermes"])["hermes"]["url"],
+                URL,
+            )
+            self.assertEqual(desktop.read_text(encoding="utf-8"), desktop_text)
+            self.assertEqual(web.read_text(encoding="utf-8"), web_text)
+            self.assertEqual(legacy_json.read_text(encoding="utf-8"), legacy_text)
+            backups = list(acp.parent.glob("cordis.patch.yml.bak-*"))
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_text(encoding="utf-8"), original)
+            self.assertEqual(
+                fix_mcp_tool(client, EXPECTED)["status"],
+                "unchanged",
+            )
+            self.assertEqual(len(list(acp.parent.glob("cordis.patch.yml.bak-*"))), 1)
+
+    def test_cordis_yaml_multiple_endpoints_are_idempotent(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "cordis.patch.yml"
+            path.write_text(
+                "# ACP profile\n"
+                "- id: llm-pi-ai\n"
+                "  config:\n"
+                "    provider: deepseek\n",
+                encoding="utf-8",
+            )
+            client = tool(path, "cordis_yaml", mcp_key_path=["hermes"])
+            endpoints = [
+                {"name": "K8s", "url": "https://k8s.example.com/mcp"},
+                {"name": "hermes", "url": URL},
+            ]
+
+            for endpoint in endpoints:
+                self.assertEqual(fix_mcp_tool(client, endpoint)["status"], "updated")
+            after_write = path.read_text(encoding="utf-8")
+
+            for endpoint in endpoints:
+                self.assertEqual(
+                    fix_mcp_tool(client, endpoint)["status"],
+                    "unchanged",
+                    "连续写入多个 Cordis 端点后必须保持幂等",
+                )
+            self.assertEqual(path.read_text(encoding="utf-8"), after_write)
 
     def test_cordis_yaml_remove_legacy_is_noop_when_absent(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -850,6 +955,49 @@ class McpFixerTest(unittest.TestCase):
             )
             self.assertEqual(result["status"], "unchanged")
             self.assertIn("mcp-hermes", path.read_text(encoding="utf-8"))
+
+    def test_cordis_yaml_remove_legacy_preserves_comments_and_js_payload(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "cordis.patch.yml"
+            original = (
+                "# ACP profile header\n"
+                "- id: llm-pi-ai\n"
+                "  config:\n"
+                '    resolver: !!js "() => `route`"\n'
+                "    providers:\n"
+                "      - id: provider-a\n"
+                "        name: Provider A\n"
+                "- id: mcp-hermes\n"
+                "  config:\n"
+                "    serverName: hermes\n"
+                "    transport: streamable-http\n"
+                f"    url: {URL}\n"
+                "- id: mcp-hermes-old\n"
+                "  config:\n"
+                "    serverName: hermes-old\n"
+                "    transport: streamable-http\n"
+                "    url: https://old.example.com/mcp\n"
+            )
+            path.write_text(original, encoding="utf-8")
+            expected = {**EXPECTED, "legacy_names": ["hermes-old"]}
+
+            result = remove_legacy_mcp_tool(
+                tool(path, "cordis_yaml", mcp_key_path=["hermes"]), expected
+            )
+
+            self.assertEqual(result["status"], "updated")
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("# ACP profile header", text)
+            self.assertIn('resolver: !!js "() => `route`"', text)
+            self.assertIn("provider-a", text)
+            self.assertIn("mcp-hermes", text)
+            self.assertNotIn("mcp-hermes-old", text)
+            servers = load_mcp_servers(str(path), "cordis_yaml", ["hermes"])
+            self.assertIn("hermes", servers)
+            self.assertNotIn("hermes-old", servers)
+            backups = list(path.parent.glob("cordis.patch.yml.bak-*"))
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_text(encoding="utf-8"), original)
 
     def test_json_with_auth_token_writes_bearer_plaintext_headers(self):
         with tempfile.TemporaryDirectory() as temp_dir:

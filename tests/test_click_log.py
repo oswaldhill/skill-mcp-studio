@@ -47,6 +47,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "core"))
 
+import _bundle  # noqa: E402
 import click_log  # noqa: E402
 
 HTML = (ROOT / "gui" / "dashboard.html").read_text(encoding="utf-8")
@@ -128,6 +129,31 @@ class AppendTest(unittest.TestCase):
                 click_log.append_events([{"kind": "click", "action": "after"}])
             self.assertTrue(Path(str(path) + ".1").exists(), "超限应轮转")
             self.assertIn("after", path.read_text(encoding="utf-8"))
+
+
+class PathTest(unittest.TestCase):
+    def test_source_mode_uses_repo_data_dir(self):
+        with mock.patch.object(_bundle, "is_frozen", return_value=False):
+            self.assertEqual(
+                Path(click_log._log_path()),
+                ROOT / "data" / "click_events.log",
+            )
+
+    def test_frozen_mode_uses_user_data_dir(self):
+        """打包后不得写进已签名的 App 包，否则会破坏 codesign。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            user_data = Path(tmp) / "user-data"
+            with (
+                mock.patch.object(_bundle, "is_frozen", return_value=True),
+                mock.patch.object(_bundle, "_app_data_root", return_value=user_data),
+            ):
+                path = Path(click_log._log_path())
+                written = click_log.append_events([{"kind": "click", "action": "mcp"}])
+
+            self.assertEqual(path, user_data / "click_events.log")
+            self.assertEqual(Path(written), path)
+            self.assertTrue(path.is_file())
+            self.assertNotIn(Path(click_log.__file__).resolve().parents[1], path.parents)
 
 
 class SummaryTest(unittest.TestCase):

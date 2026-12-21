@@ -2,7 +2,9 @@
 
 from typing import Any, Dict, List, Optional
 
-from mcp_checker import inspect_mcp_configuration, load_mcp_servers, summarize_records
+from mcp_checker import inspect_mcp_configuration, summarize_records
+from mcp_checker import load_tool_servers as _load_tool_servers
+from mcp_checker import prefer_url_entry
 from mcp_fixer import _merged_legacy_names
 from mcp_probe import probe_mcp
 from skill_state import read_skill_states, skill_link_form
@@ -12,6 +14,11 @@ from tool_registry import detect_installation, effective_tools, normalized_name
 from endpoint_library import clients_attached_to, has_explicit_attach
 from profile_loader import load_profile
 from dashboard_states import classify_record
+
+
+def _prefer_url_entry(existing: Any, incoming: Any) -> Any:
+    """Backward-compatible alias; canonical merge rule lives in mcp_checker."""
+    return prefer_url_entry(existing, incoming)
 
 
 def _skills_compliant(name: str, scan_result: Dict[str, Any]) -> bool:
@@ -73,57 +80,6 @@ def _unmanaged_installed_clients(
         )
         record["paths"].append(row.get("path", ""))
     return list(unmanaged.values())
-
-
-def _load_tool_servers(tool: Dict[str, Any]) -> Dict[str, Any]:
-    """Load and merge MCP servers from the primary ``config_path`` and any
-    declared ``config_candidates``.
-
-    Some clients keep the unified Hermes endpoint in an alternate config file
-    (e.g. DSH exposes it via ``~/.dsh/mcp.json`` while the registry's primary
-    path is the cordis loader-patch). Merging every candidate lets the checker
-    report the client as configured whenever the canonical endpoint is present
-    in *any* of the expected locations, without changing which file ``--fix-mcp``
-    writes to.
-    """
-    servers: Dict[str, Any] = {}
-    primary = load_mcp_servers(
-        tool.get("config_path", ""),
-        tool.get("format", "json"),
-        tool.get("mcp_key_path", ["mcpServers"]),
-    )
-    servers.update(primary)
-    for candidate in tool.get("config_candidates", []) or []:
-        if not isinstance(candidate, dict):
-            continue
-        candidate_servers = load_mcp_servers(
-            candidate.get("path", ""),
-            candidate.get("format", "json"),
-            candidate.get("key_path", tool.get("mcp_key_path", ["mcpServers"])),
-        )
-        for name, entry in candidate_servers.items():
-            servers[name] = _prefer_url_entry(servers.get(name), entry)
-    return servers
-
-
-def _prefer_url_entry(existing: Any, incoming: Any) -> Any:
-    """合并候选配置的同名条目时，别让「另一种方式」抹掉真实接入。
-
-    候选文件与主配置可能**同名但不同方式**。本机实测（DeepSeek Harness）：主配置
-    ``cordis.patch.yml`` 的 ``hermes`` 是 ``transport: streamable-http`` + 正确 url
-    （真实接入统一端点），而候选 ``~/.dsh/mcp.json`` 的 ``hermes`` 是本地 **stdio 桥**
-    （``command`` + ``args``，**没有 url**）。旧写法一律 ``servers.update(...)``，于是
-    候选的无 url 条目把主配置的 url 覆盖成空，``hermes-home`` 被判
-    ``configured=False`` —— 与本函数上方注释声明的「任一位置命中即算」**自相矛盾**，
-    把已正确接入的端点报成未接入（假阴性）。
-
-    判据：**有 url 的条目胜出**。两者都有 url 时仍以候选（后合并）为准，保持「候选
-    是更权威覆盖层」的既有意图；两者都无 url 时同样以候选为准。
-    """
-    if isinstance(existing, dict) and existing.get("url"):
-        if not (isinstance(incoming, dict) and incoming.get("url")):
-            return existing
-    return incoming
 
 
 def _skill_state_fields(name: str, scan_result: Dict[str, Any], tool: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:

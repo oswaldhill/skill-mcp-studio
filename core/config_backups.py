@@ -16,6 +16,8 @@ import stat
 from datetime import datetime
 from typing import Any, Dict, List
 
+import yaml
+
 from mcp_fixer import _atomic_write, _backup_path, validate_config_text
 
 BACKUP_MARKER = ".bak-"
@@ -93,7 +95,7 @@ def restore_config_backup(
         with open(target, "r", encoding="utf-8") as handle:
             content = handle.read()
         validate_config_text(tool, content)
-    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+    except (OSError, ValueError, TypeError, json.JSONDecodeError, yaml.YAMLError):
         result["status"] = "refused"
         result["message"] = "备份内容解析失败，已拒绝（原配置未变）"
         return result

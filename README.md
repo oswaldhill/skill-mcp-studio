@@ -54,6 +54,8 @@ Python 审计 CLI、一个纯前端 <!--stats:gui-pages-sidebar-->7<!--/stats-->
 - **变更追踪**：后台巡检快照 diff（3 维度），变更可接受/忽略，忽略清单幂等。
 - **DSH 插件（只读）**：各 profile 的 cordis bundle 清单与载入顺序、三态判定、
   patch 层结构统计；`cordis.patch.yml` 的明文密钥**绝不回显**。
+- **AI 顾问**：推荐与整理共用一页，结合本机技能、MCP、DSH 等快照生成建议；
+  支持流式对话和经确认的本地工具调用，默认关闭「允许动手」。
 - **配置搬运与备份**：本地 + iCloud 导入导出（脱敏，用于换机与分享）；iCloud
   **完整备份**（含密钥、按时间戳版本化、默认只留最新 1 份，`--keep N` 可保留多份
   供逐版本恢复）；WebDAV 跨设备同步（只搬 3 个个人配置文件，冲突留档不自动合并）。
@@ -67,7 +69,7 @@ Python 审计 CLI、一个纯前端 <!--stats:gui-pages-sidebar-->7<!--/stats-->
 
 ```
 scan.py                  CLI 入口（多阶段主流程 + 各子命令早返回）
-├── core/                Python 领域逻辑（75 模块）
+├── core/                Python 领域逻辑（<!--stats:core-modules-->85<!--/stats--> 模块）
 │   ├── checker/fixer          Skills 检查与修复（symlink 对齐）
 │   ├── mcp_checker/mcp_fixer/mcp_probe   MCP 配置检查、修复、活体探测
 │   ├── combined_checker       每客户端综合审计（Skills + MCP）
@@ -95,11 +97,11 @@ scan.py                  CLI 入口（多阶段主流程 + 各子命令早返回
 ```
 skill-mcp-studio/
 ├── scan.py                    CLI 入口（多阶段主流程 + 各子命令早返回）
-├── core/                      Python 领域逻辑（75 模块）
+├── core/                      Python 领域逻辑（<!--stats:core-modules-->85<!--/stats--> 模块）
 ├── gui/                       管理台前端（源文件单文件；dist/ 为构建产物）
 ├── src-tauri/                 Tauri v2 桌面壳（cargo tauri build → .app）
 ├── scripts/                   构建 / 校验 / 网关辅助脚本
-├── tests/                     单元测试（unittest，共 <!--stats:test-files-->174<!--/stats--> 个文件）
+├── tests/                     单元测试（unittest，共 <!--stats:test-files-->175<!--/stats--> 个文件）
 ├── docs/                      产品 / 设计 / 决策 / 评审文档（分类归档）
 │   ├── product/               产品需求 · 定位 · 形态
 │   ├── design/                阶段一~五设计 · 跨平台矩阵
@@ -121,7 +123,8 @@ pipx install .
 pipx run --spec . skill-mcp-studio --version 2>/dev/null || python3 scan.py --help
 ```
 
-> 依赖仅 `PyYAML`。安装后得到控制台命令 `skill-mcp-studio`（等价于 `python3 scan.py`）。
+> 运行时依赖为 `PyYAML` 与 `certifi`。安装后得到控制台命令 `skill-mcp-studio`
+> （等价于 `python3 scan.py`）。
 
 ---
 
@@ -471,6 +474,15 @@ profiles:
   OpenCode 的 stdio 桥名 `hermes` vs 正典 `hermes-unified`）。审计计入
   `legacy_channels`，`--remove-legacy-mcp` 负责清理；只读客户端不计入安全门门槛。
 
+### DeepSeek Harness ACP 配置
+
+DeepSeek Harness 的 MCP 主写入目标是 ACP profile 的
+`~/.dsh/profiles/acp/cordis.patch.yml`（Orca 等 ACP 宿主以 `dsh --profile acp`
+启动时读取该 profile）。`desktop`、`web` 的 `cordis.patch.yml` 与旧的
+`~/.dsh/mcp.json` 仅作为只读 `config_candidates` 参与检查和挂载清单合并，不作为
+`--fix-mcp` 写入目标。写入仍走备份 → 原子写 → 校验 → 回滚，并只新增或替换受管的
+`mcp-<name>` 条目，保留无关配置、注释与 `!!js` 表达式。
+
 ### 汇总 CSV 空值语义
 
 `--all-profiles --format csv` 的能力组列是所有 profile 能力组的**并集**：
@@ -485,10 +497,10 @@ profiles:
 
 ![Skill MCP Studio 管理台](docs/images/dashboard.png)
 
-`gui/dashboard.html` 是管理台（**概览 · IDE/Agent · Skills · MCP · 变更详情 ·
-DSH 插件 · 设置**）：侧边栏为**六页导航**，变更详情从概览页「最近变更 → 查看详情」
-进入（`page-changes` 页面本体保留，承载忽略清单与完整变更清单）。数据来自管理快照
-（`--management --format json`）：
+`gui/dashboard.html` 是管理台（**概览 · IDE/Agent · Skills · MCP · AI 顾问 ·
+DSH 插件 · 设置**）：侧边栏为**七页导航**，变更详情从概览页「最近变更 → 查看详情」
+进入（`page-changes` 页面本体保留，是第八个页面容器，承载忽略清单与完整变更清单）。
+数据来自管理快照（`--management --format json`）：
 
 1. **概览**：六项配置侧 KPI（受管客户端 / 已安装 / 仅发现配置 / 未安装 / 统一技能 /
    主流已纳入）+ 快捷操作；端点连通性在下方**独立「端点状态」区**，不与配置合规混算；
@@ -499,7 +511,8 @@ DSH 插件 · 设置**）：侧边栏为**六页导航**，变更详情从概览
 3. **Skills**：统一目录、技能清单、每客户端启用状态、一键合并（含预览与图例）、
    版本与五态更新检查、使用画像；
 4. **MCP**：每客户端挂载与条目分类（已挂载 / 旧通道 / 未纳管）+ 覆盖矩阵；
-5. **变更详情**：后台巡检快照 diff（3 维度），变更接受 / 忽略 / 取消忽略；
+5. **AI 顾问**：推荐与整理共用一页；展示本机技能、MCP、DSH 等清单洞察，
+   对话支持流式输出与工具调用明细；默认关闭「允许动手」，破坏性操作逐次确认；
 6. **DSH 插件**：各 profile 的插件清单、`enabled`/`installed`/`broken` 三态、
    patch 层结构（只读；明文密钥脱敏，不提供启用/禁用入口）；
 7. **设置**：按「通用 / Skill / IDE·Agent / MCP」四个子页组织 ——
@@ -507,6 +520,9 @@ DSH 插件 · 设置**）：侧边栏为**六页导航**，变更详情从概览
    Skill（统一技能目录与 Git 源、使用统计、市场源、技能备份、GitHub token、
    WebDAV 同步）、IDE·Agent（共享约束、客户端配置）、
    MCP（active profile、自动发现、端点库与凭据）。
+
+另外，**变更详情**不占左侧导航，从概览页「最近变更 → 查看详情」进入，
+展示后台巡检快照 diff（3 维度）与变更接受 / 忽略 / 取消忽略。
 
 通用 / 业务分离：通用配置在「设置」页、业务动作在对应管理页。产品需求单一权威见
 [`docs/product/PRD-产品需求文档.md`](docs/product/PRD-产品需求文档.md)。写操作经
@@ -557,11 +573,11 @@ scripts/ci_parity.sh
 
 # 桌面 App 构建（macOS，本机架构）
 cargo tauri build --target aarch64-apple-darwin
-
-# 通用二进制（Intel + Apple Silicon 单 .app，Tauri 自动 lipo 合并）
-rustup target add x86_64-apple-darwin
-cargo tauri build --target universal-apple-darwin
 ```
+
+当前发布口径为 **macOS arm64（Apple Silicon）**。内置 CLI 由 PyInstaller 按当前
+架构打包，暂不提供 Intel mac 的现成产物。如需 Intel 包，应在 `x86_64` runner
+单独构建并配套 x86_64 内置 CLI，不能把 arm64 CLI 混入 universal `.app`。
 
 ### CI / 发布（GitHub Actions）
 
@@ -569,15 +585,16 @@ cargo tauri build --target universal-apple-darwin
 
 | 触发 | 行为 |
 | --- | --- |
-| push / PR 到 `master` | 构建 universal `.app` + `.dmg`，上传为 workflow artifact |
+| push / PR 到 `master` | 构建 macOS arm64 `.app` + `.dmg`，上传为 workflow artifact |
 | 手动 `workflow_dispatch` | 同上 |
 | push `v*` tag（如 `v0.59.7`） | 构建并**自动创建 GitHub Release**，上传 `.dmg` 与 `.app.zip` |
 
-产物为**通用二进制（universal）**，原生运行于 Intel 与 Apple Silicon，无需 Rosetta。
+当前产物为 **macOS arm64**。Windows 与 Linux 由各自 workflow 构建 x64 安装包。
 
 **签名与公证（可选）**：未配置证书时自动回退 ad-hoc 签名（本机可运行，未公证，
-分发他人需右键打开）。要启用正式签名 + 公证，在仓库 Settings → Secrets and
-variables → Actions 配置以下 secrets：
+分发他人需右键打开）。截至 `v0.59.7`，发布流水线实际跳过了 Apple 正式签名与
+公证步骤，发布产物为 ad-hoc 签名。要启用正式签名 + 公证，在仓库
+Settings → Secrets and variables → Actions 配置以下 secrets：
 
 | Secret | 说明 |
 | --- | --- |
@@ -587,6 +604,11 @@ variables → Actions 配置以下 secrets：
 | `APPLE_ID` | Apple ID 邮箱（公证用） |
 | `APPLE_PASSWORD` | App 专用密码（公证用，非 Apple ID 登录密码） |
 | `APPLE_TEAM_ID` | 团队 ID（公证用） |
+
+Windows 签名同样为可选项：配置 `WINDOWS_CERTIFICATE` 与
+`WINDOWS_CERTIFICATE_PASSWORD` 后，workflow 会用 `signtool` 签名 `.exe` 与 `.msi`；
+未配置时跳过签名。`v0.59.7` 发布流水线未配置 Windows 证书，因此安装包未签名，
+可能触发 SmartScreen 提示。
 
 部署相关的 endpoint 细节（网络可达性、DNS、反代路由）属于各 profile 独立仓库
 （`profile_sources`），不属于本工具本体。

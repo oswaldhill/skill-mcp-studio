@@ -14,9 +14,14 @@ from typing import Any, Dict, List, Optional
 
 import yaml
 
-LAST_SNAPSHOT_PATH = os.path.normpath(
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "last_snapshot.yaml")
-)
+def _resolve_snapshot_path() -> str:
+    """返回快照基线路径，避免打包后写入已签名的 App 包体。"""
+    from _bundle import data_dir
+
+    return str(data_dir("last_snapshot.yaml"))
+
+
+LAST_SNAPSHOT_PATH = _resolve_snapshot_path()
 
 
 def save_last_snapshot(snap: Dict[str, Any]) -> str:

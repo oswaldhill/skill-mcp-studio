@@ -76,7 +76,9 @@ class McpMarketError(RuntimeError):
 
 
 def _cache_path() -> str:
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", _CACHE_RELPATH)
+    from _bundle import data_dir
+
+    return str(data_dir("mcp_market_index.json"))
 
 
 def _load_cache() -> Optional[List[Dict[str, Any]]]:
@@ -405,8 +407,9 @@ _MCP_FEATURED_TTL = 6 * 3600
 
 
 def _featured_cache_path() -> str:
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
-                        _MCP_FEATURED_CACHE)
+    from _bundle import data_dir
+
+    return str(data_dir("mcp_market_featured.json"))
 
 
 def _load_featured_cache() -> Optional[Dict[str, Any]]:

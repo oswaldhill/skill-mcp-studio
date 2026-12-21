@@ -12,10 +12,14 @@ import time
 from typing import Dict, Any
 
 
-STATE_FILE = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)),
-    "..", "data", "state.yaml"
-)
+def _resolve_state_file() -> str:
+    """返回扫描状态文件路径，避免打包后写入 App 包体。"""
+    from _bundle import data_dir
+
+    return str(data_dir("state.yaml"))
+
+
+STATE_FILE = _resolve_state_file()
 
 
 def load_previous_state() -> Dict[str, Any]:

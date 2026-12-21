@@ -187,7 +187,8 @@ cargo tauri icon ../docs/new-icon.png
 ```bash
 cd src-tauri
 cargo build --release                 # 编译二进制（最小编译验证）
-cargo tauri build                     # 产出 macOS .app bundle（targets: ["app"]）
+cargo tauri build --target aarch64-apple-darwin
+                                      # 当前发布口径：macOS arm64 .app + .dmg
 # 无全局 tauri-cli 时等价命令（node 在 PATH 即可）：
 #   npm_config_cache="$PWD/../.npm-cache" npx -y @tauri-apps/cli@2 build
 
@@ -220,8 +221,8 @@ cargo tauri build                     # 产出 macOS .app bundle（targets: ["ap
 staging 目录直出。产物自检（挂载→核对 .app→卸载）。
 
 产物：`target/release/bundle/dmg/skill-mcp-studio_0.1.0_arm64.dmg`
-（2.6MB，UDZO 压缩率 92.5%）。`tauri.conf.json` 的 `targets` 保持
-`["app"]`（tauri 内置 dmg 调用仍有缺陷 2，不要用）。
+（2.6MB，UDZO 压缩率 92.5%）。以上是 2026-09-05 手工出包背景；当前
+`tauri.conf.json` 的 `targets` 已是 `["app", "dmg"]`，CI 也使用该产物配置。
 
 ### 3.2 安装到 `/Applications`（本机实操记录，2026-09-21）
 
@@ -665,7 +666,7 @@ open 'target/release/bundle/macos/skill-mcp-studio.app'
 src-tauri/
 ├── Cargo.toml          # tauri 2 + serde/serde_json
 ├── build.rs            # tauri_build::build()
-├── tauri.conf.json     # frontendDist=../gui, window url=dashboard.html
+├── tauri.conf.json     # frontendDist=../gui/dist（beforeBuildCommand 生成）, window url=dashboard.html
 ├── src/
 │   ├── main.rs         # 入口 → skill_mcp_studio_lib::run()
 │   └── lib.rs          # run_audit（只读命令；缺 CLI 时提示 pipx 安装）
@@ -674,7 +675,9 @@ src-tauri/
 
 ## 7. 平台产物与依赖说明（B-9 定案）
 
-- **arm64（Windows/Linux）**：当前仅产出 `x86_64`（macOS 已 universal）。
+- **平台架构**：Windows / Linux 当前仅产出 `x86_64`，macOS 当前仅产出 `arm64`
+  （2026-12-14 起因内置 CLI 需按当前架构打包，不再提供 universal `.app`）。
+  Intel Mac 需在 `x86_64` runner 单独构建。
   Windows ARM64（`aarch64-pc-windows-msvc`）与 Linux ARM64（`aarch64-unknown-linux-gnu`）
   按需立项——有真实用户诉求后再加 matrix（Linux 侧可用 QEMU/`buildjet` 大幅减慢构建，
   见 [Tauri v2 Debian 交叉编译](https://v2.tauri.app/distribute/debian/)）。当前不默认产出。

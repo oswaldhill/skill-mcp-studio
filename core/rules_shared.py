@@ -39,17 +39,10 @@ from rules_files import find_tool
 BEGIN = "<!-- shared-rules:begin v1 -->"
 END = "<!-- shared-rules:end -->"
 
-_DEFAULT_PATH = "data/shared_rules.md"
-
-
-#: 逐 Agent 的参与开关存在哪。``None`` = 跟随全局（默认参与）。
-_SETTINGS_PATH = "data/shared_rules_settings.json"
-
-
 def settings_path() -> str:
-    return os.path.normpath(
-        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", _SETTINGS_PATH)
-    )
+    from _bundle import data_dir
+
+    return str(data_dir("shared_rules_settings.json"))
 
 
 def load_settings() -> Dict[str, bool]:
@@ -87,9 +80,9 @@ def set_client_enabled(client: str, enabled: bool) -> Dict[str, Any]:
 
 
 def content_path() -> str:
-    return os.path.normpath(
-        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", _DEFAULT_PATH)
-    )
+    from _bundle import data_dir
+
+    return str(data_dir("shared_rules.md"))
 
 
 def read_content() -> str:

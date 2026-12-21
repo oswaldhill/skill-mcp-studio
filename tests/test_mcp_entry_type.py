@@ -302,8 +302,8 @@ class CandidateMergeEndToEndTest(unittest.TestCase):
             self.assertEqual(merged["hermes"].get("url"), "https://hermes-mcp.example.com/mcp")
             self.assertEqual(merged["K8s-uat"].get("url"), "https://k8s.example.internal/mcp")
 
-    def test_real_registry_declares_mcp_json_candidate(self):
-        """真实 config.yaml：DSH 必须声明 ~/.dsh/mcp.json 候选（本机同名的来源）。"""
+    def test_real_registry_declares_acp_primary_and_compat_candidates(self):
+        """真实 config.yaml：DSH 主写 ACP，desktop / web / mcp.json 仅作只读候选。"""
         import yaml
 
         cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
@@ -312,12 +312,28 @@ class CandidateMergeEndToEndTest(unittest.TestCase):
             None,
         )
         self.assertIsNotNone(dsh, "config.yaml 应有 DeepSeek Harness 条目")
+        self.assertEqual(
+            dsh.get("config_path"),
+            "~/.dsh/profiles/acp/cordis.patch.yml",
+            "ACP profile 必须是 DeepSeek Harness 的主写入目标",
+        )
+        self.assertEqual(dsh.get("format"), "cordis_yaml")
+        self.assertEqual(dsh.get("mcp_key_path"), ["hermes"])
         paths = [
             c.get("path")
             for c in (dsh.get("config_candidates") or [])
             if isinstance(c, dict)
         ]
-        self.assertIn("~/.dsh/mcp.json", paths)
+        self.assertEqual(
+            paths,
+            [
+                "~/.dsh/profiles/desktop/cordis.patch.yml",
+                "~/.dsh/profiles/web/cordis.patch.yml",
+                "~/.dsh/mcp.json",
+            ],
+        )
+        install_paths = (dsh.get("install") or {}).get("config_paths") or []
+        self.assertIn("~/.dsh/profiles/acp/cordis.patch.yml", install_paths)
 
 
 if __name__ == "__main__":

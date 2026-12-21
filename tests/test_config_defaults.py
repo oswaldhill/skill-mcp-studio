@@ -61,6 +61,32 @@ class DefaultConfigInvariantTest(unittest.TestCase):
             "新设备播种后会指向空目录，技能列表显示 0",
         )
 
+    def test_deepseek_harness_defaults_to_acp_with_read_only_candidates(self):
+        """ACP profile 是 DSH 主写目标；其余 profile / 旧 JSON 只做只读兼容发现。"""
+        dsh = next(
+            (
+                t for t in (_defaults().get("mcp_tools") or [])
+                if t.get("name") == "DeepSeek Harness"
+            ),
+            None,
+        )
+        self.assertIsNotNone(dsh, "config.default.yaml 应有 DeepSeek Harness 条目")
+        self.assertEqual(dsh.get("config_path"), "~/.dsh/profiles/acp/cordis.patch.yml")
+        self.assertEqual(dsh.get("format"), "cordis_yaml")
+        self.assertEqual(dsh.get("mcp_key_path"), ["hermes"])
+        self.assertEqual(
+            [c.get("path") for c in dsh.get("config_candidates") or []],
+            [
+                "~/.dsh/profiles/desktop/cordis.patch.yml",
+                "~/.dsh/profiles/web/cordis.patch.yml",
+                "~/.dsh/mcp.json",
+            ],
+        )
+        self.assertIn(
+            "~/.dsh/profiles/acp/cordis.patch.yml",
+            (dsh.get("install") or {}).get("config_paths") or [],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

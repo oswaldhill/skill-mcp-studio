@@ -4,7 +4,7 @@
 
 ## 环境要求
 
-- **Python ≥ 3.11**（运行时唯一依赖 `PyYAML`）
+- **Python ≥ 3.11**（运行时依赖 `PyYAML` 与 `certifi`）
 - **Rust ≥ 1.77** + **Tauri v2**（仅桌面 App 构建需要）
 - **Node.js**（渲染护栏测试需要；缺失时相关用例会静默跳过，见「运行测试」）
 - **npm**（仅构建 Tauri 壳的 tauri-cli 需要）
@@ -94,7 +94,8 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 约 35 个「渲染护栏」用例依赖 `node`。找不到 `node` 时它们会 **skip 而不是 failed**，
 于是会出现「本地全绿、CI 变红」的假象。跑完请核对汇总行：
 
-- 与 CI 等价 → `OK (skipped=2)`
+- 双远端本地环境（`origin` + `github`）等价基线 → `OK (skipped=4)`
+- 仅单远端 CI 形态的跳过基线由 `scripts/ci_parity.sh` 按环境维护（当前为 10）
 - 若 skipped 数明显偏大 → `node` 多半不在 PATH。Homebrew 安装的 node 位于
   `/opt/homebrew/bin`，该前缀常不在非登录 shell 的 PATH 中：
 

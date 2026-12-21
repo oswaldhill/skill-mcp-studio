@@ -109,6 +109,29 @@ class McpCheckerTest(unittest.TestCase):
             )
             self.assertFalse(inspected["mcp_configured"])
 
+    def test_cordis_yaml_tolerates_dsh_js_tag_and_skips_disabled_entries(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "cordis.patch.yml"
+            path.write_text(
+                "- id: llm-pi-ai\n"
+                "  config:\n"
+                '    resolver: !!js "() => `route`"\n'
+                "- id: mcp-hermes\n"
+                "  config:\n"
+                "    serverName: hermes\n"
+                "    url: https://mcp.example.com/mcp\n"
+                "- id: mcp-hermes-disabled\n"
+                "  disabled: true\n"
+                "  config:\n"
+                "    serverName: hermes\n"
+                "    url: https://disabled.example.com/mcp\n",
+                encoding="utf-8",
+            )
+
+            servers = load_mcp_servers(str(path), "cordis_yaml", ["hermes"])
+
+            self.assertEqual(servers["hermes"]["url"], "https://mcp.example.com/mcp")
+
     def test_plain_yaml_servers_are_loaded_by_key_path(self):
         # Hermes Agent keeps MCP servers in ~/.hermes/config.yaml under a
         # top-level `mcp_servers:` mapping (plain YAML, not cordis patches).
