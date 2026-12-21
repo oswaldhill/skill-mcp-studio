@@ -1,8 +1,8 @@
 # Skill MCP Studio
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.59.7-blue" alt="version">
-  <img src="https://img.shields.io/badge/build-246-lightgrey" alt="build">
+  <img src="https://img.shields.io/badge/version-v0.60.0-blue" alt="version">
+  <img src="https://img.shields.io/badge/build-247-lightgrey" alt="build">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-%3E%3D3.11-3776AB" alt="python">
   <img src="https://img.shields.io/github/actions/workflow/status/oswaldhill/skill-mcp-studio/build-macos.yml?branch=develop&label=CI%20(macOS)" alt="CI">
@@ -587,7 +587,7 @@ cargo tauri build --target aarch64-apple-darwin
 | --- | --- |
 | push / PR 到 `master` | 构建 macOS arm64 `.app` + `.dmg`，上传为 workflow artifact |
 | 手动 `workflow_dispatch` | 同上 |
-| push `v*` tag（如 `v0.59.7`） | 构建并**自动创建 GitHub Release**，上传 `.dmg` 与 `.app.zip` |
+| push `v*` tag（如 `v0.60.0`） | 构建并**自动创建 GitHub Release**，上传 `.dmg` 与 `.app.zip` |
 
 当前产物为 **macOS arm64**。Windows 与 Linux 由各自 workflow 构建 x64 安装包。
 

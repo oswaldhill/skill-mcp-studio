@@ -9,6 +9,8 @@
 
 ## [v0.60.0] - 2026-12
 
+当前发布版本（build 247）。
+
 本版新增 DeepSeek Harness ACP 配置纳管，修复发布校验和覆盖、打包态数据目录和 CI 门禁问题。
 
 ### 新增
@@ -46,7 +48,7 @@
 
 ## [v0.59.7] - 2026-12
 
-当前发布版本（build 246）。本版为缺陷修复与 CI 修复，无新增功能。
+历史发布版本（build 246）。本版为缺陷修复与 CI 修复，无新增功能。
 
 ### 修复
 
@@ -7481,7 +7483,8 @@ build 96。
 - README 增加 badges、仓库结构树、文档索引与管理台 UI 截图；
 - README「开发」章节补充 CI/发布说明与 Apple 签名 secrets 配置表。
 
-[Unreleased]: https://github.com/oswaldhill/skill-mcp-studio/compare/v0.59.7...HEAD
+[Unreleased]: https://github.com/oswaldhill/skill-mcp-studio/compare/v0.60.0...HEAD
+[v0.60.0]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.60.0
 [v0.59.7]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.59.7
 [v0.59.6]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.59.6
 [v0.52.0]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.52.0
