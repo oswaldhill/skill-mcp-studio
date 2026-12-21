@@ -41,6 +41,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "ci_parity.sh"
+CLEAN_ENV_SCRIPT = ROOT / "scripts" / "ci_clean_env_check.sh"
 WORKFLOW = ROOT / ".github" / "workflows" / "test.yml"
 
 # 分段锚点：用脚本里稳定存在的 note 文案定位各段，避免依赖行号。
@@ -186,6 +187,39 @@ class CiParityGateTest(unittest.TestCase):
             self.text,
             "缺少显式豁免开关 —— 基线漂移只能靠改脚本绕过，会诱发随手改基线",
         )
+
+    def test_git_hook_repo_env_is_cleared_before_tests(self) -> None:
+        """Git hook 注入的仓库环境变量不得泄漏进临时 git 测试。
+
+        2026-12-21 实测：从 linked worktree 执行 git push 时，pre-push hook
+        继承 GIT_DIR；全量测试在临时目录执行 git init/commit 时误写当前
+        worktree 的 HEAD 与索引，并把 master 引用推进成测试提交。
+        """
+        required = (
+            "GIT_DIR",
+            "GIT_WORK_TREE",
+            "GIT_INDEX_FILE",
+            "GIT_COMMON_DIR",
+            "GIT_OBJECT_DIRECTORY",
+            "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+            "GIT_PREFIX",
+        )
+        for path in (SCRIPT, CLEAN_ENV_SCRIPT):
+            with self.subTest(script=path.name):
+                text = path.read_text(encoding="utf-8")
+                unset_lines = [
+                    line for line in text.splitlines()
+                    if line.strip().startswith("unset ") and "GIT_DIR" in line
+                ]
+                self.assertTrue(unset_lines, f"{path.name} 未清理 Git hook 仓库环境变量")
+                for var in required:
+                    self.assertIn(var, unset_lines[0])
+                unittest_pos = text.index("-m unittest")
+                self.assertLess(
+                    text.index(unset_lines[0]),
+                    unittest_pos,
+                    f"{path.name} 的 unset 必须在 unittest 之前",
+                )
 
 
 if __name__ == "__main__":

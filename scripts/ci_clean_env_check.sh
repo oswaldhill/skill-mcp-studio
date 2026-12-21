@@ -15,6 +15,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# 直接由 Git hook 调用时也要隔离仓库定位变量，避免临时 git 测试写回当前仓库。
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX
+
 # 解释器选择：优先 PYTHON 环境变量（调用方 scripts/ci_parity.sh 会把它选定的
 # 解释器传下来），否则退回裸 python3。选定后必须校验版本 —— 低于 3.11 时用例会
 # 因语法/typing 不支持而整批导入失败，报出几十条 _FailedTest，极易被误读成

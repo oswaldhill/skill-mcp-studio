@@ -19,6 +19,11 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# Git 在 pre-push 等 hook 中会注入仓库定位变量。测试会在临时目录里执行
+# `git init/commit`，若继承 GIT_DIR 等值，git 会误操作当前仓库的 HEAD/索引
+# （linked worktree 实测会把测试提交写进当前分支）。运行测试前必须清掉。
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX
+
 CI_PATTERN='test_*.py'
 # skip 基线：按「本机远端拓扑」分两档（2026-11-16 复核，原为硬编码 3）。
 #
