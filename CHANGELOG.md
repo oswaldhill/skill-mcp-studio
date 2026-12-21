@@ -7,6 +7,43 @@
 
 ## [Unreleased]
 
+## [v0.60.0] - 2026-12
+
+本版新增 DeepSeek Harness ACP 配置纳管，修复发布校验和覆盖、打包态数据目录和 CI 门禁问题。
+
+### 新增
+
+**DeepSeek Harness ACP 配置纳管**
+
+- 将 `~/.dsh/profiles/acp/cordis.patch.yml` 设为 DeepSeek Harness 的 MCP 主写入目标。
+- 保留 Desktop、Web 与旧 `~/.dsh/mcp.json` 作为只读候选，管理快照、连通性检查与 MCP 清单统一读取主路径和候选配置。
+- 修复 Cordis 多端点配置重复渲染时丢失块尾空行的问题，连续写入保持幂等。
+- 清理旧通道时保留注释、`!!js` 表达式与其他顶层配置，避免破坏用户自定义内容。
+
+### 修复
+
+**打包态数据写入用户数据目录**
+
+- 打包运行时的日志、点击记录、状态文件、快照、备份、市场缓存、WebDAV 状态和 GitHub token 等路径改用 `~/.local/share/skill-mcp-studio`，不再写入已签名 App 包体。
+- 源码运行仍使用仓库内 `data/`，打包版与 CLI 共用用户数据目录。
+
+**Release 校验和按平台分开**
+
+- 三个平台分别生成并上传 `SHA256SUMS.linux`、`SHA256SUMS.macos`、`SHA256SUMS.windows`，避免同名 `SHA256SUMS` 互相覆盖。
+- 每个校验和文件只列出对应平台的安装产物。
+
+**CI 稳定性**
+
+- 运行 CI 与干净环境测试前清除 pre-push hook 注入的 `GIT_DIR`、`GIT_WORK_TREE`、`GIT_INDEX_FILE` 等变量，避免测试误写当前 worktree 的 HEAD 与索引。
+- Test 和三个构建 workflow 的分支过滤统一收紧为 `master`。
+
+### 变更
+
+**GitHub 分支与依赖更新策略**
+
+- GitHub 远端只允许唯一分支 `master`，新增 `scripts/check_github_branch_policy.py` 并接入本地 pre-push、远端漂移检查和 CI。
+- 移除 `.github/dependabot.yml`，关闭 Dependabot 自动创建分支和 PR，依赖升级改为人工提交到 `master`。
+
 ## [v0.59.7] - 2026-12
 
 当前发布版本（build 246）。本版为缺陷修复与 CI 修复，无新增功能。
