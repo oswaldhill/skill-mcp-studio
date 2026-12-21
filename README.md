@@ -5,7 +5,7 @@
   <img src="https://img.shields.io/badge/build-247-lightgrey" alt="build">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/python-%3E%3D3.11-3776AB" alt="python">
-  <img src="https://img.shields.io/github/actions/workflow/status/oswaldhill/skill-mcp-studio/build-macos.yml?branch=develop&label=CI%20(macOS)" alt="CI">
+  <img src="https://img.shields.io/github/actions/workflow/status/oswaldhill/skill-mcp-studio/build-macos.yml?branch=master&label=CI%20(macOS)" alt="CI">
   <img src="https://img.shields.io/github/v/release/oswaldhill/skill-mcp-studio?label=release" alt="release">
 </p>
 
@@ -54,6 +54,12 @@ Python 审计 CLI、一个纯前端 <!--stats:gui-pages-sidebar-->7<!--/stats-->
 - **变更追踪**：后台巡检快照 diff（3 维度），变更可接受/忽略，忽略清单幂等。
 - **DSH 插件（只读）**：各 profile 的 cordis bundle 清单与载入顺序、三态判定、
   patch 层结构统计；`cordis.patch.yml` 的明文密钥**绝不回显**。
+- **DeepSeek Harness ACP 配置纳管**：MCP 主写入目标为
+  `~/.dsh/profiles/acp/cordis.patch.yml`，其他 profile 与旧 `~/.dsh/mcp.json`
+  作为只读候选参与检查；Cordis 写入保持幂等，并保留注释、`!!js` 与无关配置。
+- **打包态数据隔离**：打包版将日志、状态、缓存、备份和 WebDAV 数据写入
+  `~/.local/share/skill-mcp-studio`，不再修改已签名 App 包体；源码运行继续使用
+  仓库内 `data/`。
 - **AI 顾问**：推荐与整理共用一页，结合本机技能、MCP、DSH 等快照生成建议；
   支持流式对话和经确认的本地工具调用，默认关闭「允许动手」。
 - **配置搬运与备份**：本地 + iCloud 导入导出（脱敏，用于换机与分享）；iCloud
@@ -557,6 +563,8 @@ Tauri 壳在 `src-tauri/`（`cargo tauri build` 产出 `.app`），构建步骤�
 | `version.json` | ✅ 入库 | 版本 `X.Y.Z` + `build` |
 | `data/discovered_tools.yaml` | ❌ 忽略 | 手动添加 / 自动发现的客户端持久化 |
 | `data/local_overrides.yaml` | ❌ 忽略 | 本机覆盖 |
+| `~/.dsh/profiles/acp/cordis.patch.yml` | ❌ 仓库外 | DeepSeek Harness ACP 的 MCP 主写入目标（仅受管 `mcp-*` 条目） |
+| `~/.local/share/skill-mcp-studio/` | ❌ 仓库外 | 打包态用户数据（日志、状态、缓存、备份、WebDAV 等） |
 | `~/.skills-manager/profiles.local.yaml` | ❌ 仓库外 | 个人真实端点（经 `profile_sources` 合并） |
 | `~/Library/Mobile Documents/com~apple~CloudDocs/skill-mcp-studio/backups/` | ❌ 仓库外 | iCloud 完整备份（**含明文密钥**，文件权限 `0600`） |
 
@@ -575,25 +583,46 @@ scripts/ci_parity.sh
 cargo tauri build --target aarch64-apple-darwin
 ```
 
-当前发布口径为 **macOS arm64（Apple Silicon）**。内置 CLI 由 PyInstaller 按当前
-架构打包，暂不提供 Intel mac 的现成产物。如需 Intel 包，应在 `x86_64` runner
-单独构建并配套 x86_64 内置 CLI，不能把 arm64 CLI 混入 universal `.app`。
+当前桌面端发布覆盖 **macOS arm64（Apple Silicon）**、**Windows x64** 和
+**Linux x64**。macOS 内置 CLI 由 PyInstaller 按当前 runner 架构打包，暂不提供
+Intel mac 的现成产物。如需 Intel 包，应在 `x86_64` runner 单独构建并配套
+x86_64 内置 CLI，不能把 arm64 CLI 混入 universal `.app`。
 
 ### CI / 发布（GitHub Actions）
 
-[`.github/workflows/build-macos.yml`](.github/workflows/build-macos.yml) 自动化构建与发布：
+发布流水线由以下工作流组成：
 
-| 触发 | 行为 |
+| 工作流 | 触发 | 行为 |
+| --- | --- | --- |
+| [`test.yml`](.github/workflows/test.yml) | push / PR 到 `master`，`v*` tag | Ruff、文本卫生、JS、Python、Rust、GitHub 分支策略、tag 与 `version.json` 一致性 |
+| [`build-linux.yml`](.github/workflows/build-linux.yml) | push / PR 到 `master`，`v*` tag，手动触发 | 构建 `.deb` / `.rpm` / `.AppImage`；非 tag 运行仅上传 workflow artifact |
+| [`build-windows.yml`](.github/workflows/build-windows.yml) | push / PR 到 `master`，`v*` tag，手动触发 | 构建 NSIS `.exe` 与 MSI `.msi`；非 tag 运行仅上传 workflow artifact |
+| [`build-macos.yml`](.github/workflows/build-macos.yml) | push / PR 到 `master`，`v*` tag，手动触发 | 构建 macOS arm64 `.app`、`.dmg` 与 `.app.zip`；非 tag 运行仅上传 workflow artifact |
+| [`release-notes.yml`](.github/workflows/release-notes.yml) | 三个构建工作流完成后 | 从 `CHANGELOG.md` 抽取对应 `vX.Y.Z` 段落写入 Release 正文，并补 `Full Changelog` 链接 |
+
+文档类改动（`docs/**`、`**.md`、`LICENSE`）会跳过三个平台的分支构建，`v*` tag
+触发不受影响。推送与 `version.json` 一致的 `v*` tag（例如 `v0.60.0`）时，三个
+平台构建完成后分别执行 `Publish GitHub Release` 作业，创建或更新同一个非草稿、
+非预发布的 GitHub Release：
+
+| 平台 | Release 资产 |
 | --- | --- |
-| push / PR 到 `master` | 构建 macOS arm64 `.app` + `.dmg`，上传为 workflow artifact |
-| 手动 `workflow_dispatch` | 同上 |
-| push `v*` tag（如 `v0.60.0`） | 构建并**自动创建 GitHub Release**，上传 `.dmg` 与 `.app.zip` |
+| Linux x64 | `*.deb`、`*.rpm`、`*.AppImage`、`SHA256SUMS.linux` |
+| macOS arm64 | `Skill-MCP-Studio-arm64.dmg`、`skill-mcp-studio-arm64.app.zip`、`SHA256SUMS.macos` |
+| Windows x64 | `*-setup.exe`、`*-en-US.msi`、`SHA256SUMS.windows` |
 
-当前产物为 **macOS arm64**。Windows 与 Linux 由各自 workflow 构建 x64 安装包。
+三个平台各自生成独立校验和文件，互不覆盖，每个清单只列本平台产物。`CHANGELOG.md`
+中必须存在与 tag 对应的 `## [vX.Y.Z]` 非空段落，否则 `Test` 的
+`Tag matches version.json` 与 `Release notes` 会失败。
+
+**分支与依赖更新策略**：GitHub 远端只保留 `master` 分支，四个工作流的分支过滤
+均为 `[master]`，本地 pre-push、CI 与远端漂移检查会拒绝任何额外分支。Dependabot
+自动创建分支和 PR 已关闭，依赖升级由人工提交到 `master`。仓库当前只保留最新正式版
+Release 及其对应 tag（`v0.60.0`），旧版本 Release 与旧版本 tag 已清理。
 
 **签名与公证（可选）**：未配置证书时自动回退 ad-hoc 签名（本机可运行，未公证，
-分发他人需右键打开）。截至 `v0.59.7`，发布流水线实际跳过了 Apple 正式签名与
-公证步骤，发布产物为 ad-hoc 签名。要启用正式签名 + 公证，在仓库
+分发他人需右键打开）。截至 `v0.60.0`，发布流水线未配置 Apple 正式签名与公证
+secrets，发布产物为 ad-hoc 签名。要启用正式签名 + 公证，在仓库
 Settings → Secrets and variables → Actions 配置以下 secrets：
 
 | Secret | 说明 |
@@ -607,7 +636,7 @@ Settings → Secrets and variables → Actions 配置以下 secrets：
 
 Windows 签名同样为可选项：配置 `WINDOWS_CERTIFICATE` 与
 `WINDOWS_CERTIFICATE_PASSWORD` 后，workflow 会用 `signtool` 签名 `.exe` 与 `.msi`；
-未配置时跳过签名。`v0.59.7` 发布流水线未配置 Windows 证书，因此安装包未签名，
+未配置时跳过签名。`v0.60.0` 发布流水线未配置 Windows 证书，因此安装包未签名，
 可能触发 SmartScreen 提示。
 
 部署相关的 endpoint 细节（网络可达性、DNS、反代路由）属于各 profile 独立仓库
@@ -645,9 +674,3 @@ Windows 签名同样为可选项：配置 `WINDOWS_CERTIFICATE` 与
 ## 变更
 
 历史变更见 [`CHANGELOG.md`](CHANGELOG.md)。
-
-### 原生 MCP 身份治理
-
-管理台 MCP 页新增 WorkBuddy / DeepSeek Harness 原生接入、预览修复、私有备份与回滚、
-双真实对话验收。仅宿主原生 MCP 发起请求，按原始工具历史核验设备、Agent、当前对话与任务绑定。
-详见 [能力说明与 CLI 工作流](docs/NATIVE-MCP-IDENTITY.md)。
