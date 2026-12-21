@@ -221,6 +221,24 @@ class CiParityGateTest(unittest.TestCase):
                     f"{path.name} 的 unset 必须在 unittest 之前",
                 )
 
+    def test_privacy_leak_gate_runs_locally_and_in_ci(self) -> None:
+        """隐私门禁必须同时接入 ci_parity 与 GitHub Actions 的文本卫生活动。"""
+        command = "scripts/check_privacy_leaks.py"
+        self.assertIn(command, self.text, "ci_parity.sh 未接入隐私门禁")
+        self.assertLess(
+            self.text.index(command),
+            self.text.index(UNITTEST_SECTION),
+            "隐私门禁必须在单元测试之前执行",
+        )
+
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("Privacy leak scan", workflow, "CI workflow 缺少隐私门禁步骤")
+        self.assertIn(
+            f"python3 {command}",
+            workflow,
+            "CI workflow 未调用 scripts/check_privacy_leaks.py",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

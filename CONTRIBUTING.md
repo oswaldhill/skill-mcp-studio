@@ -247,7 +247,8 @@ scripts/release.sh --bump minor --apply --tag --push  # 额外推送
 1. `scripts/ci_parity.sh` 通过（等价于 CI 的
    `python3 -m unittest discover -s tests -p 'test_*.py'`，并会核对 skipped 数）；
 2. 若改动影响 GUI/CLI 结论，运行 `scripts/verify_gui_consistency.sh` 保证一致性；
-3. 不向仓库提交个人拓扑 / 真实端点 / 密钥（保持 `config.yaml` 通用化、个人端点放仓库外）。
+3. 不向仓库提交个人拓扑 / 真实端点 / 密钥，并通过 `scripts/check_privacy_leaks.py`
+   隐私门禁（保持 `config.yaml` 通用化、个人端点放仓库外；历史清理不在此门禁范围内）。
 
 ## 上报问题
 

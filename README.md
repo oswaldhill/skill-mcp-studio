@@ -107,7 +107,7 @@ skill-mcp-studio/
 ├── gui/                       管理台前端（源文件单文件；dist/ 为构建产物）
 ├── src-tauri/                 Tauri v2 桌面壳（cargo tauri build → .app）
 ├── scripts/                   构建 / 校验 / 网关辅助脚本
-├── tests/                     单元测试（unittest，共 <!--stats:test-files-->175<!--/stats--> 个文件）
+├── tests/                     单元测试（unittest，共 <!--stats:test-files-->176<!--/stats--> 个文件）
 ├── docs/                      产品 / 设计 / 决策 / 评审文档（分类归档）
 │   ├── product/               产品需求 · 定位 · 形态
 │   ├── design/                阶段一~五设计 · 跨平台矩阵
@@ -582,6 +582,10 @@ scripts/ci_parity.sh
 # 桌面 App 构建（macOS，本机架构）
 cargo tauri build --target aarch64-apple-darwin
 ```
+
+`scripts/ci_parity.sh` 同时运行密钥扫描与 `scripts/check_privacy_leaks.py` 隐私门禁，
+用于拦截明文凭据、私有域名、账户标识、个人邮箱、非占位用户主目录和内部标识进入当前版本。
+该隐私门禁只检查当前工作树与待提交文件，不扫描或改写 Git 历史。
 
 当前桌面端发布覆盖 **macOS arm64（Apple Silicon）**、**Windows x64** 和
 **Linux x64**。macOS 内置 CLI 由 PyInstaller 按当前 runner 架构打包，暂不提供

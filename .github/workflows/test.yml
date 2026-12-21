@@ -226,6 +226,11 @@ jobs:
           print("✓ 已跟踪文件中无明文凭据")
           INNER
 
+      # 当前版本隐私门禁：拦截私有域名、账户标识、个人邮箱、非占位主目录和
+      # PEM 私钥；规则只保存 SHA-256 摘要，且不扫描或改写 Git 历史。
+      - name: Privacy leak scan
+        run: python3 scripts/check_privacy_leaks.py
+
   test-python:
     name: Python unit tests (unittest)
     runs-on: ubuntu-22.04

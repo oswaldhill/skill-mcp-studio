@@ -4,8 +4,8 @@
 
 端点库里的 ``auth_token`` 只有一个含义：**明文 token 字符串**。它会被原样抄进
 每个客户端配置（``Authorization: Bearer <token>``）。用户已经把手里的 token 存进了
-macOS「登录」钥匙串（服务名 ``hermes-unified-mcp`` / 账户 ``local-user``），希望客户端
-配置别再落明文 —— 但开关端点时把 ``auth_token`` 填成 ``keychain:hermes-unified-mcp``
+macOS「登录」钥匙串（服务名 ``hermes-mcp`` / 账户 ``local-user``），希望客户端
+配置别再落明文 —— 但开关端点时把 ``auth_token`` 填成 ``keychain:hermes-mcp``
 这样的字符串，只会得到一个真的被当作 token 发出去的无效值。
 
 所以「认证凭据从哪来」必须是**结构化字段**，而不是拼在 token 字符串里的约定：

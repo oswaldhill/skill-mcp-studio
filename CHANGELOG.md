@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+### 安全
+
+- 清理当前版本中的私有域名、账户示例与 Codeup 远端路径，新增隐私门禁 `scripts/check_privacy_leaks.py`，并接入 `scripts/ci_parity.sh` 与 GitHub Actions。门禁使用 SHA-256 摘要匹配已知敏感标识，避免在规则中再次写入明文，同时拦截个人邮箱与非占位主目录路径。
+
 ## [v0.60.0] - 2026-12
 
 当前发布版本（build 247）。
@@ -725,7 +729,7 @@ Agent 搜索无防抖、设置页重复拉 5 个 CLI、`showConfigBackups` 对�
 
 ### 安全：仓库隐私清理
 
-- 真实域名 30 处脱敏（`k8s.example.com`、`hermes-mcp.example.com` → `example.*`）
+- 真实域名 30 处脱敏（私有 K8s / MCP 网关域名 → `example.*` 占位）
 - 文档绝对路径 3 处改为 `~/` 形式
 - 测试里的「像真 token」假值改为 `sk-test-` 前缀
 - `.gitignore` 显式忽略 `profiles.local.yaml` / `*local_overrides.yaml`

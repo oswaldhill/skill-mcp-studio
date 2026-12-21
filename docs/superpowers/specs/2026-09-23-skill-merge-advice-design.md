@@ -15,7 +15,7 @@
 ## 2. 调研结论（本机实测，全部可复算）
 
 技能库 `~/.skills-manager/skills`，202 个含 `SKILL.md` 的实体目录，git remote 为
-`codeup.example.com:acme/my-agent-skills.git`（**整库在用户自己的聚合仓下**）。
+`git@codeup.example.com:acme/aggregated-skills.git`（**整库在用户自己的聚合仓下**）。
 
 ### 2.1 前缀族分布（20 族 ≥2 成员，覆盖 113/202）
 

@@ -433,6 +433,16 @@ then
 fi
 
 note ""
+# 1d-3) 隐私泄露自检 —— 拦截当前版本中的私有域名、账户标识、个人邮箱、
+#        非占位用户主目录与 PEM 私钥。规则文件只保存 SHA-256 摘要，避免
+#        门禁自身再次写入敏感明文；只扫描当前工作树，不读取或改写 Git 历史。
+note "== 隐私泄露自检 =="
+if ! "$PY" scripts/check_privacy_leaks.py; then
+  note "✗ 隐私泄露自检未通过。"
+  record_failure "隐私泄露自检（私有域名 / 账户标识 / 个人邮箱 / 主目录 / 私钥）"
+fi
+
+note ""
 # 1e) ruff 静态检查（P1-11）——与 CI 的 lint-ruff job 同判据、同路径。
 #     为什么放进本脚本：此前 ruff 只存在于 CI workflow，本地跑不到；
 #     而本仓库只做本地提交、从不推送 → CI 从未运行 → **ruff 实际从未被强制过**。

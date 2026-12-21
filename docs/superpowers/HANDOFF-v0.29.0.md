@@ -35,7 +35,7 @@ cd src-tauri && cargo tauri build
 
 | 远端 | URL | 用途 |
 |---|---|---|
-| codeup | `codeup.example.com:acme/skill-mcp-studio.git` | 主开发 |
+| codeup | `git@codeup.example.com:acme/skill-mcp-studio.git` | 主开发 |
 | github | `github.com:oswaldhill/skill-mcp-studio.git` | CI + Release |
 
 两者配置为同一 origin 的双 push URL，一次 `git push origin develop` 同步两边。
