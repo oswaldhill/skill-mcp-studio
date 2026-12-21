@@ -35,6 +35,20 @@
 
 ## 恢复方式
 
-dependabot 分支由 GitHub 自动维护，重新开启 dependabot 即可再生；
-上述 SHA 在 GitHub 未被 GC 前仍可通过 `git fetch origin <sha>` 取回。
-Codeup（`origin`）上的同名分支**未受影响**。
+截至 2026-12-21，`.github/dependabot.yml` 已移除，Dependabot 版本更新关闭，
+不会自动重建分支；如需恢复，必须显式重新添加配置。
+上述历史 SHA 在 GitHub 未被 GC 前仍可通过 `git fetch github <sha>` 取回。
+Codeup（`origin`）上的同名历史分支**未受影响**。
+
+## 2026-12-21 后续清理
+
+用户要求继续保证 GitHub 只有 `master`，并关闭 Dependabot 自动建分支。本轮删除：
+
+| 分支 | SHA | 对应 PR |
+|---|---|---|
+| `dependabot/cargo/src-tauri/serde-1.0.230` | `983a9e0a04f0a865aa24437959ea3d12b84ea2fa` | #29 |
+| `dependabot/cargo/src-tauri/serde_json-1.0.157` | `ad73404e4dee94554fa11a0f905b6fd94650f32c` | #28 |
+| `dependabot/cargo/src-tauri/tauri-plugin-dialog-2.9.0` | `e050a0e386903a4f6ed781f1ecf33be902aa9987` | #27 |
+
+同时移除 `.github/dependabot.yml`，并确认仓库级 Dependabot security updates
+与 vulnerability alerts 处于关闭状态。清理后 GitHub 仅剩 `master`。

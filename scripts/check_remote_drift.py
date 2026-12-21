@@ -15,7 +15,8 @@
 
 **契约**（与 tests/test_remote_branch_consistency.py 一致）：
 - codeup：`master` + `develop`
-- GitHub：只有 `master`，不应有 `develop`
+- GitHub：**只有 `master`**，出现 `develop`、`dependabot/*`、`feature/*` 等
+  任何额外分支都判失败
 
 用法::
 
@@ -36,9 +37,11 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from check_github_branch_policy import branch_policy_problems, remote_branch_refs
+
 ROOT = Path(__file__).resolve().parents[1]
 
-#: 期望的分支拓扑。GitHub 不该有 develop。
+#: 期望的分支拓扑。GitHub 只允许 master，任何额外分支都违反契约。
 EXPECTED: Dict[str, List[str]] = {
     "origin": ["master", "develop"],
     "github": ["master"],
@@ -76,7 +79,13 @@ def _is_ancestor(a: str, b: str) -> bool:
 
 def inspect() -> Dict[str, Any]:
     remotes = _git("remote").split()
-    report: Dict[str, Any] = {"remotes": remotes, "problems": [], "notes": [], "pairs": []}
+    report: Dict[str, Any] = {
+        "remotes": remotes,
+        "problems": [],
+        "notes": [],
+        "pairs": [],
+        "github_branches": [],
+    }
 
     if not remotes:
         report["problems"].append("本仓库没有配置任何远端")
@@ -90,11 +99,15 @@ def inspect() -> Dict[str, Any]:
         for branch in branches:
             tips[f"{remote}/{branch}"] = _ls_remote(remote, branch)
 
-    # 形状检查：GitHub 不该有 develop
+    # 形状检查：GitHub 只允许 master，任何额外分支都是违规。
     if "github" in remotes:
-        if _ls_remote("github", "develop"):
-            report["problems"].append(
-                "GitHub 上出现了 develop 分支 —— 该远端约定只保留 master")
+        try:
+            heads = remote_branch_refs("github")
+        except RuntimeError as exc:
+            report["problems"].append(f"无法读取 GitHub 远端分支列表: {exc}")
+        else:
+            report["github_branches"] = heads
+            report["problems"].extend(branch_policy_problems(heads))
 
     # 同名分支跨远端比对：origin/x vs github/x
     if "origin" in remotes and "github" in remotes:

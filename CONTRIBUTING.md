@@ -52,8 +52,11 @@ scripts/install-hooks.sh
 放行某次推送（仅在确实需要提交 GitHub 时）：
 
 ```bash
-GITHUB_PUSH_ALLOW=1 git push github <branch>
+GITHUB_PUSH_ALLOW=1 git push github master
 ```
+
+GitHub 远端只允许 `master` 分支，pre-push 钩子会拒绝创建或更新任何其他分支，
+也会拒绝在额外分支尚未清理时推送。
 
 ### 远端的既定形状（不要破坏）
 
@@ -62,11 +65,20 @@ GITHUB_PUSH_ALLOW=1 git push github <branch>
 | 远端 | 分支 | 用途 |
 |---|---|---|
 | `origin`（codeup） | `master` + `develop` | 日常开发与发布 |
-| `github` | **只有 `master`** | 发布镜像，**不该有 `develop`** |
+| `github` | **只有 `master`** | 发布镜像，**任何额外分支都违规** |
 
-- **GitHub 上不要创建 `develop`。** 历史清理时明确只保留 master；
-  误推会在 `tests/test_remote_branch_consistency.py` 与 CI 的
-  `remote-branch-shape` job 上报红。
+- **GitHub 上只允许 `master`。** 历史清理时明确只保留 master；`develop`、
+  `dependabot/*`、`feature/*` 等任何额外分支都会在本地 pre-push、
+  `tests/test_remote_branch_consistency.py` 与 CI 的 `remote-branch-shape`
+  job 上报红。也可单独运行只读检查：
+
+  ```bash
+  python3 scripts/check_github_branch_policy.py --remote github
+  ```
+
+- **Dependabot 不再自动建分支。** 默认分支不保留 `.github/dependabot.yml`，
+  依赖升级由人工在 `master` 上完成。
+
 - **GitHub 允许落后**（它是镜像）。想知道差多少，跑只读检查：
 
   ```bash
