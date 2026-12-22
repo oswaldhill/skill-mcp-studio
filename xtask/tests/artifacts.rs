@@ -744,3 +744,204 @@ fn report_snapshot_and_unknown_artifacts_are_safe_for_temp_only_tests() {
     });
     assert_eq!(json["platform"], "macos-arm64");
 }
+
+fn sparse_file(path: &Path, bytes: u64) {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).expect("create sparse parent");
+    }
+    let file = OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(true)
+        .open(path)
+        .expect("create sparse file");
+    file.set_len(bytes).expect("set sparse length");
+}
+
+fn linux_appimage_dist(temp: &TempDir) -> PathBuf {
+    let dist = temp.path().join("dist");
+    write_file(&dist, "skill-mcp-studio_1.0.0_amd64.AppImage", b"appimage");
+    write_file(&dist, "skill-mcp-studio-x86_64-unknown-linux-gnu", b"cli");
+    write_checksums(
+        &dist,
+        "linux-x64",
+        &[
+            "skill-mcp-studio_1.0.0_amd64.AppImage",
+            "skill-mcp-studio-x86_64-unknown-linux-gnu",
+        ],
+    );
+    dist
+}
+
+#[test]
+fn linux_appimage_ignores_bundled_system_library_size_for_app_payload_budget() {
+    let temp = TempDir::new("audit-appimage-system-libs");
+    let dist = linux_appimage_dist(&temp);
+    let runner = |spec: &CommandSpec| {
+        let program = Path::new(&spec.program)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or(&spec.program);
+        if program != "skill-mcp-studio_1.0.0_amd64.AppImage" {
+            return Ok(CommandOutput::failure(127, "unexpected tool"));
+        }
+        let cwd = spec.cwd.as_ref().expect("appimage cwd");
+        let root = cwd.join("squashfs-root");
+        write_file(&root, "AppRun", b"#!/bin/sh\n");
+        write_file(&root, "usr/bin/skill-mcp-studio", b"main");
+        write_file(
+            &root,
+            "usr/lib/skill-mcp-studio/binaries/skill-mcp-studio-cli",
+            b"cli",
+        );
+        sparse_file(
+            &root.join("usr/lib/libwebkit2gtk-4.1.so.0"),
+            90 * 1024 * 1024,
+        );
+        Ok(CommandOutput::success())
+    };
+    let report = artifacts::audit_dir(
+        &dist,
+        &AuditOptions {
+            path: dist.clone(),
+            platform: Some("linux-x64".to_string()),
+            allow_unsigned_internal: false,
+        },
+        &runner,
+    );
+    assert!(report.errors.is_empty(), "{:?}", report.errors);
+    assert!(report.release_eligible);
+}
+
+#[test]
+fn linux_appimage_enforces_app_and_cli_size_budgets() {
+    let temp = TempDir::new("audit-appimage-oversize");
+    let dist = linux_appimage_dist(&temp);
+    let oversized_cli = 21 * 1024 * 1024;
+    let runner = move |spec: &CommandSpec| {
+        let program = Path::new(&spec.program)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or(&spec.program);
+        if program != "skill-mcp-studio_1.0.0_amd64.AppImage" {
+            return Ok(CommandOutput::failure(127, "unexpected tool"));
+        }
+        let cwd = spec.cwd.as_ref().expect("appimage cwd");
+        let root = cwd.join("squashfs-root");
+        write_file(&root, "usr/bin/skill-mcp-studio", b"main");
+        sparse_file(
+            &root.join("usr/lib/skill-mcp-studio/binaries/skill-mcp-studio-cli"),
+            oversized_cli,
+        );
+        Ok(CommandOutput::success())
+    };
+    let report = artifacts::audit_dir(
+        &dist,
+        &AuditOptions {
+            path: dist.clone(),
+            platform: Some("linux-x64".to_string()),
+            allow_unsigned_internal: false,
+        },
+        &runner,
+    );
+    assert!(
+        report
+            .errors
+            .iter()
+            .any(|error| error.contains("内置 CLI") && error.contains("超过上限 20 MiB")),
+        "{:?}",
+        report.errors
+    );
+
+    let temp = TempDir::new("audit-appimage-main-oversize");
+    let dist = linux_appimage_dist(&temp);
+    let oversized_main = 81 * 1024 * 1024;
+    let runner = move |spec: &CommandSpec| {
+        let program = Path::new(&spec.program)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or(&spec.program);
+        if program != "skill-mcp-studio_1.0.0_amd64.AppImage" {
+            return Ok(CommandOutput::failure(127, "unexpected tool"));
+        }
+        let cwd = spec.cwd.as_ref().expect("appimage cwd");
+        let root = cwd.join("squashfs-root");
+        sparse_file(&root.join("usr/bin/skill-mcp-studio"), oversized_main);
+        write_file(
+            &root,
+            "usr/lib/skill-mcp-studio/binaries/skill-mcp-studio-cli",
+            b"cli",
+        );
+        Ok(CommandOutput::success())
+    };
+    let report = artifacts::audit_dir(
+        &dist,
+        &AuditOptions {
+            path: dist.clone(),
+            platform: Some("linux-x64".to_string()),
+            allow_unsigned_internal: false,
+        },
+        &runner,
+    );
+    assert!(
+        report
+            .errors
+            .iter()
+            .any(|error| error.contains("主程序") && error.contains("超过上限 80 MiB")),
+        "{:?}",
+        report.errors
+    );
+}
+
+#[test]
+fn linux_appimage_rejects_legacy_runtime_files_and_payload_markers() {
+    let temp = TempDir::new("audit-appimage-runtime-marker");
+    let dist = linux_appimage_dist(&temp);
+    let runner = |spec: &CommandSpec| {
+        let program = Path::new(&spec.program)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or(&spec.program);
+        if program != "skill-mcp-studio_1.0.0_amd64.AppImage" {
+            return Ok(CommandOutput::failure(127, "unexpected tool"));
+        }
+        let cwd = spec.cwd.as_ref().expect("appimage cwd");
+        let root = cwd.join("squashfs-root");
+        write_file(&root, "usr/bin/skill-mcp-studio", b"main");
+        write_file(
+            &root,
+            "usr/lib/skill-mcp-studio/binaries/skill-mcp-studio-cli",
+            forbidden_python_runtime(),
+        );
+        let runtime_name =
+            String::from_utf8(forbidden_python_runtime()).expect("runtime marker text");
+        let runtime_relative = ["usr/lib/lib", runtime_name.as_str(), ".so.1.0"].concat();
+        write_file(&root, &runtime_relative, b"not-scanned-as-third-party");
+        Ok(CommandOutput::success())
+    };
+    let report = artifacts::audit_dir(
+        &dist,
+        &AuditOptions {
+            path: dist.clone(),
+            platform: Some("linux-x64".to_string()),
+            allow_unsigned_internal: false,
+        },
+        &runner,
+    );
+    assert!(
+        report
+            .errors
+            .iter()
+            .any(|error| error.contains("运行时库标记")),
+        "{:?}",
+        report.errors
+    );
+    assert!(
+        report
+            .errors
+            .iter()
+            .any(|error| error.contains("运行时版本标记")),
+        "{:?}",
+        report.errors
+    );
+}

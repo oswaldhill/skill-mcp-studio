@@ -549,10 +549,121 @@ fn audit_linux_tree(root: &Path, label: &str, errors: &mut Vec<String>) {
     }
     if let Ok(files) = collect_relative_files(root) {
         for (relative, path) in files {
-            let lower = relative.to_ascii_lowercase();
-            if lower.ends_with("skill-mcp-studio-cli") {
-                check_size(&path, CLI_SIZE_LIMIT, &format!("{label} 内置 CLI"), errors);
+            let file_name = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or_default();
+            if file_name == "skill-mcp-studio-cli" {
+                check_size(
+                    &path,
+                    CLI_SIZE_LIMIT,
+                    &format!("{label} 内置 CLI {relative}"),
+                    errors,
+                );
+            } else if file_name == "skill-mcp-studio" {
+                check_size(
+                    &path,
+                    APP_SIZE_LIMIT,
+                    &format!("{label} 主程序 {relative}"),
+                    errors,
+                );
             }
+        }
+    }
+}
+
+fn audit_linux_appimage_tree(root: &Path, label: &str, errors: &mut Vec<String>) {
+    fn visit(
+        root: &Path,
+        current: &Path,
+        label: &str,
+        oversized: &mut bool,
+        app_files: &mut Vec<(String, PathBuf)>,
+        errors: &mut Vec<String>,
+    ) -> Result<(), String> {
+        let entries = fs::read_dir(current)
+            .map_err(|error| format!("无法读取 {}：{error}", current.display()))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| format!("无法遍历 {}：{error}", current.display()))?;
+        for entry in entries {
+            let path = entry.path();
+            let relative = util::normalize_relative(root, &path)?;
+            errors.extend(
+                util::scan_bytes_for_forbidden(relative.as_bytes(), &relative)
+                    .into_iter()
+                    .map(|item| format!("{label}：{item}")),
+            );
+            let metadata = fs::symlink_metadata(&path)
+                .map_err(|error| format!("无法读取 {} 元数据：{error}", path.display()))?;
+            if metadata.file_type().is_symlink() {
+                if let Ok(target) = fs::read_link(&path) {
+                    errors.extend(
+                        util::scan_bytes_for_forbidden(
+                            target.to_string_lossy().as_bytes(),
+                            &relative,
+                        )
+                        .into_iter()
+                        .map(|item| format!("{label}：{item}")),
+                    );
+                }
+                continue;
+            }
+            if metadata.is_dir() {
+                visit(root, &path, label, oversized, app_files, errors)?;
+                continue;
+            }
+            if !metadata.is_file() {
+                continue;
+            }
+            let file_name = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or_default();
+            if file_name == "skill-mcp-studio-cli" {
+                if !check_size(
+                    &path,
+                    CLI_SIZE_LIMIT,
+                    &format!("{label} 内置 CLI {relative}"),
+                    errors,
+                ) {
+                    *oversized = true;
+                }
+            } else if file_name == "skill-mcp-studio"
+                && !check_size(
+                    &path,
+                    APP_SIZE_LIMIT,
+                    &format!("{label} 主程序 {relative}"),
+                    errors,
+                )
+            {
+                *oversized = true;
+            }
+            let lower = relative.to_ascii_lowercase();
+            let third_party_library = lower.starts_with("usr/lib/")
+                && !lower.starts_with("usr/lib/skill-mcp-studio/")
+                && (lower.ends_with(".so") || lower.contains(".so."));
+            if !third_party_library {
+                app_files.push((relative, path));
+            }
+        }
+        Ok(())
+    }
+
+    let mut oversized = false;
+    let mut app_files = Vec::new();
+    if let Err(error) = visit(root, root, label, &mut oversized, &mut app_files, errors) {
+        errors.push(format!("{label}：{error}"));
+        return;
+    }
+    if oversized {
+        return;
+    }
+    for (relative, path) in app_files {
+        match util::scan_file_for_forbidden(&path, &relative) {
+            Ok(findings) => {
+                errors.extend(findings.into_iter().map(|item| format!("{label}：{item}")))
+            }
+            Err(error) => errors.push(format!("{label} 扫描失败：{error}")),
         }
     }
 }
@@ -783,12 +894,10 @@ fn audit_artifact<R: Executor + ?Sized>(
             audit_linux_tree(dest.path(), label, errors);
         }
         ArtifactKind::LinuxAppImage => {
-            if check_size(path, APP_SIZE_LIMIT, &format!("{label} AppImage"), errors) {
-                match util::scan_file_for_forbidden(path, label) {
-                    Ok(findings) => errors.extend(findings),
-                    Err(error) => errors.push(format!("{label} 扫描失败：{error}")),
-                }
-            }
+            // Tauri's AppImage bundler includes GTK/WebKitGTK system libraries, so the
+            // container and its full unpacked tree are not comparable to the 80 MiB
+            // application payload budget. Enforce the app binary and embedded CLI budgets
+            // inside the extracted tree instead.
             let dest = match util::TempDir::new("audit-appimage") {
                 Ok(dest) => dest,
                 Err(error) => {
@@ -806,7 +915,7 @@ fn audit_artifact<R: Executor + ?Sized>(
             if !dest.path().join("squashfs-root").is_dir() {
                 errors.push(format!("{label} AppImage 解包后缺少 squashfs-root"));
             }
-            audit_linux_tree(dest.path(), label, errors);
+            audit_linux_appimage_tree(dest.path(), label, errors);
         }
     }
 }

@@ -65,6 +65,8 @@
 - 公开 macOS 产物必须使用 Developer ID 签名、公证与装订；Windows 必须使用 Authenticode。
 - 三平台 v0.60 性能基线已采集并纳入 `parity/performance/`；公开版仍需配置 macOS
   Developer ID 签名/公证与 Windows Authenticode 凭据，并完成三平台签名构建与真实安装冒烟。
+- Linux AppImage 由 Tauri 2.12.2 打包并内含 GTK/WebKitGTK 系统库；`audit-artifacts`
+  按解包后的主程序 ≤80 MiB 与内置 CLI ≤20 MiB 校验，不将系统库计入 App 载荷预算。
 - 当前 macOS arm64 内部候选已完成本地 CI、性能基线与产物审计；未签名候选不进入公开 Release。
 - 公开 Release 由三平台 draft 产物完成真实安装冒烟后再由授权操作解除草稿。
 

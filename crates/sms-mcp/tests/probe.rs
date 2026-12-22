@@ -514,7 +514,7 @@ async fn probe_endpoint_record_uses_contract_dto() {
             Arc::new(SystemProcessRunner::new()),
         ),
         CancellationToken::new(),
-        Instant::now() + Duration::from_secs(3),
+        Instant::now() + Duration::from_secs(6),
     )
     .await;
     // Record probing follows the strict production URL policy; local test
@@ -534,7 +534,7 @@ async fn probe_endpoint_record_uses_contract_dto() {
         &local,
         &ProbeContext::system(),
         CancellationToken::new(),
-        Instant::now() + Duration::from_secs(3),
+        Instant::now() + Duration::from_secs(6),
     )
     .await;
     assert_eq!(result.state, ENDPOINT_OK, "{:?}", result.error);

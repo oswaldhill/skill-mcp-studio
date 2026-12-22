@@ -315,14 +315,14 @@ impl ProcessRunner for SystemProcessRunner {
         let stdout = child.stdout.take().map(BufReader::new);
         let stderr = child.stderr.take().map(BufReader::new);
         Ok(ProcessHandle {
-            inner: Some(ProcessInner::Real(RealProcess {
+            inner: Some(ProcessInner::Real(Box::new(RealProcess {
                 child,
                 process_tree,
                 pid,
                 stdin,
                 stdout,
                 stderr,
-            })),
+            }))),
             cancel,
             deadline,
             started,
@@ -359,7 +359,7 @@ struct ScriptedProcess {
 }
 
 enum ProcessInner {
-    Real(RealProcess),
+    Real(Box<RealProcess>),
     Scripted(ScriptedProcess),
 }
 
