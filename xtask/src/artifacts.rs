@@ -868,13 +868,31 @@ fn audit_artifact<R: Executor + ?Sized>(
                 }
             }
             let rpm2cpio = CommandSpec::new("rpm2cpio").arg(path.to_string_lossy().into_owned());
-            let payload = match run_checked(runner, &rpm2cpio, "rpm2cpio") {
-                Ok(output) => output.stdout,
+            let output = match runner.run(&rpm2cpio) {
+                Ok(output) => output,
                 Err(error) => {
-                    errors.push(error);
+                    errors.push(format!(
+                        "缺少或无法执行审计/构建工具 rpm2cpio（{}）：{error}",
+                        rpm2cpio.display()
+                    ));
                     return;
                 }
             };
+            if !output.success {
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                let stderr = stderr.trim();
+                errors.push(format!(
+                    "rpm2cpio 执行失败（退出码 {:?}）：{}",
+                    output.status,
+                    if stderr.is_empty() {
+                        "stderr 为空"
+                    } else {
+                        stderr
+                    }
+                ));
+                return;
+            }
+            let payload = output.stdout;
             let dest = match util::TempDir::new("audit-rpm") {
                 Ok(dest) => dest,
                 Err(error) => {

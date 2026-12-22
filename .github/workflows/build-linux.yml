@@ -212,6 +212,14 @@ jobs:
       - name: Audit Linux artifacts
         run: cargo xtask audit-artifacts --path dist --platform linux-x64
 
+      - name: Upload RPM diagnostic on audit failure
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: linux-rpm-diagnostic
+          path: dist/*.rpm
+          if-no-files-found: ignore
+
       - name: Run Linux performance benchmark
         if: startsWith(github.ref, 'refs/tags/v')
         run: cargo xtask benchmark --baseline parity/performance/linux-x64.json --json
