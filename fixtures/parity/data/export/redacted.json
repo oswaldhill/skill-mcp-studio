@@ -1,0 +1,20 @@
+{
+  "app_version": "0.60.0",
+  "config": {
+    "active_profile": "example",
+    "settings": {
+      "language": "zh"
+    }
+  },
+  "discovered_tools": [],
+  "exported_at": "2026-12-20T00:00:00+00:00",
+  "kind": "skill-mcp-studio-config-export",
+  "profiles": {
+    "example": {
+      "auth_token": "<redacted>",
+      "name": "example",
+      "url": "https://example.invalid/mcp"
+    }
+  },
+  "schema_version": 1
+}

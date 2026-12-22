@@ -1,0 +1,80 @@
+{
+  "backup_key_mapping": {
+    "config.yaml": "AppPaths::config_path",
+    "data/discovered_tools.yaml": "AppPaths::discovered_tools_path",
+    "data/git_sources.yaml": "AppPaths::git_sources_path",
+    "data/github_token": "AppPaths::github_token_path",
+    "data/local_overrides.yaml": "AppPaths::local_overrides_path",
+    "data/market_sources.yaml": "AppPaths::market_sources_path"
+  },
+  "dsh_sensitive_backup_excluded": true,
+  "encrypted_icloud_exception": {
+    "may_include": [
+      "config.yaml",
+      "data/github_token"
+    ],
+    "plaintext_sensitive_backups": "excluded from iCloud, WebDAV, ordinary export and sharing",
+    "protection": "AES-256-CBC + PBKDF2 + mandatory HMAC-SHA256 with key only in OS keychain"
+  },
+  "icloud_crypto": {
+    "base64_line_width": 64,
+    "cipher": "aes-256-cbc",
+    "encoding": "aes-256-cbc-pbkdf2",
+    "header": "Salted__",
+    "key_location": "local_os_keychain",
+    "keychain_account": "default",
+    "keychain_service": "io.skillmcp.studio.cloud-backup",
+    "legacy_env_policy": {
+      "backup_restore_encryption": "never_read_or_use",
+      "explicit_import": "confirmed import_legacy_backup_key may read the value once for validation before storing it in the OS keychain",
+      "status_presence_probe": "get_icloud_status may call var_os('SMS_BACKUP_KEY').is_some() only when keychain key is missing; returns boolean only and never records/sends value"
+    },
+    "padding": "pkcs7",
+    "pbkdf2": {
+      "digest": "sha256",
+      "iterations": 10000,
+      "iv_bytes": 16,
+      "key_bytes": 32
+    },
+    "production_key_source": "os_keychain_only",
+    "salt_bytes": 8,
+    "v060_env_override": "SMS_BACKUP_KEY",
+    "v1_env_override": "never used for backup/restore/encryption; tests inject FakeSecretStore",
+    "v1_integrity": {
+      "alg": "hmac-sha256",
+      "encoding": "64 lowercase hex chars",
+      "legacy_without_integrity": "decrypt allowed with unauthenticated_legacy_backup warning",
+      "mac_key": "HMAC-SHA256(key=enc_key, data=b'skill-mcp-studio:icloud-backup:hmac-key:v1')",
+      "message": "canonical UTF-8 JSON with keys in order kind,schema_version,encoding,payload; separators ',' ':' and non-ASCII unescaped",
+      "prefix": "skill-mcp-studio:icloud-backup:hmac:v1\\n",
+      "required_on_new_backups": true,
+      "test_vector": {
+        "canonical_envelope_sha256": "465adcde7e6559d77b10d9c907be8ef4b21934fecfc24f191333d938f74d5c42",
+        "integrity_value_hex": "40ae0a04189658305b93ce6294cd418fe3ae01d2e7a28c1592bf3493d6acf8d4",
+        "mac_key_hex": "ff17e7c1742b2ba9cb6e1e80d18c819a891528c5b43438aca37768cc74cf7b02",
+        "salt_hex": "9c2142ce2a44e17f"
+      }
+    }
+  },
+  "public_test_vector_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "sample_salt": "random 8-byte salt recorded inside schema2_v060.json Salted__ header",
+  "schema_version": 1,
+  "v060_schema2_sample": {
+    "base64_line_width": 64,
+    "decrypt_interop_tests": [
+      "crates/sms-data/tests/cloud_backup.rs::v060_schema2_fixture_decrypts_with_v060_and_rust",
+      "crates/sms-data/tests/crypto.rs::rust_ciphertext_decrypts_with_v060_and_openssl"
+    ],
+    "payload_has_trailing_newline": true,
+    "payload_sha256": "289cb49455e1f44ebeabdd028011af4856614bab819c955dfd12bcfb74f9925b",
+    "plaintext_sha256": "1d890f46bde83925d4803af2ec7130f81a39c43b48036e4b953ac00373473729",
+    "salt_hex": "9c2142ce2a44e17f"
+  },
+  "webdav_sync_files": [
+    "local_overrides.yaml",
+    "market_sources.yaml",
+    "discovered_tools.yaml",
+    "skill_versions.json"
+  ],
+  "webdav_transport": "https only; redirect to http rejected"
+}

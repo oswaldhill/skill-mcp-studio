@@ -1,5 +1,5 @@
 # Runtime state (local scan snapshots, discovered tools)
-data/
+/data/
 
 # 个人配置覆盖层 —— 含真实端点与凭据来源引用，**绝不能入库**
 #
