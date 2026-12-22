@@ -946,3 +946,84 @@ fn linux_appimage_rejects_legacy_runtime_files_and_payload_markers() {
         report.errors
     );
 }
+
+fn audit_linux_rpm_with_rpm2cpio_output(
+    status: Option<i32>,
+    stdout: Vec<u8>,
+    stderr: Vec<u8>,
+) -> Vec<String> {
+    let temp = TempDir::new("audit-rpm417");
+    let dist = temp.path().join("dist");
+    write_file(&dist, "skill-mcp-studio-1.0.0-1.x86_64.rpm", b"rpm");
+    write_file(&dist, "skill-mcp-studio-x86_64-unknown-linux-gnu", b"cli");
+    write_checksums(
+        &dist,
+        "linux-x64",
+        &[
+            "skill-mcp-studio-1.0.0-1.x86_64.rpm",
+            "skill-mcp-studio-x86_64-unknown-linux-gnu",
+        ],
+    );
+    let success = status == Some(0);
+    let runner = move |spec: &CommandSpec| {
+        let program = Path::new(&spec.program)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or(&spec.program);
+        match program {
+            "rpm2cpio" => Ok(CommandOutput {
+                status,
+                stdout: stdout.clone(),
+                stderr: stderr.clone(),
+                success,
+            }),
+            "cpio" => {
+                let cwd = spec.cwd.as_ref().expect("cpio cwd");
+                write_file(cwd, "usr/bin/skill-mcp-studio", b"main");
+                write_file(
+                    cwd,
+                    "usr/lib/skill-mcp-studio/binaries/skill-mcp-studio-cli",
+                    b"cli",
+                );
+                Ok(CommandOutput::success())
+            }
+            _ => Ok(CommandOutput::failure(127, "unexpected tool")),
+        }
+    };
+    artifacts::audit_dir(
+        &dist,
+        &AuditOptions {
+            path: dist.clone(),
+            platform: Some("linux-x64".to_string()),
+            allow_unsigned_internal: false,
+        },
+        &runner,
+    )
+    .errors
+}
+
+#[test]
+fn linux_rpm_accepts_rpm417_exit_one_only_for_complete_cpio_stream() {
+    let complete = b"070701...TRAILER!!!".to_vec();
+    let errors = audit_linux_rpm_with_rpm2cpio_output(Some(1), complete.clone(), Vec::new());
+    assert!(errors.is_empty(), "{errors:?}");
+
+    let truncated = b"070701...".to_vec();
+    let errors = audit_linux_rpm_with_rpm2cpio_output(Some(1), truncated, Vec::new());
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.contains("rpm2cpio 执行失败")),
+        "{errors:?}"
+    );
+
+    let errors = audit_linux_rpm_with_rpm2cpio_output(
+        Some(1),
+        complete,
+        b"warning: digest mismatch".to_vec(),
+    );
+    assert!(
+        errors.iter().any(|error| error.contains("digest mismatch")),
+        "{errors:?}"
+    );
+}

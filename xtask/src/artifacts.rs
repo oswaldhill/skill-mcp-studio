@@ -878,21 +878,40 @@ fn audit_artifact<R: Executor + ?Sized>(
                     return;
                 }
             };
-            if !output.success {
+            let payload = if output.success {
+                output.stdout
+            } else {
                 let stderr = String::from_utf8_lossy(&output.stderr);
                 let stderr = stderr.trim();
-                errors.push(format!(
-                    "rpm2cpio 执行失败（退出码 {:?}）：{}",
-                    output.status,
-                    if stderr.is_empty() {
-                        "stderr 为空"
-                    } else {
-                        stderr
-                    }
-                ));
-                return;
-            }
-            let payload = output.stdout;
+                let has_cpio_magic =
+                    output.stdout.starts_with(b"070701") || output.stdout.starts_with(b"070702");
+                let has_cpio_trailer = output
+                    .stdout
+                    .windows(b"TRAILER!!!".len())
+                    .any(|window| window == b"TRAILER!!!");
+                if output.status == Some(1)
+                    && stderr.is_empty()
+                    && has_cpio_magic
+                    && has_cpio_trailer
+                {
+                    // rpm 4.17's rpm2cpio exits 1 when RPMTAG_LONGARCHIVESIZE is
+                    // absent even though it wrote the complete cpio stream; rpm-rs
+                    // packages omit that legacy tag. cpio extraction below still
+                    // validates the payload.
+                    output.stdout
+                } else {
+                    errors.push(format!(
+                        "rpm2cpio 执行失败（退出码 {:?}）：{}",
+                        output.status,
+                        if stderr.is_empty() {
+                            "stderr 为空"
+                        } else {
+                            stderr
+                        }
+                    ));
+                    return;
+                }
+            };
             let dest = match util::TempDir::new("audit-rpm") {
                 Ok(dest) => dest,
                 Err(error) => {
