@@ -1,0 +1,3616 @@
+{
+  "cases": {
+    "format_choices": [
+      "table",
+      "csv",
+      "json",
+      "md"
+    ],
+    "keep_default_v060": 7,
+    "management_command_real_execution": {
+      "argv": [
+        "<PYTHON>",
+        "<WORKSPACE>/scan.py",
+        "--config",
+        "<CONFIG>/config.yaml",
+        "--management",
+        "--format",
+        "json"
+      ],
+      "exit_code": 0,
+      "normalized_summary": {
+        "active_profile": "fixture",
+        "app": {
+          "build": 247,
+          "build_number": 247,
+          "full": "v0.60.0 (build 247)",
+          "name": "Skill MCP Studio",
+          "semver_ok": true,
+          "version": "0.60.0"
+        },
+        "endpoint_keys": [
+          "fixture"
+        ],
+        "generated_at_is_iso": true,
+        "kind": "management",
+        "normalized_sha256": "bba7af0f9e39a52f29a0b89dbeabc0c9b6491160e45a00e173abc83c8f2d5c32",
+        "schema_version": 1,
+        "skill_count": 0,
+        "top_level_keys": [
+          "active_profile",
+          "agents",
+          "app",
+          "discovered_candidates",
+          "dsh",
+          "generated_at",
+          "kind",
+          "mainstream_tools",
+          "mcp",
+          "schema_version",
+          "settings",
+          "skills"
+        ]
+      },
+      "stderr": ""
+    },
+    "missing_value_case": {
+      "exit_code": 2
+    },
+    "parse_cases": [
+      {
+        "argv": [
+          "--keep",
+          "3"
+        ],
+        "dest_values": {
+          "ai_turn_extra": null,
+          "endpoint_arg": null,
+          "format": null,
+          "keep": 3,
+          "set_tool_path": null,
+          "shared_rules_toggle": null
+        }
+      },
+      {
+        "argv": [
+          "--endpoint-arg",
+          "a",
+          "--endpoint-arg",
+          "b"
+        ],
+        "dest_values": {
+          "ai_turn_extra": null,
+          "endpoint_arg": [
+            "a",
+            "b"
+          ],
+          "format": null,
+          "keep": 7,
+          "set_tool_path": null,
+          "shared_rules_toggle": null
+        }
+      },
+      {
+        "argv": [
+          "--ai-turn-extra",
+          "key",
+          "{}"
+        ],
+        "dest_values": {
+          "ai_turn_extra": [
+            "key",
+            "{}"
+          ],
+          "endpoint_arg": null,
+          "format": null,
+          "keep": 7,
+          "set_tool_path": null,
+          "shared_rules_toggle": null
+        }
+      },
+      {
+        "argv": [
+          "--set-tool-path",
+          "Cursor",
+          "commands",
+          "cursor"
+        ],
+        "dest_values": {
+          "ai_turn_extra": null,
+          "endpoint_arg": null,
+          "format": null,
+          "keep": 7,
+          "set_tool_path": [
+            "Cursor",
+            "commands",
+            "cursor"
+          ],
+          "shared_rules_toggle": null
+        }
+      },
+      {
+        "argv": [
+          "--shared-rules-toggle",
+          "Cursor",
+          "on"
+        ],
+        "dest_values": {
+          "ai_turn_extra": null,
+          "endpoint_arg": null,
+          "format": null,
+          "keep": 7,
+          "set_tool_path": null,
+          "shared_rules_toggle": [
+            "Cursor",
+            "on"
+          ]
+        }
+      },
+      {
+        "argv": [
+          "--format",
+          "json"
+        ],
+        "dest_values": {
+          "ai_turn_extra": null,
+          "endpoint_arg": null,
+          "format": "json",
+          "keep": 7,
+          "set_tool_path": null,
+          "shared_rules_toggle": null
+        }
+      }
+    ],
+    "parse_sample_matrix": [
+      {
+        "action": "store",
+        "flag": "--add-client",
+        "invalid_argv": [
+          "--add-client"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "add_client",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--add-client",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--add-defaults",
+        "invalid_argv": [
+          "--add-defaults=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "add_defaults",
+        "parsed_value": true,
+        "valid_argv": [
+          "--add-defaults"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--add-endpoint",
+        "invalid_argv": [
+          "--add-endpoint"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "add_endpoint",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--add-endpoint",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--add-git-source",
+        "invalid_argv": [
+          "--add-git-source"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "add_git_source",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--add-git-source",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--adopt-git-source",
+        "invalid_argv": [
+          "--adopt-git-source=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "adopt_git_source",
+        "parsed_value": true,
+        "valid_argv": [
+          "--adopt-git-source"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--ai-advise",
+        "invalid_argv": [
+          "--ai-advise=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_advise",
+        "parsed_value": true,
+        "valid_argv": [
+          "--ai-advise"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--ai-api-key",
+        "invalid_argv": [
+          "--ai-api-key"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_api_key",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--ai-api-key",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--ai-base-url",
+        "invalid_argv": [
+          "--ai-base-url"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_base_url",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--ai-base-url",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--ai-confirm-tool",
+        "invalid_argv": [
+          "--ai-confirm-tool"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_confirm_tool",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--ai-confirm-tool",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--ai-disable",
+        "invalid_argv": [
+          "--ai-disable=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_disable",
+        "parsed_value": true,
+        "valid_argv": [
+          "--ai-disable"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--ai-enable",
+        "invalid_argv": [
+          "--ai-enable=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_enable",
+        "parsed_value": true,
+        "valid_argv": [
+          "--ai-enable"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--ai-feedback",
+        "invalid_argv": [
+          "--ai-feedback"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_feedback",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--ai-feedback",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--ai-history-clear",
+        "invalid_argv": [
+          "--ai-history-clear=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_history_clear",
+        "parsed_value": true,
+        "valid_argv": [
+          "--ai-history-clear"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--ai-images",
+        "invalid_argv": [
+          "--ai-images"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_images",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--ai-images",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--ai-inv-json",
+        "invalid_argv": [
+          "--ai-inv-json"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_inv_json",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--ai-inv-json",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--ai-inventory",
+        "invalid_argv": [
+          "--ai-inventory=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_inventory",
+        "parsed_value": true,
+        "valid_argv": [
+          "--ai-inventory"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--ai-memory",
+        "invalid_argv": [
+          "--ai-memory=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_memory",
+        "parsed_value": true,
+        "valid_argv": [
+          "--ai-memory"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--ai-model",
+        "invalid_argv": [
+          "--ai-model"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_model",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--ai-model",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--ai-model-spec",
+        "invalid_argv": [
+          "--ai-model-spec=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_model_spec",
+        "parsed_value": true,
+        "valid_argv": [
+          "--ai-model-spec"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--ai-models",
+        "invalid_argv": [
+          "--ai-models=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_models",
+        "parsed_value": true,
+        "valid_argv": [
+          "--ai-models"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--ai-organize",
+        "invalid_argv": [
+          "--ai-organize=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_organize",
+        "parsed_value": true,
+        "valid_argv": [
+          "--ai-organize"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--ai-prefs",
+        "invalid_argv": [
+          "--ai-prefs=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_prefs",
+        "parsed_value": true,
+        "valid_argv": [
+          "--ai-prefs"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--ai-prefs-reset",
+        "invalid_argv": [
+          "--ai-prefs-reset=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_prefs_reset",
+        "parsed_value": true,
+        "valid_argv": [
+          "--ai-prefs-reset"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--ai-probe-model",
+        "invalid_argv": [
+          "--ai-probe-model=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_probe_model",
+        "parsed_value": true,
+        "valid_argv": [
+          "--ai-probe-model"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--ai-set",
+        "invalid_argv": [
+          "--ai-set"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_set",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--ai-set",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--ai-spec-for",
+        "invalid_argv": [
+          "--ai-spec-for"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_spec_for",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--ai-spec-for",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--ai-status",
+        "invalid_argv": [
+          "--ai-status=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_status",
+        "parsed_value": true,
+        "valid_argv": [
+          "--ai-status"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--ai-stream-file",
+        "invalid_argv": [
+          "--ai-stream-file"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_stream_file",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--ai-stream-file",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--ai-test",
+        "invalid_argv": [
+          "--ai-test=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_test",
+        "parsed_value": true,
+        "valid_argv": [
+          "--ai-test"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--ai-tools",
+        "invalid_argv": [
+          "--ai-tools=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_tools",
+        "parsed_value": true,
+        "valid_argv": [
+          "--ai-tools"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--ai-turn-extra",
+        "invalid_argv": [
+          "--ai-turn-extra",
+          "only-one"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_turn_extra",
+        "parsed_value": [
+          "sample-1",
+          "sample-2"
+        ],
+        "valid_argv": [
+          "--ai-turn-extra",
+          "sample-1",
+          "sample-2"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--ai-vote",
+        "invalid_argv": [
+          "--ai-vote",
+          "__invalid_choice__"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ai_vote",
+        "parsed_value": "up",
+        "valid_argv": [
+          "--ai-vote",
+          "up"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--all-profiles",
+        "invalid_argv": [
+          "--all-profiles=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "all_profiles",
+        "parsed_value": true,
+        "valid_argv": [
+          "--all-profiles"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--analyze",
+        "invalid_argv": [
+          "--analyze=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "analyze",
+        "parsed_value": true,
+        "valid_argv": [
+          "--analyze"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--app-bundles",
+        "invalid_argv": [
+          "--app-bundles"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "app_bundles",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--app-bundles",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--attach-endpoints",
+        "invalid_argv": [
+          "--attach-endpoints"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "attach_endpoints",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--attach-endpoints",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--audit-skill-states",
+        "invalid_argv": [
+          "--audit-skill-states=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "audit_skill_states",
+        "parsed_value": true,
+        "valid_argv": [
+          "--audit-skill-states"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--auth-secret-status",
+        "invalid_argv": [
+          "--auth-secret-status"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "auth_secret_status",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--auth-secret-status",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--backup-skill",
+        "invalid_argv": [
+          "--backup-skill"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "backup_skill",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--backup-skill",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--check-credential",
+        "invalid_argv": [
+          "--check-credential=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "check_credential",
+        "parsed_value": true,
+        "valid_argv": [
+          "--check-credential"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--check-git-sources",
+        "invalid_argv": [
+          "--check-git-sources=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "check_git_sources",
+        "parsed_value": true,
+        "valid_argv": [
+          "--check-git-sources"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--clean",
+        "invalid_argv": [
+          "--clean=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "clean",
+        "parsed_value": true,
+        "valid_argv": [
+          "--clean"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--cleanup-config",
+        "invalid_argv": [
+          "--cleanup-config=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "cleanup_config",
+        "parsed_value": true,
+        "valid_argv": [
+          "--cleanup-config"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--click-log",
+        "invalid_argv": [
+          "--click-log"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "click_log",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--click-log",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--click-log-summary",
+        "invalid_argv": [
+          "--click-log-summary=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "click_log_summary",
+        "parsed_value": true,
+        "valid_argv": [
+          "--click-log-summary"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--client",
+        "invalid_argv": [
+          "--client"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "client",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--client",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--client-app-bundle",
+        "invalid_argv": [
+          "--client-app-bundle"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "client_app_bundle",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--client-app-bundle",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--client-command",
+        "invalid_argv": [
+          "--client-command"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "client_command",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--client-command",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--client-config-path",
+        "invalid_argv": [
+          "--client-config-path"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "client_config_path",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--client-config-path",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--client-config-paths",
+        "invalid_argv": [
+          "--client-config-paths"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "client_config_paths",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--client-config-paths",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--client-mcp-attach",
+        "invalid_argv": [
+          "--client-mcp-attach"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "client_mcp_attach",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--client-mcp-attach",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--client-mcp-format",
+        "invalid_argv": [
+          "--client-mcp-format"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "client_mcp_format",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--client-mcp-format",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--client-mcp-key-path",
+        "invalid_argv": [
+          "--client-mcp-key-path"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "client_mcp_key_path",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--client-mcp-key-path",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--client-skills-path",
+        "invalid_argv": [
+          "--client-skills-path"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "client_skills_path",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--client-skills-path",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--client-type",
+        "invalid_argv": [
+          "--client-type"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "client_type",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--client-type",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--clone-git-source",
+        "invalid_argv": [
+          "--clone-git-source"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "clone_git_source",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--clone-git-source",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--commands",
+        "invalid_argv": [
+          "--commands"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "commands",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--commands",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--commit-git-sources",
+        "invalid_argv": [
+          "--commit-git-sources=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "commit_git_sources",
+        "parsed_value": true,
+        "valid_argv": [
+          "--commit-git-sources"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--config",
+        "invalid_argv": [
+          "--config"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "config",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--config",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--config-paths",
+        "invalid_argv": [
+          "--config-paths"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "config_paths",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--config-paths",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--confirm-name",
+        "invalid_argv": [
+          "--confirm-name"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "confirm_name",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--confirm-name",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--delete-skill",
+        "invalid_argv": [
+          "--delete-skill"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "delete_skill",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--delete-skill",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--diagnose",
+        "invalid_argv": [
+          "--diagnose=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "diagnose",
+        "parsed_value": true,
+        "valid_argv": [
+          "--diagnose"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--disable-skill",
+        "invalid_argv": [
+          "--disable-skill"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "disable_skill",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--disable-skill",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--discover",
+        "invalid_argv": [
+          "--discover=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "discover",
+        "parsed_value": true,
+        "valid_argv": [
+          "--discover"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--dry-run",
+        "invalid_argv": [
+          "--dry-run=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "dry_run",
+        "parsed_value": true,
+        "valid_argv": [
+          "--dry-run"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--dsh-home",
+        "invalid_argv": [
+          "--dsh-home"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "dsh_home",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--dsh-home",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--dsh-market",
+        "invalid_argv": [
+          "--dsh-market",
+          "__invalid_choice__"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "dsh_market",
+        "parsed_value": "featured",
+        "valid_argv": [
+          "--dsh-market",
+          "featured"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--dsh-plugin-install",
+        "invalid_argv": [
+          "--dsh-plugin-install"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "dsh_plugin_install",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--dsh-plugin-install",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--dsh-plugin-uninstall",
+        "invalid_argv": [
+          "--dsh-plugin-uninstall"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "dsh_plugin_uninstall",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--dsh-plugin-uninstall",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--dsh-plugins",
+        "invalid_argv": [
+          "--dsh-plugins=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "dsh_plugins",
+        "parsed_value": true,
+        "valid_argv": [
+          "--dsh-plugins"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--dsh-profile",
+        "invalid_argv": [
+          "--dsh-profile"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "dsh_profile",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--dsh-profile",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--dsh-profile-delete",
+        "invalid_argv": [
+          "--dsh-profile-delete"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "dsh_profile_delete",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--dsh-profile-delete",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--dsh-profile-delete-preview",
+        "invalid_argv": [
+          "--dsh-profile-delete-preview"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "dsh_profile_delete_preview",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--dsh-profile-delete-preview",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--enable-skill",
+        "invalid_argv": [
+          "--enable-skill"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "enable_skill",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--enable-skill",
+          "sample"
+        ]
+      },
+      {
+        "action": "append",
+        "flag": "--endpoint-arg",
+        "invalid_argv": [
+          "--endpoint-arg"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "endpoint_arg",
+        "parsed_value": [
+          "sample"
+        ],
+        "valid_argv": [
+          "--endpoint-arg",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--endpoint-auth-env",
+        "invalid_argv": [
+          "--endpoint-auth-env"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "endpoint_auth_env",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--endpoint-auth-env",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--endpoint-auth-file",
+        "invalid_argv": [
+          "--endpoint-auth-file"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "endpoint_auth_file",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--endpoint-auth-file",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--endpoint-auth-keychain",
+        "invalid_argv": [
+          "--endpoint-auth-keychain"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "endpoint_auth_keychain",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--endpoint-auth-keychain",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--endpoint-auth-keychain-account",
+        "invalid_argv": [
+          "--endpoint-auth-keychain-account"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "endpoint_auth_keychain_account",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--endpoint-auth-keychain-account",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--endpoint-auth-mode",
+        "invalid_argv": [
+          "--endpoint-auth-mode",
+          "__invalid_choice__"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "endpoint_auth_mode",
+        "parsed_value": "token",
+        "valid_argv": [
+          "--endpoint-auth-mode",
+          "token"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--endpoint-auth-token",
+        "invalid_argv": [
+          "--endpoint-auth-token"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "endpoint_auth_token",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--endpoint-auth-token",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--endpoint-command",
+        "invalid_argv": [
+          "--endpoint-command"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "endpoint_command",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--endpoint-command",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--endpoint-name",
+        "invalid_argv": [
+          "--endpoint-name"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "endpoint_name",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--endpoint-name",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--endpoint-required-yaml",
+        "invalid_argv": [
+          "--endpoint-required-yaml"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "endpoint_required_yaml",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--endpoint-required-yaml",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--endpoint-status",
+        "invalid_argv": [
+          "--endpoint-status=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "endpoint_status",
+        "parsed_value": true,
+        "valid_argv": [
+          "--endpoint-status"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--endpoint-transport",
+        "invalid_argv": [
+          "--endpoint-transport",
+          "__invalid_choice__"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "endpoint_transport",
+        "parsed_value": "streamable-http",
+        "valid_argv": [
+          "--endpoint-transport",
+          "streamable-http"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--endpoint-url",
+        "invalid_argv": [
+          "--endpoint-url"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "endpoint_url",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--endpoint-url",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--export-config",
+        "invalid_argv": [
+          "--export-config"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "export_config",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--export-config",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--export-skill",
+        "invalid_argv": [
+          "--export-skill"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "export_skill",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--export-skill",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--fix",
+        "invalid_argv": [
+          "--fix=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "fix",
+        "parsed_value": true,
+        "valid_argv": [
+          "--fix"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--fix-ai-memory",
+        "invalid_argv": [
+          "--fix-ai-memory=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "fix_ai_memory",
+        "parsed_value": true,
+        "valid_argv": [
+          "--fix-ai-memory"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--fix-mcp",
+        "invalid_argv": [
+          "--fix-mcp=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "fix_mcp",
+        "parsed_value": true,
+        "valid_argv": [
+          "--fix-mcp"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--fix-skills",
+        "invalid_argv": [
+          "--fix-skills=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "fix_skills",
+        "parsed_value": true,
+        "valid_argv": [
+          "--fix-skills"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--force",
+        "invalid_argv": [
+          "--force=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "force",
+        "parsed_value": true,
+        "valid_argv": [
+          "--force"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--force-high-risk",
+        "invalid_argv": [
+          "--force-high-risk=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "force_high_risk",
+        "parsed_value": true,
+        "valid_argv": [
+          "--force-high-risk"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--format",
+        "invalid_argv": [
+          "--format",
+          "__invalid_choice__"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "format",
+        "parsed_value": "table",
+        "valid_argv": [
+          "--format",
+          "table"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--full",
+        "invalid_argv": [
+          "--full=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "full",
+        "parsed_value": true,
+        "valid_argv": [
+          "--full"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--get-github-token",
+        "invalid_argv": [
+          "--get-github-token=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "get_github_token",
+        "parsed_value": true,
+        "valid_argv": [
+          "--get-github-token"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--get-setting",
+        "invalid_argv": [
+          "--get-setting"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "get_setting",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--get-setting",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--git-branch",
+        "invalid_argv": [
+          "--git-branch"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "git_branch",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--git-branch",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--git-commit-message",
+        "invalid_argv": [
+          "--git-commit-message"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "git_commit_message",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--git-commit-message",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--git-discover",
+        "invalid_argv": [
+          "--git-discover"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "git_discover",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--git-discover",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--git-merge",
+        "invalid_argv": [
+          "--git-merge=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "git_merge",
+        "parsed_value": true,
+        "valid_argv": [
+          "--git-merge"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--git-source-id",
+        "invalid_argv": [
+          "--git-source-id"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "git_source_id",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--git-source-id",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--git-source-label",
+        "invalid_argv": [
+          "--git-source-label"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "git_source_label",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--git-source-label",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--git-source-target",
+        "invalid_argv": [
+          "--git-source-target"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "git_source_target",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--git-source-target",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--hermes",
+        "invalid_argv": [
+          "--hermes=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "hermes",
+        "parsed_value": true,
+        "valid_argv": [
+          "--hermes"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--icloud-backup",
+        "invalid_argv": [
+          "--icloud-backup=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "icloud_backup",
+        "parsed_value": true,
+        "valid_argv": [
+          "--icloud-backup"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--icloud-backup-status",
+        "invalid_argv": [
+          "--icloud-backup-status=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "icloud_backup_status",
+        "parsed_value": true,
+        "valid_argv": [
+          "--icloud-backup-status"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--ignore-change",
+        "invalid_argv": [
+          "--ignore-change"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "ignore_change",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--ignore-change",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--import-config",
+        "invalid_argv": [
+          "--import-config"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "import_config",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--import-config",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--include-high-risk",
+        "invalid_argv": [
+          "--include-high-risk=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "include_high_risk",
+        "parsed_value": true,
+        "valid_argv": [
+          "--include-high-risk"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--keep",
+        "invalid_argv": [
+          "--keep",
+          "not-an-int"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "keep",
+        "parsed_value": 1,
+        "valid_argv": [
+          "--keep",
+          "1"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--list-config-backups",
+        "invalid_argv": [
+          "--list-config-backups=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "list_config_backups",
+        "parsed_value": true,
+        "valid_argv": [
+          "--list-config-backups"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--list-endpoints",
+        "invalid_argv": [
+          "--list-endpoints=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "list_endpoints",
+        "parsed_value": true,
+        "valid_argv": [
+          "--list-endpoints"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--list-git-sources",
+        "invalid_argv": [
+          "--list-git-sources=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "list_git_sources",
+        "parsed_value": true,
+        "valid_argv": [
+          "--list-git-sources"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--list-icloud-backups",
+        "invalid_argv": [
+          "--list-icloud-backups=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "list_icloud_backups",
+        "parsed_value": true,
+        "valid_argv": [
+          "--list-icloud-backups"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--list-ignored",
+        "invalid_argv": [
+          "--list-ignored=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "list_ignored",
+        "parsed_value": true,
+        "valid_argv": [
+          "--list-ignored"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--list-languages",
+        "invalid_argv": [
+          "--list-languages=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "list_languages",
+        "parsed_value": true,
+        "valid_argv": [
+          "--list-languages"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--list-market-sources",
+        "invalid_argv": [
+          "--list-market-sources=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "list_market_sources",
+        "parsed_value": true,
+        "valid_argv": [
+          "--list-market-sources"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--list-mcp-inventory",
+        "invalid_argv": [
+          "--list-mcp-inventory=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "list_mcp_inventory",
+        "parsed_value": true,
+        "valid_argv": [
+          "--list-mcp-inventory"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--list-profiles",
+        "invalid_argv": [
+          "--list-profiles=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "list_profiles",
+        "parsed_value": true,
+        "valid_argv": [
+          "--list-profiles"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--list-rules",
+        "invalid_argv": [
+          "--list-rules=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "list_rules",
+        "parsed_value": true,
+        "valid_argv": [
+          "--list-rules"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--list-skill-backups",
+        "invalid_argv": [
+          "--list-skill-backups"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "list_skill_backups",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--list-skill-backups",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--list-skill-states",
+        "invalid_argv": [
+          "--list-skill-states=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "list_skill_states",
+        "parsed_value": true,
+        "valid_argv": [
+          "--list-skill-states"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--list-tool-paths",
+        "invalid_argv": [
+          "--list-tool-paths=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "list_tool_paths",
+        "parsed_value": true,
+        "valid_argv": [
+          "--list-tool-paths"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--locale-bundle",
+        "invalid_argv": [
+          "--locale-bundle"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "locale_bundle",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--locale-bundle",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--locale-code",
+        "invalid_argv": [
+          "--locale-code"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "locale_code",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--locale-code",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--locale-import",
+        "invalid_argv": [
+          "--locale-import"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "locale_import",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--locale-import",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--locale-template",
+        "invalid_argv": [
+          "--locale-template"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "locale_template",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--locale-template",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--management",
+        "invalid_argv": [
+          "--management=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "management",
+        "parsed_value": true,
+        "valid_argv": [
+          "--management"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--market",
+        "invalid_argv": [
+          "--market",
+          "__invalid_choice__"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "market",
+        "parsed_value": "sources",
+        "valid_argv": [
+          "--market",
+          "sources"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--market-agents",
+        "invalid_argv": [
+          "--market-agents"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "market_agents",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--market-agents",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--market-featured",
+        "invalid_argv": [
+          "--market-featured=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "market_featured",
+        "parsed_value": true,
+        "valid_argv": [
+          "--market-featured"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--market-install",
+        "invalid_argv": [
+          "--market-install"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "market_install",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--market-install",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--market-owner",
+        "invalid_argv": [
+          "--market-owner"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "market_owner",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--market-owner",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--market-preview",
+        "invalid_argv": [
+          "--market-preview"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "market_preview",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--market-preview",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--market-query",
+        "invalid_argv": [
+          "--market-query"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "market_query",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--market-query",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--market-skills",
+        "invalid_argv": [
+          "--market-skills"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "market_skills",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--market-skills",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--market-upgrade",
+        "invalid_argv": [
+          "--market-upgrade"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "market_upgrade",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--market-upgrade",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--mcp",
+        "invalid_argv": [
+          "--mcp=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "mcp",
+        "parsed_value": true,
+        "valid_argv": [
+          "--mcp"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--mcp-config-path",
+        "invalid_argv": [
+          "--mcp-config-path"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "mcp_config_path",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--mcp-config-path",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--mcp-market",
+        "invalid_argv": [
+          "--mcp-market",
+          "__invalid_choice__"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "mcp_market",
+        "parsed_value": "featured",
+        "valid_argv": [
+          "--mcp-market",
+          "featured"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--mcp-market-install",
+        "invalid_argv": [
+          "--mcp-market-install"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "mcp_market_install",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--mcp-market-install",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--merge-advice",
+        "invalid_argv": [
+          "--merge-advice=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "merge_advice",
+        "parsed_value": true,
+        "valid_argv": [
+          "--merge-advice"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--merge-fold",
+        "invalid_argv": [
+          "--merge-fold"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "merge_fold",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--merge-fold",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--merge-keep",
+        "invalid_argv": [
+          "--merge-keep"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "merge_keep",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--merge-keep",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--merge-skills",
+        "invalid_argv": [
+          "--merge-skills=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "merge_skills",
+        "parsed_value": true,
+        "valid_argv": [
+          "--merge-skills"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--migrate-skill-links",
+        "invalid_argv": [
+          "--migrate-skill-links=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "migrate_skill_links",
+        "parsed_value": true,
+        "valid_argv": [
+          "--migrate-skill-links"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--new-description",
+        "invalid_argv": [
+          "--new-description"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "new_description",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--new-description",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--new-name",
+        "invalid_argv": [
+          "--new-name"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "new_name",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--new-name",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--no-interactive",
+        "invalid_argv": [
+          "--no-interactive=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "no_interactive",
+        "parsed_value": true,
+        "valid_argv": [
+          "--no-interactive"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--only",
+        "invalid_argv": [
+          "--only"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "only",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--only",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--overwrite",
+        "invalid_argv": [
+          "--overwrite=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "overwrite",
+        "parsed_value": true,
+        "valid_argv": [
+          "--overwrite"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--probe-mcp",
+        "invalid_argv": [
+          "--probe-mcp=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "probe_mcp",
+        "parsed_value": true,
+        "valid_argv": [
+          "--probe-mcp"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--profile",
+        "invalid_argv": [
+          "--profile"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "profile",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--profile",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--progress-file",
+        "invalid_argv": [
+          "--progress-file"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "progress_file",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--progress-file",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--prune-icloud-backups",
+        "invalid_argv": [
+          "--prune-icloud-backups=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "prune_icloud_backups",
+        "parsed_value": true,
+        "valid_argv": [
+          "--prune-icloud-backups"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--prune-ignored",
+        "invalid_argv": [
+          "--prune-ignored=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "prune_ignored",
+        "parsed_value": true,
+        "valid_argv": [
+          "--prune-ignored"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--prune-skill-backups",
+        "invalid_argv": [
+          "--prune-skill-backups=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "prune_skill_backups",
+        "parsed_value": true,
+        "valid_argv": [
+          "--prune-skill-backups"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--prune-skill-lock",
+        "invalid_argv": [
+          "--prune-skill-lock=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "prune_skill_lock",
+        "parsed_value": true,
+        "valid_argv": [
+          "--prune-skill-lock"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--pull-git-sources",
+        "invalid_argv": [
+          "--pull-git-sources=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "pull_git_sources",
+        "parsed_value": true,
+        "valid_argv": [
+          "--pull-git-sources"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--push",
+        "invalid_argv": [
+          "--push=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "push",
+        "parsed_value": true,
+        "valid_argv": [
+          "--push"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--push-git-sources",
+        "invalid_argv": [
+          "--push-git-sources=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "push_git_sources",
+        "parsed_value": true,
+        "valid_argv": [
+          "--push-git-sources"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--read-rules",
+        "invalid_argv": [
+          "--read-rules"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "read_rules",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--read-rules",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--remove-client",
+        "invalid_argv": [
+          "--remove-client"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "remove_client",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--remove-client",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--remove-endpoint",
+        "invalid_argv": [
+          "--remove-endpoint"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "remove_endpoint",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--remove-endpoint",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--remove-git-source",
+        "invalid_argv": [
+          "--remove-git-source"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "remove_git_source",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--remove-git-source",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--remove-legacy-mcp",
+        "invalid_argv": [
+          "--remove-legacy-mcp=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "remove_legacy_mcp",
+        "parsed_value": true,
+        "valid_argv": [
+          "--remove-legacy-mcp"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--remove-market-source",
+        "invalid_argv": [
+          "--remove-market-source"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "remove_market_source",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--remove-market-source",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--remove-mcp-class",
+        "invalid_argv": [
+          "--remove-mcp-class",
+          "__invalid_choice__"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "remove_mcp_class",
+        "parsed_value": "attached",
+        "valid_argv": [
+          "--remove-mcp-class",
+          "attached"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--remove-mcp-entry",
+        "invalid_argv": [
+          "--remove-mcp-entry"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "remove_mcp_entry",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--remove-mcp-entry",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--rename-skill",
+        "invalid_argv": [
+          "--rename-skill"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "rename_skill",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--rename-skill",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--report",
+        "invalid_argv": [
+          "--report=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "report",
+        "parsed_value": true,
+        "valid_argv": [
+          "--report"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--reset-tool-path",
+        "invalid_argv": [
+          "--reset-tool-path",
+          "--definitely-unknown-parameter"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "reset_tool_path",
+        "parsed_value": [
+          "sample"
+        ],
+        "valid_argv": [
+          "--reset-tool-path",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--restore-config-backup",
+        "invalid_argv": [
+          "--restore-config-backup"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "restore_config_backup",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--restore-config-backup",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--restore-icloud-backup",
+        "invalid_argv": [
+          "--restore-icloud-backup"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "restore_icloud_backup",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--restore-icloud-backup",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--rollback-to",
+        "invalid_argv": [
+          "--rollback-to"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "rollback_to",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--rollback-to",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--rules-content",
+        "invalid_argv": [
+          "--rules-content"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "rules_content",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--rules-content",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--rules-file",
+        "invalid_argv": [
+          "--rules-file"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "rules_file",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--rules-file",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--rules-index",
+        "invalid_argv": [
+          "--rules-index",
+          "not-an-int"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "rules_index",
+        "parsed_value": 1,
+        "valid_argv": [
+          "--rules-index",
+          "1"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--scan-dir",
+        "invalid_argv": [
+          "--scan-dir"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "scan_dir",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--scan-dir",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--scan-only",
+        "invalid_argv": [
+          "--scan-only=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "scan_only",
+        "parsed_value": true,
+        "valid_argv": [
+          "--scan-only"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--set-active-profile",
+        "invalid_argv": [
+          "--set-active-profile"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "set_active_profile",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--set-active-profile",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--set-auth-secret",
+        "invalid_argv": [
+          "--set-auth-secret"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "set_auth_secret",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--set-auth-secret",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--set-auto-discover",
+        "invalid_argv": [
+          "--set-auto-discover"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "set_auto_discover",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--set-auto-discover",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--set-command",
+        "invalid_argv": [
+          "--set-command"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "set_command",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--set-command",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--set-github-token",
+        "invalid_argv": [
+          "--set-github-token"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "set_github_token",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--set-github-token",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--set-language",
+        "invalid_argv": [
+          "--set-language"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "set_language",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--set-language",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--set-market-source",
+        "invalid_argv": [
+          "--set-market-source",
+          "--definitely-unknown-parameter"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "set_market_source",
+        "parsed_value": [
+          "alpha",
+          "https://example.invalid/market"
+        ],
+        "valid_argv": [
+          "--set-market-source",
+          "alpha",
+          "https://example.invalid/market"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--set-name",
+        "invalid_argv": [
+          "--set-name"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "set_name",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--set-name",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--set-primary-git-source",
+        "invalid_argv": [
+          "--set-primary-git-source"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "set_primary_git_source",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--set-primary-git-source",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--set-setting",
+        "invalid_argv": [
+          "--set-setting"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "set_setting",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--set-setting",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--set-tool-path",
+        "invalid_argv": [
+          "--set-tool-path",
+          "only-one"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "set_tool_path",
+        "parsed_value": [
+          "sample-1",
+          "sample-2",
+          "sample-3"
+        ],
+        "valid_argv": [
+          "--set-tool-path",
+          "sample-1",
+          "sample-2",
+          "sample-3"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--set-unified-dir",
+        "invalid_argv": [
+          "--set-unified-dir"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "set_unified_dir",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--set-unified-dir",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--set-url",
+        "invalid_argv": [
+          "--set-url"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "set_url",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--set-url",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--set-webdav-credential",
+        "invalid_argv": [
+          "--set-webdav-credential"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "set_webdav_credential",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--set-webdav-credential",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--set-webdav-url",
+        "invalid_argv": [
+          "--set-webdav-url"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "set_webdav_url",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--set-webdav-url",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--setup-all",
+        "invalid_argv": [
+          "--setup-all=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "setup_all",
+        "parsed_value": true,
+        "valid_argv": [
+          "--setup-all"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--shared-rules-apply",
+        "invalid_argv": [
+          "--shared-rules-apply",
+          "--definitely-unknown-parameter"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "shared_rules_apply",
+        "parsed_value": [
+          "sample"
+        ],
+        "valid_argv": [
+          "--shared-rules-apply",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--shared-rules-audit",
+        "invalid_argv": [
+          "--shared-rules-audit=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "shared_rules_audit",
+        "parsed_value": true,
+        "valid_argv": [
+          "--shared-rules-audit"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--shared-rules-get",
+        "invalid_argv": [
+          "--shared-rules-get=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "shared_rules_get",
+        "parsed_value": true,
+        "valid_argv": [
+          "--shared-rules-get"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--shared-rules-set",
+        "invalid_argv": [
+          "--shared-rules-set"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "shared_rules_set",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--shared-rules-set",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--shared-rules-toggle",
+        "invalid_argv": [
+          "--shared-rules-toggle",
+          "only-one"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "shared_rules_toggle",
+        "parsed_value": [
+          "sample-1",
+          "sample-2"
+        ],
+        "valid_argv": [
+          "--shared-rules-toggle",
+          "sample-1",
+          "sample-2"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--skill-backup-stats",
+        "invalid_argv": [
+          "--skill-backup-stats=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "skill_backup_stats",
+        "parsed_value": true,
+        "valid_argv": [
+          "--skill-backup-stats"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--skill-insight",
+        "invalid_argv": [
+          "--skill-insight=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "skill_insight",
+        "parsed_value": true,
+        "valid_argv": [
+          "--skill-insight"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--skill-provenance",
+        "invalid_argv": [
+          "--skill-provenance=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "skill_provenance",
+        "parsed_value": true,
+        "valid_argv": [
+          "--skill-provenance"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--skill-rollback",
+        "invalid_argv": [
+          "--skill-rollback"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "skill_rollback",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--skill-rollback",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--skill-usage",
+        "invalid_argv": [
+          "--skill-usage=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "skill_usage",
+        "parsed_value": true,
+        "valid_argv": [
+          "--skill-usage"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--skills",
+        "invalid_argv": [
+          "--skills=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "skills",
+        "parsed_value": true,
+        "valid_argv": [
+          "--skills"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--skills-path",
+        "invalid_argv": [
+          "--skills-path"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "skills_path",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--skills-path",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--skip-discovered",
+        "invalid_argv": [
+          "--skip-discovered=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "skip_discovered",
+        "parsed_value": true,
+        "valid_argv": [
+          "--skip-discovered"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--snapshot",
+        "invalid_argv": [
+          "--snapshot=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "snapshot",
+        "parsed_value": true,
+        "valid_argv": [
+          "--snapshot"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--strict-skill-state",
+        "invalid_argv": [
+          "--strict-skill-state=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "strict_skill_state",
+        "parsed_value": true,
+        "valid_argv": [
+          "--strict-skill-state"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--sync",
+        "invalid_argv": [
+          "--sync=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "sync",
+        "parsed_value": true,
+        "valid_argv": [
+          "--sync"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--sync-webdav-pull",
+        "invalid_argv": [
+          "--sync-webdav-pull=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "sync_webdav_pull",
+        "parsed_value": true,
+        "valid_argv": [
+          "--sync-webdav-pull"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--sync-webdav-push",
+        "invalid_argv": [
+          "--sync-webdav-push=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "sync_webdav_push",
+        "parsed_value": true,
+        "valid_argv": [
+          "--sync-webdav-push"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--test-endpoint",
+        "invalid_argv": [
+          "--test-endpoint"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "test_endpoint",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--test-endpoint",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--unified-dir",
+        "invalid_argv": [
+          "--unified-dir"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "unified_dir",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--unified-dir",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--unignore-change",
+        "invalid_argv": [
+          "--unignore-change"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "unignore_change",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--unignore-change",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--uninstall-skill",
+        "invalid_argv": [
+          "--uninstall-skill"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "uninstall_skill",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--uninstall-skill",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--update",
+        "invalid_argv": [
+          "--update=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "update",
+        "parsed_value": true,
+        "valid_argv": [
+          "--update"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--update-client",
+        "invalid_argv": [
+          "--update-client"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "update_client",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--update-client",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--update-endpoint",
+        "invalid_argv": [
+          "--update-endpoint"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "update_endpoint",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--update-endpoint",
+          "sample"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--usage-since",
+        "invalid_argv": [
+          "--usage-since"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "usage_since",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--usage-since",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--version",
+        "invalid_argv": [
+          "--version=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "version",
+        "parsed_value": true,
+        "valid_argv": [
+          "--version"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--webdav-status",
+        "invalid_argv": [
+          "--webdav-status=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "webdav_status",
+        "parsed_value": true,
+        "valid_argv": [
+          "--webdav-status"
+        ]
+      },
+      {
+        "action": "store",
+        "flag": "--write-rules",
+        "invalid_argv": [
+          "--write-rules"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "write_rules",
+        "parsed_value": "sample",
+        "valid_argv": [
+          "--write-rules",
+          "sample"
+        ]
+      },
+      {
+        "action": "store_true",
+        "flag": "--yes",
+        "invalid_argv": [
+          "--yes=unexpected"
+        ],
+        "invalid_exit_code": 2,
+        "invalid_stderr_present": true,
+        "parsed_dest": "yes",
+        "parsed_value": true,
+        "valid_argv": [
+          "--yes"
+        ]
+      }
+    ],
+    "parse_sample_matrix_count": 230,
+    "unknown_argument_real_execution": {
+      "argv": [
+        "<PYTHON>",
+        "<WORKSPACE>/scan.py",
+        "--definitely-unknown-parameter"
+      ],
+      "exit_code": 2,
+      "stderr_contains_unrecognized": true,
+      "stdout_empty": true
+    },
+    "v1_required": {
+      "allow_abbrev": false,
+      "custom_version_json": true,
+      "explicit_action_beats_format": true,
+      "keep_default": 1,
+      "new_cleanup_flags": 5,
+      "version_fields_preserved": [
+        "version",
+        "semver_ok",
+        "build",
+        "build_number",
+        "full"
+      ]
+    },
+    "version_command_real_execution": {
+      "argv": [
+        "<PYTHON>",
+        "<WORKSPACE>/scan.py",
+        "--config",
+        "<CONFIG>/config.yaml",
+        "--version"
+      ],
+      "exit_code": 0,
+      "output": {
+        "build": 247,
+        "build_number": 247,
+        "full": "v0.60.0 (build 247)",
+        "semver_ok": true,
+        "version": "0.60.0"
+      },
+      "stderr": ""
+    },
+    "version_fields_required": [
+      "version",
+      "semver_ok",
+      "build",
+      "build_number",
+      "full"
+    ],
+    "version_flag_is_bool_action": true
+  },
+  "schema_version": 1
+}

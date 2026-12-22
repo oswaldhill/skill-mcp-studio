@@ -1,3 +1,4 @@
+<!-- no-python:allow-history:start -->
 # skill-mcp-studio 详细设计文档
 
 **——阶段二：CLI 通用化**
@@ -437,3 +438,4 @@ GUI（只读审计看板）在单 profile 之外，直接消费 `--all-profiles 
 3. **退出码迁移影响面** → **已定案（零影响面）**：已 `grep` 排查仓库内外，无任何外部脚本调用 `scan.py`/`skill-mcp-studio` 并依赖「恒为 0」——所有 `scan.py` 引用均在文档示例中，`scripts/` 仅含 MCP 服务器脚本、`core/*.py` 中的 `returncode == 0` 均为内部 `subprocess` 调用，不构成迁移阻塞。退出码 0/1/2 可直接启用（ADR-10）。
 4. **schema_version 落地** → **已定案**：profile schema 的版本字段即 config **顶层** `schema_version: 1`，由 `profile_loader._validate_schema_version` 强制（未知版本 fail fast → 退出码 2）。汇总报告 JSON 的 `schema_version: 1` 沿用同一版本号，二者对齐。
 5. **stdio 探测的 Windows 兼容** → **代码级适配已完成（2026-09-05 评审整改）**：`transport.py` 已消除三处 POSIX 专属依赖——`select.select`（Windows 不支持管道）改为后台读线程 + 队列；`SIGTERM/SIGKILL` 改为跨平台的 `proc.terminate()/proc.kill()`；Windows 下子进程加 `CREATE_NO_WINDOW` 避免闪窗。**真机验证仍待 Windows 环境**（本机仅 macOS），届时补跑 `test_stdio_probe`/`test_transport_dispatch` 即可收口。
+<!-- no-python:allow-history:end -->

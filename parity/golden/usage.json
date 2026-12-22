@@ -1,0 +1,199 @@
+{
+  "progress_file_snapshot": {
+    "done": 5,
+    "pct": 100,
+    "phase": "完成",
+    "total": 5
+  },
+  "schema_version": 1,
+  "v060_has_coverage": false,
+  "v060_report": {
+    "ranking": [
+      {
+        "browse": 0,
+        "edit": 0,
+        "last_used": "2026-12-20T00:00:00Z",
+        "load": 2,
+        "name": "alpha",
+        "used": true
+      },
+      {
+        "browse": 0,
+        "edit": 0,
+        "last_used": "2026-12-19T05:00:00Z",
+        "load": 2,
+        "name": "gamma",
+        "used": true
+      },
+      {
+        "browse": 0,
+        "edit": 0,
+        "last_used": null,
+        "load": 1,
+        "name": "legacy",
+        "used": true
+      },
+      {
+        "browse": 0,
+        "edit": 1,
+        "last_used": "2026-12-01T00:00:00Z",
+        "load": 0,
+        "name": "beta",
+        "used": true
+      }
+    ],
+    "scanned_files": 5,
+    "sessions_dir": [
+      "<HOME>/sessions"
+    ],
+    "since": null,
+    "skills": {
+      "alpha": {
+        "browse": 0,
+        "edit": 0,
+        "first_used": "2026-12-19T00:00:00Z",
+        "last_edit": null,
+        "last_used": "2026-12-20T00:00:00Z",
+        "load": 2,
+        "name": "alpha",
+        "sessions": 2,
+        "tools": {
+          "exec_command": 2
+        },
+        "used": true
+      },
+      "beta": {
+        "browse": 0,
+        "edit": 1,
+        "first_used": "2026-12-01T00:00:00Z",
+        "last_edit": "2026-12-01T00:00:00Z",
+        "last_used": "2026-12-01T00:00:00Z",
+        "load": 0,
+        "name": "beta",
+        "sessions": 1,
+        "tools": {
+          "apply_patch": 1
+        },
+        "used": true
+      },
+      "gamma": {
+        "browse": 0,
+        "edit": 0,
+        "first_used": "2026-12-18T23:30:00-05:00",
+        "last_edit": null,
+        "last_used": "2026-12-19T05:00:00Z",
+        "load": 2,
+        "name": "gamma",
+        "sessions": 1,
+        "tools": {
+          "exec_command": 2
+        },
+        "used": true
+      },
+      "legacy": {
+        "browse": 0,
+        "edit": 0,
+        "first_used": null,
+        "last_edit": null,
+        "last_used": null,
+        "load": 1,
+        "name": "legacy",
+        "sessions": 1,
+        "tools": {
+          "exec_command": 1
+        },
+        "used": true
+      }
+    },
+    "source": "codex",
+    "summary": {
+      "browse_only": 1,
+      "installed": 5,
+      "installed_names": [
+        "alpha",
+        "beta",
+        "gamma",
+        "legacy",
+        "unused"
+      ],
+      "loaded": 3,
+      "never_used": [
+        "unused"
+      ],
+      "unused_load": [
+        "beta"
+      ],
+      "used": 4
+    },
+    "tool_calls": 6
+  },
+  "v1_required": {
+    "coverage_fields": [
+      "earliest",
+      "latest",
+      "scanned_files",
+      "parsed_files",
+      "valid_timestamp_records",
+      "missing_timestamp_records",
+      "invalid_lines",
+      "scan_errors",
+      "total_records",
+      "invalid_line_ratio",
+      "dirs",
+      "quality"
+    ],
+    "default_selection_allowed": false,
+    "fixture_expected": {
+      "candidates": [
+        "beta",
+        "unused"
+      ],
+      "invalid_line_ratio": 0.25,
+      "invalid_lines": 2,
+      "missing_timestamp_records": 1,
+      "parsed_files": 5,
+      "scanned_files": 5,
+      "total_records": 8,
+      "valid_timestamp_records": 5
+    },
+    "quality_boundaries": [
+      {
+        "invalid": 40,
+        "missing": 0,
+        "quality": "sufficient",
+        "ratio": 0.04,
+        "valid": 960
+      },
+      {
+        "invalid": 49,
+        "missing": 0,
+        "quality": "sufficient",
+        "ratio": 0.049,
+        "valid": 951
+      },
+      {
+        "invalid": 50,
+        "missing": 0,
+        "quality": "partial",
+        "ratio": 0.05,
+        "valid": 950
+      },
+      {
+        "invalid": 51,
+        "missing": 0,
+        "quality": "partial",
+        "ratio": 0.051,
+        "valid": 949
+      },
+      {
+        "invalid": 60,
+        "missing": 0,
+        "quality": "partial",
+        "ratio": 0.06,
+        "valid": 940
+      }
+    ],
+    "quality_formula": "invalid_line_ratio = invalid_lines / (valid_timestamp_records + missing_timestamp_records + invalid_lines)",
+    "utc_normalization": true
+  }
+}

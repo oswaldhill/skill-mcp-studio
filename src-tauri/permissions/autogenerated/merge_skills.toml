@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-merge-skills"
+description = "Enables the merge_skills command without any pre-configured scope."
+commands.allow = ["merge_skills"]
+
+[[permission]]
+identifier = "deny-merge-skills"
+description = "Denies the merge_skills command without any pre-configured scope."
+commands.deny = ["merge_skills"]

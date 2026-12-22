@@ -1,0 +1,170 @@
+{
+  "cases": {
+    "disable_skill_dry_run": {
+      "message": "would disable alpha by removing its symlink",
+      "name": "PerSkillClient",
+      "path": "<TMP>/clients/per_skill",
+      "status": "dry-run"
+    },
+    "disable_skill_mixed_v060": {
+      "message": "mixed form: migrate to per-skill links first",
+      "name": "MixedClient",
+      "path": "<TMP>/clients/mixed",
+      "status": "skip"
+    },
+    "disable_skill_root_v060": {
+      "message": "root-symlink form: disable whole repo instead of per-skill",
+      "name": "RootClient",
+      "path": "<TMP>/clients/root",
+      "status": "skip"
+    },
+    "link_forms": {
+      "mixed": "mixed",
+      "per_skill": "per_skill",
+      "root": "root"
+    },
+    "migrate_root_actual": {
+      "message": "migrated root symlink to 3 per-skill symlinks",
+      "name": "RootClient",
+      "path": "<TMP>/clients/root",
+      "status": "migrated"
+    },
+    "migrate_root_dry_run": {
+      "message": "would migrate root symlink to 3 per-skill symlinks",
+      "name": "RootClient",
+      "path": "<TMP>/clients/root",
+      "status": "dry-run"
+    },
+    "read_skill_states": {
+      "mixed": {
+        "alpha": "enabled",
+        "beta": "disabled",
+        "gamma": "disabled"
+      },
+      "per_skill": {
+        "alpha": "enabled",
+        "beta": "enabled",
+        "gamma": "disabled"
+      },
+      "root": {
+        "alpha": "enabled",
+        "beta": "enabled",
+        "gamma": "enabled"
+      }
+    },
+    "root_form_after_migrate": "per_skill",
+    "tree_after_operations": [
+      {
+        "mode": "0755",
+        "path": "clients",
+        "type": "dir"
+      },
+      {
+        "mode": "0755",
+        "path": "clients/mixed",
+        "type": "dir"
+      },
+      {
+        "path": "clients/mixed/alpha",
+        "target": "../../unified/alpha",
+        "type": "symlink"
+      },
+      {
+        "mode": "0755",
+        "path": "clients/mixed/beta",
+        "type": "dir"
+      },
+      {
+        "mode": "0644",
+        "path": "clients/mixed/beta/SKILL.md",
+        "sha256": "440ed6c4b49d7b076f03d76d569d9caba1cd5e6ab1389d05cc33dc0ef38b71f2",
+        "size": 98,
+        "type": "file"
+      },
+      {
+        "mode": "0755",
+        "path": "clients/per_skill",
+        "type": "dir"
+      },
+      {
+        "path": "clients/per_skill/alpha",
+        "target": "../../unified/alpha",
+        "type": "symlink"
+      },
+      {
+        "path": "clients/per_skill/beta",
+        "target": "../../unified/beta",
+        "type": "symlink"
+      },
+      {
+        "mode": "0700",
+        "path": "clients/root",
+        "type": "dir"
+      },
+      {
+        "path": "clients/root/alpha",
+        "target": "../../unified/alpha",
+        "type": "symlink"
+      },
+      {
+        "path": "clients/root/beta",
+        "target": "../../unified/beta",
+        "type": "symlink"
+      },
+      {
+        "path": "clients/root/gamma",
+        "target": "../../unified/gamma",
+        "type": "symlink"
+      },
+      {
+        "mode": "0755",
+        "path": "unified",
+        "type": "dir"
+      },
+      {
+        "mode": "0755",
+        "path": "unified/alpha",
+        "type": "dir"
+      },
+      {
+        "mode": "0644",
+        "path": "unified/alpha/SKILL.md",
+        "sha256": "fbc2801db1d2b5c91c3f21343f8cd7adf91cede8b335cbe517731a7b18fde497",
+        "size": 102,
+        "type": "file"
+      },
+      {
+        "mode": "0755",
+        "path": "unified/beta",
+        "type": "dir"
+      },
+      {
+        "mode": "0644",
+        "path": "unified/beta/SKILL.md",
+        "sha256": "440ed6c4b49d7b076f03d76d569d9caba1cd5e6ab1389d05cc33dc0ef38b71f2",
+        "size": 98,
+        "type": "file"
+      },
+      {
+        "mode": "0755",
+        "path": "unified/gamma",
+        "type": "dir"
+      },
+      {
+        "mode": "0644",
+        "path": "unified/gamma/SKILL.md",
+        "sha256": "cd924a9479cbf7fee6ba9ffe0bcbd9b05d20039bb83090f9eb92b2d01dbc8e82",
+        "size": 102,
+        "type": "file"
+      }
+    ],
+    "v1_required": {
+      "cleanup_does_not_claim_persistent_backup": true,
+      "mixed_no_auto_migrate_command": true,
+      "root_fix_unsupported_manual_steps_non_empty": true,
+      "root_fix_unsupported_no_auto_migrate_command": true,
+      "root_migrate_command": "skill-mcp-studio-cli --migrate-skill-links --client \"RootClient\""
+    }
+  },
+  "schema_version": 1
+}

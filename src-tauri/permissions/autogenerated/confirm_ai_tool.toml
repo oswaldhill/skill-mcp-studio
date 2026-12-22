@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-confirm-ai-tool"
+description = "Enables the confirm_ai_tool command without any pre-configured scope."
+commands.allow = ["confirm_ai_tool"]
+
+[[permission]]
+identifier = "deny-confirm-ai-tool"
+description = "Denies the confirm_ai_tool command without any pre-configured scope."
+commands.deny = ["confirm_ai_tool"]

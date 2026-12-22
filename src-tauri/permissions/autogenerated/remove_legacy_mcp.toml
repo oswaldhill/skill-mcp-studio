@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-remove-legacy-mcp"
+description = "Enables the remove_legacy_mcp command without any pre-configured scope."
+commands.allow = ["remove_legacy_mcp"]
+
+[[permission]]
+identifier = "deny-remove-legacy-mcp"
+description = "Denies the remove_legacy_mcp command without any pre-configured scope."
+commands.deny = ["remove_legacy_mcp"]

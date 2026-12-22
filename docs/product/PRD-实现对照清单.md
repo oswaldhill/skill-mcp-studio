@@ -1,15 +1,15 @@
 # PRD ↔ 实现 对照清单
 
 > 生成口径：本清单由 `docs/product/prd_impl_matrix.json` 派生，**每条「证据」都由
-> `tests/test_prd_impl_matrix.py` 自动核对**——CLI 参数必须在 `scan.py` 里真实存在、
+> `cargo xtask verify` 与 Rust 测试自动核对**——CLI 参数必须在 `crates/sms-engine/src/cli/args.rs` 与 `parity/cli_flags.json` 中真实存在、
 > 代码符号必须在指定文件里出现、GUI 选择器必须在 `dashboard.html` 里出现。
 > 因此这份清单不会因为「文档写了但代码没有」而失真，也不会因为代码改名而悄悄过期
 > （门禁会红）。
 >
-> 对照的 PRD 版本：**v1.8**（2026-11-07，移除 Hook 后由 80 条减为 75 条）。PRD 本身见
+> 对照的 PRD 版本：**v1.11**（2026-12-22；保留 v1.8 的 75 条基线需求并更新 Rust 证据）。PRD 本身见
 > [`PRD-产品需求文档.md`](./PRD-产品需求文档.md)。
 >
-> 2026-12-21 复核：本表覆盖 PRD v1.8 的 75 条基线需求，状态计数与 JSON 数据一致。
+> 2026-12-22 复核：本表覆盖 PRD v1.8 的 75 条基线需求，状态计数与 JSON 数据一致。
 > v1.8 之后新增的 AI 顾问、MCP/DSH 市场、i18n、内置 CLI 等能力不在本表统计内。
 
 ## 1. 总览
@@ -44,25 +44,25 @@
 
 | ID | PRD | 能力 | 类型 | 状态 | 证据 | 备注 |
 |---|---|---|---|---|---|---|
-| 6.1-01 | §6.1 | 列出本机所有客户端（声明 + 自动发现 + 手动三来源归一去重） | 读 | ✅ 已实现 | `--management`；`core/management_snapshot.py` → `def build` | 本机实测发现 23 个客户端 |
-| 6.1-02 | §6.1 | 展示安装证据（app bundle / CLI 命令 / 配置路径） | 读 | ✅ 已实现 | `core/tool_registry.py` → `def detect_installation`；GUI `ad-pill` | — |
-| 6.1-03 | §6.1 | 展示 Skills 路径合规 + 链接形态（per_skill / root / mixed / n/a） | 读 | ✅ 已实现 | `core/skill_state.py` → `def skill_link_form`；`gui/dashboard.html` → `linkFormText` | 四态；n/a 表示该客户端无 skills 语义 |
-| 6.1-04 | §6.1 | 展示 MCP 挂载端点（显式 / 自动全部） | 读 | ✅ 已实现 | `core/management_snapshot.py` → `mcp_attach` | — |
+| 6.1-01 | §6.1 | 列出本机所有客户端（声明 + 自动发现 + 手动三来源归一去重） | 读 | ✅ 已实现 | `--management`；`crates/sms-audit/src/snapshot.rs` → `pub fn build` | 本机实测发现 23 个客户端 |
+| 6.1-02 | §6.1 | 展示安装证据（app bundle / CLI 命令 / 配置路径） | 读 | ✅ 已实现 | `crates/sms-config/src/registry.rs` → `builtin_registry`；GUI `ad-pill` | — |
+| 6.1-03 | §6.1 | 展示 Skills 路径合规 + 链接形态（per_skill / root / mixed / n/a） | 读 | ✅ 已实现 | `crates/sms-skills/src/links.rs` → `skill_link_form_paths`；`gui/dashboard.html` → `linkFormText` | 四态；n/a 表示该客户端无 skills 语义 |
+| 6.1-04 | §6.1 | 展示 MCP 挂载端点（显式 / 自动全部） | 读 | ✅ 已实现 | `crates/sms-audit/src/snapshot.rs` → `mcp_attach` | — |
 | 6.1-05 | §6.1 | 查看客户端完整详情（含配置解析出的 MCP 条目） | 读 | ✅ 已实现 | GUI `showAgentDetail` | 右侧 Sheet |
 | 6.1-06 | §6.1 | 纳入 / 移出客户端（主流工具勾选 + 自定义添加） | 写 | ✅ 已实现 | `--add-client`；`--remove-client`；`--add-defaults` | — |
 | 6.1-07 | §6.1 | 重新扫描（含自动发现） | 写（触发生成） | ✅ 已实现 | `--discover` | — |
-| 6.2-01 | §6.2 | 展示统一技能目录、技能总数 | 读 | ✅ 已实现 | `core/management_snapshot.py` → `unified_dir` | 本机实测 192 个技能 |
+| 6.2-01 | §6.2 | 展示统一技能目录、技能总数 | 读 | ✅ 已实现 | `crates/sms-audit/src/snapshot.rs` → `unified_dir` | 本机实测 192 个技能 |
 | 6.2-02 | §6.2 | 搜索 / 筛选技能清单（全部 / 已启用 / 部分 / 未启用 / 可升级） | 读 | ✅ 已实现 | GUI `data-seg="partial"`；GUI `data-seg="updatable"` | 五段筛选 |
 | 6.2-03 | §6.2 | 网格 / 列表视图切换（记忆于 localStorage） | 读 | ✅ 已实现 | GUI `localStorage` | — |
 | 6.2-04 | §6.2 | 查看单技能详情（描述 + 每客户端启用状态） | 读 | ✅ 已实现 | GUI `showSkillDetail` | — |
 | 6.2-05 | §6.2 | 每客户端技能启停（ToggleSwitch） | 写 | ✅ 已实现 | `--enable-skill`；`--disable-skill` | 仅 per_skill 形态可用；root 形态返回 skip（缺口 #7） |
 | 6.2-06 | §6.2 | 一键合并（dry-run 预览 → 确认实写） | 写 | ✅ 已实现 | `--fix-skills` | — |
-| 6.2-07 | §6.2 | 技能清单展示版本（本地 SKILL.md frontmatter version） | 读 | ✅ 已实现 | `core/skill_state.py` → `def read_skill_meta` | 无版本时回落最后更新时间 |
-| 6.2-08 | §6.2 | 更新检查（五态：有更新 / 最新 / 未知 / 登记失效 / 仓库待同步） | 读 | ✅ 已实现 | `--market`；`core/skill_market.py` → `repo_outdated` | 本机实测 total=192（skill 39 + repo 153） |
+| 6.2-07 | §6.2 | 技能清单展示版本（本地 SKILL.md frontmatter version） | 读 | ✅ 已实现 | `crates/sms-skills/src/links.rs` → `read_skill_meta` | 无版本时回落最后更新时间 |
+| 6.2-08 | §6.2 | 更新检查（五态：有更新 / 最新 / 未知 / 登记失效 / 仓库待同步） | 读 | ✅ 已实现 | `--market`；`crates/sms-skills/src/market.rs` → `repo_outdated` | 本机实测 total=192（skill 39 + repo 153） |
 | 6.2-09 | §6.2 | 市场源管理（默认 skills.sh，可删改，支持自定义远端源） | 写（通用） | ✅ 已实现 | `--set-market-source`；`--remove-market-source`；`--list-market-sources` | — |
 | 6.2-10 | §6.2 | 设置统一技能目录 | 写（通用） | ✅ 已实现 | `--set-unified-dir` | — |
 | 6.2-11 | §6.2 | 市场搜索 / 安装 / 升级已装技能 | 写（业务） | ✅ 已实现 | `--market-install`；`--market-upgrade`；`--market-query` | 安装/升级来自第三方仓库，必须 --yes 显式确认 |
-| 6.2-12 | §6.2 | 技能使用统计（使用画像：load/browse/edit/last_used/never_used） | 读 | ✅ 已实现 | `--skill-insight`；`core/skill_usage.py` → `never_used` | 本机实测已装 193 / 用过 22 / never_used 171；依赖会话日志完整性（缺口 #8） |
+| 6.2-12 | §6.2 | 技能使用统计（使用画像：load/browse/edit/last_used/never_used） | 读 | ✅ 已实现 | `--skill-insight`；`crates/sms-skills/src/usage.rs` → `never_used` | 本机实测已装 193 / 用过 22 / never_used 171；依赖会话日志完整性（缺口 #8） |
 | 6.2-13 | §6.2 | 备份与回滚（升级前自动备份） | 写（业务） | ✅ 已实现 | `--list-skill-backups`；`--skill-rollback` | data/skill_backups/<name>/<时间戳>/；回滚前另存 .before-restore-<时间戳> |
 | 6.2-14 | §6.2 | 启停矩阵与形态迁移（list / audit / migrate） | 读 + 写 | ✅ 已实现 | `--list-skill-states`；`--audit-skill-states`；`--migrate-skill-links` | 本机 6 客户端 × 192 技能；root → per_skill 迁移为原子替换 + 校验 + 失败还原 |
 | 6.2-15 | §6.2 | 跨设备配置同步（WebDAV） | 写（通用） | ✅ 已实现 | `--sync-webdav-push`；`--sync-webdav-pull`；`--webdav-status` | 只同步 3 个个人配置文件，不同步 token 与技能本体；冲突不自动合并，先留档 |
@@ -75,12 +75,12 @@
 | 6.2.1-R6 | §6.2.1 | 提醒节流（不再提醒，状态落 overlay 不写 config.yaml） | 写（本地） | ⬜ 未实现（已立需求） | data/local_overrides.yaml 同层 | 不改 config.yaml；与现有 overlay 写层同模式，重启后保持 |
 | 6.2.1-R7 | §6.2.1 | 入口与触发时机（技能页入口；启动不弹窗打断） | 读 | ⬜ 未实现（已立需求） | 仅技能页提示条 | 启动不弹窗打断，只在技能页给可关闭的提示条 |
 | 6.2.1-R8 | §6.2.1 | 与 MCP 的边界（不得合并成一个数字） | 边界 | ⬜ 未实现（已立需求） | MCP 清理走 MCP 页既有分类 | 由门禁断言守住：技能与 MCP 各自计数，不得合并成一个数字 |
-| 6.3-01 | §6.3 | 端点库（key / name / url / transport / 探活 / 能力组） | 读 | ✅ 已实现 | `core/management_snapshot.py` → `endpoints` | — |
+| 6.3-01 | §6.3 | 端点库（key / name / url / transport / 探活 / 能力组） | 读 | ✅ 已实现 | `crates/sms-audit/src/snapshot.rs` → `endpoints` | — |
 | 6.3-02 | §6.3 | 每客户端 MCP 条目分类（已挂载 / 旧通道 / 未纳管） | 读 | ✅ 已实现 | GUI `CLASS_TRANSLATE` | — |
 | 6.3-03 | §6.3 | 端点 × 客户端覆盖矩阵 | 读 | ✅ 已实现 | GUI `data-page="mcp"` | — |
 | 6.3-04 | §6.3 | 端点库增 / 删 / 改 | 写（通用） | ✅ 已实现 | `--add-endpoint`；`--remove-endpoint`；`--update-endpoint` | — |
 | 6.3-05 | §6.3 | 客户端挂载端点调整 | 写（业务） | ✅ 已实现 | `--attach-endpoints` | — |
-| 6.3-06 | §6.3（补） | 端点活体探测（initialize + tools/list，HTTP 与 stdio） | 读 | ✅ 已实现 | `--endpoint-status`；`core/transport.py` → `def probe_stdio` | PRD §6.3 原表未列，本次补入 |
+| 6.3-06 | §6.3（补） | 端点活体探测（initialize + tools/list，HTTP 与 stdio） | 读 | ✅ 已实现 | `--endpoint-status`；`crates/sms-mcp/src/transport.rs` → `probe_stdio` | PRD §6.3 原表未列，本次补入 |
 | 6.4-01 | §6.4 | 统一技能目录（可改） | 写 | ✅ 已实现 | `--set-unified-dir` | — |
 | 6.4-03 | §6.4 | 自动发现开关（写 overlay） | 写 | ✅ 已实现 | `--set-auto-discover` | 与 §6.4 的 P-3 定案一致；重定向参数 --profile/--config 仍被 Rust 拒 |
 | 6.4-04 | §6.4 | 活动 endpoint（active_profile）切换 | 写 | ✅ 已实现 | `--set-active-profile` | 注意 --active-profile（无 set-）是被 Rust 拒绝的重定向参数，两者不同 |
@@ -99,21 +99,21 @@
 | 6.8-01 | §6.8（补） | 概览：受管客户端 / 已安装 / 仅配置 / 未安装 / 统一技能 / 主流已纳入 六项 KPI | 读 | ✅ 已实现 | GUI `受管客户端`；GUI `主流已纳入` | PRD §6 原缺概览页需求，本次补入；**概览不含 MCP 探活 KPI**（探活已移至独立「端点状态」区，§5.3 已改正） |
 | 6.8-02 | §6.8（补） | 概览：端点连通性独立呈现（与配置审计分离） | 读 | ✅ 已实现 | GUI `endpoint-status`；`--endpoint-status` | 审计只判配置，通断独立，避免总览颜色误导 |
 | 6.8-03 | §6.8（补） | 概览：快捷操作（添加客户端 / 修复链接 / 全量检查 / 管理端点） | 读 | ✅ 已实现 | GUI `quickbox` | — |
-| 7-01 | §7 | 写操作统一「备份 → 原子写 → 校验 → 回滚」 | 非功能 | ✅ 已实现 | `core/file_atomic.py` → `def backup_path`；`core/skill_link_migrator.py` → `os.replace` | symlink 用 os.symlink(tmp)+os.replace，无删除窗口 |
+| 7-01 | §7 | 写操作统一「备份 → 原子写 → 校验 → 回滚」 | 非功能 | ✅ 已实现 | `crates/sms-foundation/src/fs_atomic.rs` → `AtomicFileStore`；`crates/sms-skills/src/migrate.rs` → `AtomicFileStore` | symlink 用 os.symlink(tmp)+AtomicFileStore，无删除窗口 |
 | 7-02 | §7 | 破坏性写命令支持 --dry-run | 非功能 | ✅ 已实现 | `--dry-run` | — |
-| 7-03 | §7 | GUI 写命令经 Rust 白名单收口，拒绝重定向参数 | 非功能 | ✅ 已实现 | `src-tauri/src/lib.rs` → `DENIED_FLAG_PREFIXES` | 实测拒绝 --config / --prof / --active-prof / --progress-file |
-| 7-04 | §7 | GUI / CLI 审计结论一致（回归 gate） | 非功能 | ✅ 已实现 | `scripts/verify_gui_consistency.sh` → `verify` | — |
-| 7-05 | §7 | 无参数 CLI 只读；--full 不隐含 git / cleanup / fix | 非功能 | ✅ 已实现 | `--full`；`scan.py` → `完整只读模式` | — |
+| 7-03 | §7 | GUI 写命令经 Rust 白名单收口，拒绝重定向参数 | 非功能 | ✅ 已实现 | `src-tauri/src/compat.rs` → `validate_legacy_cli_args` | 实测拒绝 --config / --prof / --active-prof / --progress-file |
+| 7-04 | §7 | GUI / CLI 审计结论一致（回归 gate） | 非功能 | ✅ 已实现 | `crates/sms-audit/src/gui_consistency.rs` → `verify_snapshot` | — |
+| 7-05 | §7 | 无参数 CLI 只读；--full 不隐含 git / cleanup / fix | 非功能 | ✅ 已实现 | `--full`；`crates/sms-engine/src/cli/dispatch.rs` → `handle_pipeline_impl` | — |
 | 7-06 | §7 | 离线可用（字体自托管、无 CDN） | 非功能 | ✅ 已实现 | GUI `IBM Plex Mono` | — |
-| 7-07 | §7 | 退出码 0 / 1 / 2 语义 | 非功能 | ✅ 已实现 | `tests/test_exit_codes.py` → `returns_2` | 有独立测试文件守着 |
+| 7-07 | §7 | 退出码 0 / 1 / 2 语义 | 非功能 | ✅ 已实现 | `crates/sms-engine/tests/cli_exit_codes.rs` → `normalized_exit_code_matrix` | 有独立测试文件守着 |
 | 7-08 | §7 | 三平台构建（macOS / Windows / Linux） | 非功能 | 🟡 部分实现 | `.github/workflows/build-windows.yml` → `msi`；`.github/workflows/build-linux.yml` → `appimage` | 构建与单测已绿；**未做 Win/Linux 真机 GUI 冒烟**（缺口 #6） |
-| 7-09 | §7 | 跨平台路径分派（by_os） | 非功能 | ✅ 已实现 | `core/mainstream_registry_data.py` → `_current_os` | 实测 20 处 windows / 21 处 linux 覆盖 |
-| 6.9-01 | §6.9 | 列出 DSH 各 profile 的插件清单（bundles 顺序即载入顺序） | 读 | ✅ 已实现 | `--dsh-plugins`；`core/dsh_plugins.py` → `def scan_profile` | 本机实测 4 个 profile / 10 个插件（已升级 0 断链） |
-| 6.9-02 | §6.9 | 三态判定 enabled / installed / broken（不合并计数） | 读 | ✅ 已实现 | `core/dsh_plugins.py` → `def classify_plugin`；GUI `DSH_STATE_META` | broken 独立判 link 目标存在性，不靠 version 缺失兜底 |
-| 6.9-03 | §6.9 | 插件类型分类 builtin / local / registry | 读 | ✅ 已实现 | `core/dsh_plugins.py` → `BUILTIN_SCOPE`；GUI `DSH_KIND_LABEL` | — |
-| 6.9-04 | §6.9 | patch 层结构统计（条目/禁用/插入），且 config 值绝不回显 | 读 | ✅ 已实现 | `core/dsh_plugins.py` → `secrets_redacted`；GUI `patch 值已脱敏` | 样本含伪造 apiKey，JSON 与文本两出口均断言查不到；见 tests/test_dsh_plugins.py |
-| 6.9-05 | §6.9 | DSH 根目录可指定（--dsh-home，默认 ~/.dsh） | 读 | ✅ 已实现 | `--dsh-home`；`core/dsh_plugins.py` → `DSH_HOME_ENV` | — |
-| 6.9-06 | §6.9 | DSH 插件页接入：导航 / PAGES 映射 / 命令面板 / Rust 白名单 | 读 | ✅ 已实现 | GUI `data-page="dsh"`；`gui/dashboard.html` → `dsh: "page-dsh"`；`src-tauri/src/lib.rs` → `"--dsh-plugins"` | 不在 Rust 白名单会被安全边界拦下，该断言防止回退 |
+| 7-09 | §7 | 跨平台路径分派（by_os） | 非功能 | ✅ 已实现 | `crates/sms-config/src/registry.rs` → `builtin_registry` | 实测 20 处 windows / 21 处 linux 覆盖 |
+| 6.9-01 | §6.9 | 列出 DSH 各 profile 的插件清单（bundles 顺序即载入顺序） | 读 | ✅ 已实现 | `--dsh-plugins`；`crates/sms-dsh/src/plugins.rs` → `scan_profile` | 本机实测 4 个 profile / 10 个插件（已升级 0 断链） |
+| 6.9-02 | §6.9 | 三态判定 enabled / installed / broken（不合并计数） | 读 | ✅ 已实现 | `crates/sms-dsh/src/plugins.rs` → `classify_plugin`；GUI `DSH_STATE_META` | broken 独立判 link 目标存在性，不靠 version 缺失兜底 |
+| 6.9-03 | §6.9 | 插件类型分类 builtin / local / registry | 读 | ✅ 已实现 | `crates/sms-dsh/src/plugins.rs` → `BUILTIN_SCOPE`；GUI `DSH_KIND_LABEL` | — |
+| 6.9-04 | §6.9 | patch 层结构统计（条目/禁用/插入），且 config 值绝不回显 | 读 | ✅ 已实现 | `crates/sms-dsh/src/plugins.rs` → `secrets_redacted`；GUI `patch 值已脱敏` | 样本含伪造 apiKey，JSON 与文本两出口均断言查不到；见 tests/test_dsh_plugins.py |
+| 6.9-05 | §6.9 | DSH 根目录可指定（--dsh-home，默认 ~/.dsh） | 读 | ✅ 已实现 | `--dsh-home`；`crates/sms-dsh/src/plugins.rs` → `DshPaths` | — |
+| 6.9-06 | §6.9 | DSH 插件页接入：导航 / PAGES 映射 / 命令面板 / Rust 白名单 | 读 | ✅ 已实现 | GUI `data-page="dsh"`；`gui/dashboard.html` → `dsh: "page-dsh"`；`src-tauri/src/compat.rs` → `"--dsh-plugins"` | 不在 Rust 白名单会被安全边界拦下，该断言防止回退 |
 | 6.9-07 | §6.9 | 在 GUI 启用/禁用 DSH 插件、编辑 patch 层 | 边界 | 🚫 刻意不做 | 写 bundles / patch 属 DSH 自身配置写入面，需单独立项 | 只读是刻意边界：patch 文件含密钥，写入边界须另行设计 |
 | 8-01 | §8 | 不做技能市场 / 商店平台（只做消费方） | 边界 | 🚫 刻意不做 | 自建索引/排行/托管分发不做；--market search/install/upgrade 属消费方 | 判据：成为分发方=不做；仅消费上游=做 |
 | 8-02 | §8 | 不做多用户权限体系与云端托管 | 边界 | 🚫 刻意不做 | 本地工具；WebDAV 只搬用户自己的配置文件 | WebDAV 只搬用户自己的配置小层，不搬技能资产与凭据 |

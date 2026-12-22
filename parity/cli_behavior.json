@@ -1,0 +1,1131 @@
+{
+  "action_constraints": [
+    {
+      "applies_to": [
+        "--enable-skill",
+        "--disable-skill",
+        "--migrate-skill-links"
+      ],
+      "id": "skill_toggle_or_migrate",
+      "kind": "mutually_exclusive",
+      "one_of": [
+        "--enable-skill",
+        "--disable-skill",
+        "--migrate-skill-links"
+      ]
+    },
+    {
+      "applies_to": [
+        "--all-profiles",
+        "--profile"
+      ],
+      "id": "profile_scope",
+      "kind": "mutually_exclusive",
+      "one_of": [
+        "--all-profiles",
+        "--profile"
+      ]
+    },
+    {
+      "applies_to": [
+        "--market-install",
+        "--market-upgrade"
+      ],
+      "id": "market_install_or_upgrade",
+      "kind": "mutually_exclusive",
+      "one_of": [
+        "--market-install",
+        "--market-upgrade"
+      ]
+    },
+    {
+      "applies_to": [
+        "--add-endpoint",
+        "--update-endpoint"
+      ],
+      "id": "endpoint_auth_source",
+      "kind": "mutually_exclusive",
+      "note": "--endpoint-auth-mode=token may accompany --endpoint-auth-token; --set-auth-secret requires both token and keychain/file mode",
+      "one_of": [
+        "--endpoint-auth-token",
+        "--endpoint-auth-mode=env",
+        "--endpoint-auth-mode=keychain",
+        "--endpoint-auth-mode=file"
+      ]
+    },
+    {
+      "applies_to": [
+        "--set-auth-secret"
+      ],
+      "id": "set_auth_secret_inputs",
+      "kind": "requires_all",
+      "requires": [
+        "--endpoint-auth-token",
+        "--endpoint-auth-mode=keychain|file"
+      ]
+    },
+    {
+      "applies_to": [
+        "--write-rules"
+      ],
+      "id": "rules_write_source",
+      "kind": "mutually_exclusive",
+      "one_of": [
+        "--rules-file",
+        "--rules-content"
+      ]
+    },
+    {
+      "applies_to": [
+        "--skill-cleanup-preview",
+        "--skill-cleanup-apply",
+        "--skill-cleanup-snooze"
+      ],
+      "id": "cleanup_action",
+      "kind": "mutually_exclusive",
+      "one_of": [
+        "--skill-cleanup-preview",
+        "--skill-cleanup-apply",
+        "--skill-cleanup-snooze"
+      ]
+    },
+    {
+      "applies_to": [
+        "--cleanup-skills"
+      ],
+      "id": "cleanup_skills_requires_apply",
+      "kind": "requires_all",
+      "requires": [
+        "--skill-cleanup-apply"
+      ]
+    },
+    {
+      "applies_to": [
+        "--cleanup-filter"
+      ],
+      "id": "cleanup_filter_requires_action",
+      "kind": "requires_any",
+      "requires": [
+        "--skill-cleanup-preview",
+        "--skill-cleanup-apply"
+      ]
+    },
+    {
+      "applies_to": [
+        "--usage-since"
+      ],
+      "id": "usage_since_cleanup_conflict",
+      "kind": "mutually_exclusive",
+      "note": "cleanup actions must not combine with --usage-since",
+      "one_of": [
+        "--usage-since",
+        "--skill-cleanup-preview",
+        "--skill-cleanup-apply",
+        "--skill-cleanup-snooze"
+      ]
+    }
+  ],
+  "dispatch_priority": {
+    "legacy_pre_format_order": [
+      "git_source_commands",
+      "endpoints_and_auth",
+      "rules_and_tool_paths",
+      "mcp_inventory_and_removal",
+      "management_and_endpoint_status",
+      "version",
+      "clients_and_skills",
+      "market_and_locale",
+      "ai_and_diagnose",
+      "dsh_and_click_log",
+      "market_commands",
+      "skill_rollback_and_backups",
+      "webdav",
+      "skill_usage_and_dsh_and_merge_advice",
+      "all_profiles",
+      "fix_skills_json_preview",
+      "ignored_changes",
+      "settings",
+      "config_import_export",
+      "icloud_backup",
+      "market_sources_and_github_token",
+      "snapshot",
+      "generic_format_snapshot",
+      "skill_toggles_and_audits",
+      "main_pipeline"
+    ],
+    "v1_rules": [
+      "help/version handled first",
+      "validate conflicts and action combinations",
+      "explicit commands dispatch before generic format snapshot",
+      "generic --format snapshot only when no explicit action is present",
+      "dry-run short-circuits all mutations"
+    ]
+  },
+  "dry_run_matrix": [
+    {
+      "family": "skills",
+      "flag": "--enable-skill",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "skills",
+      "flag": "--disable-skill",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "skills",
+      "flag": "--migrate-skill-links",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "skills",
+      "flag": "--backup-skill",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "skills",
+      "flag": "--export-skill",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "skills",
+      "flag": "--rename-skill",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "skills",
+      "flag": "--delete-skill",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "skills",
+      "flag": "--uninstall-skill",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "skills",
+      "flag": "--market-install",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "skills",
+      "flag": "--market-upgrade",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "skills",
+      "flag": "--skill-rollback",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "skills",
+      "flag": "--prune-skill-backups",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "skills",
+      "flag": "--prune-skill-lock",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "skills",
+      "flag": "--merge-skills",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "skills",
+      "flag": "--skill-cleanup-apply",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "skills",
+      "flag": "--skill-cleanup-snooze",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "mcp",
+      "flag": "--add-endpoint",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "mcp",
+      "flag": "--remove-endpoint",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "mcp",
+      "flag": "--update-endpoint",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "mcp",
+      "flag": "--set-auth-secret",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "mcp",
+      "flag": "--attach-endpoints",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "mcp",
+      "flag": "--remove-mcp-entry",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "mcp",
+      "flag": "--remove-mcp-class",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "mcp",
+      "flag": "--mcp-market-install",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "mcp",
+      "flag": "--fix-mcp",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "mcp",
+      "flag": "--fix-ai-memory",
+      "v060_note": "alias of --fix-mcp; repair path is not uniformly dry-run guarded",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "mcp",
+      "flag": "--remove-legacy-mcp",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "clients_rules",
+      "flag": "--add-client",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "clients_rules",
+      "flag": "--update-client",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "clients_rules",
+      "flag": "--remove-client",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "clients_rules",
+      "flag": "--add-defaults",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "clients_rules",
+      "flag": "--cleanup-config",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "clients_rules",
+      "flag": "--set-unified-dir",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "clients_rules",
+      "flag": "--set-tool-path",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "clients_rules",
+      "flag": "--reset-tool-path",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "clients_rules",
+      "flag": "--write-rules",
+      "v060_note": "writes a rules file from exactly one of --rules-file/--rules-content; mutation was not uniformly dry-run guarded",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "clients_rules",
+      "flag": "--shared-rules-set",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "clients_rules",
+      "flag": "--shared-rules-toggle",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "clients_rules",
+      "flag": "--shared-rules-apply",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "clients_rules",
+      "flag": "--restore-config-backup",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "clients_rules",
+      "flag": "--fix-skills",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "clients_rules",
+      "flag": "--discover",
+      "v060_note": "auto-discovery may write discovered_tools during --dry-run",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "config_settings_locale",
+      "flag": "--set-setting",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "config_settings_locale",
+      "flag": "--set-active-profile",
+      "v060_note": "mutation path requires explicit zero-write review",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "config_settings_locale",
+      "flag": "--set-auto-discover",
+      "v060_note": "mutation path requires explicit zero-write review",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "config_settings_locale",
+      "flag": "--set-language",
+      "v060_note": "writes config without dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "config_settings_locale",
+      "flag": "--locale-import",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "config_settings_locale",
+      "flag": "--set-market-source",
+      "v060_note": "writes market source without dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "config_settings_locale",
+      "flag": "--remove-market-source",
+      "v060_note": "removes market source without dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "config_settings_locale",
+      "flag": "--set-github-token",
+      "v060_note": "writes/deletes token without dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "backups_sync_export",
+      "flag": "--snapshot",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "backups_sync_export",
+      "flag": "--ignore-change",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "backups_sync_export",
+      "flag": "--unignore-change",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "backups_sync_export",
+      "flag": "--prune-ignored",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "backups_sync_export",
+      "flag": "--export-config",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "backups_sync_export",
+      "flag": "--import-config",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "backups_sync_export",
+      "flag": "--icloud-backup",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "backups_sync_export",
+      "flag": "--restore-icloud-backup",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "backups_sync_export",
+      "flag": "--prune-icloud-backups",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "backups_sync_export",
+      "flag": "--set-webdav-url",
+      "v060_note": "writes WebDAV config without dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "backups_sync_export",
+      "flag": "--set-webdav-credential",
+      "v060_note": "writes credential without dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "backups_sync_export",
+      "flag": "--sync-webdav-push",
+      "v060_note": "may create .remote-* files during --dry-run",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "backups_sync_export",
+      "flag": "--sync-webdav-pull",
+      "v060_note": "may create .bak-* files during --dry-run",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "backups_sync_export",
+      "flag": "--sync",
+      "v060_note": "may fetch/pull Git sources during --dry-run",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "backups_sync_export",
+      "flag": "--click-log",
+      "v060_note": "writes click log without uniform dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "dsh",
+      "flag": "--dsh-plugin-install",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "dsh",
+      "flag": "--dsh-plugin-uninstall",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "dsh",
+      "flag": "--dsh-profile-delete",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "ai",
+      "flag": "--ai-set",
+      "v060_note": "writes AI config without uniform dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "ai",
+      "flag": "--ai-feedback",
+      "v060_note": "writes AI prefs history without uniform dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "ai",
+      "flag": "--ai-vote",
+      "v060_note": "writes AI feedback history without uniform dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "ai",
+      "flag": "--ai-turn-extra",
+      "v060_note": "writes AI prefs without uniform dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "ai",
+      "flag": "--ai-confirm-tool",
+      "v060_note": "may execute a confirmed AI tool without dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "ai",
+      "flag": "--ai-enable",
+      "v060_note": "writes AI config without uniform dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "ai",
+      "flag": "--ai-disable",
+      "v060_note": "writes AI config without uniform dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "ai",
+      "flag": "--ai-history-clear",
+      "v060_note": "clears AI history without uniform dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "ai",
+      "flag": "--ai-prefs-reset",
+      "v060_note": "writes AI prefs without uniform dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "ai",
+      "flag": "--ai-probe-model",
+      "v060_note": "writes model-spec cache without uniform dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "git",
+      "flag": "--add-git-source",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "git",
+      "flag": "--adopt-git-source",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "git",
+      "flag": "--remove-git-source",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "git",
+      "flag": "--clone-git-source",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "git",
+      "flag": "--set-primary-git-source",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "git",
+      "flag": "--pull-git-sources",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "git",
+      "flag": "--commit-git-sources",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "git",
+      "flag": "--push-git-sources",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "git",
+      "flag": "--git-discover",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "market_cache",
+      "flag": "--market",
+      "v060_note": "market search/check writes cache files without a uniform dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "market_cache",
+      "flag": "--market-featured",
+      "v060_note": "writes market_featured/market_descriptions cache files without a uniform dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "market_cache",
+      "flag": "--market-preview",
+      "v060_note": "runs npx skills preview and may populate the npx cache during --dry-run",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "market_cache",
+      "flag": "--market-query",
+      "v060_note": "participates in cache-writing market search operations",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "market_cache",
+      "flag": "--market-owner",
+      "v060_note": "participates in cache-writing market search operations",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "market_cache",
+      "flag": "--market-agents",
+      "v060_note": "participates in cache-writing market fetch operations",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "market_cache",
+      "flag": "--market-skills",
+      "v060_note": "participates in market installation/cache operations",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "market_cache",
+      "flag": "--dsh-market",
+      "v060_note": "writes dsh_market_catalog cache without a uniform dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "market_cache",
+      "flag": "--mcp-market",
+      "v060_note": "writes mcp_market_index/featured cache without a uniform dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "pipeline_apply",
+      "flag": "--fix",
+      "v060_note": "",
+      "v060_status": "honored_in_help_or_code",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "pipeline_apply",
+      "flag": "--setup-all",
+      "v060_note": "",
+      "v060_status": "not_verified",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "pipeline_apply",
+      "flag": "--clean",
+      "v060_note": "ignores --dry-run and may delete/commit/push",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "pipeline_apply",
+      "flag": "--push",
+      "v060_note": "ignores --dry-run when combined with --clean",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "pipeline_apply",
+      "flag": "--full",
+      "v060_note": "combines report/update/repair/sync phases without a uniform dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "pipeline_apply",
+      "flag": "--update",
+      "v060_note": "may pull git-backed skills and save state without a uniform dry-run guard",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "sidecar_files",
+      "flag": "--report",
+      "v060_note": "writes scan-report.md even with --dry-run",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "sidecar_files",
+      "flag": "--progress-file",
+      "v060_note": "creates sidecar progress file during --dry-run",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    },
+    {
+      "family": "sidecar_files",
+      "flag": "--ai-stream-file",
+      "v060_note": "creates sidecar stream file during --dry-run",
+      "v060_status": "known_gap",
+      "v1_requirement": "zero_mutation_highest_precedence"
+    }
+  ],
+  "dry_run_sidecar_rule": "--dry-run forbids every file write including --report, --progress-file and --ai-stream-file; progress may be returned on stdout/stderr only",
+  "exit_code_matrix": [
+    {
+      "family": "parse_or_help",
+      "v060": "0/2",
+      "v1": "0 help/success; 2 parse/unknown/abbrev/missing value"
+    },
+    {
+      "family": "config_or_runtime_error",
+      "v060": "mostly 2, some 1",
+      "v1": "2"
+    },
+    {
+      "family": "audit_findings",
+      "v060": "1",
+      "v1": "1"
+    },
+    {
+      "family": "partial_write_or_blocked",
+      "v060": "1 mixed with 2",
+      "v1": "1 with structured stdout"
+    },
+    {
+      "family": "unsupported_format",
+      "v060": "unstable/intercepted",
+      "v1": "2 unsupported_format"
+    },
+    {
+      "family": "dry_run",
+      "v060": "inconsistent",
+      "v1": "0 when plan produced, no mutation"
+    }
+  ],
+  "format_matrix": {
+    "action_write": {
+      "representative_flags": [
+        "--disable-skill",
+        "--fix-mcp",
+        "--restore-config-backup"
+      ],
+      "unsupported_action_formats": [
+        "csv",
+        "md"
+      ],
+      "unsupported_exit_code": 2,
+      "v060_formats": [
+        "table"
+      ],
+      "v1_formats": [
+        "table",
+        "json"
+      ]
+    },
+    "cleanup_v1": {
+      "flags": [
+        "--skill-cleanup-preview",
+        "--skill-cleanup-apply",
+        "--cleanup-skills",
+        "--cleanup-filter",
+        "--skill-cleanup-snooze"
+      ],
+      "unsupported_action_formats": [
+        "csv",
+        "md"
+      ],
+      "unsupported_exit_code": 2,
+      "v1_formats": [
+        "table",
+        "json"
+      ]
+    },
+    "report": {
+      "representative_flags": [
+        "--management",
+        "--all-profiles",
+        "--snapshot",
+        "--report"
+      ],
+      "v060_formats": [
+        "table",
+        "json",
+        "csv",
+        "md"
+      ],
+      "v1_formats": [
+        "table",
+        "json",
+        "csv",
+        "md"
+      ]
+    },
+    "structured_list": {
+      "representative_flags": [
+        "--list-endpoints",
+        "--list-profiles",
+        "--list-rules",
+        "--list-skill-states",
+        "--audit-skill-states",
+        "--list-config-backups",
+        "--list-mcp-inventory",
+        "--endpoint-status",
+        "--dsh-plugins",
+        "--dsh-market",
+        "--mcp-market",
+        "--skill-usage",
+        "--skill-insight",
+        "--merge-advice",
+        "--skill-backup-stats",
+        "--list-skill-backups",
+        "--list-icloud-backups",
+        "--icloud-backup-status",
+        "--webdav-status",
+        "--ai-status",
+        "--ai-prefs",
+        "--ai-model-spec",
+        "--diagnose",
+        "--list-ignored"
+      ],
+      "v060_formats": [
+        "table",
+        "json"
+      ],
+      "v1_formats": [
+        "table",
+        "json"
+      ]
+    }
+  },
+  "invariants": {
+    "ai_cli_confirmation_same_process_only": true,
+    "ai_confirm_tool_requires_backend_confirmation": true,
+    "ai_confirmation_only_confirm_command": true,
+    "ai_egress_confirm_runs_pending_once": true,
+    "ai_pending_history_not_confirmable": true,
+    "all_typed_write_requests_have_dry_run": true,
+    "allow_abbrev": false,
+    "backup_entries_expose_backup_id": true,
+    "cleanup_preview_reads_persisted_state": true,
+    "cleanup_preview_revision_excludes_filter": true,
+    "cli_diagnostics_layers": [
+      "L1 环境",
+      "L2 资源",
+      "L3 配置",
+      "L4 业务",
+      "L5 AI"
+    ],
+    "config_backup_restore_by_backup_id": true,
+    "config_backups_mode": "0600",
+    "config_porter_icloud_alias_macos_only": true,
+    "confirm_ai_egress_dry_run_supported": true,
+    "dsh_restore_desktop_guard_independent": true,
+    "external_tool_versions_from_tool_versions_json": true,
+    "gui_diagnostic_groups": [
+      "R 宿主",
+      "P 诊断",
+      "W 界面"
+    ],
+    "icloud_new_backup_requires_hmac": true,
+    "icloud_production_key_source": "os_keychain_only",
+    "icloud_status_env_probe_boolean_only": true,
+    "model_commands_never_execute": true,
+    "network_tool_requires_egress_consent": true,
+    "overview_entry_must_not_write_snapshot": true,
+    "recovery_cases_cover_all_transaction_states": true,
+    "rules_source_typed": true,
+    "snapshot_diff_dimensions": [
+      "agents",
+      "mcp",
+      "skills"
+    ],
+    "snapshot_diff_is_three_dimensions_not_four": true,
+    "version_output": {
+      "fields": [
+        "version",
+        "semver_ok",
+        "build",
+        "build_number",
+        "full"
+      ],
+      "format": "custom_json"
+    },
+    "webdav_requires_https": true
+  },
+  "new_cleanup_flags": [
+    {
+      "action": "store_true",
+      "name": "--skill-cleanup-preview",
+      "supported_formats": [
+        "table",
+        "json"
+      ]
+    },
+    {
+      "action": "store_true",
+      "name": "--skill-cleanup-apply",
+      "supported_formats": [
+        "table",
+        "json"
+      ]
+    },
+    {
+      "action": "store",
+      "name": "--cleanup-skills",
+      "requires": [
+        "--skill-cleanup-apply"
+      ],
+      "value_type": "csv_names"
+    },
+    {
+      "action": "store",
+      "choices": [
+        "never",
+        "7",
+        "14",
+        "30",
+        "90"
+      ],
+      "default": "14",
+      "name": "--cleanup-filter"
+    },
+    {
+      "action": "store",
+      "choices": [
+        "dismiss",
+        "restore"
+      ],
+      "name": "--skill-cleanup-snooze"
+    }
+  ],
+  "schema_version": 1
+}

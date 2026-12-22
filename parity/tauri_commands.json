@@ -1,0 +1,6277 @@
+{
+  "commands": [
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [
+        "--ai-turn-extra"
+      ],
+      "name": "add_ai_turn_extra",
+      "permission": "allow-add-ai-turn-extra",
+      "request": "AiTurnExtraRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "clients",
+      "error": "AppError",
+      "legacy_flags": [
+        "--add-client",
+        "--client-app-bundle",
+        "--client-command",
+        "--client-config-path",
+        "--client-config-paths",
+        "--client-mcp-attach",
+        "--client-mcp-format",
+        "--client-mcp-key-path",
+        "--client-skills-path",
+        "--client-type"
+      ],
+      "name": "add_client",
+      "permission": "allow-add-client",
+      "request": "AddClientRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "git",
+      "error": "AppError",
+      "legacy_flags": [
+        "--add-git-source",
+        "--git-source-label"
+      ],
+      "name": "add_git_source",
+      "permission": "allow-add-git-source",
+      "request": "AddGitSourceRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "git",
+      "error": "AppError",
+      "legacy_flags": [
+        "--adopt-git-source"
+      ],
+      "name": "adopt_git_source",
+      "permission": "allow-adopt-git-source",
+      "request": "AdoptGitSourceRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [
+        "--ai-advise",
+        "--ai-inv-json",
+        "--ai-stream-file"
+      ],
+      "name": "ai_advise",
+      "permission": "allow-ai-advise",
+      "request": "AiRunRequest",
+      "response": "AiRemoteOutcome"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [
+        "--ai-feedback",
+        "--ai-images",
+        "--ai-inv-json",
+        "--ai-stream-file",
+        "--ai-tools"
+      ],
+      "name": "ai_feedback",
+      "permission": "allow-ai-feedback",
+      "request": "AiFeedbackRequest",
+      "response": "AiRemoteOutcome"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [
+        "--ai-inv-json",
+        "--ai-organize",
+        "--ai-stream-file"
+      ],
+      "name": "ai_organize",
+      "permission": "allow-ai-organize",
+      "request": "AiRunRequest",
+      "response": "AiRemoteOutcome"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [
+        "--ai-vote"
+      ],
+      "name": "ai_vote",
+      "permission": "allow-ai-vote",
+      "request": "AiVoteRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "rules",
+      "error": "AppError",
+      "legacy_flags": [
+        "--shared-rules-apply"
+      ],
+      "name": "apply_shared_rules",
+      "permission": "allow-apply-shared-rules",
+      "request": "ApplySharedRulesRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "cleanup",
+      "error": "AppError",
+      "legacy_flags": [
+        "--cleanup-filter",
+        "--cleanup-skills",
+        "--skill-cleanup-apply"
+      ],
+      "name": "apply_skill_cleanup",
+      "permission": "allow-apply-skill-cleanup",
+      "request": "ApplyCleanupRequest",
+      "response": "ApplyCleanupResult"
+    },
+    {
+      "category": "mcp",
+      "error": "AppError",
+      "legacy_flags": [
+        "--attach-endpoints",
+        "--client"
+      ],
+      "name": "attach_endpoints",
+      "permission": "allow-attach-endpoints",
+      "request": "AttachRequest",
+      "response": "AttachmentReceipt"
+    },
+    {
+      "category": "rules",
+      "error": "AppError",
+      "legacy_flags": [
+        "--shared-rules-audit"
+      ],
+      "name": "audit_shared_rules",
+      "permission": "allow-audit-shared-rules",
+      "request": "EmptyRequest",
+      "response": "SharedRulesAudit"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [
+        "--backup-skill"
+      ],
+      "name": "backup_skill",
+      "permission": "allow-backup-skill",
+      "request": "BackupSkillRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "compat",
+      "error": "String",
+      "legacy_flags": [],
+      "name": "cancel_cli",
+      "permission": "allow-cancel-cli",
+      "request": "EmptyRequest",
+      "response": "bool"
+    },
+    {
+      "category": "compat",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "cancel_job",
+      "permission": "allow-cancel-job",
+      "request": "CancelJobRequest",
+      "response": "bool"
+    },
+    {
+      "category": "git",
+      "error": "AppError",
+      "legacy_flags": [
+        "--check-git-sources"
+      ],
+      "name": "check_git_sources",
+      "permission": "allow-check-git-sources",
+      "request": "CheckGitSourcesRequest",
+      "response": "GitSourcesResult"
+    },
+    {
+      "category": "market",
+      "error": "AppError",
+      "legacy_flags": [
+        "--force",
+        "--market"
+      ],
+      "name": "check_market_updates",
+      "permission": "allow-check-market-updates",
+      "request": "CheckMarketUpdatesRequest",
+      "response": "SkillUpdateCheck"
+    },
+    {
+      "category": "mcp",
+      "error": "AppError",
+      "legacy_flags": [
+        "--cleanup-config",
+        "--client"
+      ],
+      "name": "cleanup_config",
+      "permission": "allow-cleanup-config",
+      "request": "CleanupConfigRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [
+        "--ai-history-clear"
+      ],
+      "name": "clear_ai_history",
+      "permission": "allow-clear-ai-history",
+      "request": "ClearAiHistoryRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "git",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "clone_git_source",
+      "permission": "allow-clone-git-source",
+      "request": "CloneGitSourceRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "git",
+      "error": "AppError",
+      "legacy_flags": [
+        "--commit-git-sources",
+        "--git-commit-message"
+      ],
+      "name": "commit_git_sources",
+      "permission": "allow-commit-git-sources",
+      "request": "CommitGitSourcesRequest",
+      "response": "GitSourcesResult"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "confirm_ai_egress",
+      "permission": "allow-confirm-ai-egress",
+      "request": "ConfirmAiEgressRequest",
+      "response": "AiRemoteOutcome"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [
+        "--ai-confirm-tool"
+      ],
+      "name": "confirm_ai_tool",
+      "permission": "allow-confirm-ai-tool",
+      "request": "ConfirmAiToolRequest",
+      "response": "ToolRunAccepted"
+    },
+    {
+      "category": "data",
+      "error": "AppError",
+      "legacy_flags": [
+        "--icloud-backup"
+      ],
+      "name": "create_backup",
+      "permission": "allow-create-backup",
+      "request": "CreateBackupRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "dsh",
+      "error": "AppError",
+      "legacy_flags": [
+        "--confirm-name",
+        "--dsh-profile-delete"
+      ],
+      "name": "delete_dsh_profile",
+      "permission": "allow-delete-dsh-profile",
+      "request": "DeleteProfileRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [
+        "--delete-skill"
+      ],
+      "name": "delete_skill",
+      "permission": "allow-delete-skill",
+      "request": "DeleteSkillRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "compat",
+      "error": "String",
+      "legacy_flags": [],
+      "name": "diagnose_env",
+      "permission": "allow-diagnose-env",
+      "request": "EmptyRequest",
+      "response": "String"
+    },
+    {
+      "category": "overview",
+      "error": "AppError",
+      "legacy_flags": [
+        "--discover"
+      ],
+      "name": "discover_clients",
+      "permission": "allow-discover-clients",
+      "request": "DiscoverClientsRequest",
+      "response": "DiscoveryResult"
+    },
+    {
+      "category": "git",
+      "error": "AppError",
+      "legacy_flags": [
+        "--git-discover"
+      ],
+      "name": "discover_git_source",
+      "permission": "allow-discover-git-source",
+      "request": "DiscoverGitSourceRequest",
+      "response": "GitSourceDiscovery"
+    },
+    {
+      "category": "data",
+      "error": "AppError",
+      "legacy_flags": [
+        "--export-config"
+      ],
+      "name": "export_config_bundle",
+      "permission": "allow-export-config-bundle",
+      "request": "ExportConfigRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [
+        "--export-skill"
+      ],
+      "name": "export_skill",
+      "permission": "allow-export-skill",
+      "request": "ExportSkillRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "mcp",
+      "error": "AppError",
+      "legacy_flags": [
+        "--client",
+        "--fix-ai-memory",
+        "--fix-mcp"
+      ],
+      "name": "fix_mcp",
+      "permission": "allow-fix-mcp",
+      "request": "FixRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [
+        "--client",
+        "--fix-skills"
+      ],
+      "name": "fix_skill_links",
+      "permission": "allow-fix-skill-links",
+      "request": "FixSkillLinksRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "overview",
+      "error": "AppError",
+      "legacy_flags": [
+        "--snapshot"
+      ],
+      "name": "generate_snapshot_and_compare",
+      "permission": "allow-generate-snapshot-and-compare",
+      "request": "GenerateSnapshotRequest",
+      "response": "SnapshotComparison"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "get_ai_images",
+      "permission": "allow-get-ai-images",
+      "request": "EmptyRequest",
+      "response": "AiImagesView"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [
+        "--ai-inventory"
+      ],
+      "name": "get_ai_inventory",
+      "permission": "allow-get-ai-inventory",
+      "request": "EmptyRequest",
+      "response": "AdvisorInventory"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [
+        "--ai-model-spec",
+        "--ai-spec-for"
+      ],
+      "name": "get_ai_model_spec",
+      "permission": "allow-get-ai-model-spec",
+      "request": "GetAiModelSpecRequest",
+      "response": "AiRemoteOutcome"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [
+        "--ai-prefs"
+      ],
+      "name": "get_ai_prefs",
+      "permission": "allow-get-ai-prefs",
+      "request": "EmptyRequest",
+      "response": "AiPrefs"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [
+        "--ai-status"
+      ],
+      "name": "get_ai_status",
+      "permission": "allow-get-ai-status",
+      "request": "EmptyRequest",
+      "response": "AiStatus"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "get_ai_stream",
+      "permission": "allow-get-ai-stream",
+      "request": "GetAiStreamRequest",
+      "response": "AiStreamChunk"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "get_ai_tool_run",
+      "permission": "allow-get-ai-tool-run",
+      "request": "GetAiToolRunRequest",
+      "response": "AiToolRunStatus"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "get_ai_tools",
+      "permission": "allow-get-ai-tools",
+      "request": "EmptyRequest",
+      "response": "AiToolsView"
+    },
+    {
+      "category": "app",
+      "error": "AppError",
+      "legacy_flags": [
+        "--version"
+      ],
+      "name": "get_app_info",
+      "permission": "allow-get-app-info",
+      "request": "EmptyRequest",
+      "response": "AppInfo"
+    },
+    {
+      "category": "mcp",
+      "error": "AppError",
+      "legacy_flags": [
+        "--auth-secret-status",
+        "--check-credential"
+      ],
+      "name": "get_auth_secret_status",
+      "permission": "allow-get-auth-secret-status",
+      "request": "AuthStatusRequest",
+      "response": "AuthSecretStatus"
+    },
+    {
+      "category": "overview",
+      "error": "AppError",
+      "legacy_flags": [
+        "--click-log-summary"
+      ],
+      "name": "get_click_log_summary",
+      "permission": "allow-get-click-log-summary",
+      "request": "EmptyRequest",
+      "response": "ClickLogSummary"
+    },
+    {
+      "category": "data",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "get_data_recovery_overview",
+      "permission": "allow-get-data-recovery-overview",
+      "request": "EmptyRequest",
+      "response": "DataRecoveryOverview"
+    },
+    {
+      "category": "dsh",
+      "error": "AppError",
+      "legacy_flags": [
+        "--dsh-market",
+        "--market-query"
+      ],
+      "name": "get_dsh_market",
+      "permission": "allow-get-dsh-market",
+      "request": "DshMarketRequest",
+      "response": "DshMarketResult"
+    },
+    {
+      "category": "dsh",
+      "error": "AppError",
+      "legacy_flags": [
+        "--dsh-plugins"
+      ],
+      "name": "get_dsh_plugins",
+      "permission": "allow-get-dsh-plugins",
+      "request": "DshListRequest",
+      "response": "DshPluginsReport"
+    },
+    {
+      "category": "settings",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "get_external_tool_status",
+      "permission": "allow-get-external-tool-status",
+      "request": "EmptyRequest",
+      "response": "ExternalToolsStatus"
+    },
+    {
+      "category": "settings",
+      "error": "AppError",
+      "legacy_flags": [
+        "--get-github-token"
+      ],
+      "name": "get_github_token_status",
+      "permission": "allow-get-github-token-status",
+      "request": "EmptyRequest",
+      "response": "CredentialMetadata"
+    },
+    {
+      "category": "data",
+      "error": "AppError",
+      "legacy_flags": [
+        "--icloud-backup-status"
+      ],
+      "name": "get_icloud_status",
+      "permission": "allow-get-icloud-status",
+      "request": "EmptyRequest",
+      "response": "ICloudBackupStatus"
+    },
+    {
+      "category": "locale",
+      "error": "AppError",
+      "legacy_flags": [
+        "--locale-bundle"
+      ],
+      "name": "get_locale_bundle",
+      "permission": "allow-get-locale-bundle",
+      "request": "GetLocaleBundleRequest",
+      "response": "LocaleBundle"
+    },
+    {
+      "category": "locale",
+      "error": "AppError",
+      "legacy_flags": [
+        "--locale-code",
+        "--locale-template"
+      ],
+      "name": "get_locale_template",
+      "permission": "allow-get-locale-template",
+      "request": "GetLocaleTemplateRequest",
+      "response": "LocaleTemplate"
+    },
+    {
+      "category": "market",
+      "error": "AppError",
+      "legacy_flags": [
+        "--market-featured"
+      ],
+      "name": "get_market_featured",
+      "permission": "allow-get-market-featured",
+      "request": "EmptyRequest",
+      "response": "SkillMarketPage"
+    },
+    {
+      "category": "mcp",
+      "error": "AppError",
+      "legacy_flags": [
+        "--market-query",
+        "--mcp-market"
+      ],
+      "name": "get_mcp_market",
+      "permission": "allow-get-mcp-market",
+      "request": "McpMarketRequest",
+      "response": "McpMarketPage"
+    },
+    {
+      "category": "mcp",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "get_mcp_workspace",
+      "permission": "allow-get-mcp-workspace",
+      "request": "WorkspaceRequest",
+      "response": "McpWorkspace"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [
+        "--merge-advice"
+      ],
+      "name": "get_merge_advice",
+      "permission": "allow-get-merge-advice",
+      "request": "EmptyRequest",
+      "response": "MergeAdvice"
+    },
+    {
+      "category": "overview",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "get_priority_queue",
+      "permission": "allow-get-priority-queue",
+      "request": "GetPriorityQueueRequest",
+      "response": "PriorityQueue"
+    },
+    {
+      "category": "settings",
+      "error": "AppError",
+      "legacy_flags": [
+        "--get-setting"
+      ],
+      "name": "get_setting",
+      "permission": "allow-get-setting",
+      "request": "GetSettingRequest",
+      "response": "SettingValue"
+    },
+    {
+      "category": "settings",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "get_settings",
+      "permission": "allow-get-settings",
+      "request": "EmptyRequest",
+      "response": "SettingsView"
+    },
+    {
+      "category": "rules",
+      "error": "AppError",
+      "legacy_flags": [
+        "--shared-rules-get"
+      ],
+      "name": "get_shared_rules",
+      "permission": "allow-get-shared-rules",
+      "request": "EmptyRequest",
+      "response": "SharedRulesView"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [
+        "--skill-backup-stats"
+      ],
+      "name": "get_skill_backup_stats",
+      "permission": "allow-get-skill-backup-stats",
+      "request": "EmptyRequest",
+      "response": "SkillBackupStats"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [
+        "--skill-insight",
+        "--usage-since"
+      ],
+      "name": "get_skill_insight",
+      "permission": "allow-get-skill-insight",
+      "request": "SkillInsightRequest",
+      "response": "SkillInsightReport"
+    },
+    {
+      "category": "market",
+      "error": "AppError",
+      "legacy_flags": [
+        "--market"
+      ],
+      "name": "get_skill_market_installed",
+      "permission": "allow-get-skill-market-installed",
+      "request": "EmptyRequest",
+      "response": "SkillMarketInstalledView"
+    },
+    {
+      "category": "market",
+      "error": "AppError",
+      "legacy_flags": [
+        "--list-market-sources",
+        "--market"
+      ],
+      "name": "get_skill_market_sources",
+      "permission": "allow-get-skill-market-sources",
+      "request": "EmptyRequest",
+      "response": "MarketSourcesView"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [
+        "--skill-provenance"
+      ],
+      "name": "get_skill_provenance",
+      "permission": "allow-get-skill-provenance",
+      "request": "EmptyRequest",
+      "response": "SkillProvenance"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [
+        "--skill-usage",
+        "--usage-since"
+      ],
+      "name": "get_skill_usage",
+      "permission": "allow-get-skill-usage",
+      "request": "SkillUsageRequest",
+      "response": "UsageReport"
+    },
+    {
+      "category": "overview",
+      "error": "AppError",
+      "legacy_flags": [
+        "--management",
+        "--only"
+      ],
+      "name": "get_snapshot",
+      "permission": "allow-get-snapshot",
+      "request": "GetSnapshotRequest",
+      "response": "ManagementSnapshot"
+    },
+    {
+      "category": "overview",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "get_snapshot_comparison",
+      "permission": "allow-get-snapshot-comparison",
+      "request": "GetSnapshotRequest",
+      "response": "SnapshotComparison"
+    },
+    {
+      "category": "data",
+      "error": "AppError",
+      "legacy_flags": [
+        "--webdav-status"
+      ],
+      "name": "get_webdav_status",
+      "permission": "allow-get-webdav-status",
+      "request": "EmptyRequest",
+      "response": "WebdavStatus"
+    },
+    {
+      "category": "compat",
+      "error": "String",
+      "legacy_flags": [],
+      "name": "home_dir",
+      "permission": "allow-home-dir",
+      "request": "EmptyRequest",
+      "response": "String"
+    },
+    {
+      "category": "overview",
+      "error": "AppError",
+      "legacy_flags": [
+        "--ignore-change"
+      ],
+      "name": "ignore_change",
+      "permission": "allow-ignore-change",
+      "request": "IgnoreChangeRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "data",
+      "error": "AppError",
+      "legacy_flags": [
+        "--import-config"
+      ],
+      "name": "import_config_bundle",
+      "permission": "allow-import-config-bundle",
+      "request": "ImportConfigRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "data",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "import_legacy_backup_key",
+      "permission": "allow-import-legacy-backup-key",
+      "request": "LegacyBackupKeyImportRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "locale",
+      "error": "AppError",
+      "legacy_flags": [
+        "--locale-code",
+        "--locale-import"
+      ],
+      "name": "import_locale",
+      "permission": "allow-import-locale",
+      "request": "ImportLocaleRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "dsh",
+      "error": "AppError",
+      "legacy_flags": [
+        "--dsh-plugin-install",
+        "--dsh-profile"
+      ],
+      "name": "install_dsh_plugin",
+      "permission": "allow-install-dsh-plugin",
+      "request": "InstallDshRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "market",
+      "error": "AppError",
+      "legacy_flags": [
+        "--market-install",
+        "--market-skills",
+        "--yes"
+      ],
+      "name": "install_market_skill",
+      "permission": "allow-install-market-skill",
+      "request": "InstallMarketSkillRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [
+        "--ai-models"
+      ],
+      "name": "list_ai_models",
+      "permission": "allow-list-ai-models",
+      "request": "GetAiModelsRequest",
+      "response": "AiRemoteOutcome"
+    },
+    {
+      "category": "data",
+      "error": "AppError",
+      "legacy_flags": [
+        "--list-config-backups"
+      ],
+      "name": "list_config_backups",
+      "permission": "allow-list-config-backups",
+      "request": "ListConfigBackupsRequest",
+      "response": "ConfigBackupList"
+    },
+    {
+      "category": "mcp",
+      "error": "AppError",
+      "legacy_flags": [
+        "--list-endpoints"
+      ],
+      "name": "list_endpoints",
+      "permission": "allow-list-endpoints",
+      "request": "EmptyRequest",
+      "response": "EndpointList"
+    },
+    {
+      "category": "git",
+      "error": "AppError",
+      "legacy_flags": [
+        "--list-git-sources"
+      ],
+      "name": "list_git_sources",
+      "permission": "allow-list-git-sources",
+      "request": "EmptyRequest",
+      "response": "GitSourcesView"
+    },
+    {
+      "category": "overview",
+      "error": "AppError",
+      "legacy_flags": [
+        "--list-ignored"
+      ],
+      "name": "list_ignored",
+      "permission": "allow-list-ignored",
+      "request": "EmptyRequest",
+      "response": "IgnoredChangesView"
+    },
+    {
+      "category": "locale",
+      "error": "AppError",
+      "legacy_flags": [
+        "--list-languages"
+      ],
+      "name": "list_languages",
+      "permission": "allow-list-languages",
+      "request": "EmptyRequest",
+      "response": "LanguagesView"
+    },
+    {
+      "category": "mcp",
+      "error": "AppError",
+      "legacy_flags": [
+        "--list-mcp-inventory"
+      ],
+      "name": "list_mcp_inventory",
+      "permission": "allow-list-mcp-inventory",
+      "request": "EmptyRequest",
+      "response": "McpInventory"
+    },
+    {
+      "category": "data",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "list_operations",
+      "permission": "allow-list-operations",
+      "request": "ListOperationsRequest",
+      "response": "OperationPage"
+    },
+    {
+      "category": "rules",
+      "error": "AppError",
+      "legacy_flags": [
+        "--list-rules"
+      ],
+      "name": "list_rules",
+      "permission": "allow-list-rules",
+      "request": "EmptyRequest",
+      "response": "RulesList"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [
+        "--list-skill-backups"
+      ],
+      "name": "list_skill_backups",
+      "permission": "allow-list-skill-backups",
+      "request": "ListSkillBackupsRequest",
+      "response": "SkillBackupList"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [
+        "--list-skill-states"
+      ],
+      "name": "list_skills",
+      "permission": "allow-list-skills",
+      "request": "ListSkillsRequest",
+      "response": "SkillsView"
+    },
+    {
+      "category": "rules",
+      "error": "AppError",
+      "legacy_flags": [
+        "--list-tool-paths"
+      ],
+      "name": "list_tool_paths",
+      "permission": "allow-list-tool-paths",
+      "request": "EmptyRequest",
+      "response": "ToolPathsView"
+    },
+    {
+      "category": "mcp",
+      "error": "AppError",
+      "legacy_flags": [
+        "--mcp-market-install"
+      ],
+      "name": "mcp_market_install",
+      "permission": "allow-mcp-market-install",
+      "request": "McpMarketInstallRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [
+        "--merge-fold",
+        "--merge-keep",
+        "--merge-skills"
+      ],
+      "name": "merge_skills",
+      "permission": "allow-merge-skills",
+      "request": "MergeSkillsRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [
+        "--client",
+        "--migrate-skill-links"
+      ],
+      "name": "migrate_skill_links",
+      "permission": "allow-migrate-skill-links",
+      "request": "MigrateSkillLinksRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "compat",
+      "error": "String",
+      "legacy_flags": [],
+      "name": "open_url",
+      "permission": "allow-open-url",
+      "request": "OpenUrlRequest",
+      "response": "EmptyResponse"
+    },
+    {
+      "category": "dsh",
+      "error": "AppError",
+      "legacy_flags": [
+        "--dsh-profile-delete-preview"
+      ],
+      "name": "preview_delete_dsh_profile",
+      "permission": "allow-preview-delete-dsh-profile",
+      "request": "ProfileRequest",
+      "response": "ProfileDeletePreview"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [
+        "--client",
+        "--fix-skills"
+      ],
+      "name": "preview_fix_skill_links",
+      "permission": "allow-preview-fix-skill-links",
+      "request": "PreviewFixSkillLinksRequest",
+      "response": "SkillFixPreview"
+    },
+    {
+      "category": "market",
+      "error": "AppError",
+      "legacy_flags": [
+        "--market-preview"
+      ],
+      "name": "preview_market_install",
+      "permission": "allow-preview-market-install",
+      "request": "PreviewMarketInstallRequest",
+      "response": "SkillMarketPreview"
+    },
+    {
+      "category": "cleanup",
+      "error": "AppError",
+      "legacy_flags": [
+        "--cleanup-filter",
+        "--skill-cleanup-preview"
+      ],
+      "name": "preview_skill_cleanup",
+      "permission": "allow-preview-skill-cleanup",
+      "request": "PreviewRequest",
+      "response": "CleanupPreview"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [
+        "--ai-probe-model"
+      ],
+      "name": "probe_ai_model",
+      "permission": "allow-probe-ai-model",
+      "request": "AiModelProbeRequest",
+      "response": "AiRemoteOutcome"
+    },
+    {
+      "category": "overview",
+      "error": "AppError",
+      "legacy_flags": [
+        "--endpoint-status"
+      ],
+      "name": "probe_endpoints",
+      "permission": "allow-probe-endpoints",
+      "request": "ProbeRequest",
+      "response": "EndpointProbeSummary"
+    },
+    {
+      "category": "data",
+      "error": "AppError",
+      "legacy_flags": [
+        "--prune-icloud-backups"
+      ],
+      "name": "prune_icloud_backups",
+      "permission": "allow-prune-icloud-backups",
+      "request": "PruneICloudBackupsRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "overview",
+      "error": "AppError",
+      "legacy_flags": [
+        "--prune-ignored"
+      ],
+      "name": "prune_ignored",
+      "permission": "allow-prune-ignored",
+      "request": "PruneIgnoredRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [
+        "--prune-skill-backups"
+      ],
+      "name": "prune_skill_backups",
+      "permission": "allow-prune-skill-backups",
+      "request": "PruneSkillBackupsRequest",
+      "response": "SkillBackupMaintenance"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [
+        "--prune-skill-lock"
+      ],
+      "name": "prune_skill_lock",
+      "permission": "allow-prune-skill-lock",
+      "request": "PruneSkillLockRequest",
+      "response": "SkillLockPruneResult"
+    },
+    {
+      "category": "git",
+      "error": "AppError",
+      "legacy_flags": [
+        "--git-merge",
+        "--pull-git-sources"
+      ],
+      "name": "pull_git_sources",
+      "permission": "allow-pull-git-sources",
+      "request": "PullGitSourcesRequest",
+      "response": "GitSourcesResult"
+    },
+    {
+      "category": "git",
+      "error": "AppError",
+      "legacy_flags": [
+        "--push-git-sources"
+      ],
+      "name": "push_git_sources",
+      "permission": "allow-push-git-sources",
+      "request": "PushGitSourcesRequest",
+      "response": "GitSourcesResult"
+    },
+    {
+      "category": "compat",
+      "error": "String",
+      "legacy_flags": [],
+      "name": "read_ai_stream",
+      "permission": "allow-read-ai-stream",
+      "request": "ReadAiStreamRequest",
+      "response": "AiStreamChunk"
+    },
+    {
+      "category": "rules",
+      "error": "AppError",
+      "legacy_flags": [
+        "--read-rules",
+        "--rules-index"
+      ],
+      "name": "read_rules",
+      "permission": "allow-read-rules",
+      "request": "ReadRulesRequest",
+      "response": "RuleDocument"
+    },
+    {
+      "category": "compat",
+      "error": "String",
+      "legacy_flags": [],
+      "name": "read_scan_progress",
+      "permission": "allow-read-scan-progress",
+      "request": "EmptyRequest",
+      "response": "String"
+    },
+    {
+      "category": "overview",
+      "error": "AppError",
+      "legacy_flags": [
+        "--click-log"
+      ],
+      "name": "record_click_events",
+      "permission": "allow-record-click-events",
+      "request": "RecordClickEventsRequest",
+      "response": "ClickLogReceipt"
+    },
+    {
+      "category": "overview",
+      "error": "AppError",
+      "legacy_flags": [
+        "--management"
+      ],
+      "name": "refresh_snapshot",
+      "permission": "allow-refresh-snapshot",
+      "request": "GetSnapshotRequest",
+      "response": "ManagementSnapshot"
+    },
+    {
+      "category": "clients",
+      "error": "AppError",
+      "legacy_flags": [
+        "--remove-client"
+      ],
+      "name": "remove_client",
+      "permission": "allow-remove-client",
+      "request": "RemoveClientRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "mcp",
+      "error": "AppError",
+      "legacy_flags": [
+        "--remove-endpoint"
+      ],
+      "name": "remove_endpoint",
+      "permission": "allow-remove-endpoint",
+      "request": "RemoveEndpointRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "git",
+      "error": "AppError",
+      "legacy_flags": [
+        "--remove-git-source"
+      ],
+      "name": "remove_git_source",
+      "permission": "allow-remove-git-source",
+      "request": "RemoveGitSourceRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "mcp",
+      "error": "AppError",
+      "legacy_flags": [
+        "--client",
+        "--remove-legacy-mcp"
+      ],
+      "name": "remove_legacy_mcp",
+      "permission": "allow-remove-legacy-mcp",
+      "request": "RemoveLegacyMcpRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "market",
+      "error": "AppError",
+      "legacy_flags": [
+        "--remove-market-source"
+      ],
+      "name": "remove_market_source",
+      "permission": "allow-remove-market-source",
+      "request": "RemoveMarketSourceRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "mcp",
+      "error": "AppError",
+      "legacy_flags": [
+        "--client",
+        "--include-high-risk",
+        "--remove-mcp-class"
+      ],
+      "name": "remove_mcp_class",
+      "permission": "allow-remove-mcp-class",
+      "request": "RemoveMcpClassRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "mcp",
+      "error": "AppError",
+      "legacy_flags": [
+        "--client",
+        "--force-high-risk",
+        "--remove-mcp-entry"
+      ],
+      "name": "remove_mcp_entry",
+      "permission": "allow-remove-mcp-entry",
+      "request": "RemoveMcpEntryRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [
+        "--new-description",
+        "--new-name",
+        "--rename-skill"
+      ],
+      "name": "rename_skill",
+      "permission": "allow-rename-skill",
+      "request": "RenameSkillRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [
+        "--ai-prefs-reset"
+      ],
+      "name": "reset_ai_prefs",
+      "permission": "allow-reset-ai-prefs",
+      "request": "ResetAiPrefsRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "clients",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "reset_client_path",
+      "permission": "allow-reset-client-path",
+      "request": "ResetClientPathRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "rules",
+      "error": "AppError",
+      "legacy_flags": [
+        "--reset-tool-path"
+      ],
+      "name": "reset_tool_path",
+      "permission": "allow-reset-tool-path",
+      "request": "ResetToolPathRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "data",
+      "error": "AppError",
+      "legacy_flags": [
+        "--restore-icloud-backup"
+      ],
+      "name": "restore_backup",
+      "permission": "allow-restore-backup",
+      "request": "RestoreBackupRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "data",
+      "error": "AppError",
+      "legacy_flags": [
+        "--restore-config-backup"
+      ],
+      "name": "restore_config_backup",
+      "permission": "allow-restore-config-backup",
+      "request": "RestoreConfigBackupRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "restore_skill_backup",
+      "permission": "allow-restore-skill-backup",
+      "request": "RestoreSkillBackupRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "compat",
+      "error": "String",
+      "legacy_flags": [],
+      "name": "reveal_path",
+      "permission": "allow-reveal-path",
+      "request": "RevealPathRequest",
+      "response": "EmptyResponse"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [
+        "--skill-rollback",
+        "--yes"
+      ],
+      "name": "rollback_skill",
+      "permission": "allow-rollback-skill",
+      "request": "RollbackSkillRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "overview",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "run_audit",
+      "permission": "allow-run-audit",
+      "request": "RunAuditRequest",
+      "response": "AuditReport"
+    },
+    {
+      "category": "compat",
+      "error": "String",
+      "legacy_flags": [],
+      "name": "run_cli",
+      "permission": "allow-run-cli",
+      "request": "RunCliRequest",
+      "response": "String"
+    },
+    {
+      "category": "overview",
+      "error": "AppError",
+      "legacy_flags": [
+        "--diagnose"
+      ],
+      "name": "run_diagnostics",
+      "permission": "allow-run-diagnostics",
+      "request": "DiagnosticsRequest",
+      "response": "DiagnosticReport"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "save_ai_prefs",
+      "permission": "allow-save-ai-prefs",
+      "request": "SaveAiPrefsRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "market",
+      "error": "AppError",
+      "legacy_flags": [
+        "--market",
+        "--market-owner",
+        "--market-query"
+      ],
+      "name": "search_skill_market",
+      "permission": "allow-search-skill-market",
+      "request": "SearchSkillMarketRequest",
+      "response": "SkillMarketPage"
+    },
+    {
+      "category": "app",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "select_path",
+      "permission": "allow-select-path",
+      "request": "SelectPathRequest",
+      "response": "SelectPathResponse"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "send_ai_message",
+      "permission": "allow-send-ai-message",
+      "request": "SendAiMessageRequest",
+      "response": "AiRemoteOutcome"
+    },
+    {
+      "category": "settings",
+      "error": "AppError",
+      "legacy_flags": [
+        "--set-active-profile"
+      ],
+      "name": "set_active_profile",
+      "permission": "allow-set-active-profile",
+      "request": "SetActiveProfileRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [
+        "--ai-api-key",
+        "--ai-base-url",
+        "--ai-disable",
+        "--ai-enable",
+        "--ai-model",
+        "--ai-set"
+      ],
+      "name": "set_ai_config",
+      "permission": "allow-set-ai-config",
+      "request": "SetAiConfigRequest",
+      "response": "AiStatus"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "set_ai_permissions",
+      "permission": "allow-set-ai-permissions",
+      "request": "SetAiPermissionsRequest",
+      "response": "AiStatus"
+    },
+    {
+      "category": "settings",
+      "error": "AppError",
+      "legacy_flags": [
+        "--set-auto-discover"
+      ],
+      "name": "set_auto_discover",
+      "permission": "allow-set-auto-discover",
+      "request": "SetAutoDiscoverRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "clients",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "set_client_disabled",
+      "permission": "allow-set-client-disabled",
+      "request": "SetClientDisabledRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "clients",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "set_client_path",
+      "permission": "allow-set-client-path",
+      "request": "SetClientPathRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "mcp",
+      "error": "AppError",
+      "legacy_flags": [
+        "--endpoint-auth-file",
+        "--endpoint-auth-keychain",
+        "--endpoint-auth-keychain-account",
+        "--endpoint-auth-mode",
+        "--endpoint-auth-token",
+        "--set-auth-secret"
+      ],
+      "name": "set_endpoint_auth_secret",
+      "permission": "allow-set-endpoint-auth-secret",
+      "request": "SetEndpointSecretRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "settings",
+      "error": "AppError",
+      "legacy_flags": [
+        "--set-github-token"
+      ],
+      "name": "set_github_token",
+      "permission": "allow-set-github-token",
+      "request": "SetGithubTokenRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "locale",
+      "error": "AppError",
+      "legacy_flags": [
+        "--set-language"
+      ],
+      "name": "set_language",
+      "permission": "allow-set-language",
+      "request": "SetLanguageRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "market",
+      "error": "AppError",
+      "legacy_flags": [
+        "--set-market-source"
+      ],
+      "name": "set_market_source",
+      "permission": "allow-set-market-source",
+      "request": "SetMarketSourceRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "git",
+      "error": "AppError",
+      "legacy_flags": [
+        "--set-primary-git-source"
+      ],
+      "name": "set_primary_git_source",
+      "permission": "allow-set-primary-git-source",
+      "request": "SetPrimaryGitSourceRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "settings",
+      "error": "AppError",
+      "legacy_flags": [
+        "--set-setting"
+      ],
+      "name": "set_setting",
+      "permission": "allow-set-setting",
+      "request": "SetSettingRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "rules",
+      "error": "AppError",
+      "legacy_flags": [
+        "--shared-rules-set"
+      ],
+      "name": "set_shared_rules",
+      "permission": "allow-set-shared-rules",
+      "request": "SetSharedRulesRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "cleanup",
+      "error": "AppError",
+      "legacy_flags": [
+        "--skill-cleanup-snooze"
+      ],
+      "name": "set_skill_cleanup_snooze",
+      "permission": "allow-set-skill-cleanup-snooze",
+      "request": "SetSnoozeRequest",
+      "response": "CleanupStateReceipt"
+    },
+    {
+      "category": "settings",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "set_skill_usage_auto_refresh",
+      "permission": "allow-set-skill-usage-auto-refresh",
+      "request": "SetSkillUsageAutoRefreshRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "rules",
+      "error": "AppError",
+      "legacy_flags": [
+        "--set-tool-path"
+      ],
+      "name": "set_tool_path",
+      "permission": "allow-set-tool-path",
+      "request": "SetToolPathRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "settings",
+      "error": "AppError",
+      "legacy_flags": [
+        "--set-unified-dir"
+      ],
+      "name": "set_unified_dir",
+      "permission": "allow-set-unified-dir",
+      "request": "SetUnifiedDirRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "data",
+      "error": "AppError",
+      "legacy_flags": [
+        "--set-webdav-credential"
+      ],
+      "name": "set_webdav_credential",
+      "permission": "allow-set-webdav-credential",
+      "request": "SetWebdavCredentialRequest",
+      "response": "WebdavStatus"
+    },
+    {
+      "category": "data",
+      "error": "AppError",
+      "legacy_flags": [
+        "--set-webdav-url"
+      ],
+      "name": "set_webdav_url",
+      "permission": "allow-set-webdav-url",
+      "request": "SetWebdavUrlRequest",
+      "response": "WebdavStatus"
+    },
+    {
+      "category": "compat",
+      "error": "String",
+      "legacy_flags": [],
+      "name": "show_main_window",
+      "permission": "allow-show-main-window",
+      "request": "ShowMainWindowRequest",
+      "response": "EmptyResponse"
+    },
+    {
+      "category": "data",
+      "error": "AppError",
+      "legacy_flags": [
+        "--sync-webdav-pull",
+        "--sync-webdav-push"
+      ],
+      "name": "sync_webdav",
+      "permission": "allow-sync-webdav",
+      "request": "SyncWebdavRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "ai",
+      "error": "AppError",
+      "legacy_flags": [
+        "--ai-test"
+      ],
+      "name": "test_ai_connection",
+      "permission": "allow-test-ai-connection",
+      "request": "AiTestRequest",
+      "response": "AiRemoteOutcome"
+    },
+    {
+      "category": "mcp",
+      "error": "AppError",
+      "legacy_flags": [
+        "--endpoint-auth-env",
+        "--endpoint-auth-file",
+        "--endpoint-auth-keychain",
+        "--endpoint-auth-mode",
+        "--endpoint-auth-token",
+        "--endpoint-command",
+        "--endpoint-transport",
+        "--endpoint-url",
+        "--test-endpoint"
+      ],
+      "name": "test_endpoint",
+      "permission": "allow-test-endpoint",
+      "request": "TestEndpointRequest",
+      "response": "EndpointProbeResult"
+    },
+    {
+      "category": "rules",
+      "error": "AppError",
+      "legacy_flags": [
+        "--shared-rules-toggle"
+      ],
+      "name": "toggle_shared_rules",
+      "permission": "allow-toggle-shared-rules",
+      "request": "ToggleSharedRulesRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [
+        "--client",
+        "--disable-skill",
+        "--enable-skill"
+      ],
+      "name": "toggle_skill",
+      "permission": "allow-toggle-skill",
+      "request": "ToggleSkillRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "overview",
+      "error": "AppError",
+      "legacy_flags": [
+        "--unignore-change"
+      ],
+      "name": "unignore_change",
+      "permission": "allow-unignore-change",
+      "request": "IgnoreChangeRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "dsh",
+      "error": "AppError",
+      "legacy_flags": [
+        "--dsh-plugin-uninstall",
+        "--dsh-profile"
+      ],
+      "name": "uninstall_dsh_plugin",
+      "permission": "allow-uninstall-dsh-plugin",
+      "request": "UninstallDshRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "skills",
+      "error": "AppError",
+      "legacy_flags": [
+        "--uninstall-skill"
+      ],
+      "name": "uninstall_skill",
+      "permission": "allow-uninstall-skill",
+      "request": "UninstallSkillRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "clients",
+      "error": "AppError",
+      "legacy_flags": [
+        "--app-bundles",
+        "--commands",
+        "--config-paths",
+        "--mcp-config-path",
+        "--scan-dir",
+        "--skills-path",
+        "--update-client"
+      ],
+      "name": "update_client",
+      "permission": "allow-update-client",
+      "request": "UpdateClientRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "mcp",
+      "error": "AppError",
+      "legacy_flags": [
+        "--endpoint-auth-env",
+        "--endpoint-auth-file",
+        "--endpoint-auth-keychain",
+        "--endpoint-auth-keychain-account",
+        "--endpoint-auth-mode",
+        "--endpoint-auth-token",
+        "--endpoint-name",
+        "--endpoint-url",
+        "--set-command",
+        "--update-endpoint"
+      ],
+      "name": "update_endpoint",
+      "permission": "allow-update-endpoint",
+      "request": "UpdateEndpointRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "git",
+      "error": "AppError",
+      "legacy_flags": [],
+      "name": "update_git_source",
+      "permission": "allow-update-git-source",
+      "request": "UpdateGitSourceRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "market",
+      "error": "AppError",
+      "legacy_flags": [
+        "--market-upgrade",
+        "--yes"
+      ],
+      "name": "upgrade_market_skill",
+      "permission": "allow-upgrade-market-skill",
+      "request": "UpgradeMarketSkillRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "mcp",
+      "error": "AppError",
+      "legacy_flags": [
+        "--add-endpoint",
+        "--endpoint-arg",
+        "--endpoint-auth-env",
+        "--endpoint-auth-file",
+        "--endpoint-auth-keychain",
+        "--endpoint-auth-keychain-account",
+        "--endpoint-auth-mode",
+        "--endpoint-auth-token",
+        "--endpoint-command",
+        "--endpoint-name",
+        "--endpoint-transport",
+        "--endpoint-url"
+      ],
+      "name": "upsert_endpoint",
+      "permission": "allow-upsert-endpoint",
+      "request": "UpsertEndpointRequest",
+      "response": "OperationReceipt"
+    },
+    {
+      "category": "rules",
+      "error": "AppError",
+      "legacy_flags": [
+        "--rules-content",
+        "--rules-file",
+        "--rules-index",
+        "--write-rules"
+      ],
+      "name": "write_rules",
+      "permission": "allow-write-rules",
+      "request": "WriteRulesRequest",
+      "response": "OperationReceipt"
+    }
+  ],
+  "error_contract": {
+    "compat": "legacy compatibility commands return Result<String, String> only",
+    "typed": "AppError { code: ErrorCode, message: String, details: Vec<String> }"
+  },
+  "legacy_flag_mapping": {
+    "--add-client": {
+      "commands": [
+        "add_client"
+      ],
+      "kind": "command"
+    },
+    "--add-endpoint": {
+      "commands": [
+        "upsert_endpoint"
+      ],
+      "kind": "command"
+    },
+    "--add-git-source": {
+      "commands": [
+        "add_git_source"
+      ],
+      "kind": "command"
+    },
+    "--adopt-git-source": {
+      "commands": [
+        "adopt_git_source"
+      ],
+      "kind": "command"
+    },
+    "--ai-advise": {
+      "commands": [
+        "ai_advise"
+      ],
+      "kind": "command"
+    },
+    "--ai-confirm-tool": {
+      "commands": [
+        "confirm_ai_tool"
+      ],
+      "kind": "command"
+    },
+    "--ai-disable": {
+      "commands": [
+        "set_ai_config"
+      ],
+      "kind": "command"
+    },
+    "--ai-enable": {
+      "commands": [
+        "set_ai_config"
+      ],
+      "kind": "command"
+    },
+    "--ai-feedback": {
+      "commands": [
+        "ai_feedback"
+      ],
+      "kind": "command"
+    },
+    "--ai-images": {
+      "commands": [
+        "ai_feedback"
+      ],
+      "kind": "command"
+    },
+    "--ai-inv-json": {
+      "commands": [
+        "ai_advise",
+        "ai_feedback",
+        "ai_organize"
+      ],
+      "kind": "command"
+    },
+    "--ai-inventory": {
+      "commands": [
+        "get_ai_inventory"
+      ],
+      "kind": "command"
+    },
+    "--ai-model-spec": {
+      "commands": [
+        "get_ai_model_spec"
+      ],
+      "kind": "command"
+    },
+    "--ai-models": {
+      "commands": [
+        "list_ai_models"
+      ],
+      "kind": "command"
+    },
+    "--ai-organize": {
+      "commands": [
+        "ai_organize"
+      ],
+      "kind": "command"
+    },
+    "--ai-prefs": {
+      "commands": [
+        "get_ai_prefs"
+      ],
+      "kind": "command"
+    },
+    "--ai-prefs-reset": {
+      "commands": [
+        "reset_ai_prefs"
+      ],
+      "kind": "command"
+    },
+    "--ai-probe-model": {
+      "commands": [
+        "probe_ai_model"
+      ],
+      "kind": "command"
+    },
+    "--ai-set": {
+      "commands": [
+        "set_ai_config"
+      ],
+      "kind": "command"
+    },
+    "--ai-spec-for": {
+      "commands": [
+        "get_ai_model_spec"
+      ],
+      "kind": "command"
+    },
+    "--ai-status": {
+      "commands": [
+        "get_ai_status"
+      ],
+      "kind": "command"
+    },
+    "--ai-test": {
+      "commands": [
+        "test_ai_connection"
+      ],
+      "kind": "command"
+    },
+    "--ai-tools": {
+      "commands": [
+        "ai_feedback"
+      ],
+      "kind": "command"
+    },
+    "--ai-turn-extra": {
+      "commands": [
+        "add_ai_turn_extra"
+      ],
+      "kind": "command"
+    },
+    "--ai-vote": {
+      "commands": [
+        "ai_vote"
+      ],
+      "kind": "command"
+    },
+    "--app-bundles": {
+      "commands": [
+        "update_client"
+      ],
+      "kind": "command"
+    },
+    "--auth-secret-status": {
+      "commands": [
+        "get_auth_secret_status"
+      ],
+      "kind": "command"
+    },
+    "--backup-skill": {
+      "commands": [
+        "backup_skill"
+      ],
+      "kind": "command"
+    },
+    "--check-credential": {
+      "commands": [
+        "get_auth_secret_status"
+      ],
+      "kind": "command"
+    },
+    "--check-git-sources": {
+      "commands": [
+        "check_git_sources"
+      ],
+      "kind": "command"
+    },
+    "--cleanup-config": {
+      "commands": [
+        "cleanup_config"
+      ],
+      "kind": "command"
+    },
+    "--click-log": {
+      "commands": [
+        "record_click_events"
+      ],
+      "kind": "command"
+    },
+    "--client": {
+      "commands": [
+        "attach_endpoints",
+        "cleanup_config",
+        "fix_mcp",
+        "fix_skill_links",
+        "migrate_skill_links",
+        "preview_fix_skill_links",
+        "remove_legacy_mcp",
+        "remove_mcp_class",
+        "remove_mcp_entry",
+        "toggle_skill"
+      ],
+      "kind": "command"
+    },
+    "--client-app-bundle": {
+      "commands": [
+        "add_client"
+      ],
+      "kind": "command"
+    },
+    "--client-command": {
+      "commands": [
+        "add_client"
+      ],
+      "kind": "command"
+    },
+    "--client-config-path": {
+      "commands": [
+        "add_client"
+      ],
+      "kind": "command"
+    },
+    "--client-config-paths": {
+      "commands": [
+        "add_client"
+      ],
+      "kind": "command"
+    },
+    "--client-mcp-attach": {
+      "commands": [
+        "add_client"
+      ],
+      "kind": "command"
+    },
+    "--client-mcp-format": {
+      "commands": [
+        "add_client"
+      ],
+      "kind": "command"
+    },
+    "--client-mcp-key-path": {
+      "commands": [
+        "add_client"
+      ],
+      "kind": "command"
+    },
+    "--client-skills-path": {
+      "commands": [
+        "add_client"
+      ],
+      "kind": "command"
+    },
+    "--client-type": {
+      "commands": [
+        "add_client"
+      ],
+      "kind": "command"
+    },
+    "--commands": {
+      "commands": [
+        "update_client"
+      ],
+      "kind": "command"
+    },
+    "--commit-git-sources": {
+      "commands": [
+        "commit_git_sources"
+      ],
+      "kind": "command"
+    },
+    "--config-paths": {
+      "commands": [
+        "update_client"
+      ],
+      "kind": "command"
+    },
+    "--confirm-name": {
+      "commands": [
+        "delete_dsh_profile"
+      ],
+      "kind": "command"
+    },
+    "--delete-skill": {
+      "commands": [
+        "delete_skill"
+      ],
+      "kind": "command"
+    },
+    "--diagnose": {
+      "commands": [
+        "run_diagnostics"
+      ],
+      "kind": "command"
+    },
+    "--disable-skill": {
+      "commands": [
+        "toggle_skill"
+      ],
+      "kind": "command"
+    },
+    "--discover": {
+      "commands": [
+        "discover_clients"
+      ],
+      "kind": "command"
+    },
+    "--dry-run": {
+      "applies_to": "mutating-typed-commands",
+      "kind": "modifier",
+      "note": "every mutating typed request carries dry_run: bool"
+    },
+    "--dsh-market": {
+      "commands": [
+        "get_dsh_market"
+      ],
+      "kind": "command"
+    },
+    "--dsh-plugin-install": {
+      "commands": [
+        "install_dsh_plugin"
+      ],
+      "kind": "command"
+    },
+    "--dsh-plugin-uninstall": {
+      "commands": [
+        "uninstall_dsh_plugin"
+      ],
+      "kind": "command"
+    },
+    "--dsh-plugins": {
+      "commands": [
+        "get_dsh_plugins"
+      ],
+      "kind": "command"
+    },
+    "--dsh-profile": {
+      "commands": [
+        "install_dsh_plugin",
+        "uninstall_dsh_plugin"
+      ],
+      "kind": "command"
+    },
+    "--dsh-profile-delete": {
+      "commands": [
+        "delete_dsh_profile"
+      ],
+      "kind": "command"
+    },
+    "--dsh-profile-delete-preview": {
+      "commands": [
+        "preview_delete_dsh_profile"
+      ],
+      "kind": "command"
+    },
+    "--enable-skill": {
+      "commands": [
+        "toggle_skill"
+      ],
+      "kind": "command"
+    },
+    "--endpoint-auth-env": {
+      "commands": [
+        "test_endpoint",
+        "update_endpoint",
+        "upsert_endpoint"
+      ],
+      "kind": "command"
+    },
+    "--endpoint-auth-file": {
+      "commands": [
+        "set_endpoint_auth_secret",
+        "test_endpoint",
+        "update_endpoint",
+        "upsert_endpoint"
+      ],
+      "kind": "command"
+    },
+    "--endpoint-auth-keychain": {
+      "commands": [
+        "set_endpoint_auth_secret",
+        "test_endpoint",
+        "update_endpoint",
+        "upsert_endpoint"
+      ],
+      "kind": "command"
+    },
+    "--endpoint-auth-mode": {
+      "commands": [
+        "set_endpoint_auth_secret",
+        "test_endpoint",
+        "update_endpoint",
+        "upsert_endpoint"
+      ],
+      "kind": "command"
+    },
+    "--endpoint-auth-token": {
+      "commands": [
+        "set_endpoint_auth_secret",
+        "test_endpoint",
+        "update_endpoint",
+        "upsert_endpoint"
+      ],
+      "kind": "command"
+    },
+    "--endpoint-command": {
+      "commands": [
+        "test_endpoint",
+        "upsert_endpoint"
+      ],
+      "kind": "command"
+    },
+    "--endpoint-name": {
+      "commands": [
+        "update_endpoint",
+        "upsert_endpoint"
+      ],
+      "kind": "command"
+    },
+    "--endpoint-status": {
+      "commands": [
+        "probe_endpoints"
+      ],
+      "kind": "command"
+    },
+    "--endpoint-transport": {
+      "commands": [
+        "test_endpoint",
+        "upsert_endpoint"
+      ],
+      "kind": "command"
+    },
+    "--endpoint-url": {
+      "commands": [
+        "test_endpoint",
+        "update_endpoint",
+        "upsert_endpoint"
+      ],
+      "kind": "command"
+    },
+    "--export-config": {
+      "commands": [
+        "export_config_bundle"
+      ],
+      "kind": "command"
+    },
+    "--export-skill": {
+      "commands": [
+        "export_skill"
+      ],
+      "kind": "command"
+    },
+    "--fix-mcp": {
+      "commands": [
+        "fix_mcp"
+      ],
+      "kind": "command"
+    },
+    "--fix-skills": {
+      "commands": [
+        "fix_skill_links",
+        "preview_fix_skill_links"
+      ],
+      "kind": "command"
+    },
+    "--force-high-risk": {
+      "commands": [
+        "remove_mcp_entry"
+      ],
+      "kind": "command"
+    },
+    "--format": {
+      "applies_to": "all-typed-commands",
+      "kind": "modifier",
+      "note": "typed responses use DTO fields; CLI/formatter is not passed through Tauri"
+    },
+    "--get-github-token": {
+      "commands": [
+        "get_github_token_status"
+      ],
+      "kind": "command"
+    },
+    "--get-setting": {
+      "commands": [
+        "get_setting"
+      ],
+      "kind": "command"
+    },
+    "--git-commit-message": {
+      "commands": [
+        "commit_git_sources"
+      ],
+      "kind": "command"
+    },
+    "--git-discover": {
+      "commands": [
+        "discover_git_source"
+      ],
+      "kind": "command"
+    },
+    "--git-merge": {
+      "commands": [
+        "pull_git_sources"
+      ],
+      "kind": "command"
+    },
+    "--git-source-label": {
+      "commands": [
+        "add_git_source"
+      ],
+      "kind": "command"
+    },
+    "--icloud-backup": {
+      "commands": [
+        "create_backup"
+      ],
+      "kind": "command"
+    },
+    "--icloud-backup-status": {
+      "commands": [
+        "get_icloud_status"
+      ],
+      "kind": "command"
+    },
+    "--ignore-change": {
+      "commands": [
+        "ignore_change"
+      ],
+      "kind": "command"
+    },
+    "--import-config": {
+      "commands": [
+        "import_config_bundle"
+      ],
+      "kind": "command"
+    },
+    "--include-high-risk": {
+      "commands": [
+        "remove_mcp_class"
+      ],
+      "kind": "command"
+    },
+    "--list-config-backups": {
+      "commands": [
+        "list_config_backups"
+      ],
+      "kind": "command"
+    },
+    "--list-git-sources": {
+      "commands": [
+        "list_git_sources"
+      ],
+      "kind": "command"
+    },
+    "--list-languages": {
+      "commands": [
+        "list_languages"
+      ],
+      "kind": "command"
+    },
+    "--list-market-sources": {
+      "commands": [
+        "get_skill_market_sources"
+      ],
+      "kind": "command"
+    },
+    "--list-rules": {
+      "commands": [
+        "list_rules"
+      ],
+      "kind": "command"
+    },
+    "--list-skill-backups": {
+      "commands": [
+        "list_skill_backups"
+      ],
+      "kind": "command"
+    },
+    "--locale-bundle": {
+      "commands": [
+        "get_locale_bundle"
+      ],
+      "kind": "command"
+    },
+    "--locale-code": {
+      "commands": [
+        "get_locale_template",
+        "import_locale"
+      ],
+      "kind": "command"
+    },
+    "--locale-import": {
+      "commands": [
+        "import_locale"
+      ],
+      "kind": "command"
+    },
+    "--locale-template": {
+      "commands": [
+        "get_locale_template"
+      ],
+      "kind": "command"
+    },
+    "--management": {
+      "commands": [
+        "get_snapshot",
+        "refresh_snapshot"
+      ],
+      "kind": "command"
+    },
+    "--market": {
+      "commands": [
+        "check_market_updates",
+        "get_skill_market_installed",
+        "get_skill_market_sources",
+        "search_skill_market"
+      ],
+      "kind": "command"
+    },
+    "--market-featured": {
+      "commands": [
+        "get_market_featured"
+      ],
+      "kind": "command"
+    },
+    "--market-install": {
+      "commands": [
+        "install_market_skill"
+      ],
+      "kind": "command"
+    },
+    "--market-owner": {
+      "commands": [
+        "search_skill_market"
+      ],
+      "kind": "command"
+    },
+    "--market-preview": {
+      "commands": [
+        "preview_market_install"
+      ],
+      "kind": "command"
+    },
+    "--market-query": {
+      "commands": [
+        "get_dsh_market",
+        "get_mcp_market",
+        "search_skill_market"
+      ],
+      "kind": "command"
+    },
+    "--market-skills": {
+      "commands": [
+        "install_market_skill"
+      ],
+      "kind": "command"
+    },
+    "--market-upgrade": {
+      "commands": [
+        "upgrade_market_skill"
+      ],
+      "kind": "command"
+    },
+    "--mcp-config-path": {
+      "commands": [
+        "update_client"
+      ],
+      "kind": "command"
+    },
+    "--mcp-market": {
+      "commands": [
+        "get_mcp_market"
+      ],
+      "kind": "command"
+    },
+    "--mcp-market-install": {
+      "commands": [
+        "mcp_market_install"
+      ],
+      "kind": "command"
+    },
+    "--merge-fold": {
+      "commands": [
+        "merge_skills"
+      ],
+      "kind": "command"
+    },
+    "--merge-keep": {
+      "commands": [
+        "merge_skills"
+      ],
+      "kind": "command"
+    },
+    "--merge-skills": {
+      "commands": [
+        "merge_skills"
+      ],
+      "kind": "command"
+    },
+    "--new-description": {
+      "commands": [
+        "rename_skill"
+      ],
+      "kind": "command"
+    },
+    "--new-name": {
+      "commands": [
+        "rename_skill"
+      ],
+      "kind": "command"
+    },
+    "--only": {
+      "commands": [
+        "get_snapshot"
+      ],
+      "kind": "command"
+    },
+    "--prune-icloud-backups": {
+      "commands": [
+        "prune_icloud_backups"
+      ],
+      "kind": "command"
+    },
+    "--prune-skill-backups": {
+      "commands": [
+        "prune_skill_backups"
+      ],
+      "kind": "command"
+    },
+    "--prune-skill-lock": {
+      "commands": [
+        "prune_skill_lock"
+      ],
+      "kind": "command"
+    },
+    "--pull-git-sources": {
+      "commands": [
+        "pull_git_sources"
+      ],
+      "kind": "command"
+    },
+    "--push-git-sources": {
+      "commands": [
+        "push_git_sources"
+      ],
+      "kind": "command"
+    },
+    "--read-rules": {
+      "commands": [
+        "read_rules"
+      ],
+      "kind": "command"
+    },
+    "--remove-client": {
+      "commands": [
+        "remove_client"
+      ],
+      "kind": "command"
+    },
+    "--remove-endpoint": {
+      "commands": [
+        "remove_endpoint"
+      ],
+      "kind": "command"
+    },
+    "--remove-git-source": {
+      "commands": [
+        "remove_git_source"
+      ],
+      "kind": "command"
+    },
+    "--remove-legacy-mcp": {
+      "commands": [
+        "remove_legacy_mcp"
+      ],
+      "kind": "command"
+    },
+    "--remove-market-source": {
+      "commands": [
+        "remove_market_source"
+      ],
+      "kind": "command"
+    },
+    "--remove-mcp-class": {
+      "commands": [
+        "remove_mcp_class"
+      ],
+      "kind": "command"
+    },
+    "--remove-mcp-entry": {
+      "commands": [
+        "remove_mcp_entry"
+      ],
+      "kind": "command"
+    },
+    "--rename-skill": {
+      "commands": [
+        "rename_skill"
+      ],
+      "kind": "command"
+    },
+    "--reset-tool-path": {
+      "commands": [
+        "reset_tool_path"
+      ],
+      "kind": "command"
+    },
+    "--restore-config-backup": {
+      "commands": [
+        "restore_config_backup"
+      ],
+      "kind": "command"
+    },
+    "--restore-icloud-backup": {
+      "commands": [
+        "restore_backup"
+      ],
+      "kind": "command"
+    },
+    "--rules-index": {
+      "commands": [
+        "read_rules",
+        "write_rules"
+      ],
+      "kind": "command"
+    },
+    "--scan-dir": {
+      "commands": [
+        "update_client"
+      ],
+      "kind": "command"
+    },
+    "--set-active-profile": {
+      "commands": [
+        "set_active_profile"
+      ],
+      "kind": "command"
+    },
+    "--set-auth-secret": {
+      "commands": [
+        "set_endpoint_auth_secret"
+      ],
+      "kind": "command"
+    },
+    "--set-auto-discover": {
+      "commands": [
+        "set_auto_discover"
+      ],
+      "kind": "command"
+    },
+    "--set-command": {
+      "commands": [
+        "update_endpoint"
+      ],
+      "kind": "command"
+    },
+    "--set-github-token": {
+      "commands": [
+        "set_github_token"
+      ],
+      "kind": "command"
+    },
+    "--set-language": {
+      "commands": [
+        "set_language"
+      ],
+      "kind": "command"
+    },
+    "--set-market-source": {
+      "commands": [
+        "set_market_source"
+      ],
+      "kind": "command"
+    },
+    "--set-primary-git-source": {
+      "commands": [
+        "set_primary_git_source"
+      ],
+      "kind": "command"
+    },
+    "--set-setting": {
+      "commands": [
+        "set_setting"
+      ],
+      "kind": "command"
+    },
+    "--set-tool-path": {
+      "commands": [
+        "set_tool_path"
+      ],
+      "kind": "command"
+    },
+    "--set-unified-dir": {
+      "commands": [
+        "set_unified_dir"
+      ],
+      "kind": "command"
+    },
+    "--set-webdav-credential": {
+      "commands": [
+        "set_webdav_credential"
+      ],
+      "kind": "command"
+    },
+    "--set-webdav-url": {
+      "commands": [
+        "set_webdav_url"
+      ],
+      "kind": "command"
+    },
+    "--shared-rules-apply": {
+      "commands": [
+        "apply_shared_rules"
+      ],
+      "kind": "command"
+    },
+    "--shared-rules-audit": {
+      "commands": [
+        "audit_shared_rules"
+      ],
+      "kind": "command"
+    },
+    "--shared-rules-get": {
+      "commands": [
+        "get_shared_rules"
+      ],
+      "kind": "command"
+    },
+    "--shared-rules-set": {
+      "commands": [
+        "set_shared_rules"
+      ],
+      "kind": "command"
+    },
+    "--shared-rules-toggle": {
+      "commands": [
+        "toggle_shared_rules"
+      ],
+      "kind": "command"
+    },
+    "--skill-backup-stats": {
+      "commands": [
+        "get_skill_backup_stats"
+      ],
+      "kind": "command"
+    },
+    "--skill-insight": {
+      "commands": [
+        "get_skill_insight"
+      ],
+      "kind": "command"
+    },
+    "--skill-provenance": {
+      "commands": [
+        "get_skill_provenance"
+      ],
+      "kind": "command"
+    },
+    "--skill-rollback": {
+      "commands": [
+        "rollback_skill"
+      ],
+      "kind": "command"
+    },
+    "--skills-path": {
+      "commands": [
+        "update_client"
+      ],
+      "kind": "command"
+    },
+    "--snapshot": {
+      "commands": [
+        "generate_snapshot_and_compare"
+      ],
+      "kind": "command"
+    },
+    "--sync-webdav-pull": {
+      "commands": [
+        "sync_webdav"
+      ],
+      "kind": "command"
+    },
+    "--sync-webdav-push": {
+      "commands": [
+        "sync_webdav"
+      ],
+      "kind": "command"
+    },
+    "--test-endpoint": {
+      "commands": [
+        "test_endpoint"
+      ],
+      "kind": "command"
+    },
+    "--unignore-change": {
+      "commands": [
+        "unignore_change"
+      ],
+      "kind": "command"
+    },
+    "--uninstall-skill": {
+      "commands": [
+        "uninstall_skill"
+      ],
+      "kind": "command"
+    },
+    "--update-client": {
+      "commands": [
+        "update_client"
+      ],
+      "kind": "command"
+    },
+    "--update-endpoint": {
+      "commands": [
+        "update_endpoint"
+      ],
+      "kind": "command"
+    },
+    "--usage-since": {
+      "commands": [
+        "get_skill_insight",
+        "get_skill_usage"
+      ],
+      "kind": "command"
+    },
+    "--version": {
+      "commands": [
+        "get_app_info"
+      ],
+      "kind": "command"
+    },
+    "--webdav-status": {
+      "commands": [
+        "get_webdav_status"
+      ],
+      "kind": "command"
+    },
+    "--yes": {
+      "applies_to": "mutating-typed-commands",
+      "kind": "modifier",
+      "note": "typed mutating requests require explicit confirmation fields/flow"
+    }
+  },
+  "schema_version": 1,
+  "source": "crates/sms-contracts/src/commands.rs (v1.0.0)",
+  "types": {
+    "AddClientRequest": {
+      "fields": {
+        "app_bundles": "Vec<PathGrantToken>",
+        "client_type": "Option<String>",
+        "commands": "Vec<String>",
+        "config_path": "Option<PathGrantToken>",
+        "config_paths": "Vec<PathGrantToken>",
+        "dry_run": "bool",
+        "mcp_attach": "Vec<String>",
+        "mcp_format": "Option<String>",
+        "mcp_key_path": "Vec<String>",
+        "name": "String",
+        "scan_dir": "Option<PathGrantToken>",
+        "skills_path": "Option<PathGrantToken>"
+      },
+      "kind": "struct"
+    },
+    "AddGitSourceRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "label": "Option<String>",
+        "path": "PathGrantToken"
+      },
+      "kind": "struct"
+    },
+    "AdoptGitSourceRequest": {
+      "fields": {
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "AdvisorClientSummary": {
+      "fields": {
+        "installed": "bool",
+        "mcp_client": "bool",
+        "name": "String",
+        "skill_count": "usize"
+      },
+      "kind": "struct"
+    },
+    "AdvisorDshProfileSummary": {
+      "fields": {
+        "broken_count": "usize",
+        "name": "String",
+        "plugin_count": "usize"
+      },
+      "kind": "struct"
+    },
+    "AdvisorEndpointSummary": {
+      "fields": {
+        "attached_clients": "usize",
+        "key": "String",
+        "name": "String",
+        "url_host": "String"
+      },
+      "kind": "struct"
+    },
+    "AdvisorInventory": {
+      "fields": {
+        "clients": "Vec<AdvisorClientSummary>",
+        "dsh_profiles": "Vec<AdvisorDshProfileSummary>",
+        "endpoints": "Vec<AdvisorEndpointSummary>",
+        "generated_at": "DateTime",
+        "skills": "Vec<AdvisorSkillSummary>"
+      },
+      "kind": "struct"
+    },
+    "AdvisorMarketCandidate": {
+      "fields": {
+        "description": "Option<String>",
+        "installed": "bool",
+        "latest_version": "Option<String>",
+        "name": "String",
+        "source": "String",
+        "url": "String"
+      },
+      "kind": "struct"
+    },
+    "AdvisorSkillSummary": {
+      "fields": {
+        "description": "String",
+        "enabled_clients": "usize",
+        "name": "String",
+        "total_clients": "usize"
+      },
+      "kind": "struct"
+    },
+    "AgentSnapshot": {
+      "fields": {
+        "auto_configurable": "bool",
+        "fix_supported": "bool",
+        "install_state": "String",
+        "installed": "bool",
+        "mcp_config_path": "Option<String>",
+        "name": "String",
+        "skills_paths": "Vec<String>",
+        "supports_mcp": "bool",
+        "type": "String"
+      },
+      "kind": "struct"
+    },
+    "AiAdviceRecommendation": {
+      "fields": {
+        "domain": "String",
+        "package": "String",
+        "priority": "String",
+        "why": "String"
+      },
+      "kind": "struct"
+    },
+    "AiAdviseResult": {
+      "fields": {
+        "candidates": "Vec<AdvisorMarketCandidate>",
+        "gaps": "Vec<String>",
+        "inventory": "AdvisorInventory",
+        "ok": "bool",
+        "reason": "Option<String>",
+        "recommendations": "Vec<AiAdviceRecommendation>",
+        "source": "String",
+        "summary": "String",
+        "text": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "AiChatMessage": {
+      "fields": {
+        "content": "String",
+        "images": "Vec<String>",
+        "role": "String"
+      },
+      "kind": "struct"
+    },
+    "AiChatTurn": {
+      "fields": {
+        "advice": "Option<AiAdviseResult>",
+        "at": "Option<DateTime>",
+        "error": "Option<String>",
+        "has_images": "Option<usize>",
+        "images": "Vec<String>",
+        "organize": "Option<AiOrganizeResult>",
+        "pending": "Option<AiPendingHistory>",
+        "reasoning": "Option<String>",
+        "role": "String",
+        "text": "String",
+        "tokens": "Option<Map<String,Value>>",
+        "tools": "Option<Value>"
+      },
+      "kind": "struct"
+    },
+    "AiConfigPatch": {
+      "fields": {
+        "api_key": "Option<String>",
+        "base_url": "Option<String>",
+        "enabled": "Option<bool>",
+        "model": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "AiConfirmationState": {
+      "kind": "enum",
+      "values": [
+        "not_required",
+        "pending",
+        "confirmed",
+        "rejected",
+        "expired",
+        "consumed",
+        "cancelled"
+      ]
+    },
+    "AiConfirmationSummary": {
+      "fields": {
+        "expires_at": "Option<DateTime>",
+        "state": "AiConfirmationState",
+        "tool": "String"
+      },
+      "kind": "struct"
+    },
+    "AiEgressConsent": {
+      "fields": {
+        "confirmed_at": "Option<DateTime>",
+        "consent_id": "String",
+        "data_categories": "Vec<String>",
+        "expires_at": "DateTime",
+        "kind": "AiEgressKind",
+        "model_endpoint": "String",
+        "model_name": "String",
+        "network_targets": "Vec<String>",
+        "request_hash": "String",
+        "session_id": "String",
+        "tools": "Vec<String>"
+      },
+      "kind": "struct"
+    },
+    "AiEgressKind": {
+      "kind": "enum",
+      "values": [
+        "model",
+        "tool"
+      ]
+    },
+    "AiEgressReceipt": {
+      "fields": {
+        "confirmation_states": "Vec<AiConfirmationSummary>",
+        "data_categories": "Vec<String>",
+        "local_reads": "Vec<String>",
+        "model_endpoint": "String",
+        "model_name": "String",
+        "network_targets": "Vec<String>",
+        "tools_executed": "Vec<String>",
+        "tools_proposed": "Vec<String>"
+      },
+      "kind": "struct"
+    },
+    "AiFeedbackRequest": {
+      "fields": {
+        "allow_tools": "bool",
+        "consent_id": "Option<String>",
+        "dry_run": "bool",
+        "images": "Vec<String>",
+        "inventory": "Option<AdvisorInventory>",
+        "message": "String",
+        "session_id": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "AiFeedbackResult": {
+      "fields": {
+        "constraint": "String",
+        "ok": "bool",
+        "parsed": "AiParsedFeedback",
+        "pending": "Option<AiPendingTool>",
+        "persist_error": "Option<String>",
+        "prefs": "AiPrefs",
+        "reasoning": "String",
+        "reply": "String",
+        "tokens": "Map<String,Value>",
+        "tool_runs": "Vec<AiToolRun>"
+      },
+      "kind": "struct"
+    },
+    "AiImageInfo": {
+      "fields": {
+        "bytes": "u64",
+        "created_at": "Option<DateTime>",
+        "id": "String",
+        "path": "String"
+      },
+      "kind": "struct"
+    },
+    "AiImagesView": {
+      "fields": {
+        "images": "Vec<AiImageInfo>"
+      },
+      "kind": "struct"
+    },
+    "AiMessageAccepted": {
+      "fields": {
+        "job_id": "String",
+        "session_id": "String"
+      },
+      "kind": "struct"
+    },
+    "AiModelList": {
+      "fields": {
+        "models": "Vec<String>",
+        "refreshed_at": "DateTime",
+        "source": "String"
+      },
+      "kind": "struct"
+    },
+    "AiModelProbeRequest": {
+      "fields": {
+        "consent_id": "Option<String>",
+        "dry_run": "bool",
+        "model": "Option<String>",
+        "session_id": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "AiModelProbeResult": {
+      "fields": {
+        "egress_receipt": "Option<AiEgressReceipt>",
+        "error": "Option<String>",
+        "model": "String",
+        "ok": "bool",
+        "probe": "Option<Value>",
+        "spec": "Option<AiModelSpec>"
+      },
+      "kind": "struct"
+    },
+    "AiModelSpec": {
+      "fields": {
+        "context_window": "u64",
+        "max_output": "u64",
+        "model": "String",
+        "source": "String",
+        "updated_at": "Option<DateTime>"
+      },
+      "kind": "struct"
+    },
+    "AiOrganizeFinding": {
+      "fields": {
+        "action": "String",
+        "kind": "String",
+        "risk": "String",
+        "skills": "Vec<String>",
+        "why": "String"
+      },
+      "kind": "struct"
+    },
+    "AiOrganizeResult": {
+      "fields": {
+        "findings": "Vec<AiOrganizeFinding>",
+        "healthy": "Vec<String>",
+        "inventory": "AdvisorInventory",
+        "ok": "bool",
+        "reason": "Option<String>",
+        "source": "String",
+        "summary": "String",
+        "text": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "AiParsedFeedback": {
+      "fields": {
+        "action": "String",
+        "action_arg": "String",
+        "exclude": "Vec<String>",
+        "include": "Vec<String>",
+        "notes": "String",
+        "reason": "String",
+        "source": "String"
+      },
+      "kind": "struct"
+    },
+    "AiPendingHistory": {
+      "fields": {
+        "args": "Map<String,Value>",
+        "confirmable": "bool",
+        "preview": "Option<Value>",
+        "summary": "Option<String>",
+        "tool": "String"
+      },
+      "kind": "struct"
+    },
+    "AiPendingTool": {
+      "fields": {
+        "args": "Map<String,Value>",
+        "confirmation": "ToolConfirmationReceipt",
+        "egress_consent": "Option<AiEgressConsent>",
+        "preview": "Option<Value>",
+        "tool": "String"
+      },
+      "kind": "struct"
+    },
+    "AiPermissionPolicy": {
+      "fields": {
+        "allow_local_reads": "bool",
+        "allow_modifications": "bool",
+        "allow_network_tools": "bool",
+        "allowed_read_roots": "Vec<String>"
+      },
+      "kind": "struct"
+    },
+    "AiPrefs": {
+      "fields": {
+        "exclude": "Vec<String>",
+        "history": "Vec<AiChatTurn>",
+        "include": "Vec<String>",
+        "notes": "String",
+        "updated_at": "Option<DateTime>"
+      },
+      "kind": "struct"
+    },
+    "AiRemoteOutcome": {
+      "fields": {
+        "consent": "Option<AiEgressConsent>",
+        "egress_receipt": "Option<AiEgressReceipt>",
+        "job_id": "Option<String>",
+        "result": "Option<AiRemoteResult>",
+        "status": "AiRemoteStatus"
+      },
+      "kind": "struct"
+    },
+    "AiRemoteResult": {
+      "kind": "enum",
+      "values": [
+        "advise",
+        "organize",
+        "feedback",
+        "message_accepted",
+        "model_list",
+        "connection_test",
+        "model_probe",
+        "model_spec"
+      ],
+      "variants": [
+        {
+          "name": "advise",
+          "payload": "AiAdviseResult"
+        },
+        {
+          "name": "organize",
+          "payload": "AiOrganizeResult"
+        },
+        {
+          "name": "feedback",
+          "payload": "AiFeedbackResult"
+        },
+        {
+          "name": "message_accepted",
+          "payload": "AiMessageAccepted"
+        },
+        {
+          "name": "model_list",
+          "payload": "AiModelList"
+        },
+        {
+          "name": "connection_test",
+          "payload": "AiTestResult"
+        },
+        {
+          "name": "model_probe",
+          "payload": "AiModelProbeResult"
+        },
+        {
+          "name": "model_spec",
+          "payload": "AiModelSpec"
+        }
+      ]
+    },
+    "AiRemoteStatus": {
+      "kind": "enum",
+      "values": [
+        "consent_required",
+        "running",
+        "completed",
+        "cancelled",
+        "expired",
+        "failed"
+      ]
+    },
+    "AiRunKind": {
+      "kind": "enum",
+      "values": [
+        "advise",
+        "organize"
+      ]
+    },
+    "AiRunRequest": {
+      "fields": {
+        "consent_id": "Option<String>",
+        "dry_run": "bool",
+        "inventory": "Option<AdvisorInventory>",
+        "kind": "AiRunKind",
+        "prompt": "Option<String>",
+        "session_id": "Option<String>",
+        "turn_extras": "Map<String,Value>"
+      },
+      "kind": "struct"
+    },
+    "AiStatus": {
+      "fields": {
+        "active_model_spec": "Option<AiModelSpec>",
+        "api_key": "CredentialMetadata",
+        "base_url_host": "Option<String>",
+        "configured": "bool",
+        "enabled": "bool",
+        "last_checked_at": "Option<DateTime>",
+        "model": "Option<String>",
+        "permissions": "AiPermissionPolicy"
+      },
+      "kind": "struct"
+    },
+    "AiStreamChunk": {
+      "fields": {
+        "done": "bool",
+        "offset": "usize",
+        "reset_required": "bool",
+        "text": "String"
+      },
+      "kind": "struct"
+    },
+    "AiStreamEvent": {
+      "fields": {
+        "done": "bool",
+        "kind": "String",
+        "offset": "usize",
+        "text": "String"
+      },
+      "kind": "struct"
+    },
+    "AiTestRequest": {
+      "fields": {
+        "consent_id": "Option<String>",
+        "dry_run": "bool",
+        "session_id": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "AiTestResult": {
+      "fields": {
+        "egress_receipt": "Option<AiEgressReceipt>",
+        "error": "Option<String>",
+        "latency_ms": "Option<u64>",
+        "model": "Option<String>",
+        "ok": "bool"
+      },
+      "kind": "struct"
+    },
+    "AiToolInfo": {
+      "fields": {
+        "name": "String",
+        "requires_local_reads": "bool",
+        "requires_network": "bool",
+        "risk": "AiToolRisk"
+      },
+      "kind": "struct"
+    },
+    "AiToolRequest": {
+      "fields": {
+        "arguments": "Map<String,Value>",
+        "confirmation_id": "Option<String>",
+        "consent_id": "Option<String>",
+        "session_id": "String",
+        "tool": "String"
+      },
+      "kind": "struct"
+    },
+    "AiToolResult": {
+      "fields": {
+        "error": "Option<AppError>",
+        "ok": "bool",
+        "output": "Value",
+        "receipt": "Option<OperationReceipt>"
+      },
+      "kind": "struct"
+    },
+    "AiToolRisk": {
+      "kind": "enum",
+      "values": [
+        "read_only",
+        "write",
+        "destructive"
+      ]
+    },
+    "AiToolRun": {
+      "fields": {
+        "args": "Map<String,Value>",
+        "at": "DateTime",
+        "confirmed": "bool",
+        "result": "Option<AiToolRunResult>",
+        "tool": "String"
+      },
+      "kind": "struct"
+    },
+    "AiToolRunResult": {
+      "fields": {
+        "egress_receipt": "Option<AiEgressReceipt>",
+        "ok": "bool",
+        "pending": "Option<AiPendingTool>",
+        "preview": "Option<bool>",
+        "receipt": "Option<OperationReceipt>",
+        "results": "Vec<Value>",
+        "summary": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "AiToolRunState": {
+      "kind": "enum",
+      "values": [
+        "queued",
+        "awaiting_egress_consent",
+        "running",
+        "succeeded",
+        "failed",
+        "cancelled",
+        "expired",
+        "blocked"
+      ]
+    },
+    "AiToolRunStatus": {
+      "fields": {
+        "job_id": "String",
+        "run": "Option<AiToolRun>",
+        "state": "AiToolRunState"
+      },
+      "kind": "struct"
+    },
+    "AiToolsView": {
+      "fields": {
+        "tools": "Vec<AiToolInfo>"
+      },
+      "kind": "struct"
+    },
+    "AiTurnExtraRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "key": "String",
+        "value": "Value"
+      },
+      "kind": "struct"
+    },
+    "AiVoteRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "vote": "String"
+      },
+      "kind": "struct"
+    },
+    "AppError": {
+      "fields": {
+        "code": "ErrorCode",
+        "details": "Vec<String>",
+        "message": "String"
+      },
+      "kind": "struct"
+    },
+    "AppInfo": {
+      "fields": {
+        "build": "u64",
+        "build_number": "u64",
+        "full": "String",
+        "semver_ok": "bool",
+        "version": "String"
+      },
+      "kind": "struct"
+    },
+    "ApplyCleanupRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "expected_preview_revision": "Option<String>",
+        "filter": "CleanupFilter",
+        "skill_names": "Vec<String>"
+      },
+      "kind": "struct"
+    },
+    "ApplyCleanupResult": {
+      "fields": {
+        "coverage": "UsageCoverage",
+        "dry_run": "bool",
+        "filter": "CleanupFilter",
+        "kind": "String",
+        "ok": "bool",
+        "post_preview": "Option<CleanupPreview>",
+        "preview_revision": "String",
+        "receipt": "OperationReceipt",
+        "requested": "Vec<String>",
+        "results": "Vec<SkillCleanupResult>",
+        "state_changed_since_preview": "Option<bool>",
+        "summary": "Value",
+        "warnings": "Vec<String>"
+      },
+      "kind": "struct"
+    },
+    "ApplySharedRulesRequest": {
+      "fields": {
+        "client": "Option<String>",
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "AttachRequest": {
+      "fields": {
+        "client": "String",
+        "dry_run": "bool",
+        "endpoint_keys": "Vec<String>"
+      },
+      "kind": "struct"
+    },
+    "AttachmentReceipt": {
+      "fields": {
+        "attached": "Vec<String>",
+        "client": "String",
+        "config_path": "Option<String>",
+        "endpoint_keys": "Vec<String>",
+        "receipt": "OperationReceipt",
+        "skipped": "Vec<String>"
+      },
+      "kind": "struct"
+    },
+    "AuditFinding": {
+      "fields": {
+        "detail": "String",
+        "fixable": "bool",
+        "id": "String",
+        "layer": "String",
+        "severity": "String",
+        "title": "String"
+      },
+      "kind": "struct"
+    },
+    "AuditReport": {
+      "fields": {
+        "findings": "Vec<AuditFinding>",
+        "generated_at": "DateTime",
+        "ok": "bool",
+        "summary": "AuditSummary",
+        "verdict": "String"
+      },
+      "kind": "struct"
+    },
+    "AuditSummary": {
+      "fields": {
+        "error": "usize",
+        "ok": "usize",
+        "total": "usize",
+        "warning": "usize"
+      },
+      "kind": "struct"
+    },
+    "AuthEntryStatus": {
+      "fields": {
+        "available": "bool",
+        "configured": "bool",
+        "endpoint_key": "String",
+        "entry_exists": "Option<bool>",
+        "error": "Option<String>",
+        "mode": "String",
+        "source": "String"
+      },
+      "kind": "struct"
+    },
+    "AuthSecretStatus": {
+      "fields": {
+        "entries": "Vec<AuthEntryStatus>"
+      },
+      "kind": "struct"
+    },
+    "AuthStatusRequest": {
+      "fields": {
+        "check_credential": "bool",
+        "key": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "BackupIntegrity": {
+      "fields": {
+        "alg": "String",
+        "value": "String"
+      },
+      "kind": "struct"
+    },
+    "BackupRecord": {
+      "fields": {
+        "bytes": "u64",
+        "mode": "u32",
+        "path": "String",
+        "sensitive": "bool",
+        "sha256": "String",
+        "windows_acl": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "BackupScope": {
+      "kind": "enum",
+      "values": [
+        "icloud",
+        "config_backups",
+        "skill_backups",
+        "skill_workspace",
+        "dsh_profile"
+      ]
+    },
+    "BackupSkillRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "skill": "String"
+      },
+      "kind": "struct"
+    },
+    "BackupSourceDescriptor": {
+      "fields": {
+        "cloud_allowed": "bool",
+        "contains_secrets": "bool",
+        "cross_device_restore": "bool",
+        "id": "String",
+        "included_in_sync": "bool",
+        "key_location": "String",
+        "label": "String",
+        "path": "String",
+        "restore_kind": "String",
+        "retention": "String",
+        "scope": "String",
+        "sensitive": "bool"
+      },
+      "kind": "struct"
+    },
+    "BackupSourceEntry": {
+      "fields": {
+        "backup_id": "String",
+        "bytes": "u64",
+        "cloud_allowed": "bool",
+        "contains_secrets": "bool",
+        "created_at": "Option<DateTime>",
+        "cross_device_restore": "bool",
+        "included_in_sync": "bool",
+        "key_location": "String",
+        "label": "String",
+        "path": "String",
+        "restore_kind": "String",
+        "retention": "String",
+        "scope": "String",
+        "sensitive": "bool"
+      },
+      "kind": "struct"
+    },
+    "BackupSourceKind": {
+      "kind": "enum",
+      "values": [
+        "icloud",
+        "config_backup",
+        "skill_backup",
+        "skill_workspace",
+        "dsh_profile"
+      ]
+    },
+    "CancelJobRequest": {
+      "fields": {
+        "job_id": "String"
+      },
+      "kind": "struct"
+    },
+    "CheckGitSourcesRequest": {
+      "fields": {
+        "id": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "CheckMarketUpdatesRequest": {
+      "fields": {
+        "force": "bool"
+      },
+      "kind": "struct"
+    },
+    "CleanupClientGuidance": {
+      "fields": {
+        "actionable": "bool",
+        "fix_supported": "bool",
+        "manual_steps": "Vec<String>",
+        "migrate_command": "Option<String>",
+        "name": "String",
+        "skill_link_form": "SkillLinkForm"
+      },
+      "kind": "struct"
+    },
+    "CleanupConfigRequest": {
+      "fields": {
+        "client": "String",
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "CleanupFilter": {
+      "kind": "enum",
+      "values": [
+        "never",
+        "7",
+        "14",
+        "30",
+        "90"
+      ]
+    },
+    "CleanupItem": {
+      "fields": {
+        "actionable_clients": "Vec<String>",
+        "actionable_links": "usize",
+        "blocked_clients": "Vec<String>",
+        "eligible_filters": "Vec<CleanupFilter>",
+        "enabled_clients": "Vec<String>",
+        "enabled_count": "usize",
+        "idle_days": "Option<u32>",
+        "last_used": "Option<DateTime>",
+        "name": "String",
+        "reason": "String",
+        "total_clients": "usize"
+      },
+      "kind": "struct"
+    },
+    "CleanupPreview": {
+      "fields": {
+        "clients": "Vec<CleanupClientGuidance>",
+        "coverage": "UsageCoverage",
+        "default_filter": "CleanupFilter",
+        "default_selection_allowed": "bool",
+        "filter": "CleanupFilter",
+        "generated_at": "DateTime",
+        "items": "Vec<CleanupItem>",
+        "kind": "String",
+        "now": "DateTime",
+        "ok": "bool",
+        "preview_revision": "String",
+        "snoozed": "bool",
+        "source": "String",
+        "summary": "CleanupPreviewSummary",
+        "summary_by_filter": "Map<String,CleanupPreviewSummary>",
+        "used_unknown_time": "Vec<String>",
+        "warnings": "Vec<String>"
+      },
+      "kind": "struct"
+    },
+    "CleanupPreviewSummary": {
+      "fields": {
+        "actionable_links": "usize",
+        "actionable_skills": "usize",
+        "blocked_skills": "usize",
+        "never": "usize",
+        "stale": "usize",
+        "total": "usize"
+      },
+      "kind": "struct"
+    },
+    "CleanupState": {
+      "fields": {
+        "dismissed": "bool",
+        "dismissed_at": "Option<DateTime>",
+        "updated_at": "DateTime",
+        "version": "u32"
+      },
+      "kind": "struct"
+    },
+    "CleanupStateReceipt": {
+      "fields": {
+        "backup": "Option<BackupRecord>",
+        "changed": "bool",
+        "message": "String",
+        "path": "String",
+        "previous_dismissed": "bool",
+        "rolled_back": "bool",
+        "state": "CleanupState",
+        "status": "String"
+      },
+      "kind": "struct"
+    },
+    "ClearAiHistoryRequest": {
+      "fields": {
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "CliEnvelope": {
+      "fields": {
+        "cancelled": "bool",
+        "code": "i32",
+        "stderr": "String",
+        "stdout": "String"
+      },
+      "kind": "struct"
+    },
+    "ClickEvent": {
+      "fields": {
+        "action": "String",
+        "element": "String",
+        "length": "u32",
+        "path_kind": "String",
+        "screen": "String"
+      },
+      "kind": "struct"
+    },
+    "ClickLogReceipt": {
+      "fields": {
+        "receipt": "Option<OperationReceipt>",
+        "recorded": "usize"
+      },
+      "kind": "struct"
+    },
+    "ClickLogSummary": {
+      "fields": {
+        "by_screen": "Map<String,u64>",
+        "latest_at": "Option<DateTime>",
+        "total": "usize"
+      },
+      "kind": "struct"
+    },
+    "ClientCandidate": {
+      "fields": {
+        "config_path": "Option<String>",
+        "name": "String",
+        "skills_paths": "Vec<String>",
+        "type": "String"
+      },
+      "kind": "struct"
+    },
+    "ClientCleanupResult": {
+      "fields": {
+        "client": "String",
+        "manual_steps": "Vec<String>",
+        "message": "String",
+        "migrate_command": "Option<String>",
+        "path": "String",
+        "reason": "String",
+        "status": "String",
+        "verification": "String"
+      },
+      "kind": "struct"
+    },
+    "ClientSkillState": {
+      "fields": {
+        "name": "String",
+        "skill_link_form": "SkillLinkForm",
+        "states": "Map<String,String>"
+      },
+      "kind": "struct"
+    },
+    "CloneGitSourceRequest": {
+      "fields": {
+        "branch": "Option<String>",
+        "dry_run": "bool",
+        "target": "Option<PathGrantToken>",
+        "url": "String"
+      },
+      "kind": "struct"
+    },
+    "CommitGitSourcesRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "message": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "ConfigBackupEntry": {
+      "fields": {
+        "backup_id": "String",
+        "mtime": "Option<DateTime>",
+        "path": "String",
+        "size": "u64",
+        "verified": "bool"
+      },
+      "kind": "struct"
+    },
+    "ConfigBackupList": {
+      "fields": {
+        "backups": "Vec<ConfigBackupEntry>",
+        "client": "String"
+      },
+      "kind": "struct"
+    },
+    "ConfirmAiEgressRequest": {
+      "fields": {
+        "consent_id": "String",
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "ConfirmAiToolRequest": {
+      "fields": {
+        "confirmation_id": "String",
+        "consent_id": "Option<String>",
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "CoverageQuality": {
+      "kind": "enum",
+      "values": [
+        "sufficient",
+        "partial",
+        "insufficient"
+      ]
+    },
+    "CreateBackupRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "scope": "BackupScope"
+      },
+      "kind": "struct"
+    },
+    "CredentialMetadata": {
+      "fields": {
+        "backend": "String",
+        "configured": "bool",
+        "exists": "bool",
+        "permissions_ok": "Option<bool>",
+        "resolution_state": "String",
+        "source": "String",
+        "updated_at": "Option<DateTime>"
+      },
+      "kind": "struct"
+    },
+    "DataRecoveryOverview": {
+      "fields": {
+        "config_backups": "Vec<BackupSourceEntry>",
+        "dsh_backups": "Vec<BackupSourceEntry>",
+        "generated_at": "DateTime",
+        "icloud": "ICloudBackupStatus",
+        "operations": "OperationPage",
+        "skill_backups": "Vec<BackupSourceEntry>",
+        "skill_workspace_backups": "Vec<BackupSourceEntry>",
+        "skill_workspace_trash": "Vec<BackupSourceEntry>",
+        "sources": "Vec<BackupSourceDescriptor>"
+      },
+      "kind": "struct"
+    },
+    "DeleteProfileRequest": {
+      "fields": {
+        "confirm_name": "String",
+        "dry_run": "bool",
+        "name": "String"
+      },
+      "kind": "struct"
+    },
+    "DeleteSkillRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "skill": "String"
+      },
+      "kind": "struct"
+    },
+    "DiagnosticCheck": {
+      "fields": {
+        "detail": "String",
+        "fixable": "bool",
+        "id": "String",
+        "layer": "String",
+        "level": "String",
+        "title": "String"
+      },
+      "kind": "struct"
+    },
+    "DiagnosticReport": {
+      "fields": {
+        "checks": "Vec<DiagnosticCheck>",
+        "generated_at": "DateTime",
+        "groups": "Vec<UiDiagnosticGroup>",
+        "verdict": "String"
+      },
+      "kind": "struct"
+    },
+    "DiagnosticsRequest": {
+      "fields": {
+        "layers": "Vec<String>"
+      },
+      "kind": "struct"
+    },
+    "DiscoverClientsRequest": {
+      "fields": {
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "DiscoverGitSourceRequest": {
+      "fields": {
+        "path": "PathGrantToken"
+      },
+      "kind": "struct"
+    },
+    "DiscoveryResult": {
+      "fields": {
+        "found": "Vec<ClientCandidate>",
+        "receipt": "Option<OperationReceipt>"
+      },
+      "kind": "struct"
+    },
+    "DshListRequest": {
+      "fields": {
+        "profile": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "DshMarketItem": {
+      "fields": {
+        "description": "String",
+        "name": "String",
+        "official": "bool",
+        "version": "String"
+      },
+      "kind": "struct"
+    },
+    "DshMarketRequest": {
+      "fields": {
+        "category": "Option<String>",
+        "mode": "String",
+        "query": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "DshMarketResult": {
+      "fields": {
+        "cache_hit": "bool",
+        "categories": "Vec<String>",
+        "fetched_at": "Option<DateTime>",
+        "items": "Vec<DshMarketItem>",
+        "source": "String"
+      },
+      "kind": "struct"
+    },
+    "DshPatchStats": {
+      "fields": {
+        "entries": "usize",
+        "layers": "usize",
+        "redacted": "bool"
+      },
+      "kind": "struct"
+    },
+    "DshPluginInfo": {
+      "fields": {
+        "enabled": "bool",
+        "kind": "String",
+        "name": "String",
+        "patch_file": "String",
+        "source_path": "Option<String>",
+        "spec": "Option<String>",
+        "state": "String",
+        "version": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "DshPluginsReport": {
+      "fields": {
+        "dsh_home": "String",
+        "profiles": "Vec<DshProfileReport>",
+        "profiles_dir": "String",
+        "reason": "String",
+        "secrets_redacted": "bool",
+        "summary": "DshSummary"
+      },
+      "kind": "struct"
+    },
+    "DshProfileReport": {
+      "fields": {
+        "broken_count": "usize",
+        "enabled_count": "usize",
+        "installed_only_count": "usize",
+        "name": "String",
+        "patch": "DshPatchStats",
+        "path": "String",
+        "plugin_count": "usize",
+        "plugins": "Vec<DshPluginInfo>"
+      },
+      "kind": "struct"
+    },
+    "DshSummary": {
+      "fields": {
+        "broken": "usize",
+        "enabled": "usize",
+        "installed_only": "usize",
+        "plugins": "usize",
+        "profiles": "usize"
+      },
+      "kind": "struct"
+    },
+    "EmptyRequest": {
+      "fields": {},
+      "kind": "struct"
+    },
+    "EmptyResponse": {
+      "fields": {},
+      "kind": "struct"
+    },
+    "EndpointInput": {
+      "fields": {
+        "args": "Vec<String>",
+        "auth_env": "Option<String>",
+        "auth_file": "Option<PathGrantToken>",
+        "auth_keychain": "Option<String>",
+        "auth_keychain_account": "Option<String>",
+        "auth_mode": "Option<String>",
+        "auth_token": "Option<String>",
+        "command": "Option<String>",
+        "key": "String",
+        "legacy_names": "Vec<String>",
+        "mcp_attach": "Vec<String>",
+        "name": "String",
+        "required_yaml": "Option<String>",
+        "transport": "String",
+        "url": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "EndpointList": {
+      "fields": {
+        "endpoints": "Vec<EndpointRecord>"
+      },
+      "kind": "struct"
+    },
+    "EndpointPatch": {
+      "fields": {
+        "args": "Option<Vec<String>>",
+        "auth_env": "Option<String>",
+        "auth_file": "Option<PathGrantToken>",
+        "auth_keychain": "Option<String>",
+        "auth_keychain_account": "Option<String>",
+        "auth_mode": "Option<String>",
+        "auth_token": "Option<String>",
+        "command": "Option<String>",
+        "mcp_attach": "Option<Vec<String>>",
+        "name": "Option<String>",
+        "required_yaml": "Option<String>",
+        "transport": "Option<String>",
+        "url": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "EndpointProbeResult": {
+      "fields": {
+        "checked_at": "Option<DateTime>",
+        "error": "Option<String>",
+        "http_status": "Option<u16>",
+        "key": "String",
+        "latency_ms": "Option<u64>",
+        "name": "String",
+        "state": "String"
+      },
+      "kind": "struct"
+    },
+    "EndpointProbeSummary": {
+      "fields": {
+        "results": "Vec<EndpointProbeResult>",
+        "summary": "ProbeSummary"
+      },
+      "kind": "struct"
+    },
+    "EndpointRecord": {
+      "fields": {
+        "args": "Vec<String>",
+        "auth_mode": "String",
+        "auth_ref": "Option<String>",
+        "command": "Option<String>",
+        "key": "String",
+        "legacy_names": "Vec<String>",
+        "mcp_attach": "Vec<String>",
+        "name": "String",
+        "required_yaml": "Option<String>",
+        "transport": "String",
+        "url": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "ErrorCode": {
+      "kind": "enum",
+      "values": [
+        "invalid_argument",
+        "unsupported_format",
+        "config_error",
+        "execution_error",
+        "network_error",
+        "stale_preview",
+        "incompatible_usage_since",
+        "credential_denied",
+        "integrity_mismatch",
+        "snapshot_corrupt",
+        "blocked_policy"
+      ]
+    },
+    "ExportConfigRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "target": "ExportConfigTarget"
+      },
+      "kind": "struct"
+    },
+    "ExportConfigTarget": {
+      "kind": "enum",
+      "values": [
+        "path",
+        "icloud"
+      ],
+      "variants": [
+        {
+          "name": "path",
+          "payload": "PathGrantToken"
+        },
+        {
+          "name": "icloud"
+        }
+      ]
+    },
+    "ExportSkillRequest": {
+      "fields": {
+        "destination": "Option<PathGrantToken>",
+        "dry_run": "bool",
+        "skill": "String"
+      },
+      "kind": "struct"
+    },
+    "ExternalToolState": {
+      "kind": "enum",
+      "values": [
+        "available",
+        "missing",
+        "too_old",
+        "unverified"
+      ]
+    },
+    "ExternalToolStatus": {
+      "fields": {
+        "expected_package": "Option<String>",
+        "feature": "String",
+        "id": "String",
+        "label": "String",
+        "message": "Option<String>",
+        "minimum_version": "Option<String>",
+        "path": "Option<String>",
+        "state": "ExternalToolState",
+        "version": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "ExternalToolsStatus": {
+      "fields": {
+        "generated_at": "DateTime",
+        "tools": "Vec<ExternalToolStatus>"
+      },
+      "kind": "struct"
+    },
+    "FixRequest": {
+      "fields": {
+        "client": "Option<String>",
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "FixSkillLinksRequest": {
+      "fields": {
+        "client": "Option<String>",
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "GenerateSnapshotRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "profile": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "GetAiModelSpecRequest": {
+      "fields": {
+        "consent_id": "Option<String>",
+        "dry_run": "bool",
+        "model": "Option<String>",
+        "refresh": "bool",
+        "session_id": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "GetAiModelsRequest": {
+      "fields": {
+        "consent_id": "Option<String>",
+        "dry_run": "bool",
+        "refresh": "bool",
+        "session_id": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "GetAiStreamRequest": {
+      "fields": {
+        "offset": "usize"
+      },
+      "kind": "struct"
+    },
+    "GetAiToolRunRequest": {
+      "fields": {
+        "job_id": "String"
+      },
+      "kind": "struct"
+    },
+    "GetLocaleBundleRequest": {
+      "fields": {
+        "code": "String"
+      },
+      "kind": "struct"
+    },
+    "GetLocaleTemplateRequest": {
+      "fields": {
+        "code": "String"
+      },
+      "kind": "struct"
+    },
+    "GetPriorityQueueRequest": {
+      "fields": {
+        "profile": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "GetSettingRequest": {
+      "fields": {
+        "key": "String"
+      },
+      "kind": "struct"
+    },
+    "GetSnapshotRequest": {
+      "fields": {
+        "only": "Vec<String>",
+        "profile": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "GitOperationSummary": {
+      "fields": {
+        "failed": "usize",
+        "ok": "usize",
+        "total": "usize"
+      },
+      "kind": "struct"
+    },
+    "GitSourceDiscovery": {
+      "fields": {
+        "branch": "Option<String>",
+        "is_git_repo": "bool",
+        "path": "String",
+        "remote": "Option<String>",
+        "skills": "Vec<String>",
+        "suggested_id": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "GitSourceItem": {
+      "fields": {
+        "ahead": "u32",
+        "behind": "u32",
+        "branch": "Option<String>",
+        "dirty": "bool",
+        "enabled": "bool",
+        "id": "String",
+        "label": "String",
+        "last_checked_at": "Option<DateTime>",
+        "path": "String",
+        "remote": "Option<String>",
+        "skills": "u32"
+      },
+      "kind": "struct"
+    },
+    "GitSourceResult": {
+      "fields": {
+        "ahead": "u32",
+        "behind": "u32",
+        "dirty": "bool",
+        "id": "String",
+        "message": "String",
+        "ok": "bool",
+        "state": "String"
+      },
+      "kind": "struct"
+    },
+    "GitSourcesResult": {
+      "fields": {
+        "dry_run": "bool",
+        "receipt": "Option<OperationReceipt>",
+        "results": "Vec<GitSourceResult>",
+        "summary": "GitOperationSummary"
+      },
+      "kind": "struct"
+    },
+    "GitSourcesView": {
+      "fields": {
+        "ahead": "usize",
+        "auto_adopted": "Option<GitSourceItem>",
+        "behind": "usize",
+        "dirty": "usize",
+        "enabled": "usize",
+        "skills": "usize",
+        "sources": "Vec<GitSourceItem>",
+        "total": "usize"
+      },
+      "kind": "struct"
+    },
+    "ICloudBackupEntry": {
+      "fields": {
+        "backup_id": "String",
+        "created_at": "DateTime",
+        "has_integrity": "bool",
+        "path": "String",
+        "schema_version": "u32",
+        "size": "u64"
+      },
+      "kind": "struct"
+    },
+    "ICloudBackupStatus": {
+      "fields": {
+        "available": "bool",
+        "backup_dir": "String",
+        "backups": "Vec<ICloudBackupEntry>",
+        "count": "usize",
+        "cross_device_restore": "bool",
+        "import_available": "bool",
+        "key_location": "String",
+        "key_state": "SecretState",
+        "latest_at": "Option<DateTime>",
+        "legacy_env_key_present": "bool"
+      },
+      "kind": "struct"
+    },
+    "IgnoreChangeRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "fingerprint": "String",
+        "ignore": "bool"
+      },
+      "kind": "struct"
+    },
+    "IgnoredChange": {
+      "fields": {
+        "fingerprint": "String",
+        "ignored_at": "DateTime",
+        "target": "String"
+      },
+      "kind": "struct"
+    },
+    "IgnoredChangesView": {
+      "fields": {
+        "items": "Vec<IgnoredChange>"
+      },
+      "kind": "struct"
+    },
+    "ImportConfigRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "source": "ImportConfigSource"
+      },
+      "kind": "struct"
+    },
+    "ImportConfigSource": {
+      "kind": "enum",
+      "values": [
+        "path",
+        "icloud"
+      ],
+      "variants": [
+        {
+          "name": "path",
+          "payload": "PathGrantToken"
+        },
+        {
+          "name": "icloud"
+        }
+      ]
+    },
+    "ImportLocaleRequest": {
+      "fields": {
+        "code": "String",
+        "dry_run": "bool",
+        "overwrite": "bool",
+        "path": "PathGrantToken"
+      },
+      "kind": "struct"
+    },
+    "InstallDshRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "name": "String",
+        "profile": "String"
+      },
+      "kind": "struct"
+    },
+    "InstallMarketSkillRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "skills": "Vec<String>",
+        "source": "String",
+        "yes": "bool"
+      },
+      "kind": "struct"
+    },
+    "LanguagesView": {
+      "fields": {
+        "builtin": "Vec<LocaleInfo>",
+        "current": "String",
+        "custom": "Vec<LocaleInfo>"
+      },
+      "kind": "struct"
+    },
+    "LegacyBackupKeyImportRequest": {
+      "fields": {
+        "confirm": "bool",
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "ListConfigBackupsRequest": {
+      "fields": {
+        "client": "String"
+      },
+      "kind": "struct"
+    },
+    "ListOperationsRequest": {
+      "fields": {
+        "cursor": "Option<String>",
+        "limit": "u32"
+      },
+      "kind": "struct"
+    },
+    "ListSkillBackupsRequest": {
+      "fields": {
+        "skill": "String"
+      },
+      "kind": "struct"
+    },
+    "ListSkillsRequest": {
+      "fields": {
+        "client": "Option<String>",
+        "profile": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "LocaleBundle": {
+      "fields": {
+        "code": "String",
+        "entries": "Map<String,String>"
+      },
+      "kind": "struct"
+    },
+    "LocaleInfo": {
+      "fields": {
+        "code": "String",
+        "name": "String",
+        "source": "String"
+      },
+      "kind": "struct"
+    },
+    "LocaleTemplate": {
+      "fields": {
+        "code": "String",
+        "content": "String",
+        "target_path": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "ManagementSnapshot": {
+      "fields": {
+        "active_profile": "String",
+        "agents": "Vec<AgentSnapshot>",
+        "app": "AppInfo",
+        "discovered_candidates": "Vec<ClientCandidate>",
+        "dsh": "DshPluginsReport",
+        "generated_at": "DateTime",
+        "mcp": "McpWorkspace",
+        "schema_version": "u32",
+        "settings": "SettingsView",
+        "skills": "SkillsSnapshot"
+      },
+      "kind": "struct"
+    },
+    "MarketSourceItem": {
+      "fields": {
+        "builtin": "bool",
+        "enabled": "bool",
+        "id": "String",
+        "kind": "String",
+        "label": "String",
+        "url": "String"
+      },
+      "kind": "struct"
+    },
+    "MarketSourcesView": {
+      "fields": {
+        "sources": "Vec<MarketSourceItem>"
+      },
+      "kind": "struct"
+    },
+    "McpClientInventory": {
+      "fields": {
+        "config_path": "Option<String>",
+        "entries": "Vec<McpInventoryEntry>",
+        "missing_attach": "Vec<String>",
+        "name": "String",
+        "undeclared_attach": "Vec<String>"
+      },
+      "kind": "struct"
+    },
+    "McpClientState": {
+      "fields": {
+        "auto_configurable": "bool",
+        "config_path": "Option<String>",
+        "expected_attach": "Vec<String>",
+        "format": "String",
+        "missing_attach": "Vec<String>",
+        "name": "String",
+        "observed_attach": "Vec<String>",
+        "supports_mcp": "bool",
+        "undeclared_attach": "Vec<String>"
+      },
+      "kind": "struct"
+    },
+    "McpInventory": {
+      "fields": {
+        "clients": "Vec<McpClientInventory>"
+      },
+      "kind": "struct"
+    },
+    "McpInventoryEntry": {
+      "fields": {
+        "classification": "String",
+        "endpoint_key": "Option<String>",
+        "has_credential": "bool",
+        "high_risk": "bool",
+        "name": "String"
+      },
+      "kind": "struct"
+    },
+    "McpMarketInstallRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "registry_name": "String"
+      },
+      "kind": "struct"
+    },
+    "McpMarketItem": {
+      "fields": {
+        "description": "Option<String>",
+        "latest_version": "Option<String>",
+        "name": "String",
+        "source": "String",
+        "url": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "McpMarketPage": {
+      "fields": {
+        "cache_hit": "bool",
+        "fetched_at": "Option<DateTime>",
+        "servers": "Vec<McpMarketItem>",
+        "source": "String",
+        "total": "usize"
+      },
+      "kind": "struct"
+    },
+    "McpMarketRequest": {
+      "fields": {
+        "mode": "String",
+        "query": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "McpWorkspace": {
+      "fields": {
+        "clients": "Vec<McpClientState>",
+        "endpoint_keys": "Vec<String>",
+        "endpoint_status": "Vec<EndpointProbeResult>",
+        "endpoints": "Vec<EndpointRecord>"
+      },
+      "kind": "struct"
+    },
+    "MergeAdvice": {
+      "fields": {
+        "count": "usize",
+        "groups": "Vec<MergeGroup>"
+      },
+      "kind": "struct"
+    },
+    "MergeGroup": {
+      "fields": {
+        "candidates": "Vec<String>",
+        "name": "String",
+        "reason": "String"
+      },
+      "kind": "struct"
+    },
+    "MergeSkillsRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "fold": "Vec<String>",
+        "keep": "Vec<String>"
+      },
+      "kind": "struct"
+    },
+    "MigrateSkillLinksRequest": {
+      "fields": {
+        "client": "Option<String>",
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "OpenUrlRequest": {
+      "fields": {
+        "url": "String"
+      },
+      "kind": "struct"
+    },
+    "OperationPage": {
+      "fields": {
+        "has_more": "bool",
+        "items": "Vec<OperationReceipt>",
+        "next_cursor": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "OperationReceipt": {
+      "fields": {
+        "action": "String",
+        "backup": "Option<BackupRecord>",
+        "changed": "Vec<String>",
+        "id": "String",
+        "items": "Vec<OperationTargetReceipt>",
+        "occurred_at": "DateTime",
+        "recovery": "Option<RecoveryHint>",
+        "sensitivity": "Sensitivity",
+        "status": "ReceiptStatus",
+        "targets": "Vec<String>",
+        "verification": "VerificationState"
+      },
+      "kind": "struct"
+    },
+    "OperationTargetReceipt": {
+      "fields": {
+        "backup": "Option<BackupRecord>",
+        "changed": "bool",
+        "error": "Option<AppError>",
+        "recovery": "Option<RecoveryHint>",
+        "status": "ReceiptStatus",
+        "target": "String",
+        "verification": "VerificationState"
+      },
+      "kind": "struct"
+    },
+    "PathGrantMode": {
+      "kind": "enum",
+      "values": [
+        "file",
+        "directory"
+      ]
+    },
+    "PathGrantToken": {
+      "description": "opaque short-lived grant token issued by the native select_path command; backend resolves it to a PolicyPath and revalidates scope/expiry/symlink policy before every I/O; raw filesystem paths are rejected",
+      "kind": "opaque",
+      "wire_type": "String"
+    },
+    "PathScope": {
+      "kind": "enum",
+      "values": [
+        "app_data",
+        "unified_skills",
+        "client_config",
+        "dsh_profiles",
+        "backup_dir",
+        "user_selected_root"
+      ]
+    },
+    "PolicyPath": {
+      "description": "backend-internal path capability; never deserialized from arbitrary JSON; only AppPaths or PathGrantRegistry can construct it",
+      "kind": "opaque",
+      "wire_type": "String"
+    },
+    "PreviewFixSkillLinksRequest": {
+      "fields": {
+        "client": "Option<String>",
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "PreviewMarketInstallRequest": {
+      "fields": {
+        "source": "String"
+      },
+      "kind": "struct"
+    },
+    "PreviewRequest": {
+      "fields": {
+        "filter": "CleanupFilter",
+        "now": "DateTime"
+      },
+      "kind": "struct"
+    },
+    "PriorityItem": {
+      "fields": {
+        "action": "String",
+        "area": "String",
+        "id": "String",
+        "severity": "String",
+        "target": "String",
+        "title": "String"
+      },
+      "kind": "struct"
+    },
+    "PriorityQueue": {
+      "fields": {
+        "generated_at": "DateTime",
+        "items": "Vec<PriorityItem>"
+      },
+      "kind": "struct"
+    },
+    "ProbeRequest": {
+      "fields": {
+        "endpoint_keys": "Vec<String>",
+        "timeout_ms": "Option<u64>"
+      },
+      "kind": "struct"
+    },
+    "ProbeSummary": {
+      "fields": {
+        "failed": "usize",
+        "not_run": "usize",
+        "ok": "usize",
+        "total": "usize"
+      },
+      "kind": "struct"
+    },
+    "ProfileDeletePreview": {
+      "fields": {
+        "allowed": "bool",
+        "backup_required": "bool",
+        "name": "String",
+        "plugin_count": "usize",
+        "reason": "String"
+      },
+      "kind": "struct"
+    },
+    "ProfileRequest": {
+      "fields": {
+        "name": "String"
+      },
+      "kind": "struct"
+    },
+    "PruneICloudBackupsRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "keep": "Option<u32>"
+      },
+      "kind": "struct"
+    },
+    "PruneIgnoredRequest": {
+      "fields": {
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "PruneSkillBackupsRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "keep": "Option<u32>",
+        "skill": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "PruneSkillLockRequest": {
+      "fields": {
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "PullGitSourcesRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "id": "Option<String>",
+        "merge": "bool"
+      },
+      "kind": "struct"
+    },
+    "PushGitSourcesRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "id": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "ReadAiStreamRequest": {
+      "fields": {
+        "offset": "usize"
+      },
+      "kind": "struct"
+    },
+    "ReadRulesRequest": {
+      "fields": {
+        "client": "String",
+        "index": "Option<u32>"
+      },
+      "kind": "struct"
+    },
+    "ReceiptStatus": {
+      "kind": "enum",
+      "values": [
+        "planned",
+        "succeeded",
+        "unchanged",
+        "partial",
+        "blocked",
+        "failed"
+      ]
+    },
+    "RecordClickEventsRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "events": "Vec<ClickEvent>"
+      },
+      "kind": "struct"
+    },
+    "RecoveryHint": {
+      "fields": {
+        "clients": "Vec<String>",
+        "kind": "RecoveryKind",
+        "message": "Option<String>",
+        "path": "Option<String>",
+        "skill": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "RecoveryKind": {
+      "kind": "enum",
+      "values": [
+        "enable_skills",
+        "restore_backup",
+        "retry"
+      ]
+    },
+    "RecoveryPlan": {
+      "fields": {
+        "backup_id": "String",
+        "preconditions": "Vec<String>",
+        "rollback_available": "bool",
+        "source_kind": "String",
+        "targets": "Vec<String>"
+      },
+      "kind": "struct"
+    },
+    "RemoveClientRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "name": "String"
+      },
+      "kind": "struct"
+    },
+    "RemoveEndpointRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "key": "String"
+      },
+      "kind": "struct"
+    },
+    "RemoveGitSourceRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "id": "String"
+      },
+      "kind": "struct"
+    },
+    "RemoveLegacyMcpRequest": {
+      "fields": {
+        "client": "String",
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "RemoveMarketSourceRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "id": "String"
+      },
+      "kind": "struct"
+    },
+    "RemoveMcpClassRequest": {
+      "fields": {
+        "client": "String",
+        "dry_run": "bool",
+        "include_high_risk": "bool",
+        "mcp_class": "String"
+      },
+      "kind": "struct"
+    },
+    "RemoveMcpEntryRequest": {
+      "fields": {
+        "client": "String",
+        "dry_run": "bool",
+        "force_high_risk": "bool",
+        "key": "String"
+      },
+      "kind": "struct"
+    },
+    "RenameSkillRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "new_description": "Option<String>",
+        "new_name": "Option<String>",
+        "skill": "String"
+      },
+      "kind": "struct"
+    },
+    "ResetAiPrefsRequest": {
+      "fields": {
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "ResetClientPathRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "field": "String",
+        "name": "String"
+      },
+      "kind": "struct"
+    },
+    "ResetToolPathRequest": {
+      "fields": {
+        "client": "String",
+        "dry_run": "bool",
+        "field": "String"
+      },
+      "kind": "struct"
+    },
+    "RestoreBackupRequest": {
+      "fields": {
+        "backup_id": "String",
+        "dry_run": "bool",
+        "source_kind": "BackupSourceKind",
+        "target_name": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "RestoreConfigBackupRequest": {
+      "fields": {
+        "client": "String",
+        "dry_run": "bool",
+        "path": "PathGrantToken"
+      },
+      "kind": "struct"
+    },
+    "RestoreReceipt": {
+      "fields": {
+        "backup": "Option<BackupRecord>",
+        "receipt": "OperationReceipt",
+        "restored": "Vec<String>"
+      },
+      "kind": "struct"
+    },
+    "RestoreSkillBackupRequest": {
+      "fields": {
+        "backup_id": "String",
+        "dry_run": "bool",
+        "skill": "String"
+      },
+      "kind": "struct"
+    },
+    "RevealPathRequest": {
+      "fields": {
+        "path": "String"
+      },
+      "kind": "struct"
+    },
+    "RollbackSkillRequest": {
+      "fields": {
+        "backup_id": "Option<String>",
+        "dry_run": "bool",
+        "skill": "String"
+      },
+      "kind": "struct"
+    },
+    "RuleClient": {
+      "fields": {
+        "files": "Vec<RuleFileInfo>",
+        "name": "String"
+      },
+      "kind": "struct"
+    },
+    "RuleDocument": {
+      "fields": {
+        "client": "String",
+        "content": "String",
+        "exists": "bool",
+        "index": "Option<u32>",
+        "path": "String",
+        "truncated": "bool"
+      },
+      "kind": "struct"
+    },
+    "RuleFileInfo": {
+      "fields": {
+        "exists": "bool",
+        "index": "u32",
+        "mtime": "Option<DateTime>",
+        "path": "String",
+        "size": "u64"
+      },
+      "kind": "struct"
+    },
+    "RulesList": {
+      "fields": {
+        "clients": "Vec<RuleClient>"
+      },
+      "kind": "struct"
+    },
+    "RulesSource": {
+      "kind": "enum",
+      "values": [
+        "content",
+        "file"
+      ],
+      "variants": [
+        {
+          "name": "content",
+          "payload": "String"
+        },
+        {
+          "name": "file",
+          "payload": "PathGrantToken"
+        }
+      ]
+    },
+    "RunAuditRequest": {
+      "fields": {
+        "profile": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "RunCliRequest": {
+      "fields": {
+        "args": "Vec<String>"
+      },
+      "kind": "struct"
+    },
+    "SaveAiPrefsRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "prefs": "AiPrefs"
+      },
+      "kind": "struct"
+    },
+    "SearchSkillMarketRequest": {
+      "fields": {
+        "owner": "Option<String>",
+        "query": "String"
+      },
+      "kind": "struct"
+    },
+    "SecretState": {
+      "kind": "enum",
+      "values": [
+        "present",
+        "missing",
+        "access_denied",
+        "timeout",
+        "backend_error"
+      ]
+    },
+    "SelectPathRequest": {
+      "fields": {
+        "mode": "PathGrantMode",
+        "scope": "PathScope",
+        "title": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "SelectPathResponse": {
+      "fields": {
+        "selected": "Option<SelectedPath>"
+      },
+      "kind": "struct"
+    },
+    "SelectedPath": {
+      "fields": {
+        "expires_at": "DateTime",
+        "label": "String",
+        "scope": "PathScope",
+        "token": "PathGrantToken"
+      },
+      "kind": "struct"
+    },
+    "SendAiMessageRequest": {
+      "fields": {
+        "consent_id": "Option<String>",
+        "dry_run": "bool",
+        "messages": "Vec<AiChatMessage>",
+        "session_id": "String",
+        "turn_extras": "Map<String,Value>"
+      },
+      "kind": "struct"
+    },
+    "Sensitivity": {
+      "kind": "enum",
+      "values": [
+        "public",
+        "internal",
+        "secret"
+      ]
+    },
+    "SetActiveProfileRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "profile": "String"
+      },
+      "kind": "struct"
+    },
+    "SetAiConfigRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "patch": "AiConfigPatch"
+      },
+      "kind": "struct"
+    },
+    "SetAiPermissionsRequest": {
+      "fields": {
+        "added_read_roots": "Vec<PathGrantToken>",
+        "allow_local_reads": "bool",
+        "allow_modifications": "bool",
+        "allow_network_tools": "bool",
+        "dry_run": "bool",
+        "removed_read_roots": "Vec<String>"
+      },
+      "kind": "struct"
+    },
+    "SetAutoDiscoverRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "enabled": "bool"
+      },
+      "kind": "struct"
+    },
+    "SetClientDisabledRequest": {
+      "fields": {
+        "disabled": "bool",
+        "dry_run": "bool",
+        "name": "String"
+      },
+      "kind": "struct"
+    },
+    "SetClientPathRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "field": "String",
+        "name": "String",
+        "values": "Vec<PathGrantToken>"
+      },
+      "kind": "struct"
+    },
+    "SetEndpointSecretRequest": {
+      "fields": {
+        "auth_file": "Option<PathGrantToken>",
+        "dry_run": "bool",
+        "key": "String",
+        "keychain_account": "Option<String>",
+        "keychain_service": "Option<String>",
+        "mode": "String",
+        "token": "String"
+      },
+      "kind": "struct"
+    },
+    "SetGithubTokenRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "token": "String"
+      },
+      "kind": "struct"
+    },
+    "SetLanguageRequest": {
+      "fields": {
+        "code": "String",
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "SetMarketSourceRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "id": "String",
+        "kind": "String",
+        "label": "String",
+        "url": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "SetPrimaryGitSourceRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "id": "String"
+      },
+      "kind": "struct"
+    },
+    "SetSettingRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "key": "String",
+        "value": "Value"
+      },
+      "kind": "struct"
+    },
+    "SetSharedRulesRequest": {
+      "fields": {
+        "content": "String",
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "SetSkillUsageAutoRefreshRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "enabled": "bool"
+      },
+      "kind": "struct"
+    },
+    "SetSnoozeRequest": {
+      "fields": {
+        "action": "SnoozeAction",
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "SetToolPathRequest": {
+      "fields": {
+        "client": "String",
+        "dry_run": "bool",
+        "field": "String",
+        "values": "Vec<ToolPathValue>"
+      },
+      "kind": "struct"
+    },
+    "SetUnifiedDirRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "path": "PathGrantToken"
+      },
+      "kind": "struct"
+    },
+    "SetWebdavCredentialRequest": {
+      "fields": {
+        "credential": "String",
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "SetWebdavUrlRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "url": "String"
+      },
+      "kind": "struct"
+    },
+    "SettingValue": {
+      "fields": {
+        "key": "String",
+        "value": "Value"
+      },
+      "kind": "struct"
+    },
+    "SettingsView": {
+      "fields": {
+        "active_profile": "String",
+        "auto_discover": "bool",
+        "github_token": "CredentialMetadata",
+        "language": "String",
+        "patrol_enabled": "bool",
+        "patrol_interval_minutes": "u32",
+        "skill_usage_auto_refresh": "bool",
+        "tool_paths": "Map<String,Map<String,String>>",
+        "unified_skills_dir": "String"
+      },
+      "kind": "struct"
+    },
+    "SharedRulesAudit": {
+      "fields": {
+        "clients": "Vec<SharedRulesClientAudit>",
+        "ok": "bool"
+      },
+      "kind": "struct"
+    },
+    "SharedRulesClientAudit": {
+      "fields": {
+        "diff": "String",
+        "name": "String",
+        "status": "String",
+        "target": "String"
+      },
+      "kind": "struct"
+    },
+    "SharedRulesClientSetting": {
+      "fields": {
+        "enabled": "bool",
+        "name": "String"
+      },
+      "kind": "struct"
+    },
+    "SharedRulesSettings": {
+      "fields": {
+        "clients": "Vec<SharedRulesClientSetting>"
+      },
+      "kind": "struct"
+    },
+    "SharedRulesView": {
+      "fields": {
+        "audit": "SharedRulesAudit",
+        "content": "String",
+        "settings": "SharedRulesSettings"
+      },
+      "kind": "struct"
+    },
+    "ShowMainWindowRequest": {
+      "fields": {
+        "page": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "SkillBackupEntry": {
+      "fields": {
+        "backup_id": "String",
+        "bytes": "u64",
+        "created_at": "DateTime",
+        "current": "bool",
+        "path": "String",
+        "skills": "Vec<String>",
+        "verified": "bool"
+      },
+      "kind": "struct"
+    },
+    "SkillBackupList": {
+      "fields": {
+        "backups": "Vec<SkillBackupEntry>",
+        "skill": "String"
+      },
+      "kind": "struct"
+    },
+    "SkillBackupMaintenance": {
+      "fields": {
+        "dry_run": "bool",
+        "kept": "usize",
+        "pruned": "Vec<String>",
+        "receipt": "Option<OperationReceipt>",
+        "stats": "SkillBackupStats"
+      },
+      "kind": "struct"
+    },
+    "SkillBackupStats": {
+      "fields": {
+        "bytes": "u64",
+        "count": "usize",
+        "latest_at": "Option<DateTime>"
+      },
+      "kind": "struct"
+    },
+    "SkillCleanupResult": {
+      "fields": {
+        "actionable_clients": "Vec<String>",
+        "blocked_clients": "Vec<String>",
+        "clients": "Vec<ClientCleanupResult>",
+        "message": "String",
+        "name": "String",
+        "reason": "String",
+        "skill_body_retained": "bool",
+        "status": "String",
+        "undo_action": "Option<UndoAction>",
+        "verification": "String"
+      },
+      "kind": "struct"
+    },
+    "SkillClientRow": {
+      "fields": {
+        "fix_supported": "bool",
+        "install_state": "String",
+        "name": "String",
+        "skill_link_form": "SkillLinkForm",
+        "skills_paths": "Vec<String>",
+        "states": "Map<String,String>"
+      },
+      "kind": "struct"
+    },
+    "SkillFixItem": {
+      "fields": {
+        "action": "String",
+        "error": "Option<String>",
+        "path": "String",
+        "status": "String",
+        "tool": "String"
+      },
+      "kind": "struct"
+    },
+    "SkillFixPreview": {
+      "fields": {
+        "changed_count": "usize",
+        "dry_run": "bool",
+        "scan": "Vec<SkillFixItem>"
+      },
+      "kind": "struct"
+    },
+    "SkillInsightReport": {
+      "fields": {
+        "cleanup_preview": "Option<CleanupPreview>",
+        "merge_advice": "MergeAdvice",
+        "usage": "UsageReport"
+      },
+      "kind": "struct"
+    },
+    "SkillInsightRequest": {
+      "fields": {
+        "since": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "SkillLinkForm": {
+      "kind": "enum",
+      "values": [
+        "per_skill",
+        "root",
+        "mixed",
+        "unknown",
+        "n/a"
+      ]
+    },
+    "SkillLockPruneResult": {
+      "fields": {
+        "dry_run": "bool",
+        "receipt": "Option<OperationReceipt>",
+        "removed_entries": "Vec<String>"
+      },
+      "kind": "struct"
+    },
+    "SkillMarketInstalledItem": {
+      "fields": {
+        "name": "String",
+        "source": "Option<String>",
+        "updated_at": "Option<DateTime>"
+      },
+      "kind": "struct"
+    },
+    "SkillMarketInstalledView": {
+      "fields": {
+        "installed": "Vec<SkillMarketInstalledItem>"
+      },
+      "kind": "struct"
+    },
+    "SkillMarketItem": {
+      "fields": {
+        "description": "Option<String>",
+        "installed": "bool",
+        "installs": "Option<u64>",
+        "latest_version": "Option<String>",
+        "name": "String",
+        "owner": "Option<String>",
+        "package": "String",
+        "source": "String",
+        "url": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "SkillMarketPage": {
+      "fields": {
+        "cache_hit": "bool",
+        "query": "Option<String>",
+        "results": "Vec<SkillMarketItem>",
+        "source": "String",
+        "total": "usize"
+      },
+      "kind": "struct"
+    },
+    "SkillMarketPreview": {
+      "fields": {
+        "declared_count": "usize",
+        "installed_count": "usize",
+        "new_count": "usize",
+        "ok": "bool",
+        "parsed_count": "usize",
+        "reason": "String",
+        "skills": "Vec<SkillMarketPreviewItem>",
+        "source": "String"
+      },
+      "kind": "struct"
+    },
+    "SkillMarketPreviewItem": {
+      "fields": {
+        "description": "Option<String>",
+        "installed": "bool",
+        "name": "String"
+      },
+      "kind": "struct"
+    },
+    "SkillProvenance": {
+      "fields": {
+        "groups": "Vec<SkillProvenanceGroup>",
+        "summary": "SkillProvenanceSummary"
+      },
+      "kind": "struct"
+    },
+    "SkillProvenanceGroup": {
+      "fields": {
+        "count": "usize",
+        "skills": "Vec<SkillProvenanceItem>",
+        "source": "String"
+      },
+      "kind": "struct"
+    },
+    "SkillProvenanceItem": {
+      "fields": {
+        "installed_at": "Option<String>",
+        "name": "String"
+      },
+      "kind": "struct"
+    },
+    "SkillProvenanceSummary": {
+      "fields": {
+        "installed_total": "Option<usize>",
+        "recorded": "usize",
+        "sources": "usize",
+        "unrecorded": "usize"
+      },
+      "kind": "struct"
+    },
+    "SkillRow": {
+      "fields": {
+        "description": "Option<String>",
+        "enabled_clients": "Vec<String>",
+        "last_used": "Option<DateTime>",
+        "link_state": "String",
+        "name": "String",
+        "path": "String"
+      },
+      "kind": "struct"
+    },
+    "SkillUpdateCheck": {
+      "fields": {
+        "checked_at": "DateTime",
+        "errors": "Vec<String>",
+        "up_to_date": "usize",
+        "updates": "Vec<SkillUpdateItem>"
+      },
+      "kind": "struct"
+    },
+    "SkillUpdateItem": {
+      "fields": {
+        "current": "Option<String>",
+        "latest": "Option<String>",
+        "name": "String",
+        "source": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "SkillUsage": {
+      "fields": {
+        "browse": "usize",
+        "edit": "usize",
+        "first_used": "Option<DateTime>",
+        "idle_days": "Option<u32>",
+        "in_candidates": "bool",
+        "last_edit": "Option<DateTime>",
+        "last_used": "Option<DateTime>",
+        "last_used_utc": "Option<DateTime>",
+        "load": "usize",
+        "name": "String",
+        "reason": "String",
+        "sessions": "usize",
+        "tools": "Map<String,u64>",
+        "used": "bool"
+      },
+      "kind": "struct"
+    },
+    "SkillUsageRanking": {
+      "fields": {
+        "browse": "usize",
+        "edit": "usize",
+        "last_used": "Option<DateTime>",
+        "load": "usize",
+        "name": "String",
+        "used": "bool"
+      },
+      "kind": "struct"
+    },
+    "SkillUsageRequest": {
+      "fields": {
+        "filter": "Option<CleanupFilter>",
+        "since": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "SkillsSnapshot": {
+      "fields": {
+        "clients_states": "Vec<ClientSkillState>",
+        "skill_count": "usize",
+        "skills": "Vec<String>",
+        "unified_dir": "String"
+      },
+      "kind": "struct"
+    },
+    "SkillsView": {
+      "fields": {
+        "clients": "Vec<ClientSkillState>",
+        "skills": "Vec<SkillRow>",
+        "total": "usize",
+        "unified_dir": "String"
+      },
+      "kind": "struct"
+    },
+    "SnapshotChange": {
+      "fields": {
+        "detail": "String",
+        "keys": "Vec<String>",
+        "name": "String",
+        "new": "Option<Value>",
+        "old": "Option<Value>",
+        "type": "String"
+      },
+      "kind": "struct"
+    },
+    "SnapshotComparison": {
+      "fields": {
+        "corrupt_reason": "Option<String>",
+        "dimensions": "SnapshotDiff",
+        "has_changes": "bool",
+        "is_first": "bool",
+        "status": "SnapshotComparisonStatus",
+        "summary": "SnapshotSummary"
+      },
+      "kind": "struct"
+    },
+    "SnapshotComparisonStatus": {
+      "kind": "enum",
+      "values": [
+        "fresh",
+        "changed",
+        "unchanged",
+        "corrupt"
+      ]
+    },
+    "SnapshotDiff": {
+      "fields": {
+        "agents": "Vec<SnapshotChange>",
+        "mcp": "Vec<SnapshotChange>",
+        "skills": "Vec<SnapshotChange>"
+      },
+      "kind": "struct"
+    },
+    "SnapshotSummary": {
+      "fields": {
+        "agents": "usize",
+        "mcp": "usize",
+        "skills": "usize"
+      },
+      "kind": "struct"
+    },
+    "SnoozeAction": {
+      "kind": "enum",
+      "values": [
+        "dismiss",
+        "restore"
+      ]
+    },
+    "SyncDirection": {
+      "kind": "enum",
+      "values": [
+        "push",
+        "pull"
+      ]
+    },
+    "SyncWebdavRequest": {
+      "fields": {
+        "direction": "SyncDirection",
+        "dry_run": "bool"
+      },
+      "kind": "struct"
+    },
+    "TestEndpointRequest": {
+      "fields": {
+        "args": "Vec<String>",
+        "auth_env": "Option<String>",
+        "auth_file": "Option<PathGrantToken>",
+        "auth_keychain": "Option<String>",
+        "auth_keychain_account": "Option<String>",
+        "auth_mode": "Option<String>",
+        "command": "Option<String>",
+        "key": "String",
+        "token": "Option<String>",
+        "transport": "Option<String>",
+        "url": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "ToggleSharedRulesRequest": {
+      "fields": {
+        "client": "String",
+        "dry_run": "bool",
+        "enabled": "bool"
+      },
+      "kind": "struct"
+    },
+    "ToggleSkillRequest": {
+      "fields": {
+        "client": "String",
+        "dry_run": "bool",
+        "enabled": "bool",
+        "skill": "String"
+      },
+      "kind": "struct"
+    },
+    "ToolConfirmationReceipt": {
+      "fields": {
+        "confirmation_id": "String",
+        "expires_at": "DateTime",
+        "requires_high_risk_ack": "bool",
+        "summary": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "ToolPathClient": {
+      "fields": {
+        "fields": "Map<String,String>",
+        "name": "String"
+      },
+      "kind": "struct"
+    },
+    "ToolPathValue": {
+      "kind": "enum",
+      "values": [
+        "path",
+        "command"
+      ],
+      "variants": [
+        {
+          "name": "path",
+          "payload": "PathGrantToken"
+        },
+        {
+          "name": "command",
+          "payload": "String"
+        }
+      ]
+    },
+    "ToolPathsView": {
+      "fields": {
+        "clients": "Vec<ToolPathClient>"
+      },
+      "kind": "struct"
+    },
+    "ToolRunAccepted": {
+      "fields": {
+        "dry_run": "bool",
+        "job_id": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "UiDiagnosticGroup": {
+      "fields": {
+        "checks": "Vec<String>",
+        "count": "usize",
+        "id": "String",
+        "ok": "bool"
+      },
+      "kind": "struct"
+    },
+    "UndoAction": {
+      "fields": {
+        "clients": "Vec<String>",
+        "kind": "String",
+        "skill": "String"
+      },
+      "kind": "struct"
+    },
+    "UninstallDshRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "name": "String",
+        "profile": "String"
+      },
+      "kind": "struct"
+    },
+    "UninstallSkillRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "skill": "String"
+      },
+      "kind": "struct"
+    },
+    "UpdateClientRequest": {
+      "fields": {
+        "app_bundles": "Option<Vec<PathGrantToken>>",
+        "commands": "Option<Vec<String>>",
+        "config_paths": "Option<Vec<PathGrantToken>>",
+        "dry_run": "bool",
+        "mcp_config_path": "Option<PathGrantToken>",
+        "name": "String",
+        "scan_dir": "Option<PathGrantToken>",
+        "skills_path": "Option<PathGrantToken>"
+      },
+      "kind": "struct"
+    },
+    "UpdateEndpointRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "key": "String",
+        "patch": "EndpointPatch"
+      },
+      "kind": "struct"
+    },
+    "UpdateGitSourceRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "enabled": "Option<bool>",
+        "id": "String",
+        "label": "Option<String>",
+        "path": "Option<PathGrantToken>"
+      },
+      "kind": "struct"
+    },
+    "UpgradeMarketSkillRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "names": "Vec<String>",
+        "yes": "bool"
+      },
+      "kind": "struct"
+    },
+    "UpsertEndpointRequest": {
+      "fields": {
+        "dry_run": "bool",
+        "input": "EndpointInput"
+      },
+      "kind": "struct"
+    },
+    "UsageCoverage": {
+      "fields": {
+        "dirs": "Vec<String>",
+        "earliest": "Option<DateTime>",
+        "invalid_line_ratio": "f64",
+        "invalid_lines": "usize",
+        "latest": "Option<DateTime>",
+        "missing_timestamp_records": "usize",
+        "parsed_files": "usize",
+        "quality": "CoverageQuality",
+        "scan_errors": "usize",
+        "scanned_files": "usize",
+        "total_records": "usize",
+        "valid_timestamp_records": "usize"
+      },
+      "kind": "struct"
+    },
+    "UsageReport": {
+      "fields": {
+        "coverage": "UsageCoverage",
+        "generated_at": "DateTime",
+        "ranking": "Vec<SkillUsageRanking>",
+        "since": "Option<String>",
+        "skills": "Map<String,SkillUsage>",
+        "source": "String",
+        "summary": "UsageSummary",
+        "tool_calls": "usize"
+      },
+      "kind": "struct"
+    },
+    "UsageSummary": {
+      "fields": {
+        "browse_only": "usize",
+        "installed": "usize",
+        "installed_names": "Vec<String>",
+        "loaded": "usize",
+        "never_used": "Vec<String>",
+        "unused_load": "Vec<String>",
+        "used": "usize"
+      },
+      "kind": "struct"
+    },
+    "VerificationState": {
+      "kind": "enum",
+      "values": [
+        "planned",
+        "verified",
+        "failed",
+        "skipped"
+      ]
+    },
+    "WebdavStatus": {
+      "fields": {
+        "configured": "bool",
+        "credential": "CredentialMetadata",
+        "https_required": "bool",
+        "last_synced_at": "Option<DateTime>",
+        "pending_files": "Vec<String>",
+        "url_host": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "WorkspaceRequest": {
+      "fields": {
+        "discover": "bool",
+        "profile": "Option<String>"
+      },
+      "kind": "struct"
+    },
+    "WriteRulesRequest": {
+      "fields": {
+        "client": "String",
+        "dry_run": "bool",
+        "index": "Option<u32>",
+        "source": "RulesSource"
+      },
+      "kind": "struct"
+    }
+  },
+  "ui_legacy_flags": [
+    "--add-client",
+    "--add-endpoint",
+    "--add-git-source",
+    "--adopt-git-source",
+    "--ai-advise",
+    "--ai-confirm-tool",
+    "--ai-disable",
+    "--ai-enable",
+    "--ai-feedback",
+    "--ai-images",
+    "--ai-inv-json",
+    "--ai-inventory",
+    "--ai-model-spec",
+    "--ai-models",
+    "--ai-organize",
+    "--ai-prefs",
+    "--ai-prefs-reset",
+    "--ai-probe-model",
+    "--ai-set",
+    "--ai-spec-for",
+    "--ai-status",
+    "--ai-test",
+    "--ai-tools",
+    "--ai-turn-extra",
+    "--ai-vote",
+    "--app-bundles",
+    "--auth-secret-status",
+    "--backup-skill",
+    "--check-credential",
+    "--check-git-sources",
+    "--cleanup-config",
+    "--click-log",
+    "--client",
+    "--client-app-bundle",
+    "--client-command",
+    "--client-config-path",
+    "--client-config-paths",
+    "--client-mcp-attach",
+    "--client-mcp-format",
+    "--client-mcp-key-path",
+    "--client-skills-path",
+    "--client-type",
+    "--commands",
+    "--commit-git-sources",
+    "--config-paths",
+    "--confirm-name",
+    "--delete-skill",
+    "--diagnose",
+    "--disable-skill",
+    "--discover",
+    "--dry-run",
+    "--dsh-market",
+    "--dsh-plugin-install",
+    "--dsh-plugin-uninstall",
+    "--dsh-plugins",
+    "--dsh-profile",
+    "--dsh-profile-delete",
+    "--dsh-profile-delete-preview",
+    "--enable-skill",
+    "--endpoint-auth-env",
+    "--endpoint-auth-file",
+    "--endpoint-auth-keychain",
+    "--endpoint-auth-mode",
+    "--endpoint-auth-token",
+    "--endpoint-command",
+    "--endpoint-name",
+    "--endpoint-status",
+    "--endpoint-transport",
+    "--endpoint-url",
+    "--export-config",
+    "--export-skill",
+    "--fix-mcp",
+    "--fix-skills",
+    "--force-high-risk",
+    "--format",
+    "--get-github-token",
+    "--get-setting",
+    "--git-commit-message",
+    "--git-discover",
+    "--git-merge",
+    "--git-source-label",
+    "--icloud-backup",
+    "--icloud-backup-status",
+    "--ignore-change",
+    "--import-config",
+    "--include-high-risk",
+    "--list-config-backups",
+    "--list-git-sources",
+    "--list-languages",
+    "--list-market-sources",
+    "--list-rules",
+    "--list-skill-backups",
+    "--locale-bundle",
+    "--locale-code",
+    "--locale-import",
+    "--locale-template",
+    "--management",
+    "--market",
+    "--market-featured",
+    "--market-install",
+    "--market-owner",
+    "--market-preview",
+    "--market-query",
+    "--market-skills",
+    "--market-upgrade",
+    "--mcp-config-path",
+    "--mcp-market",
+    "--mcp-market-install",
+    "--merge-fold",
+    "--merge-keep",
+    "--merge-skills",
+    "--new-description",
+    "--new-name",
+    "--only",
+    "--prune-icloud-backups",
+    "--prune-skill-backups",
+    "--prune-skill-lock",
+    "--pull-git-sources",
+    "--push-git-sources",
+    "--read-rules",
+    "--remove-client",
+    "--remove-endpoint",
+    "--remove-git-source",
+    "--remove-legacy-mcp",
+    "--remove-market-source",
+    "--remove-mcp-class",
+    "--remove-mcp-entry",
+    "--rename-skill",
+    "--reset-tool-path",
+    "--restore-config-backup",
+    "--restore-icloud-backup",
+    "--rules-index",
+    "--scan-dir",
+    "--set-active-profile",
+    "--set-auth-secret",
+    "--set-auto-discover",
+    "--set-command",
+    "--set-github-token",
+    "--set-language",
+    "--set-market-source",
+    "--set-primary-git-source",
+    "--set-setting",
+    "--set-tool-path",
+    "--set-unified-dir",
+    "--set-webdav-credential",
+    "--set-webdav-url",
+    "--shared-rules-apply",
+    "--shared-rules-audit",
+    "--shared-rules-get",
+    "--shared-rules-set",
+    "--shared-rules-toggle",
+    "--skill-backup-stats",
+    "--skill-insight",
+    "--skill-provenance",
+    "--skill-rollback",
+    "--skills-path",
+    "--snapshot",
+    "--sync-webdav-pull",
+    "--sync-webdav-push",
+    "--test-endpoint",
+    "--unignore-change",
+    "--uninstall-skill",
+    "--update-client",
+    "--update-endpoint",
+    "--usage-since",
+    "--version",
+    "--webdav-status",
+    "--yes"
+  ],
+  "unmapped_ui_flags": []
+}

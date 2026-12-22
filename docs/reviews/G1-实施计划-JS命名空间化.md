@@ -1,3 +1,4 @@
+<!-- no-python:allow-history:start -->
 # G1 实施计划：`gui/dashboard.html` 的 JS 命名空间化
 
 > 目标版本：v0.52.0（建议）
@@ -410,3 +411,4 @@ python3 scripts/build_gui.py && cargo tauri build --manifest-path src-tauri/Carg
 python3 tools/app_visual_check.py --shots /tmp/g1-final   # ④ 真机：六页通过
 open /tmp/g1-final                            # ⑤ 人眼：6 张截图
 ```
+<!-- no-python:allow-history:end -->

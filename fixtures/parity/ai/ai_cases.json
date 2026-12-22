@@ -1,0 +1,90 @@
+{
+  "credential_response": "metadata only, no prefix/suffix fragment",
+  "permissions": [
+    "allow_local_reads",
+    "allow_network_tools",
+    "allow_modifications"
+  ],
+  "schema_version": 1,
+  "ssrf_cases": [
+    {
+      "allowed": false,
+      "url": "http://127.0.0.1:8080/admin"
+    },
+    {
+      "allowed": false,
+      "url": "http://169.254.169.254/latest/meta-data"
+    },
+    {
+      "allowed": false,
+      "url": "http://example.invalid/redirect-to-private"
+    },
+    {
+      "allowed": true,
+      "url": "http://example.invalid/public"
+    }
+  ],
+  "tool_count": 31,
+  "tools": {
+    "add_client": "write",
+    "add_endpoint": "write",
+    "attach_endpoints": "write",
+    "backup_skill": "write",
+    "check_updates": "read_only",
+    "clone_git_source": "write",
+    "diagnose": "read_only",
+    "fetch_url": "read_only",
+    "fix_mcp": "write",
+    "fix_skill_links": "write",
+    "get_settings": "read_only",
+    "install_dsh_plugin": "write",
+    "install_skill": "write",
+    "list_backups": "read_only",
+    "list_clients": "read_only",
+    "list_dsh_plugins": "read_only",
+    "list_endpoints": "read_only",
+    "list_git_sources": "read_only",
+    "list_skills": "read_only",
+    "pull_git_sources": "write",
+    "read_file": "read_only",
+    "remove_client": "destructive",
+    "remove_endpoint": "destructive",
+    "remove_skills": "destructive",
+    "restore_skill": "destructive",
+    "search_market": "read_only",
+    "set_setting": "write",
+    "skill_detail": "read_only",
+    "test_endpoint": "read_only",
+    "uninstall_dsh_plugin": "destructive",
+    "upgrade_skills": "write"
+  },
+  "v1_confirmation_required": [
+    "add_client",
+    "add_endpoint",
+    "attach_endpoints",
+    "backup_skill",
+    "clone_git_source",
+    "fix_mcp",
+    "fix_skill_links",
+    "install_dsh_plugin",
+    "install_skill",
+    "pull_git_sources",
+    "remove_client",
+    "remove_endpoint",
+    "remove_skills",
+    "restore_skill",
+    "set_setting",
+    "uninstall_dsh_plugin",
+    "upgrade_skills"
+  ],
+  "v1_egress_receipt": [
+    "model_endpoint",
+    "model_name",
+    "data_categories",
+    "local_reads",
+    "network_targets",
+    "tools_proposed",
+    "tools_executed",
+    "confirmation_states"
+  ]
+}

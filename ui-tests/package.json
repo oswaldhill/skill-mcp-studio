@@ -1,0 +1,19 @@
+{
+  "name": "skill-mcp-studio-ui-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test gui_helpers.test.mjs",
+    "cleanup": "node cleanup.mjs",
+    "navigation": "node navigation.mjs",
+    "mcp": "node mcp.mjs",
+    "data-recovery": "node data-recovery.mjs",
+    "dsh": "node dsh.mjs",
+    "ai": "node ai.mjs",
+    "overview": "node overview.mjs",
+    "keyboard": "node keyboard.mjs",
+    "responsive": "node responsive.mjs",
+    "popover": "node popover.mjs",
+    "test:all": "node run.mjs"
+  }
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sync-webdav"
+description = "Enables the sync_webdav command without any pre-configured scope."
+commands.allow = ["sync_webdav"]
+
+[[permission]]
+identifier = "deny-sync-webdav"
+description = "Denies the sync_webdav command without any pre-configured scope."
+commands.deny = ["sync_webdav"]

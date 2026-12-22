@@ -1,0 +1,11 @@
+{
+  "chrome_expected_skipped": 0,
+  "node_expected_skipped": 0,
+  "platform": "macos-arm64",
+  "platform_cfg_exclusions": [
+    "windows_only",
+    "linux_only"
+  ],
+  "rust_expected_ignored": 0,
+  "schema_version": 1
+}

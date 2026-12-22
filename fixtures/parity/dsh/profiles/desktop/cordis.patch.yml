@@ -1,0 +1,3 @@
+- id: base
+  config:
+    apiKey: TEST_ONLY_PLACEHOLDER

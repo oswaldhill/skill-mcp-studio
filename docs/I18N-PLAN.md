@@ -1,3 +1,4 @@
+<!-- no-python:allow-history:start -->
 # i18n 分阶段推进方案（2026-12-03）
 
 ## 现状
@@ -135,3 +136,4 @@ Python CLI 输出的中文（`scan.py` 的 print）**不翻译**。
 2. **两个内置包键集必须一致**（`test_i18n.py` 守着，新增键未翻译会失败）
 3. **自定义语言包**放 `data/locales/<code>.json`，可只写部分键
 4. **禁止**在前端硬编码可见文案 —— 这是本方案唯一硬性约束
+<!-- no-python:allow-history:end -->

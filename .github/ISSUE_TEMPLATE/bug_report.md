@@ -8,9 +8,9 @@ assignees: ""
 
 ## 环境
 
-- 版本：`skill-mcp-studio --version` 输出（如 `v0.60.0 build 247`）
+- 版本：`skill-mcp-studio-cli --version` 输出（如 `v1.0.0 build 248`）
 - 操作系统：macOS / Windows / Linux + 版本
-- Python 版本：`python3 --version`
+- 外部工具：`git --version` / `pnpm --version`（按需）
 - 运行方式：CLI 命令 / Tauri 桌面 App
 
 ## 复现步骤
@@ -29,5 +29,5 @@ assignees: ""
 
 ## 补充信息
 
-- 相关命令：`skill-mcp-studio ...`
+- 相关命令：`skill-mcp-studio-cli ...`
 - 日志 / 截图（如有，注意脱敏个人端点与密钥）

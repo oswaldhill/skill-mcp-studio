@@ -1,0 +1,85 @@
+{
+  "expected_v1": {
+    "alpha": {
+      "idle_days": 2,
+      "in_candidates": false,
+      "last_used_utc": "2026-12-20T00:00:00Z"
+    },
+    "beta": {
+      "idle_days": 21,
+      "reason": "stale"
+    },
+    "coverage": {
+      "default_selection_allowed": false,
+      "invalid_line_ratio": 0.25,
+      "invalid_lines": 2,
+      "missing_timestamp_records": 1,
+      "parsed_files": 5,
+      "quality": "partial",
+      "scanned_files": 5,
+      "total_records": 8,
+      "valid_timestamp_records": 5
+    },
+    "expected_candidates": [
+      "beta",
+      "unused"
+    ],
+    "gamma": {
+      "idle_days": 2,
+      "in_candidates": false,
+      "last_used_utc": "2026-12-19T05:00:00Z"
+    },
+    "legacy": {
+      "reason": "used_unknown_time"
+    },
+    "unused": {
+      "reason": "never_used"
+    }
+  },
+  "fixed_now": "2026-12-22T04:00:00Z",
+  "installed": [
+    "alpha",
+    "beta",
+    "gamma",
+    "legacy",
+    "unused"
+  ],
+  "quality_boundaries": [
+    {
+      "invalid": 40,
+      "missing": 0,
+      "quality": "sufficient",
+      "ratio": 0.04,
+      "valid": 960
+    },
+    {
+      "invalid": 49,
+      "missing": 0,
+      "quality": "sufficient",
+      "ratio": 0.049,
+      "valid": 951
+    },
+    {
+      "invalid": 50,
+      "missing": 0,
+      "quality": "partial",
+      "ratio": 0.05,
+      "valid": 950
+    },
+    {
+      "invalid": 51,
+      "missing": 0,
+      "quality": "partial",
+      "ratio": 0.051,
+      "valid": 949
+    },
+    {
+      "invalid": 60,
+      "missing": 0,
+      "quality": "partial",
+      "ratio": 0.06,
+      "valid": 940
+    }
+  ],
+  "schema_version": 1
+}

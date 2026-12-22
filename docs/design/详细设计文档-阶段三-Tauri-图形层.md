@@ -1,3 +1,4 @@
+<!-- no-python:allow-history:start -->
 # skill-mcp-studio 详细设计文档 — 阶段三（Tauri 图形层）
 
 > ## ⚠️ 部分结论已失效（2026-10-29 标注）
@@ -284,3 +285,4 @@ skill-mcp-studio/
 
 **ADR-16：看板前端用自包含 Web（HTML/JS），先浏览器直开验证，再装入 Tauri webview。**
 理由：数据契约与渲染可脱离 Rust 独立验证，缩短反馈环；同一前台内容直接作为 Tauri webview 资产，macOS 首发用系统 WebKit。
+<!-- no-python:allow-history:end -->

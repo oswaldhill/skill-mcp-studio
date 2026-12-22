@@ -1,0 +1,112 @@
+{
+  "cases": {
+    "checks": {
+      "attach_resolution": {
+        "with_explicit": [
+          "a"
+        ],
+        "without_explicit": [
+          "a",
+          "b"
+        ]
+      },
+      "cordis_servers": {
+        "example-remote": {
+          "url": "https://example.invalid/mcp"
+        }
+      },
+      "high_risk": [
+        true,
+        "条目名与客户端同名（Client）"
+      ],
+      "inspect": {
+        "configured_url": "https://example.invalid/mcp",
+        "legacy_channels": [],
+        "mcp_configured": true
+      },
+      "toml_servers": {
+        "dotted.name": {
+          "url": "https://example.invalid/dotted"
+        },
+        "example": {
+          "command": "multi",
+          "url": "https://example.invalid/mcp"
+        }
+      }
+    },
+    "remove": {
+      "cordis_yaml": {
+        "ok": true,
+        "result": "# cordis patch with custom tag\n- id: mcp-remote\n  config:\n    serverName: example-remote\n    url: https://example.invalid/mcp\n  disabled: !!js process.env.DISABLE === '1'\n- id: keep-entry\n  config:\n    note: keep-me\n"
+      },
+      "json": {
+        "ok": true,
+        "result": "{\"mcpServers\":{\"keep\":{\"url\":\"https://example.invalid/keep\"}}}\n"
+      },
+      "jsonc": {
+        "ok": true,
+        "result": "{\n  // leading comment\n  \"mcpServers\": {\n    \"keep\": {\n      \"url\": \"https://example.invalid/a//b\" // string contains slashes\n    }\n    \n  }\n}\n"
+      },
+      "reasonix": {
+        "ok": true,
+        "result": "{\n  \"mcp\": [\n    \"keep=keep --flag\"\n  ]\n}\n"
+      },
+      "reasonix_toml": {
+        "ok": true,
+        "result": "# reasonix plugin array\nplugins = [\n  { name = \"keep\", command = \"keep --flag\" },\n  { name = \"old\", command = \"npx -y old-server\" },\n]\n"
+      },
+      "toml": {
+        "ok": true,
+        "result": "# toml comment preserved by toml_edit\n[mcp_servers.example]\nurl = \"https://example.invalid/mcp\"\ncommand = \"\"\"multi\nline\nvalue\"\"\"\n[mcp_servers.\"dotted.name\"]\nurl = \"https://example.invalid/dotted\"\n"
+      },
+      "yaml": {
+        "ok": true,
+        "result": "# keep this comment\nmodel: sample\nmcp_servers:\n  keep:\n    url: https://example.invalid/keep\n"
+      }
+    },
+    "render": {
+      "cordis_yaml": {
+        "ok": true,
+        "preserves_comment": false,
+        "result": "# cordis patch with custom tag\n- id: mcp-remote\n  config:\n    serverName: example-remote\n    url: https://example.invalid/mcp\n  disabled: !!js process.env.DISABLE === '1'\n- id: keep-entry\n  config:\n    note: keep-me\n\n- id: mcp-test\n  name: '@deepseek-ai/dsh-mcp-client'\n  config:\n    serverName: test\n    transport: streamable-http\n    url: https://example.invalid/mcp\n"
+      },
+      "json": {
+        "ok": true,
+        "preserves_comment": false,
+        "result": "{\n  \"mcpServers\": {\n    \"keep\": {\n      \"url\": \"https://example.invalid/keep\"\n    },\n    \"test\": {\n      \"url\": \"https://example.invalid/mcp\"\n    }\n  }\n}\n"
+      },
+      "jsonc": {
+        "error": "Expecting property name enclosed in double quotes: line 2 column 3 (char 4)",
+        "error_type": "JSONDecodeError",
+        "ok": false
+      },
+      "reasonix": {
+        "ok": true,
+        "preserves_comment": false,
+        "result": "{\n  \"mcp\": [\n    \"keep=keep --flag\",\n    \"old=npx -y old-server\",\n    \"test=https://example.invalid/mcp\"\n  ]\n}\n"
+      },
+      "reasonix_toml": {
+        "error": "Cannot mutate immutable namespace ('plugins',) (at line 7, column 10)",
+        "error_type": "TOMLDecodeError",
+        "ok": false
+      },
+      "toml": {
+        "ok": true,
+        "preserves_comment": false,
+        "result": "# toml comment preserved by toml_edit\n[mcp_servers.example]\nurl = \"https://example.invalid/mcp\"\ncommand = \"\"\"multi\nline\nvalue\"\"\"\n[mcp_servers.\"dotted.name\"]\nurl = \"https://example.invalid/dotted\"\n\n[mcp_servers.test]\nurl = \"https://example.invalid/mcp\"\n"
+      },
+      "yaml": {
+        "ok": true,
+        "preserves_comment": false,
+        "result": "model: sample\nmcp_servers:\n  keep:\n    url: https://example.invalid/keep\n  test:\n    url: https://example.invalid/mcp\n"
+      }
+    },
+    "v1_required": {
+      "cordis_preserves_js_tag": true,
+      "generic_yaml_preserves_comment": true,
+      "no_credential_fragments": true,
+      "toml_uses_toml_edit": true
+    }
+  },
+  "schema_version": 1
+}

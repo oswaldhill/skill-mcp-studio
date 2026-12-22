@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-preview-fix-skill-links"
+description = "Enables the preview_fix_skill_links command without any pre-configured scope."
+commands.allow = ["preview_fix_skill_links"]
+
+[[permission]]
+identifier = "deny-preview-fix-skill-links"
+description = "Denies the preview_fix_skill_links command without any pre-configured scope."
+commands.deny = ["preview_fix_skill_links"]

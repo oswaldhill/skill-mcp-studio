@@ -1,0 +1,32 @@
+[package]
+name = "sms-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait = { workspace = true }
+chrono = { workspace = true }
+clap = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sms-ai = { path = "../sms-ai" }
+sms-audit = { path = "../sms-audit" }
+sms-contracts = { path = "../sms-contracts" }
+sms-config = { path = "../sms-config" }
+sms-data = { path = "../sms-data" }
+sms-dsh = { path = "../sms-dsh" }
+sms-foundation = { path = "../sms-foundation" }
+sms-mcp = { path = "../sms-mcp" }
+sms-skills = { path = "../sms-skills" }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+walkdir = { workspace = true }
+zip = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+wiremock = { workspace = true }

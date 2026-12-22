@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-fix-skill-links"
+description = "Enables the fix_skill_links command without any pre-configured scope."
+commands.allow = ["fix_skill_links"]
+
+[[permission]]
+identifier = "deny-fix-skill-links"
+description = "Denies the fix_skill_links command without any pre-configured scope."
+commands.deny = ["fix_skill_links"]

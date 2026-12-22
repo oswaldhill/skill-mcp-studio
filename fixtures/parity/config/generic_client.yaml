@@ -1,0 +1,5 @@
+# keep this comment
+model: sample
+mcp_servers:
+  keep:
+    url: https://example.invalid/keep

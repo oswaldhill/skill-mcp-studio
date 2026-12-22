@@ -62,6 +62,7 @@ dist/
 # 这一本机布局通过随仓库分发的 .gitignore 强加给其他克隆。
 # 注意不要把它们加回本文件 —— 它们的存在与「仓库应该有什么」无关。
 .npm-cache/
+/target/
 src-tauri/target/
 src-tauri/gen/
 

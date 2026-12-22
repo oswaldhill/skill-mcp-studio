@@ -13,6 +13,7 @@
 | v1.8 | 2026-10-29 | **实现↔文档一致性审计收口**：修正 §6.9 `broken` 判据的单边表述（v1.7 只写了 `link:` 目标失效，实际实现是「version 缺失」主路径与「link 目标失效」防御路径**两条并存**，且本机实际触发的 3 例全走主路径）；删除已无法验证的 `dsh-plugin-model-guard` 举例（本机两个 profile 均无 `link:` 依赖）；§8 缺口看板补「与实现矩阵的对应关系」；新增 §12.5 本轮审计结论。**本次不新增任何需求条目**，只做勘正 |
 | v1.9 | 2026-12-21 | **当前事实口径同步**：页面结构改为当前七页侧栏导航（新增「AI 顾问」，变更详情保留为非侧栏容器）；修正矩阵计数为 75 条、注册表类型分布、交付物与 macOS runner；补记已上线的 AI 顾问能力。v1.8 的 75 条需求基线条目与状态不变 |
 | v1.10 | 2026-12-21 | **DeepSeek Harness ACP 配置纳管**：主写入目标切到 `~/.dsh/profiles/acp/cordis.patch.yml`；desktop、web 与 `~/.dsh/mcp.json` 明确为只读兼容候选；检查、修复、备份回滚、管理快照与注册表口径统一，并划清 DSH 插件页只读边界 |
+| v1.11 | 2026-12-22 | **v1.0 Rust 全量切换**：八页信息架构（概览、客户端、技能、MCP、DSH 插件、AI 顾问、数据与恢复、设置）；新增未使用技能清理；后端、CLI、审计引擎与构建工具全部迁移到 Rust；移除旧版脚本运行时与旧打包链 |
 
 > **版本口径**：本文**不再内嵌「当前版本 = vX.Y.Z」快照**——版本号以仓库 `version.json`（及 `CHANGELOG.md`）为单一真相，本文只描述产品能力而不随版本号漂移。
 
@@ -36,7 +37,7 @@ skill-mcp-studio 是**跨平台**的本地桌面工具，同一份代码在三�
 > 架构结论：必须摒弃「macOS 中心」的路径硬编码，采用**跨平台分派**（决策 A，见 §1.3）。
 >
 > **实况勘正（v1.5，2026-10-25 实测）**：本节此前写「当前代码仅含 macOS 路径，且全项目无 `sys.platform` 分派逻辑，Windows/Linux 支持为空白」——**该表述已不成立**，属未回写的历史状态：
-> - 注册表已按平台分派：`core/mainstream_registry_data.py` 的 `_current_os()` + `by_os` 覆盖，实测含 **20 处 `windows`、21 处 `linux`** 路径覆盖；
+> - 注册表已按平台分派：`crates/sms-config/src/registry.rs` 的 `by_os` 覆盖，含 Windows / Linux 路径覆盖；
 > - CI 三平台构建已就位：`.github/workflows/build-macos.yml`（`macos-15`，当前产物为 arm64）、`build-windows.yml`（`windows-latest`）、`build-linux.yml`（`ubuntu-22.04`）全绿；
 > - 仍**未闭合**的是「运行时冒烟」：本轮开发机为 macOS，Windows/Linux 侧只验到构建与单测通过，未做真机 GUI 冒烟。该项保留在缺口看板（#6）。
 
@@ -55,14 +56,14 @@ skill-mcp-studio 是**跨平台**的本地桌面工具，同一份代码在三�
 ### 1.3 路径建模（决策 A：已定）
 
 - 每个客户端声明 `paths_by_os: { "darwin": {...}, "windows": {...}, "linux": {...} }`，运行时按 `sys.platform` 取当前平台那份。
-  > **实现落地名（v1.5 勘正）**：实际字段叫 **`by_os`**（不是 `paths_by_os`），落在 `core/mainstream_registry_data.py` 的 `_entry(..., by_os=...)`，由 `_current_os()` + `_pick()` 解析；平台键为 `darwin` / `windows` / `linux`，缺省回落 macOS 默认值（`_pick` 的 `default` 参数）。本文此处以**实现字段名为准**，`paths_by_os` 仅作设计期叫法保留。
+  > **实现落地名（v1.5 勘正）**：实际字段叫 **`by_os`**（不是 `paths_by_os`），落在 `crates/sms-config/src/registry.rs`；平台键为 `darwin` / `windows` / `linux`，缺省回落 macOS 默认值。本文此处以**实现字段名为准**，`paths_by_os` 仅作设计期叫法保留。
 - 三平台通用字段仍在顶层兜底（`commands` 中跨平台一致的 CLI 名如 `claude` / `codex` 可只写一份）。
-- **消费点收口**：新增统一分派层（建议落在 `core/tool_registry.py`），把「当前平台的 `install.app_bundles` / `install.commands` / `install.config_paths` / `skills_paths` / `config_path`」解析成一套平台无关视图，供 `detect_installation`、scanner、combined_checker、mcp_fixer、management_snapshot 等 10+ 处消费点调用，避免各处散写 `sys.platform`。
+- **消费点收口**：统一分派层位于 `crates/sms-config/src/registry.rs`，把当前平台的 `install.app_bundles` / `install.commands` / `install.config_paths` / `skills_paths` / `config_path` 解析成平台无关视图，供审计、快照、MCP 修复与管理台复用。
 - **Windows 路径展开**：`expanduser` 需扩展为同时展开 `%USERPROFILE%` / `%APPDATA%` / `%LOCALAPPDATA%`（`os.path.expandvars` + 平台映射）；Linux/macOS 沿用 `~` 展开。
 
 ### 1.4 内置客户端清单（以主流注册表为唯一事实源）
 
-内置默认清单分两类（国际 / 通用 + 国产），**实测 39 条**（v1.5 勘正：本文此前写「22 个」，那是 v0.7 时代的设计目标快照，此后新增的 QwenWork、TraeWork、Trae CN、Cherry Studio 等均未回写）。完整路径 + 确定度 + 来源 URL 见 [`跨平台路径矩阵-Windows-Linux.md`](../design/跨平台路径矩阵-Windows-Linux.md)。**条目数量与路径以 `core/mainstream_registry.py`（`register_mainstream_tools()` 返回值）为唯一事实源**，本文的「38」同样是快照，后续新增以注册表为准，不再回写本段落计数。
+内置默认清单分两类（国际 / 通用 + 国产），**实测 39 条**。完整路径 + 确定度 + 来源 URL 见 [`跨平台路径矩阵-Windows-Linux.md`](../design/跨平台路径矩阵-Windows-Linux.md)。**条目数量与路径以 `crates/sms-config/src/registry.rs` 为唯一事实源**，本文的计数仅为快照，后续新增以注册表为准。
 
 实测条目类型分布（v0.39.1，`register_mainstream_tools()` 共 39 条，v0.39.1 新增 Claude Desktop）：AI Agent 16 / IDE Plugin 12 / AI IDE 8 / AI Assistant 3。其中本机已发现 23 个、Skills 侧有挂载的 5 个——**「注册表条数」≠「本机受管客户端数」≠「有 Skills 挂载的客户端数」**，三者不得混用（旧文本把三者当成一个数）。
 
@@ -105,7 +106,7 @@ skill-mcp-studio 是一台面向开发者的**管理型桌面应用**（Tauri 2 
 | 属性 | 值 |
 |------|-----|
 | 产品形态 | 桌面 App（Tauri 2），webview 装载单文件 `gui/dashboard.html` |
-| 引擎层 | Python CLI（`scan.py`，≥ 3.11），core/ 审计引擎 |
+| 引擎层 | Rust workspace（`crates/sms-*`）与共享引擎 `sms-engine`；独立 CLI `skill-mcp-studio-cli` |
 | 当前版本 | 见 `version.json` / `CHANGELOG.md`（单一真相，不在文档内快照） |
 | 交付物 | macOS arm64 `.dmg` / `.app.zip`、Windows x64 `.exe` / `.msi`、Linux x64 `.deb` / `.rpm` / `.AppImage`，以及 App 内置或独立的 `skill-mcp-studio` CLI |
 | 数据源 | `config.yaml`（客户端注册表 + endpoint 库）+ 仓库外 `profile_sources` 覆盖 |
@@ -141,13 +142,13 @@ skill-mcp-studio 是一台面向开发者的**管理型桌面应用**（Tauri 2 
 
 ```
 ┌───────────────────────────────────────────────────────────────┐
-│  L2  桌面 GUI（Tauri 2 · 七页管理台 · 浅/深双主题）              │
-│       webview 装载 gui/dashboard.html，注入 run_audit / run_cli │
+│  L2  桌面 GUI（Tauri 2 · 八页管理台 · 浅/深双主题）              │
+│       webview 装载 gui/dashboard.html，经类型化命令桥接 Rust     │
 ├───────────────────────────────────────────────────────────────┤
-│  L1  通用 CLI（scan.py）                                        │
-│       只读审计 + 显式写操作 + --dry-run + 多格式机读报告          │
+│  L1  通用 CLI（skill-mcp-studio-cli）                            │
+│       235 参数 + 只读审计 + 显式写操作 + --dry-run + 多格式报告     │
 ├───────────────────────────────────────────────────────────────┤
-│  L0  审计/修复引擎（core/）                                      │
+│  L0  Rust 领域层与共享引擎（crates/sms-*）                       │
 │       四层验证 · 多格式配置解析 · 备份-原子写-回滚 · 报告          │
 ├───────────────────────────────────────────────────────────────┤
 │  配置层  config.yaml + profile_sources（源代码事实）              │
@@ -161,19 +162,20 @@ skill-mcp-studio 是一台面向开发者的**管理型桌面应用**（Tauri 2 
 2. **单一 source of truth**：客户端注册表 + endpoint 库是唯一事实源，CLI 与 GUI 共享同一引擎产出，结论一致（`scripts/verify_gui_consistency.sh` 作为回归 gate）。
 3. **形态向上兼容**：每个形态复用下一层引擎与数据契约，不做推翻式二次实现。
 
-### 5.3 页面结构（七页侧栏导航 + 独立变更详情容器）
+### 5.3 页面结构（八页侧栏导航）
 
 | 页面 | 职责 | 性质 |
 |------|------|------|
-| **概览** | 六项 KPI（受管客户端 / 已安装 / 仅发现配置 / 未安装 / 统一技能 / 主流已纳入）+ 快捷操作 + **最近变更卡片** + **独立的端点连通性区** | 只读 + 快捷入口 |
-| **IDE / Agent** | 客户端安装状态、Skills 路径合规、挂载端点 | 业务（纳入 / 移出客户端） |
-| **Skills** | 技能清单、每客户端启停状态、客户端挂载矩阵 | 业务（一键合并、逐技能启停） |
-| **MCP** | 每客户端 MCP 条目分类（已挂载 / 旧通道 / 未纳管）与覆盖矩阵 | 业务（挂载视图） |
-| **AI 顾问** | 推荐与整理共用一页；展示本机清单洞察，对话可调用本地工具与网页抓取 | 业务（分析 + 经确认执行） |
-| **DSH 插件** | DeepSeek Harness 各 profile 的插件、启用状态与 patch 层结构（只读） | 只读 |
-| **设置** | 通用配置：统一技能目录、MCP 端点库、自动发现、关于 | 通用（集中管理） |
+| **概览** | 六项 KPI + 五个显式动作（刷新数据、运行审计、生成快照并对比、探测全部端点、开始诊断）+ 最近变更 + 优先队列 | 只读 + 显式动作 |
+| **客户端** | 客户端安装状态、Skills 路径合规、挂载端点 | 业务（纳入 / 移出客户端） |
+| **技能** | 技能清单、每客户端启停状态、未使用清理、市场与来源 | 业务（合并、启停、清理） |
+| **MCP** | 端点库、客户端挂载、市场、连通性四分区与安装后挂载引导 | 业务（统一入口） |
+| **DSH 插件** | DeepSeek Harness 各 profile 的插件、启用状态、受控安装卸载与本机恢复 | 业务（受控管理） |
+| **AI 顾问** | 推荐与整理共用一页；权限开关、外发确认、工具确认与运行回执 | 业务（经确认执行） |
+| **数据与恢复** | 快照、变更、备份来源矩阵、配置导出导入、iCloud、WebDAV、操作历史 | 数据与恢复 |
+| **设置** | 外观、语言、巡检、工具环境、使用统计自动刷新与关于 | 通用（集中管理） |
 
-> **页面演进说明**：变更详情页自 v0.25.0 起交付；Hook 页也曾同期交付，但**已于 v0.33.0 整体移除**（该功能不再需要，CLI、GUI、配置与代码全部删除）。本文 v1.2 及之前写「五页」系未回写的过期口径，v1.3 勘正；v1.8 因移除 Hook 页由八页回落为七页；**2026-11-15 移除「变更详情」左侧导航项**，导航由七页变六页（该功能未形成使用习惯，改由概览页「最近变更」卡片点「查看详情」进入；`page-changes` 页面本体保留，承载「保持」忽略清单与完整变更清单）；**2026-12-06 新增「AI 顾问」页（`page-advisor`）**，侧栏导航回到七页（概览 / IDE·Agent / Skills / MCP / AI 顾问 / DSH 插件 / 设置）。当前 DOM 有七个侧栏入口与八个页面容器，`page-changes` 是唯一不在侧栏的容器。
+> **页面演进说明**：Hook 页已于 v0.33.0 移除；`page-changes` 于 v1.0 并入“数据与恢复”页；v1.0 侧栏固定为八页（概览 / 客户端 / 技能 / MCP / DSH 插件 / AI 顾问 / 数据与恢复 / 设置），对应八个页面容器。
 
 > **概览页不含「MCP 探活」KPI（v1.6 勘正）**：此前本节写概览含「MCP 探活」，实际该卡片已被**移除**（代码注释明确记录「探活统计已整体移出本函数」）。原因是它会让用户误以为总览的颜色把端口通断也算进了配置合规结论。现在概览只放六项配置侧 KPI，端点连通性在概览页下方**独立的「端点状态」区**呈现（`--endpoint-status`，与后台巡检同源）。职责分离：**配置审计与连通性探测不混在一个数字里**。
 
@@ -344,7 +346,7 @@ skill-mcp-studio 是一台面向开发者的**管理型桌面应用**（Tauri 2 
 > （`--hooks` / `--list-hooks` / `--fix-hooks` / `--remove-hooks` /
 > `--list-hook-templates` / `--set-hook-template` / `--apply-hook-preset`）、
 > 管理台 Hook 页与设置页的 Hook 命令模板卡片、`config.yaml` 的 47 事件词表与
-> `hooks.clients` 段、`core/hooks_*.py` 三个模块均已删除。
+> `hooks.clients` 段与旧版 Hook 模块均已删除。
 >
 > 原需求表（v1.6 补齐，供追溯）已随代码移除；若需了解当时的判据与口径，
 > 见 `docs/superpowers/specs/2026-10-16-hook-write-configurable-design.md`。
@@ -401,7 +403,7 @@ skill-mcp-studio 是一台面向开发者的**管理型桌面应用**（Tauri 2 
   启用清单里」，与「已启用」完全不是一回事；`broken` 会让 DSH 载入失败。三者合并
   会让用户对「现在加载了几个插件」判断错误。
 - **`broken` 有两条并存判据，任一命中即判 `broken`**（实现见
-  `core/dsh_plugins.py` 的 `classify_plugin()` 与 `scan_profile()`）：
+  `crates/sms-dsh/src/plugins.rs` 的 `classify_plugin` 与 `scan_profile`）：
   1. **主路径（version 缺失）**：`node_modules/<name>` 里读不到该包（`version is None`）
      且 `kind != "builtin"`。这覆盖「列在 `dependencies`/`bundles` 里但没落地」的常见
      情况（`pnpm install` 没跑过、装完被清掉、包名写错）。**本机实测的 3 个
@@ -430,7 +432,7 @@ skill-mcp-studio 是一台面向开发者的**管理型桌面应用**（Tauri 2 
 
 **验收（DoD）**：
 
-- [x] 七页齐全，`page-dsh` 在导航、`PAGES` 映射、命令面板中均可达；
+- [x] 八页齐全，`page-dsh` 在导航、`PAGES` 映射、命令面板中均可达；
 - [x] 三态各自独立计数与标签，不合并成总数；
 - [x] `broken` 两条判据均生效：version 缺失判 broken（本机 3 例实际路径）、
       `link:` 目标缺失也判 broken（有 version 时仍判）；
@@ -468,13 +470,13 @@ AI 顾问在 2026-12-06 新增并持续迭代，不在 v1.8 的 75 条基线需�
 
 | 属性 | 要求 |
 |------|------|
-| **安全修复** | 所有写操作走「备份 → 原子写 → 写后校验 → 失败回滚」；symlink 用 `os.symlink(tmp)+os.replace` 原子替换，无删除窗口 |
+| **安全修复** | 所有写操作走「备份 → 原子写 → 写后校验 → 失败回滚」；Rust 事务层负责 symlink/文件替换与恢复 |
 | **dry-run** | 有破坏性的写命令一律支持 `--dry-run` 预览 |
-| **安全边界** | GUI 的写命令经 Rust `run_cli` 白名单收口，禁止重定向类参数（`--config` / `--profile` / `--active-profile` 等升级面） |
-| **GUI / CLI 一致性** | `scripts/verify_gui_consistency.sh` gate 绿，GUI 审计结论 == CLI 审计结论 |
+| **安全边界** | GUI 写命令经 167 个类型化 Tauri 命令；`run_cli` 最终严格白名单只保留固定只读命令 |
+| **GUI / CLI 一致性** | `cargo test -p sms-audit --test gui_consistency` 与 `cargo xtask parity` 通过 |
 | **只读默认** | 无参数 CLI 运行是只读；`--full` 绝不隐含 git/cleanup/fix |
 | **离线可用** | 字体自托管（IBM Plex Mono），无外部 CDN 依赖；中文字体用原生 PingFang SC |
-| **回归零破坏** | 单端点缺省路径输出与阶段一~四保持一致；`scripts/ci_parity.sh`（等价于 CI 的 `python3 -m unittest discover -s tests -p 'test_*.py'`）全绿 |
+| **回归零破坏** | `cargo xtask parity`、`cargo xtask verify` 与 `cargo xtask ci` 全绿 |
 | **可访问性** | 对比度 ≥ 4.5:1（正文）、focus ring、reduced-motion、图标带语义 |
 
 ### 退出码语义
@@ -554,10 +556,10 @@ AI 顾问在 2026-12-06 新增并持续迭代，不在 v1.8 的 75 条基线需�
 
 | 旧文档 / 表述 | 过时点 | 本文裁定（以本节为准） |
 |--------------|--------|----------------------|
-| 《产品定位与路线图规划》§4 路线图「L2 桌面 GUI（只读看板）」 | 产品已是可写管理台 | 形态更新为七页管理台（本文 §5.3）；「只读看板」表述废弃 |
+| 《产品定位与路线图规划》§4 路线图「L2 桌面 GUI（只读看板）」 | 产品已是可写管理台 | 形态更新为八页管理台（本文 §5.3）；「只读看板」表述废弃 |
 | 《产品形态与开发计划》§6「阶段三之前不做任何写入型 GUI 按钮」 | 阶段五起已推翻 | GUI 直接写操作（含备份回滚），此项删除 |
-| 两份文档 §4 阶梯表「L2 三栏（IDE/Skills/MCP）」 | 实际是七页侧栏导航 | 当前七页：概览 / IDE·Agent / Skills / MCP / AI 顾问 / DSH 插件 / 设置；变更详情为独立的非侧栏容器（本文 §5.3；Hook 页已于 v0.33.0 移除） |
-| README §180「三栏管理台」 | 同上 | 同为七页侧栏导航 + 一个独立变更详情容器（DSH 插件页 v0.31.4 增、Hook 页 v0.33.0 移除、变更详情移出导航、AI 顾问新增） |
+| 两份文档 §4 阶梯表「L2 三栏（IDE/Skills/MCP）」 | 实际是八页侧栏导航 | 当前八页：概览 / 客户端 / 技能 / MCP / DSH 插件 / AI 顾问 / 数据与恢复 / 设置（本文 §5.3；Hook 页已于 v0.33.0 移除） |
+| README §180「三栏管理台」 | 同上 | 同为八页侧栏导航，数据与恢复页承接变更详情与备份来源矩阵 |
 | 「一句话定位 = 审计与修复工具」 | 已转向管理型 | 定位更新为「通用管理台」（本文 §2） |
 | 缺少「通用 / 业务设置分离」 | 设置页为新结构 | 加入 §5.3 通用/业务分离原则 |
 | 缺少主题 / 命令面板 / 抽屉 / 开关等交互描述 | GUI 二轮演进补充 | 加入 §6.5 |
@@ -569,7 +571,7 @@ AI 顾问在 2026-12-06 新增并持续迭代，不在 v1.8 的 75 条基线需�
 
 ## 11. 验收标准（DoD）
 
-1. 七页管理台各自独立展示检查结果，且通用配置集中在设置页、业务操作在对应管理页。
+1. 八页管理台各自独立展示检查结果，且通用配置集中在设置页、业务操作在对应管理页。
 2. 多 MCP 真实生效：端点库 ≥2 端点时可挂载任意子集，逐端点探活 / 能力独立呈现。
 3. 三种来源（声明 + 自动发现 + 手动）归一去重、不重复报 UNMANAGED。
 4. 所有写操作走备份 - 原子写 - 回滚，dry-run 可预览。
@@ -578,6 +580,8 @@ AI 顾问在 2026-12-06 新增并持续迭代，不在 v1.8 的 75 条基线需�
 7. **新增能力必须在落地那一版回写本文**（v1.5 起生效）：未回写的能力视为未交付。
 
 ---
+
+<!-- no-python:allow-history:start -->
 
 ## 12. 评审记录（v1.5 综合整理，2026-10-25）
 
@@ -669,6 +673,8 @@ PRD、DESIGN、SKILL.md、docs 索引与 CHANGELOG）。方法：每条可疑声
 - **历史项现状**：v0.30.0 之后已补齐独立 tag，`v0.30.0` 标签存在；其余历史未处理项按 §12.5 原文留档。
 
 ---
+
+<!-- no-python:allow-history:end -->
 
 ## 附录 A · 版本与文档纪律
 

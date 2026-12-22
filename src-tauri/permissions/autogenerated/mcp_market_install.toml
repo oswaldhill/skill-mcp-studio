@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mcp-market-install"
+description = "Enables the mcp_market_install command without any pre-configured scope."
+commands.allow = ["mcp_market_install"]
+
+[[permission]]
+identifier = "deny-mcp-market-install"
+description = "Denies the mcp_market_install command without any pre-configured scope."
+commands.deny = ["mcp_market_install"]

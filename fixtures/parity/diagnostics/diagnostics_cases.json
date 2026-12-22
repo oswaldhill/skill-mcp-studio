@@ -1,0 +1,18 @@
+{
+  "cli_layers": [
+    "L1 环境",
+    "L2 资源",
+    "L3 配置",
+    "L4 业务",
+    "L5 AI"
+  ],
+  "gui_groups": [
+    "R 宿主",
+    "P 诊断",
+    "W 界面"
+  ],
+  "layer_failure_isolation": true,
+  "network_access": false,
+  "schema_version": 1,
+  "v1_writability_probe": "read-only permission check; no temp file written; unverified when indeterminate"
+}

@@ -1,0 +1,11 @@
+{
+  // leading comment
+  "mcpServers": {
+    "keep": {
+      "url": "https://example.invalid/a//b" // string contains slashes
+    },
+    "old": {
+      "note": "多字节字符测试"
+    }
+  }
+}

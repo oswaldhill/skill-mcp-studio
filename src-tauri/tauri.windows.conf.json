@@ -1,5 +1,12 @@
 {
+  "$schema": "https://schema.tauri.app/config/2",
   "bundle": {
-    "targets": ["nsis", "msi"]
+    "targets": [
+      "nsis",
+      "msi"
+    ],
+    "resources": {
+      "binaries/skill-mcp-studio-cli.exe": "binaries/skill-mcp-studio-cli.exe"
+    }
   }
 }

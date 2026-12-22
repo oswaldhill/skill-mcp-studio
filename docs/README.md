@@ -1,6 +1,6 @@
 # 文档索引
 
-本文件是 `docs/` 下**全部 Markdown 文档**的索引：共 **51** 个 `.md`（本索引 1 个 + 文档 **50** 篇）。
+本文件是 `docs/` 下**全部 Markdown 文档**的索引：共 **57** 个 `.md`（本索引 1 个 + 文档 **56** 篇）。
 每一条都是可点击的相对链接，并标注该文档的**状态**——不是所有文档都还代表现状。
 
 > **一句话准则**：能据此判断「现在应该是什么样」的只有标了 **当前有效** 的那几份；
@@ -14,17 +14,18 @@
 | 想知道什么 | 唯一事实源 | 口径说明 |
 | --- | --- | --- |
 | 当前版本号 / 构建号 | 仓库根 `version.json` 的 `version` / `build` 字段 | 文档不复制版本快照，避免随发版漂移；变更历史见 `CHANGELOG.md` |
-| 某条需求到底实现了没有 | `docs/product/prd_impl_matrix.json` | PRD ↔ 实现的**单一数据源**；Markdown 清单由它派生，`tests/test_prd_impl_matrix.py` 逐条核对证据（CLI 参数、代码符号、GUI 选择器），文档虚标或代码改名都会让门禁报红。需求基线条目数与状态以该文件为准 |
-| 产品应该是什么样 | `docs/product/PRD-产品需求文档.md`（v1.10，七页侧栏导航 + 独立变更详情容器 + DSH ACP 纳管） | 产品层唯一权威；纪律是「实现落地的那一版就要回写」，未回写视为未交付 |
-| 界面应该长什么样 | `docs/DESIGN.md` | `gui/dashboard.html` 的唯一设计依据，由 `tests/test_design_spec.py`、`tests/test_dashboard_design_tokens.py`、`tests/test_design_spec_contract.py` 强制校验 |
+| 某条需求到底实现了没有 | `docs/product/prd_impl_matrix.json` | PRD ↔ 实现的**单一数据源**；Markdown 清单由它派生，`cargo xtask verify` 与 Rust 测试逐条核对证据（CLI 参数、代码符号、GUI 选择器），文档虚标或代码改名都会让门禁报红。需求基线条目数与状态以该文件为准 |
+| 产品应该是什么样 | `docs/product/PRD-产品需求文档.md`（v1.11，八页信息架构 + 未使用技能清理 + Rust 全量切换） | 产品层唯一权威；纪律是「实现落地的那一版就要回写」，未回写视为未交付 |
+| 界面应该长什么样 | `docs/DESIGN.md` | `gui/dashboard.html` 的唯一设计依据，由 `cargo xtask test-ui` 与 `ui-tests/gui_helpers.test.mjs` 强制校验 |
 | 决策为什么这么定 | `docs/decisions/决策记录-待决问题定案.md` | ADR 合集（D1–D22），含后续实机反馈定案 |
-| 各平台默认路径是什么 | `core/mainstream_registry.py` 的注册表 | 文档里的路径矩阵只是取证底座与快照，条目数以注册表返回值为准 |
+| 各平台默认路径是什么 | `crates/sms-config/src/registry.rs` 的注册表 | 文档里的路径矩阵只是取证底座与快照，条目数以注册表返回值为准 |
 
-## 状态三分
+## 状态四分
 
 | 状态 | 含义 | 怎么用 |
 | --- | --- | --- |
 | **当前有效** | 描述当前产品、当前实现或当前界面规范 | 可以据此判断现状，可以据此写代码与测试 |
+| **当前规划** | 描述下一版本已定方案与实施计划，尚未落地 | 可以据此组织实施与验收，不作为当前已实现事实 |
 | **历史归档** | 描述某个已交付版本、某一轮评审、某次交接或某个已落地方案的**当时形态** | 只能查「当时为什么这么定」，**不能拿它校验当前实现** |
 | **已被取代** | 结论已被更可靠的单一事实源取代 | 保留仅作历史；要看现状请读取代它的那一份 |
 
@@ -56,10 +57,17 @@
 
 | 文档 | 状态 | 一句话说明 |
 | --- | --- | --- |
-| [`PRD-产品需求文档.md`](product/PRD-产品需求文档.md) | 当前有效 | 产品层单一权威 PRD（v1.10）：七页侧栏导航 + 独立变更详情容器、DeepSeek Harness ACP 主写口径、能力口径、缺口看板、AI 顾问回写与 §12 评审记录 |
+| [`PRD-产品需求文档.md`](product/PRD-产品需求文档.md) | 当前有效 | 产品层单一权威 PRD（v1.11）：八页信息架构、未使用技能清理、DeepSeek Harness ACP 主写口径、AI 外发确认与 Rust 全量切换口径 |
 | [`PRD-实现对照清单.md`](product/PRD-实现对照清单.md) | 当前有效 | 由 `prd_impl_matrix.json` 派生的 75 条 PRD v1.8 基线逐条对照表，每条「证据」都由门禁自动核验；v1.8 后新增能力不在该统计内 |
 | [`产品定位与路线图规划.md`](product/产品定位与路线图规划.md) | 当前有效 | 定位、差异化、阶段路线图的战略文档（v1.6）；历史规划段已显式标注，当前页面与发布状态已对齐 PRD 与 CHANGELOG |
 | [`产品形态与开发计划.md`](product/产品形态与开发计划.md) | 当前有效 | 总纲：形态阶梯、分阶段开发计划与文档体系图（v1.4）；保留阶段规划原文并标为历史快照，当前状态指向 PRD/矩阵 |
+
+## 二·五、`docs/release/` 发布（2 篇）
+
+| 文档 | 状态 | 一句话说明 |
+| --- | --- | --- |
+| [`v1.0-rust-cutover.md`](release/v1.0-rust-cutover.md) | 当前有效 | v1.0.0 Rust 全量切换说明：架构、AppPaths 兼容、CLI 迁移、外部工具、测试/夹具迁移、验证状态与回滚 |
+| [`v1.0-smoke-checklist.md`](release/v1.0-smoke-checklist.md) | 当前有效 | v1.0.0 三平台真实安装冒烟清单：资产、命令、预期结果与证据归档要求 |
 
 ## 三、`docs/design/` 实现层（7 篇）
 
@@ -73,7 +81,7 @@
 | [`详细设计文档-阶段四-按需加载与启停.md`](design/详细设计文档-阶段四-按需加载与启停.md) | 历史归档 | 阶段四按需加载与启停的设计；同样自标「GUI 只读」结论失效，逐技能启停已于 v0.20.0 交付，启停矩阵与形态迁移后续也已落地 |
 | [`详细设计文档-阶段五-通用管理台重塑.md`](design/详细设计文档-阶段五-通用管理台重塑.md) | 历史归档 | 产品转向的定案记录：从「只读审计看板」改为可写通用管理台（三栏 + 端点库 + 每客户端多端点挂载 + GUI 写操作），含转向目标与用户确认的决策；三栏形态已被 PRD §5.3 的当前管理台取代 |
 | [`详细设计文档-阶段五增量-MCP条目删除与清理.md`](design/详细设计文档-阶段五增量-MCP条目删除与清理.md) | 历史归档 | 2026-09-20 的增量设计，状态「已实施」：把 MCP 面板从「只有旧通道可清」扩到任意客户端条目的删除/清理，含疑似客户端自带条目的强化确认与基于配置备份的一键回滚 |
-| [`跨平台路径矩阵-Windows-Linux.md`](design/跨平台路径矩阵-Windows-Linux.md) | 当前有效 | 15 个国际客户端 + 7 个国产客户端在 Windows/Linux 的真实默认路径，逐条标 verified / best-effort、查无权威来源就留空；它是三平台 `by_os` 分派的事实底座，但条目数是 v0.2 快照，现状以 `core/mainstream_registry.py` 为准 |
+| [`跨平台路径矩阵-Windows-Linux.md`](design/跨平台路径矩阵-Windows-Linux.md) | 当前有效 | 15 个国际客户端 + 7 个国产客户端在 Windows/Linux 的真实默认路径，逐条标 verified / best-effort、查无权威来源就留空；它是三平台 `by_os` 分派的事实底座，但条目数是 v0.2 快照，现状以 `crates/sms-config/src/registry.rs` 为准 |
 
 ## 四、`docs/decisions/` 决策层（2 篇）
 
@@ -91,7 +99,7 @@
 
 | 文档 | 状态 | 一句话说明 |
 | --- | --- | --- |
-| [`评审整改问题清单-2026-09-04.md`](reviews/评审整改问题清单-2026-09-04.md) | 历史归档 | 8 视角并行智能体评审（对照 ui-ux-pro-max、web-design-guidelines、python-code-style、TDD、Diátaxis）对照阶段一~四设计文档产出的 45 条问题：13 major、26 minor、6 info，去重后约 8 个顶层问题 |
+| [`评审整改问题清单-2026-09-04.md`](reviews/评审整改问题清单-2026-09-04.md) | 历史归档 | 8 视角并行智能体评审（对照 ui-ux-pro-max、web-design-guidelines、Python 代码风格、TDD、Diátaxis）对照阶段一~四设计文档产出的 45 条问题：13 major、26 minor、6 info，去重后约 8 个顶层问题 |
 | [`评审整改报告-阶段五管理台.md`](reviews/评审整改报告-阶段五管理台.md) | 历史归档 | 阶段五三栏管理台的四角度并行评审（架构、UI-UX、数据契约、功能覆盖）加截图核验：31 条问题（3 blocker、9 high），当前功能覆盖度约 50%，阻断项为合规语义 BUG、一键合并只 dry-run、个人拓扑被写进版本控制 |
 | [`评审报告-GUI二轮-结构与交互优化.md`](reviews/评审报告-GUI二轮-结构与交互优化.md) | 历史归档 | GUI 结构与交互的二轮评审裁定：配色不整体照搬参照项目（保留 zinc 骨架、强调色回归自有 Brand Blue），并把交互密度补齐到命令面板、右侧详情抽屉、toast、分段筛选、空态 CTA 等 |
 | [`评审报告-v0.20.0-六维度深度评审.md`](reviews/评审报告-v0.20.0-六维度深度评审.md) | 历史归档 | 对 v0.20.0（build 104，基线 `821dbf1`）的多智能体并行六维度评审：产品设计、架构、代码质量、测试、UI/UX、构建与多平台 |
@@ -114,30 +122,33 @@
 | [`HANDOFF-v0.29.0.md`](superpowers/HANDOFF-v0.29.0.md) | 历史归档 | 2026-10-16 的交接文档：v0.29.0「Hook 写入可配置 + ai-memory 剥离」的版本与代码状态、环境要求、续作清单；v0.29.x 的 Hook 与 ai-memory 细节仍以它为准 |
 | [`HANDOFF-v0.31.0.md`](superpowers/HANDOFF-v0.31.0.md) | 历史归档 | 2026-10-23 的交接文档：v0.31.0（build 127，1295 tests OK）「技能版本管理 + 市场源 + 升级链路」的状态、环境要求与续作清单，明确以它为 v0.31.x 续作入口 |
 
-## 七、`docs/superpowers/plans/` 实施计划（2 篇）
+## 七、`docs/superpowers/plans/` 实施计划（3 篇）
 
-逐任务 checkbox 的实施计划，**两篇文首均已自标「历史存档」**：文中所有 `pytest` 命令已过时，项目现统一为标准库 unittest（`scripts/ci_parity.sh` 是等价入口）。
+逐任务 checkbox 的实施计划。前两篇为历史存档，第三篇为 v1.0.0 当前规划。
 
 | 文档 | 状态 | 一句话说明 |
 | --- | --- | --- |
 | [`2026-09-20-mcp-entry-removal.md`](superpowers/plans/2026-09-20-mcp-entry-removal.md) | 历史归档 | 「MCP 条目删除与清理」的实施计划：让管理台能删除/清理任意客户端的 MCP 条目（含未纳管），对疑似客户端自带条目做强化确认，并提供基于配置备份的一键回滚；对应增量设计已实施 |
 | [`2026-09-23-skill-market-integration.md`](superpowers/plans/2026-09-23-skill-market-integration.md) | 历史归档 | 「技能市场接入 + 版本更新检测 + 在线升级」的实施计划：只读的搜索/已装清单/更新检测，加经用户确认的在线安装与升级，GUI 以逐技能进度展示 |
+| [`2026-12-22-v1.0-rust-implementation.md`](superpowers/plans/2026-12-22-v1.0-rust-implementation.md) | 当前规划 | v1.0.0 全量 Rust 切换统一实施计划：黄金夹具、workspace 分层、领域迁移、技能清理、界面收口、构建迁移、三平台验收与一次性切换任务 |
 
-## 八、`docs/superpowers/specs/` 功能设计（8 篇）
+## 八、`docs/superpowers/specs/` 功能设计（11 篇）
 
-单个功能的实现设计（不是产品方案）。**全部已落地或已批准并随版本交付**，因此统一归档；
-要判断这些功能现在的行为，请回到 PRD 与实现对照清单。
+单个功能的实现设计与 v1.0 规划。前八篇为已交付功能设计，后三篇为 v1.0.0 当前规划；判断已落地行为仍需回到 PRD 与实现对照清单。
 
 | 文档 | 状态 | 一句话说明 |
 | --- | --- | --- |
 | [`2026-09-21-mcp-matrix-residual-column-design.md`](superpowers/specs/2026-09-21-mcp-matrix-residual-column-design.md) | 历史归档 | MCP 覆盖矩阵最后一列的冗余治理：同一事实被表达三遍、行宽随端点数量线性增长、按 inventory 原序渲染导致行间抖动，定案为删掉重复列 |
-| [`2026-09-23-skill-market-integration-design.md`](superpowers/specs/2026-09-23-skill-market-integration-design.md) | 历史归档 | 技能市场接入设计：在 GUI 搜索并安装市场技能、检查已装技能上游更新、在线升级到最新版；新增 `core/skill_market.py` 并接进 `scan.py` 与 `dashboard.html` |
+| [`2026-09-23-skill-market-integration-design.md`](superpowers/specs/2026-09-23-skill-market-integration-design.md) | 历史归档 | 技能市场接入设计：在 GUI 搜索并安装市场技能、检查已装技能上游更新、在线升级到最新版；已迁移到 Rust 技能市场与类型化管理台 |
 | [`2026-09-23-skill-merge-advice-design.md`](superpowers/specs/2026-09-23-skill-merge-advice-design.md) | 历史归档 | 技能整理建议（FEAT-11）设计：区分「同一目标的双重存在该归并」与「看着像其实是有意变体不该动」，产出可执行合并组、上游标注组、被否决变体对三份可核验清单；已实现为 `core/skill_merge_advisor.py` + `--merge-advice`，执行能力另由 `core/skill_merge_exec.py` 落地 |
 | [`2026-09-23-skill-usage-statistics-design.md`](superpowers/specs/2026-09-23-skill-usage-statistics-design.md) | 历史归档 | 技能使用统计（FEAT-10）设计：目录 mtime 与 `.skill-lock.json` 只能说明「装过/改过」而非「被调用过」，因此改从会话日志取证；已实现为 `core/skill_usage.py` + `--skill-usage` + GUI 的 `usage-panel` |
 | [`2026-10-15-auto-discover-active-profile-gui-design.md`](superpowers/specs/2026-10-15-auto-discover-active-profile-gui-design.md) | 历史归档 | 设置页「自动发现 / 活动端点」可写化设计：补 `--set-auto-discover` 与 `--set-active-profile` 两条后端写命令，把 UI 上的「即将支持」变成可操作；定位是 PRD §10 当时的唯一未实现项 |
 | [`2026-10-16-hook-write-configurable-design.md`](superpowers/specs/2026-10-16-hook-write-configurable-design.md) | 历史归档 | v0.29.0 核心改动的设计（修订至 v3）：Hook 写入可配置 + 全面剥离 ai-memory，含 Hook 与 MCP 的完整能力清单、耦合点、剥离后边界，以及四维评审补齐的 5 个阻断项与 6 条改进建议 |
 | [`2026-10-21-config-porter-and-hook-interpolation-design.md`](superpowers/specs/2026-10-21-config-porter-and-hook-interpolation-design.md) | 历史归档 | 两件事的设计（状态：已实施，D1/D2/D3/E/F/H 七步全落地）：补 v0.29.0 遗留的 Hook 命令变量插值，以及配置导入/导出（v0.30.0 #3 本地 + iCloud）；实施中还修了 auto_discover overlay 断链与引号加固 |
 | [`2026-10-22-skill-version-and-market-sources-design.md`](superpowers/specs/2026-10-22-skill-version-and-market-sources-design.md) | 历史归档 | 技能版本管理 + 市场源可配置的设计（状态：用户 2026-10-22 已批准），定案 QwenWork / 企业 MCP 不是市场源、skills.sh 为默认源且可删改；已随 v0.31.0 交付（更新检查后续扩到五态） |
+| [`2026-12-22-v1.0-overall-product-plan.md`](superpowers/specs/2026-12-22-v1.0-overall-product-plan.md) | 当前规划 | v1.0.0 整体产品规划与设计评审：新增功能、修复问题、全新体验、15 项设计问题、目标信息架构、优先级、Rust 全量切换与验收标准 |
+| [`2026-12-22-v1.0-rust-architecture-design.md`](superpowers/specs/2026-12-22-v1.0-rust-architecture-design.md) | 当前规划 | v1.0.0 Rust 全量切换技术方案：workspace 分层、85 模块归属、类型化 IPC、CLI 兼容、配置与备份兼容、安全边界、构建与切换验收 |
+| [`2026-12-22-skill-unused-cleanup-design.md`](superpowers/specs/2026-12-22-skill-unused-cleanup-design.md) | 当前规划 | 未使用技能清理设计与 Rust 实现契约：R1 至 R8、日志覆盖度、`root`/`mixed` 迁移引导、提醒状态、CLI 与 GUI 交互 |
 
 ## 九、`docs/handoff/` 问题交接（1 篇）
 

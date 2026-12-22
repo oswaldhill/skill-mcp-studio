@@ -2,166 +2,106 @@
 name: skill-mcp-studio
 description: >
   Audit and safely align installed IDEs and agents against a shared Skills
-  repository and a declared MCP endpoint profile. Verify installation evidence,
-  Skills links, MCP configuration, and live endpoint capabilities as four
-  separate states, and repair or roll them back safely. Use when checking or
-  fixing IDE/Agent Skills links, MCP configuration, endpoint liveness,
-  capability coverage, legacy MCP channel migration, or connection scale.
+  repository and declared MCP endpoints. Verify installation evidence, Skills
+  links, MCP configuration, live capabilities, DSH profiles, unused skills and
+  recovery state, then repair or roll back through typed Rust services.
 ---
 
 # Skill MCP Studio
 
-Use one registry and one report to answer four different questions without conflating them:
+使用一个注册表与一套报告分别回答：
 
-1. Is the IDE or Agent actually installed?
-2. Does its Skills path point to the shared repository?
-3. Is it configured for the active MCP endpoint profile?
-4. Does that endpoint initialize and expose the required capabilities?
+1. IDE 或 Agent 是否真实安装；
+2. 它的 Skills 路径是否指向统一技能库；
+3. 它是否配置了当前 MCP 端点；
+4. 端点是否完成初始化并暴露所需能力；
+5. Skills 是否长期未被使用、启停是否一致；
+6. 变更是否有可验证备份与回滚证据。
 
-MCP configuration does not prove connectivity. MCP connectivity does not prove lifecycle hooks. Report each state separately.
+MCP 配置、连通性、技能启停与 DSH 插件状态分别报告，不混为一谈。
 
-## Endpoint Profiles
+## 端点与凭据
 
-The expected external endpoint is declared, never hardcoded. `config.yaml` holds one or more endpoint profiles plus an `active_profile`:
-
-```yaml
-schema_version: 1
-active_profile: generic-http
-profile_sources: []
-profiles:
-  generic-http:
-    name: my-mcp
-    url: https://example.internal/mcp
-    transport: streamable-http
-    url_policy: strict
-    required_capabilities: {}
-```
-
-A profile may also declare `auth_token_env` (an environment variable name for the probe Bearer token), `probe_timeout`, `legacy_names` (legacy entries to detect/remove), and `legacy_detection` (heuristic rules for the legacy-channel check). Field semantics live in the product spec; here a profile is the single source of truth for the endpoint.
-
-Credential **source** is declared with `auth_mode` rather than by encoding it into the token string: `token` (default, the plaintext `auth_token` is written into client configs, as before), `env` (`auth_token_env`), `keychain` (`auth_keychain`, read via macOS `security` / Linux `secret-tool`), or `file` (`auth_file`). Reference modes write only the **reference** into client configs and never store the secret in the endpoint library; probes resolve the reference at connect time and report an unreadable source as a credential error instead of a network failure. Inspect with `--auth-secret-status <key>|all [--check-credential]` (masked, does not read the secret unless asked) and store with `--set-auth-secret` (keychain / file).
-
-- `--list-profiles` prints the available profiles and exits.
-- `--profile <name>` overrides `active_profile` for one run.
-- `required_capabilities: {}` means the endpoint only must complete `initialize` and `tools/list`. Otherwise each group maps a display name to the tool names that must appear in `tools/list`.
-
-A client is fully compliant only when `initialize` and `tools/list` succeed and the returned tool names cover every required capability group.
-
-Do not treat legacy entries as the desired state. Detect and report them for migration, and remove them only after the unified endpoint passes all capability checks.
-
-## Safe Workflow
-
-### Read-only audit
+`config.yaml` 保存 endpoint profile 与 `active_profile`。凭据来源通过 `auth_mode`
+声明：`token`、`env`、`keychain`、`file`。引用型模式只写入引用，不把明文写入客户端
+配置；探活时再解析，解析失败报告凭据错误而非网络错误。
 
 ```bash
-python3 scan.py --skills --mcp --hooks
-python3 scan.py --skills --mcp --hooks --probe-mcp --report
+skill-mcp-studio-cli --list-profiles
+skill-mcp-studio-cli --profile generic-http --management --format json
+skill-mcp-studio-cli --auth-secret-status all
 ```
 
-No-argument execution is read-only. `--full` means all read-only checks plus report generation; it must not imply Git pull, cleanup, commit, push, or configuration repair.
+## 安全流程
 
-### Configure every installed IDE/Agent
+### 只读审计
 
 ```bash
-python3 scan.py --setup-all --dry-run
-python3 scan.py --setup-all --report
+skill-mcp-studio-cli --full
+skill-mcp-studio-cli --diagnose --format json
+skill-mcp-studio-cli --list-skill-states
+skill-mcp-studio-cli --skill-cleanup-preview --format json
 ```
 
-`--setup-all` is the standard write entry point. It detects installed registry clients, creates or repairs their Skills link, creates or updates the single canonical MCP entry from the active profile, then rescans and runs `initialize` plus `tools/list`. Missing clients and unsupported configuration formats are reported and skipped. Installed Skills clients without a verified MCP registry entry are listed as `UNMANAGED`; they are never silently counted as covered. Existing unrelated and legacy MCP entries are preserved.
+无参数执行与 `--full` 均为只读，不隐含拉取、清理、提交、推送或修复。
 
-Before any write:
+### 写入前检查
 
-1. Inspect `git status` and preserve unrelated changes.
-2. Back up the exact Skills, MCP, DNS, or proxy file being changed.
-3. Apply one class of change at a time.
-4. Re-parse the changed configuration and run a live probe.
-5. Keep legacy MCP entries until the unified endpoint passes all capability groups.
-
-Never run broad workspace cleanup or automatic commit/push as part of an audit. Git operations and repairs require separate explicit flags.
-
-## IDE/Agent Registry
-
-`config.yaml` is the source of truth for supported tools. Each entry may define canonical name and aliases, App/CLI/config installation evidence, Skills paths, MCP format, Hooks path, and repair support.
-
-An App, CLI, or initialized configuration is installation evidence. A Skills symlink by itself is not.
-
-Supported MCP formats include JSON `mcpServers`, Codex TOML `[mcp_servers.*]`, Reasonix string arrays, direct remote URLs, controlled stdio launchers, and DSH `cordis_yaml`. Reports must never print credential values.
-
-Per-tool `unified_name` override: a tool may set `unified_name` in its `mcp_tools` entry to write the unified endpoint under a distinct server key instead of the profile name, protecting an existing local bridge from being clobbered on `--setup-all`. This is opt-in per client and only applies to the active (unified) endpoint; when no client declares it — which is the current configuration, all clients use the endpoint name `hermes` — every client receives the same key. A same-named stdio entry is never silently overwritten regardless: the renderers raise `McpEntryConflict` and leave the user's config untouched.
-
-## Status Model
-
-Every installed client produces the same fields:
-
-```text
-installed
-skills_compliant
-mcp_configured
-mcp_initialize_ok
-mcp_tools_list_ok
-capabilities          # one boolean per required capability group, derived from tools/list
-hooks_configured
-legacy_channels
+```bash
+skill-mcp-studio-cli --setup-all --dry-run
+skill-mcp-studio-cli --fix-mcp --dry-run
+skill-mcp-studio-cli --fix-skills --dry-run
+skill-mcp-studio-cli --skill-cleanup-apply --cleanup-skills demo --dry-run
 ```
 
-All summary counts must be derived from these detail records. If summary and details disagree, the check is invalid.
+写入前必须：
+
+1. 检查工作区状态并保留无关改动；
+2. 对目标文件生成真实备份；
+3. 每次只应用一类变更；
+4. 重新解析配置并运行验证；
+5. 失败时回滚并保留操作回执。
+
+`--dry-run` 对所有写命令零副作用，并优先于 `--yes`、`--no-interactive` 和 `--push`。
+
+## 核心能力
+
+- **客户端**：声明、自动发现、手动添加三来源；安装态、仅配置态、幽灵条目分离。
+- **Skills**：统一目录、symlink 迁移、启停、合并、备份、版本、市场与未使用清理。
+- **MCP**：端点库、多客户端挂载、凭据引用、探活、风险分级、修复与条目移除。
+- **DSH**：profile 与插件三态、受控安装卸载、敏感备份和本机恢复；ACP 主写入
+  `~/.dsh/profiles/acp/cordis.patch.yml`。
+- **AI 顾问**：模型命令只登记内存 pending，用户确认后通过 `confirm_ai_egress` 单次
+  执行；联网工具通过 `confirm_ai_tool` 单次确认。
+- **数据与恢复**：快照、优先队列、配置备份、iCloud 加密备份、WebDAV 同步与操作日志。
 
 ## CLI
 
 ```text
---skills          Check unified Skills paths
---mcp             Parse and validate the active profile's MCP configuration
---hooks           Check lifecycle hook coverage separately
---probe-mcp       Run initialize and tools/list against the profile endpoint
---fix-skills      Back up and repair Skills links
---fix-mcp         Back up and write the unified MCP entry
---setup-all       Configure every installed, supported IDE/Agent, then rescan and
-                  run the unified MCP capability checks
---remove-legacy-mcp  After a mandatory live full-capability probe, back up and
-                     remove the legacy MCP entries declared by the profile
---profile NAME    Override active_profile for one run
---list-profiles   Print available profiles and exit
---report          Write the Markdown report
---full            Run all read-only checks and report generation
---list-skill-states [--client C]   Read-only per-client skill enable/disable matrix (L5)
---audit-skill-states               Read-only cross-client skill-state consistency audit
---enable-skill SKILL [--client C]  Enable a repo skill (write; supports --dry-run)
---disable-skill SKILL [--client C] Disable a repo skill (write; supports --dry-run)
---strict-skill-state               Fold skill-state consistency into result_ok
+--management --format json       管理快照
+--diagnose --format json         分层诊断
+--full                           完整只读审计
+--setup-all --dry-run            全量配置预演
+--fix-mcp / --fix-skills         备份、原子写、校验与回滚
+--skill-cleanup-preview          未使用技能清理预览
+--skill-cleanup-apply            按预览 revision 执行清理
+--skill-cleanup-snooze           dismiss / restore 提醒状态
+--list-skill-states              跨客户端启停矩阵
+--audit-skill-states             启停一致性审计
+--strict-skill-state             将启停一致性纳入审计结论
 ```
 
-Stage 4 (L5) normalizes each installed-client × repo-skill pair to `enabled` / `disabled` / `not_in_repo`. Per-skill toggling only targets clients whose skills dir uses per-skill symlinks; whole-directory (root) symlink clients are audit-only. Toggle writes reuse the backup → atomic write → validate → rollback safety shape and are atomic (`os.symlink(temp)` + `os.replace`). The audit channel is strictly read-only. Toggle exit codes: `0` all green, `1` post-write validation failure (rolled back), `2` skill not in repo / unsupported client form / rollback failure.
-
-Legacy flags (`--hermes` 及旧通道别名) remain aliases during migration. They route to the single profile-driven legacy-channel check rather than an obsolete hardcoded channel standard.
-
-## Repair and Rollback
-
-- Skills: move the original path to a timestamped backup before creating a symlink.
-- IDE/Agent MCP: make a sibling backup, write atomically, re-parse, then probe.
-- `--fix-mcp --dry-run` reports each installed client without writing. Without `--dry-run`, JSON `mcpServers` and Codex TOML receive exactly one canonical entry per the active profile; existing legacy and unrelated entries remain untouched.
-- `--remove-legacy-mcp` automatically enables the live MCP probe and refuses to write unless every installed client is fully compliant. It then creates a fresh sibling backup, removes only the entries declared in the profile's `legacy_names`, reparses the result, and rolls back any failed client.
-
-Do not delete legacy MCP entries automatically. Remove them only after the new endpoint passes capability checks in that specific client.
-
-## Dashboard (管理台，可写)
-
-`gui/dashboard.html` renders an `--management` snapshot (see below) as an eight-page management console: overview / IDE·Agent / Skills / MCP / Hooks / Changes / DSH Plugins / Settings. Beyond the read-only client × state matrix (green / yellow / red / gray), it drives **write operations** through the Tauri `run_cli` bridge with the unified backup → atomic write → re-parse validate → rollback safety chain: fix Skills links, write unified MCP config, per-skill enable/disable, and endpoint CRUD. A Tauri shell in `src-tauri/` wraps the same dashboard as a desktop `.app`; the browser-only preview shows a read-only unconfigured sample state (the real write commands require the `window.__TAURI__` shell). Repair is therefore available both from the CLI and the management console; see `src-tauri/BUILD.md`.
-
-## Validation
+## 验证
 
 ```bash
-python3 -m unittest discover -s tests -p 'test_*.py'
-python3 scan.py --list-profiles
-python3 scan.py --skills --mcp --hooks --probe-mcp --report
+cargo xtask verify
+cargo xtask ci
+cargo xtask test-ui
+skill-mcp-studio-cli --version
+skill-mcp-studio-cli --management --format json
 ```
 
-Deployment-specific endpoint details (network reachability, DNS, and reverse-proxy routing) belong to the individual profile repository referenced through `profile_sources`, not to this skill document.
+## 原生身份与安全边界
 
-## Native MCP identity governance
-
-WorkBuddy and DeepSeek Harness native identity work uses `--native-identity`,
-`--native-plan`, `--native-apply` and the native two-conversation verification flow.
-Read [the capability contract](docs/NATIVE-MCP-IDENTITY.md) first. Do not run a generic
-endpoint probe as proof of these hosts, restore Hooks/bridges, auto-restart active
-hosts, or replay old queues. Keep configuration, device authentication, native
-Agent name, conversation identity and task binding separate.
+原生身份治理与配置、设备认证、Agent 名称、会话身份、任务绑定分别核验。不要把通用
+端点探活当作宿主身份证明，也不要自动恢复旧桥接、旧队列或自动重启活动宿主。

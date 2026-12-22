@@ -178,7 +178,7 @@ openssl pkcs12 -legacy -in in.p12 -nodes -out out.pem
 确认配置指向的名称与钥匙串里的**完全一致**（含大小写和空格）：
 
 ```bash
-python3 -c "import json; print(json.load(open('src-tauri/tauri.conf.json'))['bundle']['macOS']['signingIdentity'])"
+jq -r '.bundle.macOS.signingIdentity' src-tauri/tauri.conf.json
 security find-identity -v -p codesigning
 ```
 

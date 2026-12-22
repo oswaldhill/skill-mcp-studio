@@ -1,0 +1,180 @@
+{
+  "cases": {
+    "plan_delete_desktop": {
+      "backup_dir": "<HOME>/appdata/dsh_profile_backups",
+      "name": "desktop",
+      "ok": false,
+      "plugin_count": 1,
+      "reasons": [
+        "「desktop」是受保护的 profile 名（桌面应用惯用），不允许删除",
+        "该 profile 含 1 个插件。请先在插件表里卸载它们，再删除 profile"
+      ],
+      "safe": false,
+      "size_bytes": 248
+    },
+    "plan_delete_empty": {
+      "backup_dir": "<HOME>/appdata/dsh_profile_backups",
+      "name": "empty",
+      "ok": true,
+      "plugin_count": 0,
+      "reasons": [],
+      "safe": true,
+      "size_bytes": 114
+    },
+    "plan_delete_last_profile": {
+      "backup_dir": "<HOME>/appdata/dsh_profile_backups",
+      "name": "solo",
+      "ok": false,
+      "plugin_count": 0,
+      "reasons": [
+        "这是最后一个 profile，不允许删除"
+      ],
+      "safe": true,
+      "size_bytes": 6
+    },
+    "plan_delete_work_nonempty": {
+      "backup_dir": "<HOME>/appdata/dsh_profile_backups",
+      "name": "work",
+      "ok": false,
+      "plugin_count": 4,
+      "reasons": [
+        "该 profile 含 4 个插件。请先在插件表里卸载它们，再删除 profile"
+      ],
+      "safe": false,
+      "size_bytes": 567
+    },
+    "scan": {
+      "dsh_home": "<HOME>/dsh-home",
+      "kind": "dsh-plugins",
+      "profiles": [
+        {
+          "broken_count": 0,
+          "enabled_count": 1,
+          "installed_only_count": 0,
+          "name": "desktop",
+          "patch": {
+            "disables": 0,
+            "entries": 1,
+            "exists": true,
+            "inserts": 0
+          },
+          "path": "<HOME>/dsh-home/profiles/desktop",
+          "plugin_count": 1,
+          "plugins": [
+            {
+              "enabled": true,
+              "kind": "builtin",
+              "name": "@deepseek-ai/dsh-base",
+              "patch_file": "<HOME>/dsh-home/profiles/desktop/cordis.patch.yml",
+              "source_path": null,
+              "spec": "^1.0.0",
+              "state": "enabled",
+              "version": null
+            }
+          ]
+        },
+        {
+          "broken_count": 0,
+          "enabled_count": 0,
+          "installed_only_count": 0,
+          "name": "empty",
+          "patch": {
+            "disables": 0,
+            "entries": 0,
+            "exists": true,
+            "inserts": 0
+          },
+          "path": "<HOME>/dsh-home/profiles/empty",
+          "plugin_count": 0,
+          "plugins": []
+        },
+        {
+          "broken_count": 1,
+          "enabled_count": 2,
+          "installed_only_count": 1,
+          "name": "work",
+          "patch": {
+            "disables": 1,
+            "entries": 2,
+            "exists": true,
+            "inserts": 0
+          },
+          "path": "<HOME>/dsh-home/profiles/work",
+          "plugin_count": 4,
+          "plugins": [
+            {
+              "enabled": true,
+              "kind": "registry",
+              "name": "plug-enabled",
+              "patch_file": "<HOME>/dsh-home/profiles/work/cordis.patch.yml",
+              "source_path": null,
+              "spec": "^1.2.0",
+              "state": "enabled",
+              "version": "1.2.3"
+            },
+            {
+              "enabled": true,
+              "kind": "local",
+              "name": "plug-broken",
+              "patch_file": "<HOME>/dsh-home/profiles/work/cordis.patch.yml",
+              "source_path": "<HOME>/dsh-home/missing-plugin",
+              "spec": "link:../../missing-plugin",
+              "state": "broken",
+              "version": null
+            },
+            {
+              "enabled": true,
+              "kind": "local",
+              "name": "plug-local",
+              "patch_file": "<HOME>/dsh-home/profiles/work/cordis.patch.yml",
+              "source_path": "<HOME>/dsh-home/local-plugin",
+              "spec": "link:../../local-plugin",
+              "state": "enabled",
+              "version": "9.9.9"
+            },
+            {
+              "enabled": false,
+              "kind": "registry",
+              "name": "plug-installed",
+              "patch_file": "<HOME>/dsh-home/profiles/work/cordis.patch.yml",
+              "source_path": null,
+              "spec": "^0.1.0",
+              "state": "installed",
+              "version": "0.1.0"
+            }
+          ]
+        }
+      ],
+      "profiles_dir": "<HOME>/dsh-home/profiles",
+      "reason": "",
+      "secrets_redacted": true,
+      "summary": {
+        "broken": 1,
+        "enabled": 3,
+        "installed_only": 1,
+        "plugins": 5,
+        "profiles": 3
+      }
+    },
+    "scan_contains_placeholder_secret": false,
+    "v060_backup": {
+      "mode": "0644",
+      "ok": true,
+      "size_positive": true,
+      "v060_mode_is_0600": false
+    },
+    "v1_required": {
+      "delete_only_empty": true,
+      "excluded_from": [
+        "icloud_backup",
+        "webdav_sync",
+        "config_export",
+        "share_export"
+      ],
+      "fixed_read_only_market_source": true,
+      "protect_desktop_and_last": true,
+      "sensitive_backup_mode": "0600"
+    }
+  },
+  "schema_version": 1
+}

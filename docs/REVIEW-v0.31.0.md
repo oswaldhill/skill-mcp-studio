@@ -1,3 +1,4 @@
+<!-- no-python:allow-history:start -->
 # v0.31.0 版本评审清单
 
 评审日期：2026-10-23
@@ -387,3 +388,4 @@
 - C3 弹框五套类名归并
 - G4 HANDOFF 更新至 v0.31.0
 - WebDAV 远程同步（#3 后半）
+<!-- no-python:allow-history:end -->

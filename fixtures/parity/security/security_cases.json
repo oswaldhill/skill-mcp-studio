@@ -1,0 +1,85 @@
+{
+  "cases": [
+    {
+      "assertion_test": "crates/sms-foundation/tests/process.rs::stdio_mcp_half_line",
+      "expected": {
+        "json_messages": 1,
+        "stderr_leaked": false,
+        "waits_for_newline": true
+      },
+      "id": "stdio_mcp_half_line",
+      "input": {
+        "chunk_delay_ms": 10,
+        "stdout_chunks": [
+          "{\"jsonrpc\":\"2.0\",",
+          "\"id\":1,\"result\":{}}\n"
+        ]
+      }
+    },
+    {
+      "assertion_test": "crates/sms-foundation/tests/process.rs::stdio_mcp_early_eof_returns_immediately",
+      "expected": {
+        "completes_before_deadline": true,
+        "error": "eof"
+      },
+      "id": "stdio_mcp_early_eof",
+      "input": {
+        "deadline_ms": 30000,
+        "eof_after_bytes": 12
+      }
+    },
+    {
+      "assertion_test": "crates/sms-foundation/tests/process.rs::stdio_mcp_cancel_reaps_process_tree",
+      "expected": {
+        "child_reaped": true,
+        "grandchildren_reaped": true,
+        "within_ms": 3000
+      },
+      "id": "stdio_mcp_cancel_tree",
+      "input": {
+        "cancel_grace_ms": 3000,
+        "grandchildren": 1
+      }
+    },
+    {
+      "assertion_test": "crates/sms-foundation/tests/secrets.rs::windows_secret_file_protected_dacl",
+      "expected": {
+        "dacl_protected": true,
+        "grantee": "current_user_only",
+        "inheritance_disabled": true
+      },
+      "id": "secret_windows_acl",
+      "input": {
+        "inherit": false,
+        "platform": "windows",
+        "secret": "<synthetic>"
+      }
+    },
+    {
+      "assertion_test": "crates/sms-foundation/tests/secrets.rs::unix_secret_created_0600_without_chmod_window",
+      "expected": {
+        "chmod_after_create": false,
+        "mode": "0600"
+      },
+      "id": "secret_unix_0600",
+      "input": {
+        "platform": "unix",
+        "secret": "<synthetic>",
+        "umask": "0022"
+      }
+    },
+    {
+      "assertion_test": "crates/sms-foundation/tests/security.rs::path_policy_rejects_outside_symlink",
+      "expected": {
+        "error_code": "blocked_policy",
+        "result": "rejected"
+      },
+      "id": "path_policy_symlink",
+      "input": {
+        "operation": "write",
+        "symlink": "outside-target"
+      }
+    }
+  ],
+  "schema_version": 1
+}

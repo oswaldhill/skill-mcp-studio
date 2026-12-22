@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-discover-clients"
+description = "Enables the discover_clients command without any pre-configured scope."
+commands.allow = ["discover_clients"]
+
+[[permission]]
+identifier = "deny-discover-clients"
+description = "Denies the discover_clients command without any pre-configured scope."
+commands.deny = ["discover_clients"]

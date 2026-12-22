@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-rules"
+description = "Enables the read_rules command without any pre-configured scope."
+commands.allow = ["read_rules"]
+
+[[permission]]
+identifier = "deny-read-rules"
+description = "Denies the read_rules command without any pre-configured scope."
+commands.deny = ["read_rules"]

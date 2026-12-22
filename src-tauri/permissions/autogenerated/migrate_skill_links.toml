@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-migrate-skill-links"
+description = "Enables the migrate_skill_links command without any pre-configured scope."
+commands.allow = ["migrate_skill_links"]
+
+[[permission]]
+identifier = "deny-migrate-skill-links"
+description = "Denies the migrate_skill_links command without any pre-configured scope."
+commands.deny = ["migrate_skill_links"]

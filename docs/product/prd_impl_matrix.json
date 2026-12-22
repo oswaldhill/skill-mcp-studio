@@ -1,8 +1,8 @@
 {
   "_meta": {
     "purpose": "PRD ↔ 实现 对照矩阵的单一数据源。markdown 清单与门禁断言都由它派生，避免三处各写一份。",
-    "updated": "2026-11-07",
-    "prd_version": "v1.8",
+    "updated": "2026-12-22",
+    "prd_version": "v1.11",
     "status_vocab": {
       "done": "✅ 已实现",
       "partial": "🟡 部分实现",
@@ -10,7 +10,7 @@
       "wontfix": "🚫 刻意不做"
     },
     "evidence_kinds": {
-      "flag": "scan.py 里必须有该 CLI 参数",
+      "flag": "crates/sms-engine/src/cli/args.rs 与 parity/cli_flags.json 中必须有该 CLI 参数",
       "symbol": "指定文件里必须出现该符号",
       "gui": "gui/dashboard.html 里必须出现该选择器/字符串",
       "doc": "仅文档口径，无代码可验（须在 note 说明原因）"
@@ -30,8 +30,8 @@
         },
         {
           "kind": "symbol",
-          "file": "core/management_snapshot.py",
-          "value": "def build"
+          "file": "crates/sms-audit/src/snapshot.rs",
+          "value": "pub fn build"
         }
       ],
       "note": "本机实测发现 23 个客户端"
@@ -45,8 +45,8 @@
       "evidence": [
         {
           "kind": "symbol",
-          "file": "core/tool_registry.py",
-          "value": "def detect_installation"
+          "file": "crates/sms-config/src/registry.rs",
+          "value": "builtin_registry"
         },
         {
           "kind": "gui",
@@ -64,8 +64,8 @@
       "evidence": [
         {
           "kind": "symbol",
-          "file": "core/skill_state.py",
-          "value": "def skill_link_form"
+          "file": "crates/sms-skills/src/links.rs",
+          "value": "skill_link_form_paths"
         },
         {
           "kind": "symbol",
@@ -84,7 +84,7 @@
       "evidence": [
         {
           "kind": "symbol",
-          "file": "core/management_snapshot.py",
+          "file": "crates/sms-audit/src/snapshot.rs",
           "value": "mcp_attach"
         }
       ],
@@ -149,7 +149,7 @@
       "evidence": [
         {
           "kind": "symbol",
-          "file": "core/management_snapshot.py",
+          "file": "crates/sms-audit/src/snapshot.rs",
           "value": "unified_dir"
         }
       ],
@@ -242,8 +242,8 @@
       "evidence": [
         {
           "kind": "symbol",
-          "file": "core/skill_state.py",
-          "value": "def read_skill_meta"
+          "file": "crates/sms-skills/src/links.rs",
+          "value": "read_skill_meta"
         }
       ],
       "note": "无版本时回落最后更新时间"
@@ -261,7 +261,7 @@
         },
         {
           "kind": "symbol",
-          "file": "core/skill_market.py",
+          "file": "crates/sms-skills/src/market.rs",
           "value": "repo_outdated"
         }
       ],
@@ -338,7 +338,7 @@
         },
         {
           "kind": "symbol",
-          "file": "core/skill_usage.py",
+          "file": "crates/sms-skills/src/usage.rs",
           "value": "never_used"
         }
       ],
@@ -545,7 +545,7 @@
       "evidence": [
         {
           "kind": "symbol",
-          "file": "core/management_snapshot.py",
+          "file": "crates/sms-audit/src/snapshot.rs",
           "value": "endpoints"
         }
       ],
@@ -628,8 +628,8 @@
         },
         {
           "kind": "symbol",
-          "file": "core/transport.py",
-          "value": "def probe_stdio"
+          "file": "crates/sms-mcp/src/transport.rs",
+          "value": "probe_stdio"
         }
       ],
       "note": "PRD §6.3 原表未列，本次补入"
@@ -923,13 +923,13 @@
       "evidence": [
         {
           "kind": "symbol",
-          "file": "core/file_atomic.py",
-          "value": "def backup_path"
+          "file": "crates/sms-foundation/src/fs_atomic.rs",
+          "value": "AtomicFileStore"
         },
         {
           "kind": "symbol",
-          "file": "core/skill_link_migrator.py",
-          "value": "os.replace"
+          "file": "crates/sms-skills/src/migrate.rs",
+          "value": "AtomicFileStore"
         }
       ],
       "note": "symlink 用 os.symlink(tmp)+os.replace，无删除窗口"
@@ -957,8 +957,8 @@
       "evidence": [
         {
           "kind": "symbol",
-          "file": "src-tauri/src/lib.rs",
-          "value": "DENIED_FLAG_PREFIXES"
+          "file": "src-tauri/src/compat.rs",
+          "value": "validate_legacy_cli_args"
         }
       ],
       "note": "实测拒绝 --config / --prof / --active-prof / --progress-file"
@@ -972,8 +972,8 @@
       "evidence": [
         {
           "kind": "symbol",
-          "file": "scripts/verify_gui_consistency.sh",
-          "value": "verify"
+          "file": "crates/sms-audit/src/gui_consistency.rs",
+          "value": "verify_snapshot"
         }
       ],
       "note": ""
@@ -991,8 +991,8 @@
         },
         {
           "kind": "symbol",
-          "file": "core/cli_parser.py",
-          "value": "完整只读模式"
+          "file": "crates/sms-engine/src/cli/args.rs",
+          "value": "handle_pipeline_impl"
         }
       ],
       "note": ""
@@ -1020,8 +1020,8 @@
       "evidence": [
         {
           "kind": "symbol",
-          "file": "tests/test_exit_codes.py",
-          "value": "returns_2"
+          "file": "crates/sms-engine/tests/cli_exit_codes.rs",
+          "value": "normalized_exit_code_matrix"
         }
       ],
       "note": "有独立测试文件守着"
@@ -1055,8 +1055,8 @@
       "evidence": [
         {
           "kind": "symbol",
-          "file": "core/mainstream_registry_data.py",
-          "value": "_current_os"
+          "file": "crates/sms-config/src/registry.rs",
+          "value": "builtin_registry"
         }
       ],
       "note": "实测 20 处 windows / 21 处 linux 覆盖"
@@ -1074,8 +1074,8 @@
         },
         {
           "kind": "symbol",
-          "file": "core/dsh_plugins.py",
-          "value": "def scan_profile"
+          "file": "crates/sms-dsh/src/plugins.rs",
+          "value": "scan_profile"
         }
       ],
       "note": "本机实测 4 个 profile / 10 个插件（已升级 0 断链）"
@@ -1089,8 +1089,8 @@
       "evidence": [
         {
           "kind": "symbol",
-          "file": "core/dsh_plugins.py",
-          "value": "def classify_plugin"
+          "file": "crates/sms-dsh/src/plugins.rs",
+          "value": "classify_plugin"
         },
         {
           "kind": "gui",
@@ -1108,7 +1108,7 @@
       "evidence": [
         {
           "kind": "symbol",
-          "file": "core/dsh_plugins.py",
+          "file": "crates/sms-dsh/src/plugins.rs",
           "value": "BUILTIN_SCOPE"
         },
         {
@@ -1127,7 +1127,7 @@
       "evidence": [
         {
           "kind": "symbol",
-          "file": "core/dsh_plugins.py",
+          "file": "crates/sms-dsh/src/plugins.rs",
           "value": "secrets_redacted"
         },
         {
@@ -1150,8 +1150,8 @@
         },
         {
           "kind": "symbol",
-          "file": "core/dsh_plugins.py",
-          "value": "DSH_HOME_ENV"
+          "file": "crates/sms-dsh/src/plugins.rs",
+          "value": "DshPaths"
         }
       ],
       "note": ""
@@ -1174,7 +1174,7 @@
         },
         {
           "kind": "symbol",
-          "file": "src-tauri/src/lib.rs",
+          "file": "src-tauri/src/compat.rs",
           "value": "\"--dsh-plugins\""
         }
       ],

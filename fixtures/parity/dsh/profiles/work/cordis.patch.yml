@@ -1,0 +1,4 @@
+- id: work
+  config:
+    apiKey: TEST_ONLY_PLACEHOLDER
+- disabled: true

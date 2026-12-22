@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-commit-git-sources"
+description = "Enables the commit_git_sources command without any pre-configured scope."
+commands.allow = ["commit_git_sources"]
+
+[[permission]]
+identifier = "deny-commit-git-sources"
+description = "Denies the commit_git_sources command without any pre-configured scope."
+commands.deny = ["commit_git_sources"]

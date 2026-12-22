@@ -1,0 +1,11 @@
+# top-level comment kept in v1
+settings:
+  language: zh  # trailing comment must survive
+  patrol_enabled: false  # inline comment on target
+auto_discover:
+  enabled: true
+unified_skills_dir: "~/.skills-manager/skills"
+custom_anchor: &base  # anchor comment
+  keep: true
+  nested: [one, two]
+custom_ref: *base

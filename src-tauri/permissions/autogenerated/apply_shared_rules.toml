@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-apply-shared-rules"
+description = "Enables the apply_shared_rules command without any pre-configured scope."
+commands.allow = ["apply_shared_rules"]
+
+[[permission]]
+identifier = "deny-apply-shared-rules"
+description = "Denies the apply_shared_rules command without any pre-configured scope."
+commands.deny = ["apply_shared_rules"]

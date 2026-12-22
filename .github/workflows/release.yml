@@ -1,0 +1,471 @@
+name: Draft Release
+
+on:
+  workflow_run:
+    workflows:
+      - "Build macOS App"
+      - "Build Windows App"
+      - "Build Linux App"
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to assemble as a draft (for example v1.0.0)"
+        required: true
+        type: string
+
+concurrency:
+  group: draft-release-${{ github.event.workflow_run.head_branch || inputs.tag }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  resolve:
+    name: Resolve tag commit and wait for three platform builds
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && startsWith(github.event.workflow_run.head_branch, 'v')) }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      commit: ${{ steps.meta.outputs.commit }}
+      macos_run_id: ${{ steps.runs.outputs.macos_run_id }}
+      windows_run_id: ${{ steps.runs.outputs.windows_run_id }}
+      linux_run_id: ${{ steps.runs.outputs.linux_run_id }}
+
+    steps:
+      - name: Checkout tag commit
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.workflow_run.head_sha }}
+
+      - name: Validate tag, version, and commit
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          RUN_TAG: ${{ github.event.workflow_run.head_branch }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="$INPUT_TAG"
+            EXPECTED=""
+          else
+            TAG="$RUN_TAG"
+            EXPECTED="$RUN_SHA"
+          fi
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::invalid release tag: $TAG"
+            exit 1
+          fi
+          git fetch --force --tags origin
+          TAG_COMMIT="$(git rev-parse "refs/tags/${TAG}^{commit}")"
+          HEAD_SHA="$(git rev-parse HEAD)"
+          if [ "$HEAD_SHA" != "$TAG_COMMIT" ]; then
+            echo "::error::checked-out commit $HEAD_SHA does not match ${TAG}^{commit} $TAG_COMMIT"
+            exit 1
+          fi
+          if [ -n "$EXPECTED" ] && [ "$EXPECTED" != "$TAG_COMMIT" ]; then
+            echo "::error::workflow_run commit $EXPECTED does not match ${TAG}^{commit} $TAG_COMMIT"
+            exit 1
+          fi
+          VERSION="$(jq -r '.version' version.json)"
+          if [ "v${VERSION}" != "$TAG" ]; then
+            echo "::error::version.json version v${VERSION} does not match tag $TAG"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "commit=$TAG_COMMIT" >> "$GITHUB_OUTPUT"
+          echo "Resolved $TAG -> $TAG_COMMIT"
+
+      - name: Wait for all three build workflows on the same tag commit
+        id: runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          COMMIT: ${{ steps.meta.outputs.commit }}
+        run: |
+          set -euo pipefail
+          workflows=(build-macos.yml build-windows.yml build-linux.yml)
+          keys=(macos_run_id windows_run_id linux_run_id)
+          deadline=$((SECONDS + 5400))
+          while (( SECONDS < deadline )); do
+            pending=0
+            declare -A selected_ids=()
+            for i in "${!workflows[@]}"; do
+              wf="${workflows[$i]}"
+              key="${keys[$i]}"
+              runs="$(gh run list --workflow "$wf" --commit "$COMMIT" --limit 30 \
+                --json databaseId,headSha,headBranch,status,conclusion,event)"
+              selected="$(jq -c --arg sha "$COMMIT" --arg tag "$TAG" '
+                [.[]
+                  | select(.headSha == $sha and .headBranch == $tag
+                      and (.event == "push" or .event == "workflow_dispatch"))]
+                | .[0] // empty
+              ' <<<"$runs")"
+              if [ -z "$selected" ]; then
+                echo "$wf has no run for $TAG ($COMMIT) yet"
+                pending=1
+                continue
+              fi
+              status="$(jq -r '.status' <<<"$selected")"
+              conclusion="$(jq -r '.conclusion // ""' <<<"$selected")"
+              if [ "$status" != "completed" ]; then
+                echo "$wf is $status for $TAG ($COMMIT)"
+                pending=1
+                continue
+              fi
+              if [ "$conclusion" != "success" ]; then
+                echo "::error::$wf concluded $conclusion for $TAG ($COMMIT)"
+                exit 1
+              fi
+              selected_ids[$key]="$(jq -r '.databaseId' <<<"$selected")"
+            done
+            if [ "$pending" -eq 0 ]; then
+              for key in "${keys[@]}"; do
+                echo "${key}=${selected_ids[$key]}" >> "$GITHUB_OUTPUT"
+              done
+              echo "All three build workflows succeeded for $TAG ($COMMIT)"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::timed out waiting for all three build workflows for $TAG ($COMMIT)"
+          exit 1
+
+  verify-macos:
+    name: Verify macOS artifact and signature
+    needs: resolve
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+
+    steps:
+      - name: Checkout tag commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
+          persist-credentials: false
+
+      - name: Setup Rust 1.98.1
+        uses: dtolnay/rust-toolchain@1.98.1
+
+      - name: Download macOS artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ needs.resolve.outputs.macos_run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p release/macos-arm64
+          gh run download "$RUN_ID" --name skill-mcp-studio-macos-arm64 --dir release/macos-arm64
+
+      - name: Verify status, checksums, signature, and notarization
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+          COMMIT: ${{ needs.resolve.outputs.commit }}
+        run: |
+          set -euo pipefail
+          DIR="release/macos-arm64"
+          jq -e --arg p macos-arm64 --arg c "$COMMIT" --arg t "$TAG" '
+            .platform == $p and .mode == "public" and .release_eligible == true and .signed == true and
+            .notarized == true and .commit == $c and .tag == $t
+          ' "$DIR/release-status.json" >/dev/null
+          (cd "$DIR" && shasum -a 256 -c SHA256SUMS.macos-arm64)
+          ARCHIVE="$(find "$DIR" -maxdepth 1 -type f -name '*.app.zip' -print -quit)"
+          test -n "$ARCHIVE"
+          UNPACKED="$RUNNER_TEMP/macos-unpacked"
+          mkdir -p "$UNPACKED"
+          ditto -x -k "$ARCHIVE" "$UNPACKED"
+          APP="$(find "$UNPACKED" -maxdepth 1 -type d -name '*.app' -print -quit)"
+          test -n "$APP"
+          codesign --verify --deep --strict --verbose=4 "$APP"
+          spctl --assess --type execute --verbose=4 "$APP"
+          xcrun stapler validate "$APP"
+
+      - name: Run artifact audit
+        run: |
+          set -euo pipefail
+          mkdir -p audit/macos-arm64
+          cp release/macos-arm64/*.dmg audit/macos-arm64/
+          cp release/macos-arm64/*.app.zip audit/macos-arm64/
+          cp release/macos-arm64/skill-mcp-studio-aarch64-apple-darwin audit/macos-arm64/
+          cp release/macos-arm64/SHA256SUMS.macos-arm64 audit/macos-arm64/
+          ditto -x -k audit/macos-arm64/*.app.zip audit/macos-arm64
+          cargo xtask audit-artifacts --path audit/macos-arm64 --platform macos-arm64
+
+  verify-windows:
+    name: Verify Windows artifact and signatures
+    needs: resolve
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+
+    steps:
+      - name: Checkout tag commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
+          persist-credentials: false
+
+      - name: Setup Rust 1.98.1
+        uses: dtolnay/rust-toolchain@1.98.1
+
+      - name: Install pinned 7-Zip and locate signtool
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $installer = Join-Path $env:RUNNER_TEMP "7z2409-x64.exe"
+          & curl.exe --fail --location --retry 3 --silent --show-error --output $installer `
+            "https://www.7-zip.org/a/7z2409-x64.exe"
+          if ($LASTEXITCODE -ne 0) { throw "7-Zip download failed" }
+          $hash = (Get-FileHash -Path $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne "bdd1a33de78618d16ee4ce148b849932c05d0015491c34887846d431d29f308e") {
+            throw "7-Zip 24.09 checksum mismatch"
+          }
+          $install = Start-Process -FilePath $installer -ArgumentList "/S" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "7-Zip install failed" }
+          $sevenZip = @(
+            (Join-Path $env:ProgramFiles "7-Zip\7z.exe"),
+            (Join-Path ${env:ProgramFiles(x86)} "7-Zip\7z.exe")
+          ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+          if (-not $sevenZip) { throw "7z.exe not found" }
+          $sevenZipVersion = (Get-Item $sevenZip).VersionInfo.ProductVersion
+          if (-not $sevenZipVersion -or $sevenZipVersion -notmatch '^24\.09(\.|$)') {
+            throw "7-Zip 24.09 verification failed: $sevenZipVersion"
+          }
+          (Split-Path $sevenZip) | Out-File -FilePath $env:GITHUB_PATH -Encoding ascii -Append
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" `
+            -Filter signtool.exe -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
+          if (-not $signtool) {
+            $command = Get-Command signtool.exe -ErrorAction SilentlyContinue
+            if ($command) { $signtool = Get-Item $command.Source }
+          }
+          if (-not $signtool) { throw "signtool.exe not found" }
+          (Split-Path $signtool.FullName) | Out-File -FilePath $env:GITHUB_PATH -Encoding ascii -Append
+
+      - name: Download Windows artifacts
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ needs.resolve.outputs.windows_run_id }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path release\windows-x64 | Out-Null
+          gh run download $env:RUN_ID --name skill-mcp-studio-windows-x64 --dir release\windows-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify status, checksums, and Authenticode
+        shell: pwsh
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+          COMMIT: ${{ needs.resolve.outputs.commit }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dir = "release\windows-x64"
+          $status = Get-Content (Join-Path $dir "release-status.json") -Raw | ConvertFrom-Json
+          if ($status.platform -ne "windows-x64" -or $status.mode -ne "public" -or
+              $status.release_eligible -ne $true -or
+              $status.signed -ne $true -or $status.commit -ne $env:COMMIT -or
+              $status.tag -ne $env:TAG) {
+            throw "release-status.json verification failed"
+          }
+          Move-Item -Force (Join-Path $dir "release-status.json") "release\windows-x64-status.json"
+          foreach ($line in Get-Content (Join-Path $dir "SHA256SUMS.windows-x64")) {
+            if ($line -notmatch '^([0-9a-f]{64})  (.+)$') { throw "invalid checksum row: $line" }
+            $target = Join-Path $dir $Matches[2]
+            if (-not (Test-Path $target)) { throw "missing checksummed file: $($Matches[2])" }
+            $actual = (Get-FileHash -Path $target -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $Matches[1]) { throw "checksum mismatch: $($Matches[2])" }
+          }
+          $signtool = (Get-Command signtool.exe -ErrorAction Stop).Source
+          foreach ($file in Get-ChildItem -Path $dir -File |
+            Where-Object { $_.Extension -in ".exe", ".msi" }) {
+            & $signtool verify /pa /v $file.FullName
+            if ($LASTEXITCODE -ne 0) { throw "signtool verify failed: $($file.Name)" }
+          }
+
+      - name: Run artifact audit
+        shell: pwsh
+        run: |
+          cargo xtask audit-artifacts --path release\windows-x64 --platform windows-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  verify-linux:
+    name: Verify Linux artifact
+    needs: resolve
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+
+    steps:
+      - name: Checkout tag commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
+          persist-credentials: false
+
+      - name: Setup Rust 1.98.1
+        uses: dtolnay/rust-toolchain@1.98.1
+
+      - name: Install Linux audit tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dpkg rpm cpio file binutils jq
+
+      - name: Download Linux artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ needs.resolve.outputs.linux_run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p release/linux-x64
+          gh run download "$RUN_ID" --name skill-mcp-studio-linux-x64 --dir release/linux-x64
+
+      - name: Verify status, checksums, and Debian dependency
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+          COMMIT: ${{ needs.resolve.outputs.commit }}
+        run: |
+          set -euo pipefail
+          DIR="release/linux-x64"
+          jq -e --arg p linux-x64 --arg c "$COMMIT" --arg t "$TAG" '
+            .platform == $p and .mode == "public" and .release_eligible == true and
+            .commit == $c and .tag == $t
+          ' "$DIR/release-status.json" >/dev/null
+          mv "$DIR/release-status.json" "release/linux-x64-status.json"
+          (cd "$DIR" && sha256sum -c SHA256SUMS.linux-x64)
+          DEB="$(find "$DIR" -maxdepth 1 -type f -name '*.deb' -print -quit)"
+          test -n "$DEB"
+          dpkg-deb -f "$DEB" Depends | grep -F 'libwebkit2gtk-4.1-0' >/dev/null
+          chmod +x "$DIR"/*.AppImage "$DIR/skill-mcp-studio-x86_64-unknown-linux-gnu"
+
+      - name: Run artifact audit
+        run: cargo xtask audit-artifacts --path release/linux-x64 --platform linux-x64
+
+  publish-draft:
+    name: Create or update draft Release
+    needs:
+      - resolve
+      - verify-macos
+      - verify-windows
+      - verify-linux
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      actions: read
+
+    steps:
+      - name: Checkout tag commit
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.resolve.outputs.commit }}
+          persist-credentials: false
+
+      - name: Setup Rust 1.98.1
+        uses: dtolnay/rust-toolchain@1.98.1
+
+      - name: Download verified platform artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MACOS_RUN_ID: ${{ needs.resolve.outputs.macos_run_id }}
+          WINDOWS_RUN_ID: ${{ needs.resolve.outputs.windows_run_id }}
+          LINUX_RUN_ID: ${{ needs.resolve.outputs.linux_run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p release/macos-arm64 release/windows-x64 release/linux-x64
+          gh run download "$MACOS_RUN_ID" --name skill-mcp-studio-macos-arm64 --dir release/macos-arm64
+          gh run download "$WINDOWS_RUN_ID" --name skill-mcp-studio-windows-x64 --dir release/windows-x64
+          gh run download "$LINUX_RUN_ID" --name skill-mcp-studio-linux-x64 --dir release/linux-x64
+
+      - name: Recheck checksums, status, and stage release assets
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+          COMMIT: ${{ needs.resolve.outputs.commit }}
+        run: |
+          set -euo pipefail
+          jq -e --arg c "$COMMIT" --arg t "$TAG" '
+            .platform == "macos-arm64" and .mode == "public" and .release_eligible == true and
+            .signed == true and .notarized == true and .commit == $c and .tag == $t
+          ' release/macos-arm64/release-status.json >/dev/null
+          jq -e --arg c "$COMMIT" --arg t "$TAG" '
+            .platform == "windows-x64" and .mode == "public" and .release_eligible == true and
+            .signed == true and .commit == $c and .tag == $t
+          ' release/windows-x64/release-status.json >/dev/null
+          jq -e --arg c "$COMMIT" --arg t "$TAG" '
+            .platform == "linux-x64" and .mode == "public" and .release_eligible == true and
+            .commit == $c and .tag == $t
+          ' release/linux-x64/release-status.json >/dev/null
+          (cd release/macos-arm64 && sha256sum -c SHA256SUMS.macos-arm64)
+          (cd release/windows-x64 && sha256sum -c SHA256SUMS.windows-x64)
+          (cd release/linux-x64 && sha256sum -c SHA256SUMS.linux-x64)
+          mkdir -p release-assets
+          cp release/macos-arm64/*.dmg release-assets/
+          cp release/macos-arm64/*.app.zip release-assets/
+          cp release/macos-arm64/skill-mcp-studio-aarch64-apple-darwin release-assets/
+          cp release/macos-arm64/SHA256SUMS.macos-arm64 release-assets/
+          cp release/macos-arm64/release-status.json release-assets/release-status.macos-arm64.json
+          cp release/windows-x64/*.exe release/windows-x64/*.msi release-assets/
+          cp release/windows-x64/SHA256SUMS.windows-x64 release-assets/
+          cp release/windows-x64/release-status.json release-assets/release-status.windows-x64.json
+          cp release/linux-x64/*.deb release/linux-x64/*.rpm release/linux-x64/*.AppImage release-assets/
+          cp release/linux-x64/skill-mcp-studio-x86_64-unknown-linux-gnu release-assets/
+          cp release/linux-x64/SHA256SUMS.linux-x64 release-assets/
+          cp release/linux-x64/release-status.json release-assets/release-status.linux-x64.json
+          test "$(find release-assets -maxdepth 1 -type f | wc -l | tr -d ' ')" -ge 14
+
+      - name: Generate release notes from CHANGELOG
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+          cargo xtask release-notes --tag "$TAG" > "$RUNNER_TEMP/release-notes.md"
+          test -s "$RUNNER_TEMP/release-notes.md"
+
+      - name: Create or update draft Release only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          COMMIT: ${{ needs.resolve.outputs.commit }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --json isDraft --jq '.isDraft' > "$RUNNER_TEMP/release-draft.txt" 2>/dev/null; then
+            if [ "$(cat "$RUNNER_TEMP/release-draft.txt")" != "true" ]; then
+              echo "::error::release $TAG already exists and is not a draft; refusing to modify"
+              exit 1
+            fi
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" \
+              --title "Skill MCP Studio ${TAG#v}" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" \
+              --draft=true \
+              --latest=false
+          else
+            gh release create "$TAG" release-assets/* \
+              --verify-tag \
+              --draft \
+              --title "Skill MCP Studio ${TAG#v}" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" \
+              --target "$COMMIT" \
+              --latest=false
+          fi
+          IS_DRAFT="$(gh release view "$TAG" --json isDraft --jq '.isDraft')"
+          test "$IS_DRAFT" = "true"

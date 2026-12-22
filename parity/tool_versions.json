@@ -1,0 +1,91 @@
+{
+  "audit_tools": {
+    "linux": [
+      "dpkg-deb",
+      "rpm2cpio",
+      "cpio",
+      "AppImage --appimage-extract",
+      "file",
+      "readelf"
+    ],
+    "macos": [
+      "hdiutil",
+      "ditto",
+      "codesign",
+      "spctl",
+      "xcrun stapler"
+    ],
+    "missing_tool_policy": "fail audit with nonzero status; never skip",
+    "windows": [
+      "7z 24.09",
+      "msiexec",
+      "signtool",
+      "PowerShell Expand-Archive"
+    ]
+  },
+  "chrome_testing": {
+    "install": "browser-actions/setup-chrome@v1 with exact chrome-version; workflow exports CHROME_BIN from steps.<id>.outputs.chrome-path",
+    "required_args": [
+      "--use-mock-keychain",
+      "--user-data-dir=<temp>",
+      "--disable-background-networking",
+      "--no-first-run",
+      "--disable-sync"
+    ],
+    "version": "131.0.6778.204"
+  },
+  "external_runtime": {
+    "git": {
+      "minimum_version": "2.30.0",
+      "policy": "feature-level minimum compatibility, asserted at runtime; no fixed patch version"
+    },
+    "pnpm": {
+      "minimum_version": "8.0.0",
+      "policy": "feature-level minimum compatibility, asserted at runtime; always invoke with --ignore-scripts"
+    }
+  },
+  "linux": {
+    "appimage_webkit": "external libwebkit2gtk-4.1-0, not embedded",
+    "build_runner": "ubuntu-22.04",
+    "minimum_supported_glibc": "2.35",
+    "smoke_runners": [
+      "ubuntu-22.04",
+      "ubuntu-24.04"
+    ]
+  },
+  "node": "20",
+  "npm": {
+    "skills": {
+      "integrity": "sha512-m0OKHHFiRXwI5D3TpzeBT8Fvt8fVumEcyLIS05gvN5IVDQ3f2zfbfPxPeBQDRC+7jHNnPks9+1N5P5HHWG+a9Q==",
+      "registry": "https://registry.npmjs.org/",
+      "spec": "skills@1.12.1"
+    }
+  },
+  "reference_python": {
+    "dependencies": {
+      "PyYAML": "6.0.3"
+    },
+    "purpose": "migration-time v0.60 baseline capture only; removed with the Python runtime in v1.0",
+    "version": "3.11"
+  },
+  "rust": {
+    "msrv": "1.90",
+    "toolchain": "1.98.1"
+  },
+  "schema_version": 1,
+  "signing_policy": {
+    "local_candidate": "unsigned or ad-hoc allowed only with unsigned label; cannot be published",
+    "public_release": "mandatory on macOS (Developer ID + notarization) and Windows (Authenticode for app, CLI and installers); Linux packages unsigned or configured-key signature"
+  },
+  "tauri": {
+    "build": "2.7.1",
+    "cli": "2.12.2",
+    "rust": "2.12.2"
+  },
+  "windows_bundler": {
+    "cache": "bundle.useLocalToolsDir=true; src-tauri/target/.tauri/{NSIS,WixTools314} pre-seeded and version-asserted in CI; no fallback download",
+    "nsis": "3.10",
+    "seven_zip": "24.09",
+    "wix": "3.14.1"
+  }
+}

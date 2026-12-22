@@ -3,8 +3,6 @@ name: Test
 on:
   push:
     branches: [master]
-    # tag 也要跑：一是校验 tag 与 version.json 一致（见 tag-version-consistency），
-    # 二是让被打 tag 的那个提交本身经过完整测试。
     tags: ['v*']
   pull_request:
     branches: [master]
@@ -14,358 +12,113 @@ permissions:
   contents: read
 
 jobs:
-  # 打 tag 时先拦住「tag 名与包内版本号不一致」的发布：这类错误会一路走到
-  # 签名、上传、分发，事后只能撤回资产。必须在构建之前失败。
   tag-version-consistency:
     name: Tag matches version.json
     if: ${{ startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-22.04
     timeout-minutes: 5
-
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Assert tag == v<version.json version>
+      - name: Assert tag equals version.json
         run: |
           set -euo pipefail
-          v="$(python3 -c "import json;print(json.load(open('version.json'))['version'])")"
-          if [ "v$v" != "${GITHUB_REF_NAME}" ]; then
-            echo "✗ tag ${GITHUB_REF_NAME} 与 version.json 的 v$v 不一致" >&2
-            echo "  打 tag 前请先运行：python3 scripts/bump_version.py" >&2
+          version="$(jq -r '.version' version.json)"
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match version.json v${version}"
             exit 1
           fi
-          echo "✓ ${GITHUB_REF_NAME} 与 version.json 一致"
+          echo "tag ${GITHUB_REF_NAME} matches version.json"
 
-  # GitHub 唯一分支约束（2026-11-15 初版，2026-12-21 收紧）。
-  #
-  # 背景：本仓库同时推 codeup（origin）与 GitHub（github）。实测出现过
-  # GitHub master 停在旧提交、落后 codeup master 14 个提交（含代码）而无人
-  # 发现。约定：codeup 有 master + develop；GitHub 只允许唯一分支 master，
-  # develop、dependabot/*、feature/* 等任何额外分支都判失败。
-  #
-  # 这里直接询问 GitHub 远端（origin）的真实分支列表；本地 pre-push、
-  # scripts/check_remote_drift.py 与 tests/test_remote_branch_consistency.py
-  # 共用同一套只允许 master 的策略。
   remote-branch-shape:
     name: GitHub only has master branch
     runs-on: ubuntu-22.04
-    timeout-minutes: 5
-
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Assert GitHub has only refs/heads/master
-        run: python3 scripts/check_github_branch_policy.py --remote origin
+      - name: Setup Rust 1.98.1
+        uses: dtolnay/rust-toolchain@1.98.1
 
-  # 文本产物的编码卫生：无 BOM、LF 换行、末尾有换行。
-  # 这类问题没有功能影响，但会让编辑器/工具持续报警（v0.23.0 的
-  # CONTRIBUTING.md 就缺末尾换行），人工发现成本高，适合自动拦住。
-  # 注意：这里用内联 python 实现，不依赖任何本地 skill 或额外依赖。
-  text-hygiene:
-    name: Text encoding hygiene
+      - name: Verify GitHub branch policy
+        run: |
+          set -euo pipefail
+          git remote add github "$(git remote get-url origin)"
+          cargo xtask verify-remote --strict --json
+
+  rust-workspace:
+    name: Rust workspace, contracts, and UI gates
     runs-on: ubuntu-22.04
-    timeout-minutes: 5
-
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup Python 3.11
-        uses: actions/setup-python@v6
+      - name: Setup Rust 1.98.1
+        uses: dtolnay/rust-toolchain@1.98.1
         with:
-          python-version: '3.11'
+          components: rustfmt, clippy
 
-      - name: Check tracked text files (no BOM / no CRLF / trailing newline)
+      - name: Verify Rust 1.98.1
         run: |
           set -euo pipefail
-          python - <<'INNER'
-          import subprocess, sys
-
-          SKIP_SUFFIX = (
-              ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".icns",
-              ".pdf", ".zip", ".gz", ".woff", ".woff2", ".ttf", ".otf",
-              ".dmg", ".exe", ".msi", ".deb", ".rpm", ".so", ".dylib",
-          )
-
-          files = subprocess.run(
-              ["git", "ls-files"], capture_output=True, text=True, check=True
-          ).stdout.split()
-
-          problems = []
-          checked = 0
-          for f in files:
-              if f.lower().endswith(SKIP_SUFFIX):
-                  continue
-              try:
-                  raw = open(f, "rb").read()
-              except OSError:
-                  continue
-              if b"\x00" in raw[:8000]:      # 二进制，跳过
-                  continue
-              checked += 1
-              if raw.startswith(b"\xef\xbb\xbf"):
-                  problems.append(f"{f}: 含 UTF-8 BOM")
-              if b"\r\n" in raw:
-                  problems.append(f"{f}: 含 CRLF（本仓库统一 LF）")
-              # 末尾换行：P2-17 已把存量 90 个文件一次性补齐，因此本项自本次起
-              # 纳入门禁。新增文件若缺末尾换行会在此拦下。
-              # 同时禁止「末尾多余空行」—— P2-16 拆分产出的模块曾出现末尾连续空行，
-              # 而当时只查「缺换行」故未被拦下（本地 ci_parity.sh 那时也无此检查，
-              # 造成「本地全绿 vs CI 拦下」盲区）。现已两边同判据。
-              if not raw.endswith(b"\n"):
-                  problems.append(f"{f}: 末尾缺少换行")
-              elif raw.endswith(b"\n\n"):
-                  problems.append(f"{f}: 末尾多余空行（应恰好一个换行）")
-
-          print(f"检查了 {checked} 个文本文件")
-          if problems:
-              print("\n发现以下问题：", file=sys.stderr)
-              for p in problems:
-                  print("  - " + p, file=sys.stderr)
-              sys.exit(1)
-          print("✓ 全部文本文件：无 BOM、无 CRLF、末尾均有换行")
-          INNER
-
-      # P2-18：脚本卫生自检。两条都对应「会伪装成测试失败」的缺陷，
-      # 故与文本卫生同 job 前置拦截。
-      - name: Shell script hygiene (P2-18)
-        run: |
-          fail=0
-
-          # 1) scripts/*.sh 在 git 中的 mode 必须为 100755。
-          # 丢失可执行位后：bash 直接执行仍正常，但 Python subprocess 调用会
-          # PermissionError —— 表现为 exit!=0 且日志无 "Ran N tests" 行，易被误判为测试失败。
-          bad="$(git ls-files -s -- 'scripts/*.sh' | awk '$1 != "100755" {print $4}')"
-          if [ -n "$bad" ]; then
-            echo "::error::scripts/*.sh 缺少可执行位（git mode 应为 100755）："
-            printf '  %s\n' $bad
-            fail=1
-          else
-            echo "✓ scripts/*.sh 的 git mode 均为 100755"
-          fi
-
-          # 2) 变量名不得紧跟全角标点：bash 在部分 locale 下会把标点首字节并入
-          # 变量名，配合 set -u 直接 unbound variable 中止脚本。须写 ${var}。
-          bv="$(grep -nE '\$[A-Za-z_][A-Za-z_0-9]*[，。：；（）「」、！？]' scripts/*.sh | grep -v '\${' || true)"
-          if [ -n "$bv" ]; then
-            echo "::error::scripts/*.sh 存在「\$var 紧跟全角标点」写法（须写 \${var}）："
-            printf '  %s\n' "$bv"
-            fail=1
-          else
-            echo "✓ scripts/*.sh 无「\$var 紧跟全角标点」写法"
-          fi
-
-          [ "$fail" -eq 0 ] || exit 1
-
-      # 密钥泄露自检：拦截「明文凭据被提交进仓库」。个人端点与凭据的正确归处
-      # 是仓库外的 profile_sources 覆盖文件；主干 config.yaml 只应保留
-      # auth_token_env 这类环境变量引用。判据与本地 ci_parity.sh 的 1d-2 一致：
-      # 两段式（先抓敏感键行，再判定值是否占位符/环境变量名），避免单条正则
-      # 串联负向先行断言时因空分支产生假阴性。
-      - name: Secret leak scan
-        run: |
-          set -euo pipefail
-          python - <<'INNER'
-          import re, subprocess, sys
-
-          SKIP_SUFFIX = (
-              ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".icns",
-              ".pdf", ".zip", ".gz", ".woff", ".woff2", ".ttf", ".otf",
-              ".dmg", ".exe", ".msi", ".deb", ".rpm", ".so", ".dylib",
-              ".lock",
-          )
-
-          SENSITIVE_LINE = re.compile(
-              r"""(?im)^[ \t-]*"""
-              r"""(auth_token|api_key|apikey|secret|password|passwd|access_token)\s*:\s*"""
-              r"""["']?([^"'\s#]+)"""
-          )
-          PLACEHOLDER = re.compile(
-              r"""^(?:null|~|none|xxx+|\*+|\$\{?[A-Za-z_][A-Za-z0-9_]*\}?"""
-              r"""|[A-Z][A-Z0-9_]{3,}|CHANGEME|REDACTED|your[-_].*|example.*)$""",
-              re.I,
-          )
-          PREFIX_PATTERNS = (
-              re.compile(r"\bsk-[A-Za-z0-9]{16,}\b"),
-              re.compile(r"\bghp_[A-Za-z0-9]{20,}\b"),
-              re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
-          )
-
-          files = subprocess.run(
-              ["git", "ls-files"], capture_output=True, text=True, check=True
-          ).stdout.split()
-          problems = []
-          for f in files:
-              if f.lower().endswith(SKIP_SUFFIX):
-                  continue
-              try:
-                  text = open(f, encoding="utf-8", errors="ignore").read()
-              except OSError:
-                  continue
-              for m in SENSITIVE_LINE.finditer(text):
-                  key, val = m.group(1), m.group(2)
-                  if PLACEHOLDER.match(val) or len(val) < 16:
-                      continue
-                  line_no = text[: m.start()].count("\n") + 1
-                  problems.append(f"{f}:{line_no}: 疑似明文凭据（键 {key}，{len(val)} 字符）")
-              for rx in PREFIX_PATTERNS:
-                  for m in rx.finditer(text):
-                      line_no = text[: m.start()].count("\n") + 1
-                      problems.append(f"{f}:{line_no}: 疑似明文凭据（前缀 {m.group(0)[:3]}***）")
-
-          if problems:
-              print("发现疑似明文凭据：")
-              for item in sorted(set(problems)):
-                  print("  - " + item)
-              print("  修法：凭据移到仓库外的 profile_sources 覆盖文件，或改用 auth_token_env。")
-              sys.exit(1)
-          print("✓ 已跟踪文件中无明文凭据")
-          INNER
-
-      # 当前版本隐私门禁：拦截私有域名、账户标识、个人邮箱、非占位主目录和
-      # PEM 私钥；规则只保存 SHA-256 摘要，且不扫描或改写 Git 历史。
-      - name: Privacy leak scan
-        run: python3 scripts/check_privacy_leaks.py
-
-  test-python:
-    name: Python unit tests (unittest)
-    runs-on: ubuntu-22.04
-    timeout-minutes: 15
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup Python 3.11
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.11'
-
-      - name: Install dependencies
-        run: |
-          set -euo pipefail
-          python -m pip install --upgrade pip
-          python -m pip install PyYAML certifi
-
-      # 部分用例断言**构建产物**（gui/dist/dashboard.html 与 app.js）：
-      # test_gui_all_actions 的 action 覆盖数、test_js_namespace_budget 的
-      # 脚本可执行性检查都依赖它。CI 不先构建就会报「缺少构建产物」——
-      # 本地过是因为开发机早就跑过 build_gui.py。
-      - name: Generate frontend dist (gui/dist)
-        run: python scripts/build_gui.py
-
-      # 统一入口：discover 全部 test_*.py。
-      # 失败即阻断，防止 mcp_fixer 写操作 / workspace_cleaner 删除等回归在合入前漏过。
-      - name: Run unit tests
-        run: |
-          set -euo pipefail
-          python -m unittest discover -s tests -p 'test_*.py'
-
-  # P1-11：ruff 静态检查。规则集与忽略项在 pyproject.toml 的 [tool.ruff] 中，
-  # 刻意分阶段开启（F401/I001 会改变代码行为，需先做准备，配置内有说明）。
-  lint-ruff:
-    name: Ruff lint
-    runs-on: ubuntu-22.04
-    timeout-minutes: 10
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup Python 3.11
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.11'
-
-      # 固定版本：ruff 的诊断集合会随版本变化，不锁版本会让门禁时红时绿。
-      - name: Install ruff (pinned)
-        run: |
-          set -euo pipefail
-          python -m pip install --disable-pip-version-check "ruff==0.16.9"
-
-      - name: ruff check
-        run: |
-          set -euo pipefail
-          python -m ruff check --output-format=github core tests scan.py scripts setup.py
-
-  test-rust:
-    name: Rust unit tests (cargo test)
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      # cargo test 要编译 lib.rs，其中 `tauri::generate_context!()`（lib.rs:509）
-      # 在**编译期**就会读取 tauri.conf.json 的 frontendDist（`../gui/dist`）。
-      # gui/dist 不入库（构建期由 scripts/build_gui.py 生成），全新检出时它不存在，
-      # 于是宏展开失败、cargo test 以 exit 101 挂在**编译**上 —— 测试函数本身都是
-      # 纯函数、与本机一致，问题从来不在断言。故此处必须先补出该目录。
-      - name: Setup Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.11'
-
-      - name: Generate frontend dist (gui/dist)
-        run: |
-          set -euo pipefail
-          python3 scripts/build_gui.py
-          python3 scripts/build_gui.py --check
-
-      # 内置 CLI 是 `bundle.resources` 要求的资源（`binaries/skill-mcp-studio-cli`），
-      # 而该目录是 PyInstaller 产物、不进版本库。tauri-build 在 build.rs 里就会
-      # 校验它，缺了会让 `cargo test` 以 `failed to run tauri-build` panic ——
-      # 测试函数本身都是纯函数，问题从来不在断言。
-      - name: Bundle Python CLI (PyInstaller)
-        run: |
-          set -euo pipefail
-          python3 -m pip install --upgrade pip pyyaml certifi pyinstaller
-          python3 scripts/build_bundle.py
-
-      # T-3: 运行 lib.rs 的 #[cfg(test)]（cli_candidates 路径解析 + open_url 注入
-      # 校验）。与 build-linux 相同的 webkit2gtk 系统依赖。
-      - name: Install Linux system dependencies (webkit2gtk)
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev \
-            libgtk-3-dev \
-            libayatana-appindicator3-dev \
-            librsvg2-dev
-
-      - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@1.98.1  # Q0-1: 钉具体版本；@stable 会在上游发版时无声切换编译器
-
-      - name: Cache Cargo dependencies
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      - name: Run cargo test
-        working-directory: src-tauri
-        run: cargo test
-
-  test-js:
-    name: JS unit tests (node:test)
-    runs-on: ubuntu-22.04
-    timeout-minutes: 10
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+          rustc --version | grep -F '1.98.1'
+          cargo fmt --version
+          cargo clippy --version
 
       - name: Setup Node 20
         uses: actions/setup-node@v5
         with:
           node-version: '20'
 
-      # T-3: 对 dashboard.html 内联脚本的纯函数（escapeHtml/stripAnsi/cliErrDetail/
-      # cliFailLines/dotFor）做真实行为测试；从 HTML 提取源码用 node:vm 编译后断言。
-      - name: Run node:test
-        run: node --test tests/gui_helpers.test.mjs
+      - name: Verify Node 20
+        run: |
+          set -euo pipefail
+          node -e 'if (!process.versions.node.startsWith("20.")) process.exit(1)'
+
+      - name: Setup Chrome for Testing 131.0.6778.204
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: 131.0.6778.204
+
+      - name: Export pinned Chrome path
+        run: echo "CHROME_BIN=${{ steps.setup-chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
+
+      - name: Verify pinned Chrome
+        run: |
+          set -euo pipefail
+          "$CHROME_BIN" --version | grep -F '131.0.6778.204'
+
+      - name: Install Linux system dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev libdbus-1-dev pkg-config patchelf rpm file \
+            build-essential dpkg cpio binutils
+
+      - name: Cache Cargo roots and workspace target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-ci-1.98.1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-cargo-ci-1.98.1-
+
+      - name: Prepare generated frontend and CLI inputs
+        run: cargo xtask prepare
+
+      - name: Run offline contract, privacy, documentation, and parity gates
+        run: cargo xtask verify
+
+      - name: Run Rust, UI, Chrome, and skip-baseline CI gates
+        run: cargo xtask ci

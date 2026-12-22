@@ -1580,8 +1580,10 @@ host.innerHTML = ...   // host 为 null → TypeError
 
 注册表新增 `rules_roles`（与 `rules_paths` 一一对应）：
 
-```python
-rules_roles=[["behavior"], ["profile", "preference"]]
+```yaml
+rules_roles:
+  - [behavior]
+  - [profile, preference]
 ```
 
 内容逐条分类（`CATEGORY_KEYWORDS`，优先级 profile > preference > behavior）：
@@ -3621,7 +3623,7 @@ const modalNotice = SMS.ui.modalNotice;   // 绑定一次
 
 ### 主题与验证
 - [ ] 深浅两套主题都过一遍
-- [ ] 跑 `python3 -m unittest tests.test_design_spec tests.test_dashboard_design_tokens tests.test_design_spec_contract`
+- [ ] 跑 `cargo xtask test-ui` 与 `node --test ui-tests/gui_helpers.test.mjs`
 - [ ] 若新增组件或变体，已回写本文件对应章节
       （由 `ComponentRegistrationTest` 强制：新增语义类必须先登记，未登记即失败）
 

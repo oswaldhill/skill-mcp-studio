@@ -5,8 +5,6 @@ on:
     branches: [master]
     tags: ['v*']
     paths-ignore:
-      # Q1-3：文档/说明类改动不可能影响构建产物，却会拉起三平台全量打包
-      # （macOS 那条 timeout 45 分钟）。tags 触发不受影响（发版必须构建）。
       - 'docs/**'
       - '**.md'
       - 'LICENSE'
@@ -14,148 +12,241 @@ on:
     branches: [master]
   workflow_dispatch:
 
-# B-4: 同一 ref 的重复触发串行化，取消在途旧跑。
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Q0-2：顶层收窄为只读。原来顶层就是 contents: write，而本 workflow 同时被
-# pull_request 触发 —— PR 场景下这一步授权超出所需（最小权限原则）。
-# 需要写权限的只有「上传 release 资产」，因此把它下放到发布 job（见文件末尾）。
 permissions:
   contents: read
 
 jobs:
-  build-linux:
-    name: Build Linux app (deb + rpm + AppImage)
+  rust-linux:
+    name: Rust Linux build
     runs-on: ubuntu-22.04
-    timeout-minutes: 60
+    timeout-minutes: 90
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install Linux system dependencies (webkit2gtk)
+      - name: Setup Rust 1.98.1
+        uses: dtolnay/rust-toolchain@1.98.1
+        with:
+          targets: x86_64-unknown-linux-gnu
+          components: rustfmt, clippy
+
+      - name: Verify Rust 1.98.1
+        run: |
+          set -euo pipefail
+          rustc --version | grep -F '1.98.1'
+          cargo fmt --version
+          cargo clippy --version
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+
+      - name: Verify Node 20 and Tauri CLI 2.12.2
+        run: |
+          set -euo pipefail
+          node -e 'if (!process.versions.node.startsWith("20.")) process.exit(1)'
+          npm install --global @tauri-apps/cli@2.12.2
+          tauri --version | grep -F '2.12.2'
+
+      - name: Install pnpm for tag benchmark
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -euo pipefail
+          npm install --global pnpm@10.28.2
+          pnpm --version | grep -Fx '10.28.2'
+
+      - name: Setup Chrome for Testing 131.0.6778.204
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: 131.0.6778.204
+
+      - name: Export pinned Chrome path
+        run: echo "CHROME_BIN=${{ steps.setup-chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
+
+      - name: Verify pinned Chrome
+        run: |
+          set -euo pipefail
+          "$CHROME_BIN" --version | grep -F '131.0.6778.204'
+
+      - name: Install Linux build and audit dependencies
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev \
-            libgtk-3-dev \
-            libayatana-appindicator3-dev \
-            librsvg2-dev \
-            file \
-            build-essential
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev libdbus-1-dev pkg-config patchelf rpm file \
+            build-essential dpkg cpio binutils
 
-      # Round 32：beforeBuildCommand 跑 Python 脚本 scripts/build_gui.py，
-      # 构建依赖必须显式声明（原先靠 runner 自带 python3 侥幸通过）。
-      - name: Setup Python
-        uses: actions/setup-python@v6
+      - name: Cache Cargo roots and workspace target
+        uses: actions/cache@v4
         with:
-          python-version: '3.11'
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-rust-1.98.1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-cargo-rust-1.98.1-
 
-      - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@1.98.1  # Q0-1: 钉具体版本；@stable 会在上游发版时无声切换编译器
-        with:
-          targets: x86_64-unknown-linux-gnu
+      - name: Prepare generated frontend and CLI inputs
+        run: cargo xtask prepare
 
-      - name: Cache Cargo dependencies
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
+      - name: Run UI tests with pinned Chrome
+        run: cargo xtask test-ui
 
-      - name: Setup Node
-        uses: actions/setup-node@v5
-        with:
-          node-version: 20
-
-      - name: Install Tauri CLI
-        run: npm install -g @tauri-apps/cli@2
-
-      # Round 32：gui/dist 被 .gitignore 排除，CI 全新 checkout 时不存在，必须先生成。
-      - name: Generate frontend dist (gui/dist)
-        run: |
-          python3 scripts/build_gui.py
-          python3 scripts/build_gui.py --check
-
-      # 内置 CLI（v0.57.0 起 App 自带命令行工具，见 tauri.conf.json 的
-      # `bundle.resources`）。`src-tauri/binaries/` 是 PyInstaller 产物、**不进
-      # 版本库**，必须在这里现打；否则 tauri-build 报
-      # `resource path binaries/skill-mcp-studio-cli doesn't exist`。
-      - name: Bundle Python CLI (PyInstaller)
-        run: |
-          # PyYAML / certifi 是 **运行时** 依赖（见 pyproject.toml）：
-          # PyInstaller 只打包它找得到的模块，CI 环境不装就会打出
-          # `ModuleNotFoundError: No module named 'yaml'` 的坏包 ——
-          # 本地能过是因为开发机早就装了它们。
-          python3 -m pip install --upgrade pip pyyaml certifi pyinstaller
-          python3 scripts/build_bundle.py
-
-      # 前端为纯静态单文件（gui/dashboard.html，frontendDist=../gui/dist，由 beforeBuildCommand 生成），无 npm 构建。
-      # 用 --bundles 覆盖 config 里 macOS 专属的 "app"，产出 Linux 安装包：
-      #   deb -> .deb；rpm -> .rpm；appimage -> .AppImage。
-      - name: Build Tauri app (deb + rpm + AppImage)
-        working-directory: src-tauri
-        run: tauri build --bundles deb,rpm,appimage
-
-      - name: Collect artifacts + checksums
+      - name: Build independent CLI
         run: |
           set -euo pipefail
-          mkdir -p dist
-          bundle="src-tauri/target/release/bundle"
-          find "$bundle" -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) \
-            -exec cp {} dist/ \;
-          # B-6: 为发布产物生成 SHA256 校验和，供用户校验下载完整性。
-          # 校验和文件带**平台后缀**（2026-12-15 修）：
-          # 三个平台的 workflow 各自生成同名 `SHA256SUMS` 并上传到同一个
-          # Release，后传的会覆盖前面的 —— 实测 v0.59.7 的 SHA256SUMS 里
-          # 只剩 Linux 的 5 条，macOS/Windows 的校验和全丢了。
-          # 加后缀后三份共存，各自只列本平台产物。
-          (cd dist && sha256sum *.deb *.rpm *.AppImage > SHA256SUMS.linux)
-          ls -la dist/
+          cargo build --release --locked --target x86_64-unknown-linux-gnu \
+            -p sms-cli --bin skill-mcp-studio-cli
+          mkdir -p src-tauri/binaries dist
+          if [ -d src-tauri/binaries/skill-mcp-studio-cli ]; then
+            rm -rf src-tauri/binaries/skill-mcp-studio-cli
+          fi
+          install -m 0755 \
+            src-tauri/target/x86_64-unknown-linux-gnu/release/skill-mcp-studio-cli \
+            src-tauri/binaries/skill-mcp-studio-cli
+          install -m 0755 \
+            src-tauri/target/x86_64-unknown-linux-gnu/release/skill-mcp-studio-cli \
+            dist/skill-mcp-studio-x86_64-unknown-linux-gnu
 
-      # 非 tag 触发（push/PR/manual）：仅上传构建产物作为 artifact 校验
-      - name: Upload artifacts (build validation)
-        # 总是上传：tag 触发时由 release job 取用（Q0-2 拆 job 后必需）。
+      - name: Build unsigned Linux app shell
+        run: tauri build --target x86_64-unknown-linux-gnu --no-bundle
+
+      - name: Snapshot binaries before bundling
+        run: |
+          set -euo pipefail
+          APP="src-tauri/target/x86_64-unknown-linux-gnu/release/skill-mcp-studio"
+          BUILTIN="src-tauri/binaries/skill-mcp-studio-cli"
+          STANDALONE="dist/skill-mcp-studio-x86_64-unknown-linux-gnu"
+          test -x "$APP"
+          test -x "$BUILTIN"
+          test -x "$STANDALONE"
+          sha256sum "$APP" | awk '{print $1}' > "$RUNNER_TEMP/app-before.sha256"
+          sha256sum "$BUILTIN" | awk '{print $1}' > "$RUNNER_TEMP/builtin-before.sha256"
+          sha256sum "$STANDALONE" | awk '{print $1}' > "$RUNNER_TEMP/standalone-before.sha256"
+
+      - name: Bundle DEB, RPM, and AppImage without patching or signing
+        run: tauri bundle --target x86_64-unknown-linux-gnu --bundles deb,rpm,appimage --no-binary-patching --no-sign
+
+      - name: Assert bundled binaries are unchanged
+        run: |
+          set -euo pipefail
+          APP="src-tauri/target/x86_64-unknown-linux-gnu/release/skill-mcp-studio"
+          BUILTIN="src-tauri/binaries/skill-mcp-studio-cli"
+          STANDALONE="dist/skill-mcp-studio-x86_64-unknown-linux-gnu"
+          test "$(sha256sum "$APP" | awk '{print $1}')" = "$(cat "$RUNNER_TEMP/app-before.sha256")"
+          test "$(sha256sum "$BUILTIN" | awk '{print $1}')" = "$(cat "$RUNNER_TEMP/builtin-before.sha256")"
+          test "$(sha256sum "$STANDALONE" | awk '{print $1}')" = "$(cat "$RUNNER_TEMP/standalone-before.sha256")"
+
+      - name: Collect Linux packages
+        run: |
+          set -euo pipefail
+          BUNDLE="src-tauri/target/x86_64-unknown-linux-gnu/release/bundle"
+          mkdir -p dist
+          find "$BUNDLE/deb" -maxdepth 1 -type f -name '*.deb' -exec cp {} dist/ \;
+          find "$BUNDLE/rpm" -maxdepth 1 -type f -name '*.rpm' -exec cp {} dist/ \;
+          find "$BUNDLE/appimage" -maxdepth 1 -type f -name '*.AppImage' -exec cp {} dist/ \;
+          test "$(find dist -maxdepth 1 -type f -name '*.deb' | wc -l | tr -d ' ')" = "1"
+          test "$(find dist -maxdepth 1 -type f -name '*.rpm' | wc -l | tr -d ' ')" = "1"
+          test "$(find dist -maxdepth 1 -type f -name '*.AppImage' | wc -l | tr -d ' ')" = "1"
+          DEB="$(find dist -maxdepth 1 -type f -name '*.deb' -print -quit)"
+          dpkg-deb -f "$DEB" Depends | grep -F 'libwebkit2gtk-4.1-0' >/dev/null
+          chmod +x dist/*.AppImage dist/skill-mcp-studio-x86_64-unknown-linux-gnu
+
+      - name: Smoke test built-in and standalone CLI with isolated home
+        run: |
+          set -euo pipefail
+          SMOKE_HOME="$RUNNER_TEMP/smoke-home"
+          mkdir -p "$SMOKE_HOME/config" "$SMOKE_HOME/data" "$SMOKE_HOME/cache" "$SMOKE_HOME/studio" "$SMOKE_HOME/codex"
+          for CLI in "src-tauri/binaries/skill-mcp-studio-cli" "dist/skill-mcp-studio-x86_64-unknown-linux-gnu"; do
+            export HOME="$SMOKE_HOME"
+            export XDG_CONFIG_HOME="$SMOKE_HOME/config"
+            export XDG_DATA_HOME="$SMOKE_HOME/data"
+            export XDG_CACHE_HOME="$SMOKE_HOME/cache"
+            export SKILL_MCP_STUDIO_HOME="$SMOKE_HOME/studio"
+            export CODEX_HOME="$SMOKE_HOME/codex"
+            "$CLI" --version --format json > "$RUNNER_TEMP/cli-version.json"
+            node -e '
+              const fs = require("fs");
+              const expected = JSON.parse(fs.readFileSync("version.json", "utf8"));
+              const actual = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+              for (const key of ["version", "semver_ok", "build", "build_number", "full"]) {
+                if (!(key in actual)) throw new Error(`missing ${key}`);
+              }
+              if (actual.version !== expected.version || actual.build !== expected.build ||
+                  actual.build_number !== expected.build || actual.semver_ok !== true ||
+                  typeof actual.full !== "string" || actual.full.length === 0) {
+                throw new Error("five-field version mismatch");
+              }
+            ' "$RUNNER_TEMP/cli-version.json"
+            "$CLI" --management --format json > "$RUNNER_TEMP/cli-management.json"
+            node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$RUNNER_TEMP/cli-management.json"
+          done
+
+      - name: Generate post-bundle checksums
+        run: |
+          set -euo pipefail
+          (
+            cd dist
+            files=()
+            while IFS= read -r file; do
+              files+=("$file")
+            done < <(
+              find . -maxdepth 1 -type f \
+                \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \
+                   -o -name 'skill-mcp-studio-x86_64-unknown-linux-gnu' \) \
+                -printf '%f\n' | sort
+            )
+            sha256sum "${files[@]}" > SHA256SUMS.linux-x64
+            sha256sum -c SHA256SUMS.linux-x64
+          )
+
+      - name: Audit Linux artifacts
+        run: cargo xtask audit-artifacts --path dist --platform linux-x64
+
+      - name: Run Linux performance benchmark
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: cargo xtask benchmark --baseline parity/performance/linux-x64.json --json
+
+      - name: Write release eligibility status
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("fs");
+            const version = JSON.parse(fs.readFileSync("version.json", "utf8")).version;
+            const status = {
+              schema_version: 1,
+              platform: "linux-x64",
+              mode: "public",
+              release_eligible: true,
+              signed: false,
+              notarized: false,
+              signature_policy: "linux-packages-unsigned-or-configured-key",
+              commit: process.env.GITHUB_SHA,
+              tag: process.env.GITHUB_REF_NAME,
+              version,
+              checksum_file: "SHA256SUMS.linux-x64"
+            };
+            fs.writeFileSync("dist/release-status.json", JSON.stringify(status, null, 2) + "\n");
+          '
+
+      - name: Upload verified Linux artifacts
         uses: actions/upload-artifact@v6
         with:
-          name: skill-mcp-studio-linux
+          name: skill-mcp-studio-linux-x64
           if-no-files-found: error
           path: |
             dist/*.deb
             dist/*.rpm
             dist/*.AppImage
-            dist/SHA256SUMS.linux
-
-  release-linux:
-    # Q0-2：发布单独成 job，只有它持有 contents: write。
-    # 原来 build 与 release 同在一个 job，顶层就必须给 contents: write，
-    # 而本 workflow 同时被 pull_request 触发 —— PR 场景下授权超出所需。
-    name: Publish GitHub Release (Linux)
-    needs: build-linux
-    if: ${{ startsWith(github.ref, 'refs/tags/') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    steps:
-      - name: Download build artifacts
-        uses: actions/download-artifact@v6
-        with:
-          name: skill-mcp-studio-linux
-          path: dist
-
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v3
-        with:
-          files: |
-            dist/*.deb
-            dist/*.rpm
-            dist/*.AppImage
-            dist/SHA256SUMS.linux
-          # 正文由 release-notes.yml 统一写入。这里必须为 false：
-          # 三个平台各自 generate_release_notes 会把正文重复追加三次
-          # （v0.23.0 的 Release 正文即为三份重复内容）。
-          generate_release_notes: false
-          draft: false
-          prerelease: false
+            dist/skill-mcp-studio-x86_64-unknown-linux-gnu
+            dist/SHA256SUMS.linux-x64
+            dist/release-status.json

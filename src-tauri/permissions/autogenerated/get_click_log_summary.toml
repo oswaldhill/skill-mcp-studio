@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-click-log-summary"
+description = "Enables the get_click_log_summary command without any pre-configured scope."
+commands.allow = ["get_click_log_summary"]
+
+[[permission]]
+identifier = "deny-get-click-log-summary"
+description = "Denies the get_click_log_summary command without any pre-configured scope."
+commands.deny = ["get_click_log_summary"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-unified-dir"
+description = "Enables the set_unified_dir command without any pre-configured scope."
+commands.allow = ["set_unified_dir"]
+
+[[permission]]
+identifier = "deny-set-unified-dir"
+description = "Denies the set_unified_dir command without any pre-configured scope."
+commands.deny = ["set_unified_dir"]

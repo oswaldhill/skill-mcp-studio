@@ -1,0 +1,214 @@
+{
+  "changes": [
+    {
+      "assertion_test": "crates/sms-engine/tests/cli_flags.rs::keep_default_is_one; crates/sms-data/tests/cloud_backup.rs::default_keep_is_one; crates/sms-skills/tests/backup.rs::upgrade_keep_default_and_override; src-tauri/tests/ipc_flows.rs::settings_reports_keep_one",
+      "category": "default_value",
+      "id": "keep_default_one",
+      "new_behavior": "--keep default is 1 everywhere; CLI, cloud pruning, upgrade backup pruning and GUI honor explicit --keep.",
+      "old_behavior": "--keep ArgumentParser default is 7, cloud backup uses 1, skill upgrade backups use DEFAULT_BACKUP_KEEP=10, and CLI ignores --keep for upgrade pruning.",
+      "reason": "Remove contradictory retention defaults and make the user-visible flag authoritative."
+    },
+    {
+      "assertion_test": "crates/sms-dsh/tests/security.rs::sensitive_profile_backup_mode_and_export_block; crates/sms-dsh/tests/profile.rs::delete_restrictions_regression; ui-tests/dsh.mjs",
+      "category": "copy_and_safety",
+      "id": "dsh_controlled_management_copy",
+      "new_behavior": "Existing deletion restrictions are preserved; backups containing cordis.patch.yml are marked sensitive, created 0600, excluded from cloud/WebDAV/ordinary export, and UI/docs say read-only inspection plus controlled management.",
+      "old_behavior": "DSH already blocks non-empty/desktop/last-profile deletion, but its profile backup is mode 0644, has no sensitive metadata, and UI/docs call the page read-only despite controlled writes.",
+      "reason": "Accurately record the real safety delta and protect plaintext patch secrets."
+    },
+    {
+      "assertion_test": "crates/sms-ai/tests/security.rs::no_api_key_fragment; crates/sms-engine/tests/cli_parity.rs::credential_metadata_only",
+      "category": "security",
+      "id": "credential_no_fragments",
+      "new_behavior": "No secret prefix/suffix is returned by IPC, CLI, logs or errors; only source, existence, permissions, updated_at and resolution state.",
+      "old_behavior": "AI config redacts API keys to the last 4 characters, GitHub token status/save displays first and last 4, WebDAV status/save displays the last 2, and token profiles use first/last 4; endpoint auth status itself returns an empty masked field.",
+      "reason": "Avoid leaking credential fragments and make response contract unambiguous."
+    },
+    {
+      "assertion_test": "crates/sms-ai/tests/confirm.rs::rejects_forged_replayed_cross_session_and_restart; crates/sms-ai/tests/egress.rs::first_remote_call_requires_consent; crates/sms-ai/tests/security.rs::network_tool_requires_egress_consent; crates/sms-engine/tests/cli_behavior.rs::ai_cli_confirmation_same_process_only; crates/sms-engine/tests/cli_behavior.rs::ai_cli_noninteractive_never_prompts; src-tauri/tests/ipc_flows.rs::ai_confirmation_and_run_owner_flow",
+      "category": "security",
+      "id": "ai_backend_confirmations",
+      "new_behavior": "All three switches default off; local reads need explicit roots; model and tool network access needs backend-issued consent bound to endpoint/model/data classes/network targets/tools/request_hash; model commands never execute or send network and only confirm_ai_egress consumes a pending request and runs it once; confirm_ai_egress supports dry_run without consuming; CLI AI network actions confirm only interactively in the same process (TTY prompt + explicit consent), while non-TTY/--no-interactive/--yes return exit 2 with ConsentRequired/Cancelled and zero network; remote model calls and network tools emit egress receipts; backend CSPRNG confirmation IDs bind session, tool, argument hash, revision, expiry and single use; typed ai_feedback no longer accepts confirm_tool or confirmation_id; pending confirmations clear on restart and persisted history only keeps non-confirmable AiPendingHistory.",
+      "old_behavior": "Frontend may pass confirm_tool payload; confirmation state is not a server-issued one-time record; remote model and network requests lack a backend first-use consent.",
+      "reason": "Prevent forged/replayed confirmations and unapproved remote egress or local reads."
+    },
+    {
+      "assertion_test": "crates/sms-engine/tests/cli_behavior.rs::ai_confirm_tool_requires_backend_confirmation; src-tauri/tests/typed_commands.rs::confirm_ai_tool_requires_issued_confirmation",
+      "category": "security",
+      "id": "ai_confirm_tool_backend_only",
+      "new_behavior": "v1.0 typed/GUI confirmation accepts only a backend-issued confirmation_id via confirm_ai_tool; legacy --ai-confirm-tool remains parsed for CLI parameter-count compatibility but never authorizes non-interactive execution and returns BlockedPolicy; a network tool additionally requires its matching backend consent_id, and get_ai_tool_run is restricted to the server-injected owning session/window.",
+      "old_behavior": "v0.60 accepts client-supplied --ai-confirm-tool JSON {tool, args} and confirm_tool feedback payloads as authorization for write or destructive AI tools.",
+      "reason": "Remove client-forged confirmation and make legacy CLI behavior explicit."
+    },
+    {
+      "assertion_test": "crates/sms-foundation/tests/ssrf.rs::dns_rebinding_and_redirect_rejected",
+      "category": "security",
+      "id": "fetch_url_dns_redirect_ssrf",
+      "new_behavior": "Resolve all A/AAAA addresses, validate every address, pin validated IP, disable auto proxy for fetch_url, reject auto redirects and revalidate each hop (max 5), body cap 2 MiB.",
+      "old_behavior": "_is_private_host blocks literal private hosts but does not resolve ordinary hostnames or revalidate automatic redirects; proxy behavior is not restricted.",
+      "reason": "Close DNS rebinding, public-to-metadata redirects and proxy SSRF bypasses."
+    },
+    {
+      "assertion_test": "crates/sms-ai/tests/security.rs::read_file_denies_credentials_and_symlink_escape",
+      "category": "security",
+      "id": "read_file_path_policy",
+      "new_behavior": "PathPolicy/AllowedRoots with symlink protection; explicit deny of github_token, webdav_credential, ai_config.json, endpoint credential files, cordis.patch.yml, ~/.codex/auth.json and escapes.",
+      "old_behavior": "read_file checks coarse roots/exclusions but can follow symlinks and does not comprehensively deny app credential files.",
+      "reason": "Prevent prompt-injected credential exfiltration and path traversal."
+    },
+    {
+      "assertion_test": "crates/sms-engine/tests/cli_dry_run.rs::all_write_families_zero_mutation; crates/sms-engine/tests/cli_dry_run.rs::reports_and_sidecars_not_created",
+      "category": "safety",
+      "id": "dry_run_zero_mutation",
+      "new_behavior": "Every mutating command family is side-effect free under --dry-run: no file, permission, backup, report, sidecar, Git, keychain or remote write; dry-run outranks --yes, --no-interactive and --push.",
+      "old_behavior": "Some write commands ignore --dry-run, including --clean/--push, WebDAV, token/config writes, AI config/preferences/cache, --sync, --click-log, --report and sidecar --progress-file/--ai-stream-file.",
+      "reason": "Make preview mode safe and predictable across the complete command surface."
+    },
+    {
+      "assertion_test": "crates/sms-engine/tests/cli_dispatch.rs::explicit_action_beats_generic_format",
+      "category": "cli_behavior",
+      "id": "dispatch_priority_explicit_actions",
+      "new_behavior": "Explicit action dispatch always precedes generic format snapshot; pure --format still outputs single-profile snapshot.",
+      "old_behavior": "Generic --format json/csv/md routing can intercept explicit action flags that appear later.",
+      "reason": "Prevent action commands from returning unrelated snapshot output."
+    },
+    {
+      "assertion_test": "crates/sms-engine/tests/cli_exit_codes.rs::normalized_exit_code_matrix",
+      "category": "cli_behavior",
+      "id": "exit_code_normalization",
+      "new_behavior": "Argument/config/environment/unsupported-format/execution/network failures return 2; audit findings or partial success return 1; full success/no change/dry-run return 0.",
+      "old_behavior": "Exit codes are inconsistent: WebDAV/snapshot failures often return 1 while other execution failures return 2.",
+      "reason": "Give scripts a stable 0/1/2 contract."
+    },
+    {
+      "assertion_test": "crates/sms-skills/tests/cleanup.rs::threshold_and_coverage_matrix; crates/sms-skills/tests/cleanup.rs::stale_preview_and_revision; crates/sms-engine/tests/cli_cleanup.rs",
+      "category": "new_feature",
+      "id": "new_cleanup_contract",
+      "new_behavior": "Add 5 cleanup flags, explicit preview_revision handshake, coverage quality formula and warnings, monotonic thresholds, root auto-migrate vs mixed manual steps, dismiss|restore, service re-read and post_preview.",
+      "old_behavior": "v0.60 has no unused-skill cleanup command or GUI workflow.",
+      "reason": "Deliver WS-A with safe evidence and reversible behavior."
+    },
+    {
+      "assertion_test": "crates/sms-foundation/tests/paths.rs::app_paths_matrix_and_git_sources_flat_first; crates/sms-data/tests/cloud_backup.rs::uses_app_paths",
+      "category": "compatibility_fix",
+      "id": "data_path_cloud_backup_fix",
+      "new_behavior": "AppPaths resolves the full per-file matrix and legacy fallbacks; iCloud backup uses resolved user data paths; existing flat git_sources remains highest priority and all existing paths are reused without duplication.",
+      "old_behavior": "cloud_backup reads source-root config/data via _repo_root(); installed data mixes nested git_sources.yaml with flat files and prior code checked flat git_sources before nested.",
+      "reason": "Protect existing user data and make installed backups actually back up user configuration."
+    },
+    {
+      "assertion_test": "crates/sms-audit/tests/diagnostics.rs::writability_check_does_not_create_files",
+      "category": "safety",
+      "id": "diagnostics_no_write_probe",
+      "new_behavior": "Diagnostics uses read-only permission/attribute checks; never creates a probe file; returns unverified when writability cannot be determined safely.",
+      "old_behavior": "Config writability diagnostics creates and deletes .diagnose_write_probe in the data directory.",
+      "reason": "Keep system diagnosis truly read-only and safe on read-only/weird filesystems."
+    },
+    {
+      "assertion_test": "crates/sms-config/tests/yaml.rs::preserves_comments_anchors_js; crates/sms-mcp/tests/formats.rs::byte_preserving_renders",
+      "category": "data_preservation",
+      "id": "yaml_toml_source_preservation",
+      "new_behavior": "All existing YAML writes use source-span edits preserving comments, anchors, tags, quoting and CRLF; TOML always uses toml_edit; JSONC edits byte ranges.",
+      "old_behavior": "Generic YAML fix paths round-trip through yaml.safe_load/safe_dump, losing comments/formatting; config.yaml line replacement drops trailing comments; TOML is only partially text-preserving.",
+      "reason": "Avoid corrupting or reformatting user configuration during MCP/config fixes."
+    },
+    {
+      "assertion_test": "crates/sms-audit/tests/diff.rs::three_dimensions_and_is_first; ui-tests/overview.mjs",
+      "category": "copy_accuracy",
+      "id": "snapshot_copy_three_dimensions",
+      "new_behavior": "CLI/UI/docs consistently describe and return 3 dimensions; no 4th dimension is invented.",
+      "old_behavior": "Some CLI copy says 4-dimension snapshot although snapshot_diff implements only agents/mcp/skills (3 dimensions).",
+      "reason": "Align copy with actual data contract without changing JSON shape."
+    },
+    {
+      "assertion_test": "crates/sms-audit/tests/snapshot.rs::overview_read_does_not_write; src-tauri/tests/ipc_flows.rs::overview_and_popover_do_not_write_snapshot; ui-tests/overview.mjs::explicit_snapshot_only",
+      "category": "safety",
+      "id": "overview_and_popover_readonly",
+      "new_behavior": "Overview, popover and tray navigation are read-only; only the explicit generate-snapshot action writes last_snapshot.yaml.",
+      "old_behavior": "Opening the overview, tray popover, or the tray changes shortcut runs --snapshot and rewrites last_snapshot.yaml.",
+      "reason": "Prevent silent baseline replacement and lost change detection."
+    },
+    {
+      "assertion_test": "crates/sms-audit/tests/diff.rs::corrupt_snapshot_not_treated_as_first",
+      "category": "data_integrity",
+      "id": "corrupt_snapshot_not_first_run",
+      "new_behavior": "A corrupt snapshot is reported as snapshot_corrupt and never disguised as first run; get_snapshot_comparison returns corrupt without writing, generate_snapshot_and_compare returns SnapshotCorrupt and preserves the file unchanged. There is no overwrite command; the user must move, repair, or back up the corrupt file manually before regenerating.",
+      "old_behavior": "A corrupt last_snapshot.yaml is returned as None and the next comparison reports is_first=true.",
+      "reason": "Avoid silently erasing evidence and misleading users about baseline state."
+    },
+    {
+      "assertion_test": "crates/sms-config/tests/bootstrap.rs::deleted_mainstream_client_not_reseeded",
+      "category": "behavior_fix",
+      "id": "seed_respects_user_deletion",
+      "new_behavior": "Seed bookkeeping in state.yaml records completed/deleted default clients; a deleted mainstream client is not re-added across restarts unless explicitly reset.",
+      "old_behavior": "seed_mainstream_clients compares content on every process start and re-adds a mainstream client the user deliberately removed.",
+      "reason": "Respect user deletions while still seeding truly fresh installs."
+    },
+    {
+      "assertion_test": "crates/sms-audit/tests/reports.rs::installed_report_path_and_dry_run",
+      "category": "compatibility_fix",
+      "id": "report_installed_output_path",
+      "new_behavior": "Source mode keeps <repo>/scan-report.md; installed mode writes <data>/scan-report.md, backs up an existing report, and writes nothing under --dry-run.",
+      "old_behavior": "core/reporter.py computes scan-report.md from its __file__ parent.parent: <repo>/scan-report.md in source runs, but the PyInstaller _MEIPASS/bundle extraction root in installed builds, which is transient or unwritable; v0.60 never writes <data>/scan-report.md.",
+      "reason": "Provide a deterministic writable report location in installed builds."
+    },
+    {
+      "assertion_test": "crates/sms-data/tests/webdav.rs::reject_http_and_downgrade",
+      "category": "security",
+      "id": "webdav_requires_https",
+      "new_behavior": "WebDAV accepts HTTPS only and rejects redirects that downgrade to HTTP; existing HTTP settings return an actionable configuration error.",
+      "old_behavior": "WebDAV accepts http:// URLs with only a warning and performs plaintext requests.",
+      "reason": "Prevent plaintext credentials and configuration transfer."
+    },
+    {
+      "assertion_test": "crates/sms-data/tests/cloud_backup.rs::mandatory_hmac_and_keychain_only; crates/sms-data/tests/cloud_backup.rs::status_detects_legacy_env_presence_without_reading_value; crates/sms-data/tests/cloud_backup.rs::legacy_env_key_requires_explicit_import",
+      "category": "security",
+      "id": "icloud_mandatory_hmac_keychain_only",
+      "new_behavior": "Every new schema2 backup includes HMAC-SHA256; backup, restore and encryption always resolve the key from the OS keychain and never read or use SMS_BACKUP_KEY content; get_icloud_status may only perform a boolean var_os(\"SMS_BACKUP_KEY\").is_some() presence probe when the keychain key is missing; an explicit confirmed one-time import_legacy_backup_key action may read the old value once for validation and migrate it into the keychain; legacy schema2 without HMAC still decrypts with a warning.",
+      "old_behavior": "schema2 backups have no integrity field, and production accepts SMS_BACKUP_KEY ahead of the system keychain.",
+      "reason": "Provide tamper detection and make the documented key location truthful."
+    },
+    {
+      "assertion_test": "crates/sms-data/tests/config_backups.rs::all_config_backups_are_0600; crates/sms-foundation/tests/secrets.rs::windows_protected_dacl",
+      "category": "security",
+      "id": "config_backup_mode_0600",
+      "new_behavior": "Every client config backup is created with Secret0600 semantics on Unix and owner-only protected ACL on Windows.",
+      "old_behavior": "Client config .bak files preserve the source mode, which can be 0644 even when the config embeds tokens.",
+      "reason": "Prevent credential-bearing configuration backups from being group/world readable."
+    },
+    {
+      "assertion_test": "crates/sms-engine/tests/cli_behavior.rs::set_auth_secret_requires_explicit_token_and_mode; src-tauri/tests/typed_commands.rs::set_endpoint_auth_secret_requires_explicit_payload",
+      "category": "cli_safety",
+      "id": "auth_secret_explicit_inputs",
+      "new_behavior": "--set-auth-secret requires both an explicit --endpoint-auth-token value and an explicit keychain|file --endpoint-auth-mode; missing, ambiguous or unsupported combinations fail with exit code 2 and zero writes.",
+      "old_behavior": "--set-auth-secret could inherit the existing endpoint auth_mode or default to token mode; an omitted or empty token could silently delete a stored keychain/file secret.",
+      "reason": "Prevent ambiguous CLI invocations from deleting or relocating credentials."
+    },
+    {
+      "assertion_test": "crates/sms-engine/tests/cli_behavior.rs::write_rules_requires_exactly_one_source",
+      "category": "cli_safety",
+      "id": "rules_write_single_source",
+      "new_behavior": "--write-rules requires exactly one of --rules-file or --rules-content; both or neither fail with exit code 2 before any write.",
+      "old_behavior": "--write-rules silently preferred --rules-file when both --rules-file and --rules-content were supplied.",
+      "reason": "Make rule replacement source selection explicit and deterministic."
+    },
+    {
+      "assertion_test": "crates/sms-engine/tests/cli_dispatch.rs::version_and_help_have_no_side_effects; crates/sms-cli/tests/version.rs::outside_repo_prints_compiled_version",
+      "category": "cli_safety",
+      "id": "version_early_no_side_effects",
+      "new_behavior": "--help and --version are handled before config loading, directory creation or seeding; they emit the compiled five-field version or help text with zero filesystem side effects.",
+      "old_behavior": "--version was handled after config loading and first-run seeding, so invoking it without --config could create/update config, legacy data and discovered mainstream state.",
+      "reason": "Make diagnostic/version invocations safe in read-only or empty environments."
+    },
+    {
+      "assertion_test": "src-tauri/tests/compat.rs::open_url_windows_uses_explorer_without_shell; xtask/tests/verify.rs::open_url_policy_has_no_cmd_start",
+      "category": "security",
+      "id": "open_url_windows_no_shell",
+      "new_behavior": "open_url accepts only http/https without control or shell characters and launches Windows URLs through explorer.exe directly; cmd /C start is removed.",
+      "old_behavior": "open_url on Windows launches URLs through cmd /C start, adding shell interpretation risk.",
+      "reason": "Eliminate shell-mediated URL launching on Windows."
+    }
+  ],
+  "rule": "Every entry must describe a real old-vs-new difference and have a concrete assertion test; unchanged invariants belong in cli_behavior.invariants/golden.",
+  "schema_version": 1
+}

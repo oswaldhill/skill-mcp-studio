@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "source_script": "scripts/build_gui.py",
+  "files": [
+    {
+      "path": "app.js",
+      "bytes": 915320,
+      "sha256": "851512889763840677dc6ae9cabf7b071215a9a86d8db0f72d39fcba6ec408e1"
+    },
+    {
+      "path": "assets/fonts/ibmplexmono-latin-400.woff2",
+      "bytes": 10052,
+      "sha256": "c36f509c0a8f9f85f29cb44bc8701d8a9e0b14c499e77a884f789ead7093a7ac"
+    },
+    {
+      "path": "assets/fonts/ibmplexmono-latin-500.woff2",
+      "bytes": 10060,
+      "sha256": "a76f53ca6612e7b3828eec2311098675b7f9849ae4169a8bcef6302aec02a6c0"
+    },
+    {
+      "path": "assets/fonts/ibmplexmono-latin-600.woff2",
+      "bytes": 10120,
+      "sha256": "ad4580d8cb4b5f627c2d18457656732f7f7b070f7837fbc380e08054157e6f6c"
+    },
+    {
+      "path": "dashboard.html",
+      "bytes": 322383,
+      "sha256": "405a96637d15396140ea600a1599877fd3b7160f155219eb20ed2485190b520d"
+    },
+    {
+      "path": "popover.html",
+      "bytes": 15677,
+      "sha256": "290856c2cd91d8cb573c429a560caa4cfbabe580c3e5ab90dec87fd8587f1bec"
+    }
+  ],
+  "legacy": {
+    "bump_version_touched": [
+      "version.json",
+      "src-tauri/tauri.conf.json",
+      "src-tauri/Cargo.toml",
+      "src-tauri/Cargo.lock",
+      "pyproject.toml",
+      "README.md",
+      "SECURITY.md",
+      "gui/dashboard.html",
+      "skill-mcp-studio-architecture.svg",
+      ".github/ISSUE_TEMPLATE/bug_report.md",
+      "CHANGELOG.md"
+    ],
+    "sync_readme_stats_stdout": "  cli-options            230   完整 CLI 参数个数\n  core-modules            85   core/ 下的领域模块数\n  test-files             176   tests/ 下的测试文件数\n  gui-pages-sidebar        7   侧栏页面数\n  gui-pages-total          8   页面容器总数（含跳转页）\n",
+    "sync_readme_stats_metrics": [
+      {
+        "id": "cli-options",
+        "value": 230,
+        "description": "完整 CLI 参数个数"
+      },
+      {
+        "id": "core-modules",
+        "value": 85,
+        "description": "core/ 下的领域模块数"
+      },
+      {
+        "id": "test-files",
+        "value": 176,
+        "description": "tests/ 下的测试文件数"
+      },
+      {
+        "id": "gui-pages-sidebar",
+        "value": 7,
+        "description": "侧栏页面数"
+      },
+      {
+        "id": "gui-pages-total",
+        "value": 8,
+        "description": "页面容器总数（含跳转页）"
+      }
+    ]
+  },
+  "v1": {
+    "bump_version_consumers": [
+      "version.json",
+      "Cargo.toml",
+      "Cargo.lock",
+      "src-tauri/tauri.conf.json",
+      "src-tauri/Cargo.toml",
+      "README.md",
+      "SECURITY.md",
+      "skill-mcp-studio-architecture.svg",
+      "gui/dashboard.html",
+      ".github/ISSUE_TEMPLATE/bug_report.md",
+      "CHANGELOG.md"
+    ],
+    "readme_stats_sources": [
+      "crates/*/src/**/*.rs",
+      "crates/*/tests/**/*.rs",
+      "Cargo.toml workspace members",
+      "gui/dashboard.html"
+    ]
+  }
+}

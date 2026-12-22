@@ -1,0 +1,114 @@
+{
+  "cases": {
+    "checks": [
+      {
+        "has_fix": false,
+        "id": "env.python",
+        "layer": "L1 环境",
+        "level": "ok",
+        "title": "Python 解释器"
+      },
+      {
+        "has_fix": false,
+        "id": "env.platform",
+        "layer": "L1 环境",
+        "level": "ok",
+        "title": "操作系统"
+      },
+      {
+        "has_fix": false,
+        "id": "env.bundle",
+        "layer": "L1 环境",
+        "level": "ok",
+        "title": "运行形态"
+      },
+      {
+        "has_fix": false,
+        "id": "res.locale",
+        "layer": "L2 资源",
+        "level": "ok",
+        "title": "内置语言包"
+      },
+      {
+        "has_fix": false,
+        "id": "res.version",
+        "layer": "L2 资源",
+        "level": "ok",
+        "title": "版本号"
+      },
+      {
+        "has_fix": false,
+        "id": "cfg.datadir",
+        "layer": "L3 配置",
+        "level": "ok",
+        "title": "数据目录"
+      },
+      {
+        "has_fix": false,
+        "id": "cfg.writable",
+        "layer": "L3 配置",
+        "level": "ok",
+        "title": "数据目录可写"
+      },
+      {
+        "has_fix": false,
+        "id": "cfg.file",
+        "layer": "L3 配置",
+        "level": "ok",
+        "title": "配置文件"
+      },
+      {
+        "has_fix": true,
+        "id": "cfg.ai",
+        "layer": "L3 配置",
+        "level": "warn",
+        "title": "AI 配置"
+      },
+      {
+        "has_fix": true,
+        "id": "biz.inventory",
+        "layer": "L4 业务",
+        "level": "warn",
+        "title": "本机探测"
+      },
+      {
+        "has_fix": true,
+        "id": "ai.ready",
+        "layer": "L5 AI",
+        "level": "warn",
+        "title": "AI 接入"
+      },
+      {
+        "has_fix": false,
+        "id": "ai.spec",
+        "layer": "L5 AI",
+        "level": "ok",
+        "title": "模型容量"
+      }
+    ],
+    "layer_order": [
+      "L1 环境",
+      "L2 资源",
+      "L3 配置",
+      "L4 业务",
+      "L5 AI"
+    ],
+    "v1_required": {
+      "cli_layers_unchanged": [
+        "L1 环境",
+        "L2 资源",
+        "L3 配置",
+        "L4 业务",
+        "L5 AI"
+      ],
+      "gui_groups_aggregation_only": [
+        "R 宿主",
+        "P 诊断",
+        "W 界面"
+      ],
+      "no_write_probe": true
+    },
+    "verdict": "warn"
+  },
+  "schema_version": 1
+}

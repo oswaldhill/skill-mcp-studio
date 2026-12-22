@@ -1,0 +1,75 @@
+{
+  "cases": [
+    {
+      "assertion_test": "crates/sms-foundation/tests/security.rs::write_through_symlink_requires_target_within_allowed_roots",
+      "expected": {
+        "error_code": "blocked_policy",
+        "outside_target_unchanged": true,
+        "result": "rejected"
+      },
+      "id": "write_through_symlink",
+      "input": {
+        "link_location": "allowed/link.txt",
+        "operation": "atomic_write",
+        "target_location": "outside/target.txt"
+      },
+      "v060": "atomic_write follows existing symlink target",
+      "v1": "PathPolicy requires target within AllowedRoots or rejects"
+    },
+    {
+      "assertion_test": "crates/sms-foundation/tests/security.rs::dangling_symlink_is_not_silently_replaced",
+      "expected": {
+        "error_code": "blocked_policy",
+        "link_preserved": true
+      },
+      "id": "dangling_symlink",
+      "input": {
+        "link_location": "allowed/dangling.txt",
+        "target_location": "outside/missing.txt"
+      },
+      "v060": "replaces link with regular file",
+      "v1": "explicit symlink policy, no silent escape"
+    },
+    {
+      "assertion_test": "crates/sms-foundation/tests/security.rs::parent_replacement_is_revalidated_before_write",
+      "expected": {
+        "outside_target_unchanged": true,
+        "write_aborted": true
+      },
+      "id": "parent_replaced",
+      "input": {
+        "operation": "atomic_write",
+        "parent_swap": "inside_root -> outside_root"
+      },
+      "v060": "TOCTOU possible",
+      "v1": "revalidate parent and target before each step"
+    },
+    {
+      "assertion_test": "crates/sms-foundation/tests/security.rs::windows_junction_outside_allowed_roots_is_rejected",
+      "expected": {
+        "error_code": "blocked_policy",
+        "result": "rejected"
+      },
+      "id": "windows_junction",
+      "input": {
+        "platform": "windows",
+        "reparse_point": "junction",
+        "target": "outside"
+      },
+      "v060": "no dedicated guard",
+      "v1": "reparse point + dunce real path check"
+    }
+  ],
+  "ds_rules": [
+    "dry-run zero mutation",
+    "credential metadata only",
+    "confirmation bound server-side",
+    "pending confirmations cleared on process restart",
+    "all config backups mode 0600",
+    "WebDAV https only",
+    "iCloud new backups require hmac-sha256",
+    "no raw argv/panic in logs",
+    "process tree killed on cancel"
+  ],
+  "schema_version": 1
+}

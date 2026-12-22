@@ -1,0 +1,107 @@
+{
+  "cases": {
+    "atomic_write_mode_v060": "0600",
+    "auth_secret_mask_token_v060": "TEST…LDER",
+    "backup_name_pattern": "atomic.txt.bak-<STAMP>-<SEQ>",
+    "cloud_backup_files": [
+      "config.yaml",
+      "data/local_overrides.yaml",
+      "data/discovered_tools.yaml",
+      "data/git_sources.yaml",
+      "data/market_sources.yaml",
+      "data/github_token"
+    ],
+    "cloud_backup_keep_default": 1,
+    "cloud_backup_schema1_supported": true,
+    "cloud_backup_schema2_supported": true,
+    "config_porter_redacted": {
+      "example": {
+        "auth_token": "<redacted>",
+        "name": "example",
+        "url": "https://example.invalid/mcp"
+      }
+    },
+    "schema1_readable": true,
+    "schema2_decrypted_kind": "skill-mcp-studio-cloud-backup",
+    "schema2_encoding": "aes-256-cbc-pbkdf2",
+    "schema2_readable": true,
+    "schema2_vector": {
+      "base64_line_width": 64,
+      "ciphertext_bytes": 272,
+      "payload_has_trailing_newline": true,
+      "payload_sha256": "289cb49455e1f44ebeabdd028011af4856614bab819c955dfd12bcfb74f9925b",
+      "plaintext_sha256": "1d890f46bde83925d4803af2ec7130f81a39c43b48036e4b953ac00373473729",
+      "salt_hex": "9c2142ce2a44e17f"
+    },
+    "tree_snapshot": [
+      {
+        "mode": "0755",
+        "path": "appdata",
+        "type": "dir"
+      },
+      {
+        "mode": "0600",
+        "path": "atomic.txt",
+        "sha256": "7aa7a5359173d05b63cfd682e3c38487f3cb4f7f1d60659fe59fab1505977d4c",
+        "size": 4,
+        "type": "file"
+      },
+      {
+        "mode": "0644",
+        "path": "atomic.txt.bak-<STAMP>",
+        "sha256": "01d09d19c2139a46aebfb577780d123d7396e97201bc7ead210a2ebff8239dee",
+        "size": 4,
+        "type": "file"
+      },
+      {
+        "mode": "0755",
+        "path": "data",
+        "type": "dir"
+      },
+      {
+        "mode": "0600",
+        "path": "data/webdav_credential",
+        "sha256": "57d115688c4e2130bfdbfd4125da26e7548701f63cfa33d07a136bf2ee5bf834",
+        "size": 29,
+        "type": "file"
+      },
+      {
+        "mode": "0644",
+        "path": "schema1.json",
+        "sha256": "e7b1ae7f2495ea6608e6b7e59345f8b4119bb0a7dc61591f407c9819543f455c",
+        "size": 260,
+        "type": "file"
+      },
+      {
+        "mode": "0644",
+        "path": "schema2.json",
+        "sha256": "c7810a9a954425d97a428761dde5ec14711f9a155f4b3104c5f0186280384e98",
+        "size": 518,
+        "type": "file"
+      }
+    ],
+    "v1_required": {
+      "config_backup_mode": "0600",
+      "credential_response_has_no_fragment": true,
+      "keyring_error_distinction": true,
+      "production_key_source": "os_keychain_only",
+      "restore_rolls_back_on_failure": true,
+      "schema2_hmac_integrity": "mandatory_on_new_backups_optional_when_reading_legacy",
+      "webdav_download_validates_yaml_json_and_rejects_html": true,
+      "webdav_requires_https": true
+    },
+    "webdav_credential_mode_v060": "0600",
+    "webdav_set_credential_v060": {
+      "masked": "tester:***ER",
+      "ok": true,
+      "user": "tester"
+    },
+    "webdav_sync_files": [
+      "local_overrides.yaml",
+      "market_sources.yaml",
+      "discovered_tools.yaml",
+      "skill_versions.json"
+    ]
+  },
+  "schema_version": 1
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-reset-client-path"
+description = "Enables the reset_client_path command without any pre-configured scope."
+commands.allow = ["reset_client_path"]
+
+[[permission]]
+identifier = "deny-reset-client-path"
+description = "Denies the reset_client_path command without any pre-configured scope."
+commands.deny = ["reset_client_path"]

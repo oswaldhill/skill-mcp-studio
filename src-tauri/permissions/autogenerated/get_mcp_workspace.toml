@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-mcp-workspace"
+description = "Enables the get_mcp_workspace command without any pre-configured scope."
+commands.allow = ["get_mcp_workspace"]
+
+[[permission]]
+identifier = "deny-get-mcp-workspace"
+description = "Denies the get_mcp_workspace command without any pre-configured scope."
+commands.deny = ["get_mcp_workspace"]

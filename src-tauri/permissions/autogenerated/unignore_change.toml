@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-unignore-change"
+description = "Enables the unignore_change command without any pre-configured scope."
+commands.allow = ["unignore_change"]
+
+[[permission]]
+identifier = "deny-unignore-change"
+description = "Denies the unignore_change command without any pre-configured scope."
+commands.deny = ["unignore_change"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-delete-dsh-profile"
+description = "Enables the delete_dsh_profile command without any pre-configured scope."
+commands.allow = ["delete_dsh_profile"]
+
+[[permission]]
+identifier = "deny-delete-dsh-profile"
+description = "Denies the delete_dsh_profile command without any pre-configured scope."
+commands.deny = ["delete_dsh_profile"]

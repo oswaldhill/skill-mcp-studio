@@ -1,3 +1,4 @@
+<!-- no-python:allow-history:start -->
 # GUI 二轮评审：结构与交互优化
 
 > 触发：用户反馈——"只是结构参照，不是所有的颜色都参照；交互方式需要参照；目前还不够，因为具体项目不完全一样，请对具体内容重新评审和优化设计"。
@@ -47,3 +48,4 @@
 - 未触达我方 CLI 暂未开放的领域（如 `--set-skill-state` 占位、自动发现路径编辑、端点 transport 选择），未强行造交互。
 - `--enable-skill/--disable-skill` 对 `root` 链接形态客户端可能降级（无 `--strict-skill-state`），失败以 toast 反馈，不回写错误状态。
 - 视觉层改动与 `verify_gui_consistency.sh`（Python 侧快照语义）正交，不触碰数据契约（`--management --format json` 字段、`data-action`/`data-goto` 委托）。
+<!-- no-python:allow-history:end -->

@@ -1,0 +1,19 @@
+{
+  "expected_v1": {
+    "credentials": "metadata only, never fragments or values",
+    "existing_files": "source-span/byte-range updates preserving unrelated bytes",
+    "new_files": "deterministic emitter"
+  },
+  "formats": [
+    "json",
+    "jsonc",
+    "yaml",
+    "toml",
+    "reasonix",
+    "reasonix_toml",
+    "cordis_yaml"
+  ],
+  "schema_version": 1,
+  "target_name": "test",
+  "target_url": "https://example.invalid/mcp"
+}

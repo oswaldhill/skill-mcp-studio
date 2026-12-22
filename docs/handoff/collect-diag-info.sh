@@ -7,7 +7,7 @@
 # 然后把 diag-report.txt 带回来。
 
 set -u
-CLI="/Applications/skill-mcp-studio.app/Contents/Resources/binaries/skill-mcp-studio-cli/skill-mcp-studio-cli"
+CLI="/Applications/skill-mcp-studio.app/Contents/Resources/binaries/skill-mcp-studio-cli"
 APP="/Applications/skill-mcp-studio.app"
 
 echo "============================================================"
@@ -41,27 +41,7 @@ if [ -x "$CLI" ]; then
   "$CLI" --version 2>&1 | sed 's/^/    /'
   echo
   echo "  [3.2] --management（关键字段）"
-  "$CLI" --management --format json 2>&1 | python3 -c "
-import sys, json
-raw = sys.stdin.read()
-try:
-    d = json.loads(raw)
-except Exception as e:
-    print(f'    ✗ JSON 解析失败: {e}')
-    print(f'    原文前 500: {raw[:500]}')
-    raise SystemExit
-ags = d.get('agents') or []
-sk = d.get('skills') or {}
-mc = d.get('mcp') or {}
-ds = d.get('dsh') or {}
-app = d.get('app') or {}
-print(f\"    app.full       : {app.get('full')!r}\")
-print(f\"    agents         : {len(ags)}\")
-print(f\"    skills.count   : {sk.get('skill_count')}\")
-print(f\"    mcp.endpoints  : {len(mc.get('endpoints') or [])}\")
-print(f\"    dsh.profiles   : {len(ds.get('profiles') or [])}\")
-print(f\"    已安装客户端   : {[a.get('name') for a in ags if a.get('installed')][:8]}\")
-" 2>&1
+  "$CLI" --management --format json 2>&1 | sed 's/^/    /'
   echo
   echo "  [3.3] --diagnose"
   "$CLI" --diagnose --format json 2>&1 | sed 's/^/    /'

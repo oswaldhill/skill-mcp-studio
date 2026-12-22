@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-write-rules"
+description = "Enables the write_rules command without any pre-configured scope."
+commands.allow = ["write_rules"]
+
+[[permission]]
+identifier = "deny-write-rules"
+description = "Denies the write_rules command without any pre-configured scope."
+commands.deny = ["write_rules"]

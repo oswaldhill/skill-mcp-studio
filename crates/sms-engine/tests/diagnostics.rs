@@ -1,0 +1,82 @@
+use std::collections::VecDeque;
+use std::sync::Mutex;
+use std::time::Duration;
+
+use async_trait::async_trait;
+use sms_contracts::{AppError, ExternalToolState};
+use sms_engine::diagnostics::{
+    collect_external_tool_status, verify_embedded_tool_policy, ExternalToolInputs,
+};
+use sms_foundation::{CancellationToken, ProcessHandle, ProcessOutput, ProcessRunner, ProcessSpec};
+
+struct ScriptedRunner {
+    replies: Mutex<VecDeque<Result<(i32, String), AppError>>>,
+    seen: Mutex<Vec<ProcessSpec>>,
+}
+
+#[async_trait]
+impl ProcessRunner for ScriptedRunner {
+    async fn run(
+        &self,
+        spec: ProcessSpec,
+        _cancel: CancellationToken,
+    ) -> Result<ProcessOutput, AppError> {
+        self.seen.lock().unwrap().push(spec.clone());
+        match self
+            .replies
+            .lock()
+            .unwrap()
+            .pop_front()
+            .unwrap_or(Ok((0, String::new())))
+        {
+            Ok((code, stdout)) => Ok(ProcessOutput {
+                status: Some(code),
+                stdout: stdout.into_bytes(),
+                stderr: Vec::new(),
+                duration: Duration::from_millis(1),
+                truncated: false,
+            }),
+            Err(error) => Err(error),
+        }
+    }
+
+    async fn spawn(
+        &self,
+        _spec: ProcessSpec,
+        _cancel: CancellationToken,
+    ) -> Result<ProcessHandle, AppError> {
+        unreachable!("status probe uses run")
+    }
+}
+
+#[tokio::test]
+async fn missing_and_old_tools_are_reported_without_blocking() {
+    verify_embedded_tool_policy().unwrap();
+    let runner = ScriptedRunner {
+        replies: Mutex::new(VecDeque::from([
+            Ok((0, r#"{"version":"1.0.0","build":248}"#.into())),
+            Ok((0, "git version 2.25.0".into())),
+            Ok((0, "20.9.0".into())),
+            Ok((0, "7.1.0".into())),
+        ])),
+        seen: Mutex::new(Vec::new()),
+    };
+    let inputs = ExternalToolInputs {
+        internal_cli: Some("/opt/sms/binaries/skill-mcp-studio-cli".into()),
+        git: Some("/usr/bin/git".into()),
+        node: None,
+        npx: Some("/usr/bin/npx".into()),
+        pnpm: Some("/usr/bin/pnpm".into()),
+    };
+    let status = collect_external_tool_status(&runner, &inputs, CancellationToken::new()).await;
+    let by_id = |id: &str| status.tools.iter().find(|tool| tool.id == id).unwrap();
+    assert_eq!(by_id("internal_cli").state, ExternalToolState::Available);
+    assert_eq!(by_id("git").state, ExternalToolState::TooOld);
+    assert_eq!(by_id("node").state, ExternalToolState::Missing);
+    assert_eq!(by_id("npx").state, ExternalToolState::Available);
+    assert_eq!(
+        by_id("npx").expected_package.as_deref(),
+        Some("skills@1.12.1")
+    );
+    assert_eq!(by_id("pnpm").state, ExternalToolState::TooOld);
+}

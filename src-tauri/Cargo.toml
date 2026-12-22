@@ -1,10 +1,10 @@
 [package]
 name = "skill-mcp-studio"
-version = "0.60.0"
+version.workspace = true
 description = "Skill MCP Studio — read-only audit dashboard (Tauri shell)"
 authors = ["skill-mcp-studio"]
-edition = "2021"
-rust-version = "1.77"
+edition.workspace = true
+rust-version.workspace = true
 
 # Tauri 2 requires the crate-type list below for the mobile targets; keep it
 # even though phase 3 only ships macOS.
@@ -13,14 +13,23 @@ name = "skill_mcp_studio_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { workspace = true }
 
 [dependencies]
-tauri = { version = "2", features = ["macos-private-api", "tray-icon", "image-png"] }
-tauri-plugin-dialog = "2"
-tauri-plugin-notification = "2"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+tauri = { workspace = true, features = ["macos-private-api", "tray-icon", "image-png"] }
+tauri-plugin-dialog = { workspace = true }
+tauri-plugin-notification = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+url = { workspace = true }
+chrono = { workspace = true }
+uuid = { workspace = true }
+sms-contracts = { path = "../crates/sms-contracts" }
+sms-foundation = { path = "../crates/sms-foundation" }
+sms-engine = { path = "../crates/sms-engine" }
+
+[dev-dependencies]
+tempfile = { workspace = true }
 
 [features]
 # This feature is required by the default `tauri` build for the custom

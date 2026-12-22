@@ -1,0 +1,8 @@
+# toml comment preserved by toml_edit
+[mcp_servers.example]
+url = "https://example.invalid/mcp"
+command = """multi
+line
+value"""
+[mcp_servers."dotted.name"]
+url = "https://example.invalid/dotted"

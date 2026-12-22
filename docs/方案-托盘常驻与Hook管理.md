@@ -1,3 +1,4 @@
+<!-- no-python:allow-history:start -->
 # Skill MCP Studio 新功能方案
 
 > 托盘常驻 · 后台巡检 · 变更通知 · Hook 管理
@@ -319,3 +320,4 @@ hooks:
 5. **阶段顺序**：A→B→C→D→E 可以？还是先做托盘常驻（C）看效果？
 6. **是否要 `tauri-plugin-autostart`**（开机自启）？用户需求是"长期后台"，开机自启是配套，但会改系统登录项。
 7. **概览浮窗形态**（新增需求 1）：用 Tauri 独立小 webview 窗口（跨平台、内容灵活），还是 macOS 原生 `NSPopover`（更轻、更贴合系统，但仅 macOS）？（建议独立小 webview，与项目"跨平台可扩展"一致，且能复用前端渲染）
+<!-- no-python:allow-history:end -->

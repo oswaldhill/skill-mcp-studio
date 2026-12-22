@@ -34,8 +34,8 @@ command -v swift >/dev/null 2>&1 || { echo "✗ 需要 swift（Xcode Command Lin
 mkdir -p "$OUT"
 
 echo "== 1) 前端产物与源文件同步 =="
-if ! python3 "$ROOT/scripts/build_gui.py" --check >/dev/null 2>&1; then
-  echo "✗ gui/dist 与源文件不同步，先运行 python3 scripts/build_gui.py" >&2
+if ! (cd "$ROOT" && cargo xtask build-gui --check) >/dev/null 2>&1; then
+  echo "✗ gui/dist 与源文件不同步，先运行 cargo xtask build-gui" >&2
   exit 1
 fi
 echo "✓ gui/dist 已同步"

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-upsert-endpoint"
+description = "Enables the upsert_endpoint command without any pre-configured scope."
+commands.allow = ["upsert_endpoint"]
+
+[[permission]]
+identifier = "deny-upsert-endpoint"
+description = "Denies the upsert_endpoint command without any pre-configured scope."
+commands.deny = ["upsert_endpoint"]

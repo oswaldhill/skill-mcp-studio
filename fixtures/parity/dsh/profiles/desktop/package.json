@@ -1,0 +1,13 @@
+{
+  "name": "profile-desktop",
+  "dependencies": {
+    "@deepseek-ai/dsh-base": "^1.0.0"
+  },
+  "dsh": {
+    "profile": {
+      "bundles": [
+        "@deepseek-ai/dsh-base"
+      ]
+    }
+  }
+}

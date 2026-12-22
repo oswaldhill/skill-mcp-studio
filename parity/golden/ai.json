@@ -1,0 +1,176 @@
+{
+  "cases": {
+    "ai_config_redact_v060": {
+      "api_key": "*****************LDER",
+      "api_key_set": true,
+      "enabled": true,
+      "model": "deepseek-chat"
+    },
+    "destructive_count_v060": 17,
+    "is_private_host_v060": {
+      "0.0.0.0": true,
+      "10.0.0.1": true,
+      "127.0.0.1": true,
+      "127.0.0.1.invalid": false,
+      "169.254.169.254": true,
+      "::1": true,
+      "example.invalid": false,
+      "localhost": true
+    },
+    "model_spec_known": {
+      "context": 64000,
+      "max_output": 8192,
+      "source": "DeepSeek 官方"
+    },
+    "model_spec_unknown": {
+      "context": 32000,
+      "max_output": 4096,
+      "source": "fallback"
+    },
+    "tool_count": 31,
+    "tools": [
+      {
+        "name": "list_skills",
+        "v060_destructive": false
+      },
+      {
+        "name": "remove_skills",
+        "v060_destructive": true
+      },
+      {
+        "name": "upgrade_skills",
+        "v060_destructive": true
+      },
+      {
+        "name": "install_skill",
+        "v060_destructive": true
+      },
+      {
+        "name": "fix_skill_links",
+        "v060_destructive": true
+      },
+      {
+        "name": "check_updates",
+        "v060_destructive": false
+      },
+      {
+        "name": "restore_skill",
+        "v060_destructive": true
+      },
+      {
+        "name": "search_market",
+        "v060_destructive": false
+      },
+      {
+        "name": "skill_detail",
+        "v060_destructive": false
+      },
+      {
+        "name": "read_file",
+        "v060_destructive": false
+      },
+      {
+        "name": "fetch_url",
+        "v060_destructive": false
+      },
+      {
+        "name": "list_clients",
+        "v060_destructive": false
+      },
+      {
+        "name": "add_client",
+        "v060_destructive": true
+      },
+      {
+        "name": "remove_client",
+        "v060_destructive": true
+      },
+      {
+        "name": "list_endpoints",
+        "v060_destructive": false
+      },
+      {
+        "name": "add_endpoint",
+        "v060_destructive": true
+      },
+      {
+        "name": "remove_endpoint",
+        "v060_destructive": true
+      },
+      {
+        "name": "attach_endpoints",
+        "v060_destructive": true
+      },
+      {
+        "name": "fix_mcp",
+        "v060_destructive": true
+      },
+      {
+        "name": "test_endpoint",
+        "v060_destructive": false
+      },
+      {
+        "name": "list_dsh_plugins",
+        "v060_destructive": false
+      },
+      {
+        "name": "install_dsh_plugin",
+        "v060_destructive": true
+      },
+      {
+        "name": "uninstall_dsh_plugin",
+        "v060_destructive": true
+      },
+      {
+        "name": "list_git_sources",
+        "v060_destructive": false
+      },
+      {
+        "name": "clone_git_source",
+        "v060_destructive": true
+      },
+      {
+        "name": "pull_git_sources",
+        "v060_destructive": true
+      },
+      {
+        "name": "list_backups",
+        "v060_destructive": false
+      },
+      {
+        "name": "backup_skill",
+        "v060_destructive": true
+      },
+      {
+        "name": "diagnose",
+        "v060_destructive": false
+      },
+      {
+        "name": "get_settings",
+        "v060_destructive": false
+      },
+      {
+        "name": "set_setting",
+        "v060_destructive": true
+      }
+    ],
+    "v1_required": {
+      "backend_confirmation_store": true,
+      "dns_and_redirect_ssrf": true,
+      "egress_receipt": true,
+      "egress_receipt_fields": [
+        "model_endpoint",
+        "model_name",
+        "data_categories",
+        "local_reads",
+        "network_targets",
+        "tools_proposed",
+        "tools_executed",
+        "confirmation_states"
+      ],
+      "no_credential_fragments": true,
+      "tool_risk_matrix_in_fixture": true
+    }
+  },
+  "schema_version": 1
+}

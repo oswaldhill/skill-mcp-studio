@@ -85,7 +85,12 @@ fn handle(mut stream: TcpStream, root: &Path) -> std::io::Result<()> {
     eprintln!("[SMS_GUI_DEV] {method} {raw_path}");
 
     if method != "GET" && method != "HEAD" {
-        return respond(&mut stream, 405, "text/plain; charset=utf-8", b"method not allowed");
+        return respond(
+            &mut stream,
+            405,
+            "text/plain; charset=utf-8",
+            b"method not allowed",
+        );
     }
 
     let Some(path) = resolve(root, raw_path) else {
@@ -109,12 +114,13 @@ fn handle(mut stream: TcpStream, root: &Path) -> std::io::Result<()> {
 /// 把请求路径映射到 `root` 下的真实文件，拒绝越界。
 fn resolve(root: &Path, raw_path: &str) -> Option<PathBuf> {
     // 去掉查询串与片段，只保留路径部分。
-    let path_only = raw_path
-        .split(['?', '#'])
-        .next()
-        .unwrap_or("/");
+    let path_only = raw_path.split(['?', '#']).next().unwrap_or("/");
     let rel = path_only.trim_start_matches('/');
-    let rel = if rel.is_empty() { "dashboard.html" } else { rel };
+    let rel = if rel.is_empty() {
+        "dashboard.html"
+    } else {
+        rel
+    };
 
     // 拒绝任何形式的路径穿越（含已编码形式由浏览器/客户端事先解码后的结果）。
     if rel.split('/').any(|seg| seg == "..") {
@@ -197,8 +203,14 @@ mod tests {
     #[test]
     fn mime_maps_common_extensions() {
         assert_eq!(mime_for(Path::new("x.html")), "text/html; charset=utf-8");
-        assert_eq!(mime_for(Path::new("x.js")), "text/javascript; charset=utf-8");
+        assert_eq!(
+            mime_for(Path::new("x.js")),
+            "text/javascript; charset=utf-8"
+        );
         assert_eq!(mime_for(Path::new("x.svg")), "image/svg+xml");
-        assert_eq!(mime_for(Path::new("x.unknownext")), "application/octet-stream");
+        assert_eq!(
+            mime_for(Path::new("x.unknownext")),
+            "application/octet-stream"
+        );
     }
 }

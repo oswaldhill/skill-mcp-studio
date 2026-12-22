@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-generate-snapshot-and-compare"
+description = "Enables the generate_snapshot_and_compare command without any pre-configured scope."
+commands.allow = ["generate_snapshot_and_compare"]
+
+[[permission]]
+identifier = "deny-generate-snapshot-and-compare"
+description = "Denies the generate_snapshot_and_compare command without any pre-configured scope."
+commands.deny = ["generate_snapshot_and_compare"]

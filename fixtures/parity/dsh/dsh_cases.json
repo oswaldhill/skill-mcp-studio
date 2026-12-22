@@ -1,0 +1,25 @@
+{
+  "delete_rules": [
+    "empty only",
+    "never desktop",
+    "never last profile",
+    "confirm_name exact match"
+  ],
+  "market_source": "fixed DSH npm catalog (read-only upstream, shows source/cache time)",
+  "protected_profiles": [
+    "desktop"
+  ],
+  "recovery": "local restore through restore_backup with source_kind=dsh_profile; validates hash/name and rolls back on failure",
+  "schema_version": 1,
+  "sensitive_backup": {
+    "contains_secrets": true,
+    "excluded_from": [
+      "icloud_backup",
+      "webdav_sync",
+      "config_export",
+      "share_export"
+    ],
+    "required_mode": "0600",
+    "v060_mode": "0644"
+  }
+}

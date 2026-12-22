@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-webdav-status"
+description = "Enables the get_webdav_status command without any pre-configured scope."
+commands.allow = ["get_webdav_status"]
+
+[[permission]]
+identifier = "deny-get-webdav-status"
+description = "Denies the get_webdav_status command without any pre-configured scope."
+commands.deny = ["get_webdav_status"]

@@ -1,0 +1,2735 @@
+{
+  "darwin": [
+    {
+      "name": "Cursor",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [
+          "/Applications/Cursor.app"
+        ],
+        "commands": [
+          "cursor"
+        ],
+        "config_paths": [
+          "~/.cursor/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.cursor/skills"
+      ],
+      "config_path": "~/.cursor/mcp.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "aliases": [
+        "cursor"
+      ]
+    },
+    {
+      "name": "VS Code",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [
+          "/Applications/Visual Studio Code.app"
+        ],
+        "commands": [
+          "code"
+        ],
+        "config_paths": [
+          "~/Library/Application Support/Code/User/mcp.json",
+          "~/.vscode/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.vscode/skills"
+      ],
+      "config_path": "~/Library/Application Support/Code/User/mcp.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.copilot/copilot-instructions.md"
+      ],
+      "aliases": [
+        "vscode",
+        "visual-studio-code"
+      ]
+    },
+    {
+      "name": "Windsurf",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [
+          "/Applications/Windsurf.app"
+        ],
+        "commands": [
+          "windsurf"
+        ],
+        "config_paths": [
+          "~/.codeium/windsurf/mcp_config.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.windsurf/skills"
+      ],
+      "config_path": "~/.codeium/windsurf/mcp_config.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.codeium/windsurf/memories/global_rules.md"
+      ],
+      "aliases": [
+        "windsurf"
+      ]
+    },
+    {
+      "name": "TRAE",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [
+          "/Applications/Trae.app"
+        ],
+        "commands": [
+          "trae"
+        ],
+        "config_paths": [
+          "~/Library/Application Support/Trae/User/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.trae/skills"
+      ],
+      "config_path": "~/Library/Application Support/Trae/User/mcp.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.trae/rules"
+      ],
+      "aliases": [
+        "trae",
+        "trae-cn",
+        "traecode"
+      ]
+    },
+    {
+      "name": "Zed",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [
+          "/Applications/Zed.app"
+        ],
+        "commands": [
+          "zed"
+        ],
+        "config_paths": [
+          "~/.config/zed/settings.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.config/zed/skills"
+      ],
+      "config_path": "~/.config/zed/settings.json",
+      "format": "json",
+      "mcp_key_path": [
+        "context_servers"
+      ],
+      "rules_paths": [
+        "~/.config/zed/AGENTS.md"
+      ],
+      "aliases": [
+        "zed"
+      ]
+    },
+    {
+      "name": "JetBrains IntelliJ IDEA",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [
+          "/Applications/IntelliJ IDEA.app"
+        ],
+        "commands": [
+          "idea"
+        ],
+        "config_paths": [
+          "~/.config/JetBrains/mcp.json"
+        ]
+      },
+      "aliases": [
+        "intellij",
+        "idea"
+      ]
+    },
+    {
+      "name": "JetBrains PyCharm",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [
+          "/Applications/PyCharm.app"
+        ],
+        "commands": [
+          "pycharm"
+        ],
+        "config_paths": [
+          "~/.config/JetBrains/mcp.json"
+        ]
+      },
+      "aliases": [
+        "pycharm"
+      ]
+    },
+    {
+      "name": "JetBrains WebStorm",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [
+          "/Applications/WebStorm.app"
+        ],
+        "commands": [
+          "webstorm"
+        ],
+        "config_paths": [
+          "~/.config/JetBrains/mcp.json"
+        ]
+      },
+      "aliases": [
+        "webstorm"
+      ]
+    },
+    {
+      "name": "Claude Code",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [
+          "/Applications/Claude.app"
+        ],
+        "commands": [
+          "claude"
+        ],
+        "config_paths": [
+          "~/.claude.json",
+          "~/.claude/settings.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.claude/skills"
+      ],
+      "config_path": "~/.claude.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.claude/CLAUDE.md"
+      ],
+      "aliases": [
+        "claude",
+        "claude-code"
+      ]
+    },
+    {
+      "name": "Codex",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [
+          "/Applications/Codex.app",
+          "/Applications/ChatGPT.app"
+        ],
+        "commands": [
+          "codex",
+          "/Applications/ChatGPT.app/Contents/Resources/codex"
+        ],
+        "config_paths": [
+          "~/.codex/config.toml"
+        ]
+      },
+      "skills_paths": [
+        "~/.codex/skills"
+      ],
+      "config_path": "~/.codex/config.toml",
+      "format": "toml",
+      "mcp_key_path": [
+        "mcp_servers"
+      ],
+      "rules_paths": [
+        "~/.codex/AGENTS.md"
+      ],
+      "aliases": [
+        "codex",
+        "openai-codex"
+      ]
+    },
+    {
+      "name": "Gemini CLI",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "gemini"
+        ],
+        "config_paths": [
+          "~/.gemini/settings.json",
+          "~/.config/gemini/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.gemini/skills"
+      ],
+      "config_path": "~/.config/gemini/mcp.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.gemini/GEMINI.md"
+      ],
+      "aliases": [
+        "gemini",
+        "gemini-cli"
+      ]
+    },
+    {
+      "name": "Cline",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "cline"
+        ],
+        "config_paths": [
+          "~/.cline/mcp_settings.json",
+          "~/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.cline/skills"
+      ],
+      "config_path": "~/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/Documents/Cline/Rules"
+      ],
+      "aliases": [
+        "cline"
+      ]
+    },
+    {
+      "name": "Roo Code",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "roo-code"
+        ],
+        "config_paths": [
+          "~/.roo-code/mcp_settings.json",
+          "~/Library/Application Support/Code/User/globalStorage/RooVeterinaryInc.roo-cline/settings/mcp_settings.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.roo-code/skills"
+      ],
+      "config_path": "~/Library/Application Support/Code/User/globalStorage/RooVeterinaryInc.roo-cline/settings/mcp_settings.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.roo/rules"
+      ],
+      "aliases": [
+        "roo",
+        "roo-code",
+        "roocode"
+      ]
+    },
+    {
+      "name": "Aider",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "aider"
+        ],
+        "config_paths": [
+          "~/.aider/mcp.json",
+          "~/.config/aider/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.aider/skills"
+      ],
+      "aliases": [
+        "aider"
+      ]
+    },
+    {
+      "name": "OpenCode",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "opencode"
+        ],
+        "config_paths": [
+          "~/.config/opencode/opencode.jsonc"
+        ]
+      },
+      "skills_paths": [
+        "~/.config/opencode/skills"
+      ],
+      "config_path": "~/.config/opencode/opencode.jsonc",
+      "format": "jsonc",
+      "mcp_key_path": [
+        "mcp"
+      ],
+      "rules_paths": [
+        "~/.config/opencode/AGENTS.md"
+      ],
+      "aliases": [
+        "opencode"
+      ]
+    },
+    {
+      "name": "Goose",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "goose"
+        ],
+        "config_paths": [
+          "~/.config/goose/settings.json",
+          "~/.config/goose/config.yaml"
+        ]
+      },
+      "skills_paths": [
+        "~/.config/goose/skills"
+      ],
+      "config_path": "~/.config/goose/config.yaml",
+      "format": "yaml",
+      "mcp_key_path": [
+        "extensions"
+      ],
+      "rules_paths": [
+        "~/.config/goose/.goosehints"
+      ],
+      "aliases": [
+        "goose"
+      ]
+    },
+    {
+      "name": "WorkBuddy",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [
+          "/Applications/WorkBuddy.app"
+        ],
+        "commands": [
+          "workbuddy"
+        ],
+        "config_paths": [
+          "~/.workbuddy/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.workbuddy/skills"
+      ],
+      "config_path": "~/.workbuddy/mcp.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.workbuddy/SOUL.md"
+      ],
+      "aliases": [
+        "workbuddy"
+      ]
+    },
+    {
+      "name": "Cherry Studio",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [
+          "/Applications/Cherry Studio.app",
+          "/Applications/CherryStudio.app"
+        ],
+        "commands": [
+          "cherry-studio"
+        ],
+        "config_paths": [
+          "~/.config/CherryStudio/mcp.json"
+        ]
+      },
+      "aliases": [
+        "cherry",
+        "cherry-studio"
+      ]
+    },
+    {
+      "name": "DeepSeek Harness",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [
+          "/Applications/DeepSeek Harness.app",
+          "/Applications/DeepSeek AI Assistant.app"
+        ],
+        "commands": [
+          "dsh",
+          "/opt/homebrew/bin/dsh"
+        ],
+        "config_paths": [
+          "~/.dsh/settings.yaml",
+          "~/.dsh/profiles/acp/cordis.patch.yml",
+          "~/.dsh/profiles/desktop/cordis.patch.yml",
+          "~/.dsh/profiles/web/cordis.patch.yml",
+          "~/.dsh/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.dsh/skills"
+      ],
+      "config_path": "~/.dsh/profiles/acp/cordis.patch.yml",
+      "format": "cordis_yaml",
+      "mcp_key_path": [
+        "hermes"
+      ],
+      "rules_paths": [
+        "~/.dsh/AGENTS.md"
+      ],
+      "aliases": [
+        "dsh",
+        "ds-harness",
+        "deepseek-harness"
+      ]
+    },
+    {
+      "name": "通义灵码",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [
+          "/Applications/Tongyi Lingma.app"
+        ],
+        "commands": [
+          "lingma"
+        ],
+        "config_paths": [
+          "~/.lingma/mcp.json",
+          "~/.qoder/settings.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.lingma/skills"
+      ],
+      "config_path": "~/.qoder/settings.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "aliases": [
+        "lingma",
+        "tongyi-lingma",
+        "qoder"
+      ]
+    },
+    {
+      "name": "百度 Comate",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [
+          "/Applications/Comate.app"
+        ],
+        "commands": [
+          "comate"
+        ],
+        "config_paths": [
+          "~/.comate/mcp.json"
+        ]
+      },
+      "aliases": [
+        "comate",
+        "baidu-comate"
+      ]
+    },
+    {
+      "name": "CodeBuddy",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [
+          "/Applications/CodeBuddy.app"
+        ],
+        "commands": [
+          "codebuddy"
+        ],
+        "config_paths": [
+          "~/.codebuddy/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.codebuddy/skills"
+      ],
+      "config_path": "~/.codebuddy/mcp.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "aliases": [
+        "codebuddy",
+        "tencent-codebuddy"
+      ]
+    },
+    {
+      "name": "Kimi",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [
+          "/Applications/Kimi.app"
+        ],
+        "commands": [
+          "kimi"
+        ],
+        "config_paths": [
+          "~/.kimi/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.kimi/skills"
+      ],
+      "aliases": [
+        "kimi",
+        "moonshot"
+      ]
+    },
+    {
+      "name": "Qwen",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [
+          "/Applications/Qwen.app"
+        ],
+        "commands": [
+          "qwen"
+        ],
+        "config_paths": [
+          "~/.qwen/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.qwen/skills"
+      ],
+      "aliases": [
+        "qwen",
+        "tongyi-qianwen"
+      ]
+    },
+    {
+      "name": "豆包",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [
+          "/Applications/Doubao.app"
+        ],
+        "commands": [
+          "doubao"
+        ],
+        "config_paths": [
+          "~/.doubao/mcp.json"
+        ]
+      },
+      "aliases": [
+        "doubao",
+        "bytedance-doubao",
+        "豆包工作"
+      ]
+    },
+    {
+      "name": "QwenWork",
+      "type": "AI Assistant",
+      "install": {
+        "app_bundles": [
+          "/Applications/QwenWork.app"
+        ],
+        "commands": [],
+        "config_paths": [
+          "~/.qwenworkcn"
+        ]
+      },
+      "skills_paths": [
+        "~/.qwenworkcn/skills"
+      ],
+      "aliases": [
+        "qwenwork",
+        "qwenoffice",
+        "千问办公",
+        "千问工作"
+      ]
+    },
+    {
+      "name": "TraeWork",
+      "type": "AI Assistant",
+      "install": {
+        "app_bundles": [
+          "/Applications/TraeWork.app"
+        ],
+        "commands": [],
+        "config_paths": [
+          "~/.trae-cn"
+        ]
+      },
+      "skills_paths": [
+        "~/.trae-cn/skills"
+      ],
+      "aliases": [
+        "traework",
+        "trae-work"
+      ]
+    },
+    {
+      "name": "Claude Desktop",
+      "type": "AI Assistant",
+      "install": {
+        "app_bundles": [
+          "/Applications/Claude.app"
+        ],
+        "commands": [],
+        "config_paths": [
+          "~/Library/Application Support/Claude/claude_desktop_config.json"
+        ]
+      },
+      "config_path": "~/Library/Application Support/Claude/claude_desktop_config.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "aliases": [
+        "claude-desktop",
+        "claude-app"
+      ]
+    },
+    {
+      "name": "Huawei CodeArts",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "codearts"
+        ],
+        "config_paths": [
+          "~/.codearts/mcp.json"
+        ]
+      },
+      "aliases": [
+        "codearts",
+        "huawei-codearts"
+      ]
+    },
+    {
+      "name": "DeepSeek",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [
+          "/Applications/DeepSeek.app"
+        ],
+        "commands": [
+          "deepseek"
+        ],
+        "config_paths": [
+          "~/.deepseek/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.deepseek/skills"
+      ],
+      "aliases": [
+        "deepseek",
+        "deepseek-app"
+      ]
+    },
+    {
+      "name": "GitHub Copilot",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [
+          "/Applications/GitHub Copilot.app"
+        ],
+        "commands": [
+          "copilot"
+        ],
+        "config_paths": [
+          "~/.copilot/mcp.json",
+          "~/.config/github-copilot/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.copilot/skills"
+      ],
+      "config_path": "~/.copilot/mcp.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "aliases": [
+        "copilot",
+        "github-copilot"
+      ]
+    },
+    {
+      "name": "Amazon Q",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "q"
+        ],
+        "config_paths": [
+          "~/.aws/amazonq/mcp.json"
+        ]
+      },
+      "aliases": [
+        "amazon-q",
+        "q-developer"
+      ]
+    },
+    {
+      "name": "Tabnine",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "tabnine"
+        ],
+        "config_paths": [
+          "~/.tabnine/mcp.json"
+        ]
+      },
+      "aliases": [
+        "tabnine"
+      ]
+    },
+    {
+      "name": "Cody",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "cody"
+        ],
+        "config_paths": [
+          "~/.sourcegraph/cody/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.sourcegraph/cody/skills"
+      ],
+      "aliases": [
+        "cody",
+        "sourcegraph-cody"
+      ]
+    },
+    {
+      "name": "Continue",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "continue"
+        ],
+        "config_paths": [
+          "~/.continue/config.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.continue/skills"
+      ],
+      "aliases": [
+        "continue",
+        "continue-dev"
+      ]
+    },
+    {
+      "name": "Augment Code",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "augment"
+        ],
+        "config_paths": [
+          "~/.augment/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.augment/skills"
+      ],
+      "aliases": [
+        "augment",
+        "augment-code"
+      ]
+    },
+    {
+      "name": "Codeium",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [
+          "/Applications/Codeium.app"
+        ],
+        "commands": [
+          "codeium"
+        ],
+        "config_paths": [
+          "~/.codeium/mcp.json"
+        ]
+      },
+      "aliases": [
+        "codeium"
+      ]
+    },
+    {
+      "name": "Reasonix",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [
+          "/Applications/Reasonix.app"
+        ],
+        "commands": [
+          "reasonix"
+        ],
+        "config_paths": [
+          "~/.reasonix/config.toml"
+        ]
+      },
+      "skills_paths": [
+        "~/.reasonix/skills"
+      ],
+      "config_path": "~/.reasonix/config.toml",
+      "format": "reasonix_toml",
+      "mcp_key_path": [
+        "plugins"
+      ],
+      "aliases": [
+        "reasonix"
+      ]
+    },
+    {
+      "name": "Hermes Agent",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "hermes"
+        ],
+        "config_paths": [
+          "~/.hermes/config.yaml"
+        ]
+      },
+      "skills_paths": [
+        "~/.agents/skills"
+      ],
+      "config_path": "~/.hermes/config.yaml",
+      "format": "yaml",
+      "mcp_key_path": [
+        "mcp_servers"
+      ],
+      "aliases": [
+        "hermes",
+        "hermes-agent"
+      ]
+    }
+  ],
+  "windows": [
+    {
+      "name": "Cursor",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [
+          "%LOCALAPPDATA%\\Programs\\Cursor\\Cursor.exe"
+        ],
+        "commands": [
+          "cursor",
+          "agent"
+        ],
+        "config_paths": [
+          "%APPDATA%\\Cursor\\User\\settings.json",
+          "%USERPROFILE%\\.cursor\\mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.cursor\\skills"
+      ],
+      "config_path": "%USERPROFILE%\\.cursor\\mcp.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "aliases": [
+        "cursor"
+      ]
+    },
+    {
+      "name": "VS Code",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [
+          "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+          "C:\\Program Files\\Microsoft VS Code\\Code.exe"
+        ],
+        "commands": [
+          "code"
+        ],
+        "config_paths": [
+          "%APPDATA%\\Code\\User\\settings.json",
+          "%APPDATA%\\Code\\User\\mcp.json"
+        ]
+      },
+      "config_path": "%APPDATA%\\Code\\User\\mcp.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.copilot/copilot-instructions.md"
+      ],
+      "aliases": [
+        "vscode",
+        "visual-studio-code"
+      ]
+    },
+    {
+      "name": "Windsurf",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [
+          "%LOCALAPPDATA%\\Programs\\Windsurf\\Windsurf.exe"
+        ],
+        "commands": [
+          "windsurf"
+        ],
+        "config_paths": [
+          "%APPDATA%\\Windsurf\\User\\settings.json",
+          "%USERPROFILE%\\.codeium\\windsurf\\mcp_config.json"
+        ]
+      },
+      "config_path": "%USERPROFILE%\\.codeium\\windsurf\\mcp_config.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.codeium/windsurf/memories/global_rules.md"
+      ],
+      "aliases": [
+        "windsurf"
+      ]
+    },
+    {
+      "name": "TRAE",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [
+          "%LOCALAPPDATA%\\Programs\\Trae\\Trae.exe"
+        ],
+        "commands": [
+          "trae"
+        ],
+        "config_paths": [
+          "%APPDATA%\\Trae\\User\\settings.json",
+          "%APPDATA%\\Trae\\User\\mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "%APPDATA%\\Trae\\skills"
+      ],
+      "config_path": "%APPDATA%\\Trae\\User\\mcp.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.trae/rules"
+      ],
+      "aliases": [
+        "trae",
+        "trae-cn",
+        "traecode"
+      ]
+    },
+    {
+      "name": "Zed",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [
+          "%LOCALAPPDATA%\\Programs\\Zed\\zed.exe"
+        ],
+        "commands": [
+          "zed"
+        ],
+        "config_paths": [
+          "%APPDATA%\\Zed\\settings.json"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.agents\\skills"
+      ],
+      "config_path": "%APPDATA%\\Zed\\settings.json",
+      "format": "json",
+      "mcp_key_path": [
+        "context_servers"
+      ],
+      "rules_paths": [
+        "~/.config/zed/AGENTS.md"
+      ],
+      "aliases": [
+        "zed"
+      ]
+    },
+    {
+      "name": "JetBrains IntelliJ IDEA",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [
+          "%LOCALAPPDATA%\\JetBrains\\Toolbox\\apps"
+        ],
+        "commands": [],
+        "config_paths": [
+          "%APPDATA%\\JetBrains"
+        ]
+      },
+      "aliases": [
+        "intellij",
+        "idea"
+      ]
+    },
+    {
+      "name": "JetBrains PyCharm",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [
+          "%LOCALAPPDATA%\\JetBrains\\Toolbox\\apps"
+        ],
+        "commands": [],
+        "config_paths": [
+          "%APPDATA%\\JetBrains"
+        ]
+      },
+      "aliases": [
+        "pycharm"
+      ]
+    },
+    {
+      "name": "JetBrains WebStorm",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [
+          "%LOCALAPPDATA%\\JetBrains\\Toolbox\\apps"
+        ],
+        "commands": [],
+        "config_paths": [
+          "%APPDATA%\\JetBrains"
+        ]
+      },
+      "aliases": [
+        "webstorm"
+      ]
+    },
+    {
+      "name": "Claude Code",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [
+          "%USERPROFILE%\\.local\\bin\\claude.exe"
+        ],
+        "commands": [
+          "claude"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.claude\\settings.json",
+          "%USERPROFILE%\\.claude.json"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.claude\\skills"
+      ],
+      "config_path": "%USERPROFILE%\\.claude.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.claude/CLAUDE.md"
+      ],
+      "aliases": [
+        "claude",
+        "claude-code"
+      ]
+    },
+    {
+      "name": "Codex",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "codex"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.codex\\config.toml",
+          "%USERPROFILE%\\.codex\\auth.json"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.agents\\skills"
+      ],
+      "config_path": "%USERPROFILE%\\.codex\\config.toml",
+      "format": "toml",
+      "mcp_key_path": [
+        "mcp_servers"
+      ],
+      "rules_paths": [
+        "~/.codex/AGENTS.md"
+      ],
+      "aliases": [
+        "codex",
+        "openai-codex"
+      ]
+    },
+    {
+      "name": "Gemini CLI",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "gemini"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.gemini\\settings.json",
+          "%USERPROFILE%\\.gemini\\.env"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.gemini\\skills"
+      ],
+      "config_path": "%USERPROFILE%\\.gemini\\settings.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.gemini/GEMINI.md"
+      ],
+      "aliases": [
+        "gemini",
+        "gemini-cli"
+      ]
+    },
+    {
+      "name": "Cline",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [],
+        "config_paths": [
+          "%APPDATA%\\Code\\User\\globalStorage\\saoudrizwan.claude-dev\\settings\\cline_mcp_settings.json"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.cline\\skills"
+      ],
+      "config_path": "%APPDATA%\\Code\\User\\globalStorage\\saoudrizwan.claude-dev\\settings\\cline_mcp_settings.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/Documents/Cline/Rules"
+      ],
+      "aliases": [
+        "cline"
+      ]
+    },
+    {
+      "name": "Roo Code",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [],
+        "config_paths": [
+          "%APPDATA%\\Code\\User\\globalStorage\\RooVeterinaryInc.roo-cline\\settings\\mcp_settings.json"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.roo\\skills"
+      ],
+      "config_path": "%APPDATA%\\Code\\User\\globalStorage\\RooVeterinaryInc.roo-cline\\settings\\mcp_settings.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.roo/rules"
+      ],
+      "aliases": [
+        "roo",
+        "roo-code",
+        "roocode"
+      ]
+    },
+    {
+      "name": "Aider",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "aider"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.aider.conf.yml",
+          "%USERPROFILE%\\.env"
+        ]
+      },
+      "aliases": [
+        "aider"
+      ]
+    },
+    {
+      "name": "OpenCode",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "opencode"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.config\\opencode\\opencode.json"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.config\\opencode\\skills"
+      ],
+      "config_path": "%USERPROFILE%\\.config\\opencode\\opencode.json",
+      "format": "jsonc",
+      "mcp_key_path": [
+        "mcp"
+      ],
+      "rules_paths": [
+        "~/.config/opencode/AGENTS.md"
+      ],
+      "aliases": [
+        "opencode"
+      ]
+    },
+    {
+      "name": "Goose",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "goose"
+        ],
+        "config_paths": [
+          "%APPDATA%\\Block\\goose\\config\\config.yaml"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.agents\\skills"
+      ],
+      "config_path": "%APPDATA%\\Block\\goose\\config\\config.yaml",
+      "format": "yaml",
+      "mcp_key_path": [
+        "extensions"
+      ],
+      "rules_paths": [
+        "~/.config/goose/.goosehints"
+      ],
+      "aliases": [
+        "goose"
+      ]
+    },
+    {
+      "name": "WorkBuddy",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [
+          "%LOCALAPPDATA%\\Programs\\WorkBuddy"
+        ],
+        "commands": [],
+        "config_paths": [
+          "%USERPROFILE%\\.workbuddy\\settings.json",
+          "%USERPROFILE%\\.workbuddy\\models.json"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.workbuddy\\skills"
+      ],
+      "config_path": "%USERPROFILE%\\.workbuddy\\mcp.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.workbuddy/SOUL.md"
+      ],
+      "aliases": [
+        "workbuddy"
+      ]
+    },
+    {
+      "name": "Cherry Studio",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [
+          "%LOCALAPPDATA%\\Programs\\Cherry Studio\\Cherry Studio.exe"
+        ],
+        "commands": [],
+        "config_paths": [
+          "%APPDATA%\\CherryStudio"
+        ]
+      },
+      "aliases": [
+        "cherry",
+        "cherry-studio"
+      ]
+    },
+    {
+      "name": "DeepSeek Harness",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "dsh"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.dsh\\settings.yaml",
+          "%USERPROFILE%\\.dsh\\profiles\\acp\\cordis.patch.yml",
+          "%USERPROFILE%\\.dsh\\profiles\\desktop\\cordis.patch.yml",
+          "%USERPROFILE%\\.dsh\\profiles\\web\\cordis.patch.yml",
+          "%USERPROFILE%\\.dsh\\mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.dsh\\skills"
+      ],
+      "config_path": "%USERPROFILE%\\.dsh\\profiles\\acp\\cordis.patch.yml",
+      "format": "cordis_yaml",
+      "mcp_key_path": [
+        "hermes"
+      ],
+      "rules_paths": [
+        "~/.dsh/AGENTS.md"
+      ],
+      "aliases": [
+        "dsh",
+        "ds-harness",
+        "deepseek-harness"
+      ]
+    },
+    {
+      "name": "通义灵码",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [
+          "%LOCALAPPDATA%\\Programs\\Qoder"
+        ],
+        "commands": [
+          "qoder",
+          "lingma"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.qoder\\settings.json"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.qoder\\skills"
+      ],
+      "config_path": "%USERPROFILE%\\.qoder\\settings.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "aliases": [
+        "lingma",
+        "tongyi-lingma",
+        "qoder"
+      ]
+    },
+    {
+      "name": "百度 Comate",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "comate"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.comate\\mcp.json"
+        ]
+      },
+      "aliases": [
+        "comate",
+        "baidu-comate"
+      ]
+    },
+    {
+      "name": "CodeBuddy",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [
+          "%LOCALAPPDATA%\\Programs\\CodeBuddy"
+        ],
+        "commands": [
+          "codebuddy",
+          "buddycn"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.codebuddy\\settings.json",
+          "%USERPROFILE%\\.codebuddy\\models.json"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.codebuddy\\skills"
+      ],
+      "config_path": "%USERPROFILE%\\.codebuddy\\mcp.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "aliases": [
+        "codebuddy",
+        "tencent-codebuddy"
+      ]
+    },
+    {
+      "name": "Kimi",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [
+          "%LOCALAPPDATA%\\Programs\\Kimi"
+        ],
+        "commands": [
+          "kimi"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.kimi\\mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.kimi\\skills"
+      ],
+      "aliases": [
+        "kimi",
+        "moonshot"
+      ]
+    },
+    {
+      "name": "Qwen",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [
+          "%LOCALAPPDATA%\\Programs\\Qwen"
+        ],
+        "commands": [
+          "qwen"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.qwen\\mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.qwen\\skills"
+      ],
+      "aliases": [
+        "qwen",
+        "tongyi-qianwen"
+      ]
+    },
+    {
+      "name": "豆包",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [
+          "%LOCALAPPDATA%\\Doubao"
+        ],
+        "commands": [],
+        "config_paths": [
+          "%LOCALAPPDATA%\\Doubao"
+        ]
+      },
+      "aliases": [
+        "doubao",
+        "bytedance-doubao",
+        "豆包工作"
+      ]
+    },
+    {
+      "name": "QwenWork",
+      "type": "AI Assistant",
+      "install": {
+        "app_bundles": [],
+        "commands": [],
+        "config_paths": [
+          "%USERPROFILE%\\.qwenworkcn"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.qwenworkcn\\skills"
+      ],
+      "aliases": [
+        "qwenwork",
+        "qwenoffice",
+        "千问办公",
+        "千问工作"
+      ]
+    },
+    {
+      "name": "TraeWork",
+      "type": "AI Assistant",
+      "install": {
+        "app_bundles": [],
+        "commands": [],
+        "config_paths": [
+          "%USERPROFILE%\\.trae-cn"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.trae-cn\\skills"
+      ],
+      "aliases": [
+        "traework",
+        "trae-work"
+      ]
+    },
+    {
+      "name": "Claude Desktop",
+      "type": "AI Assistant",
+      "install": {
+        "app_bundles": [],
+        "commands": [],
+        "config_paths": [
+          "%APPDATA%\\Claude\\claude_desktop_config.json"
+        ]
+      },
+      "config_path": "%APPDATA%\\Claude\\claude_desktop_config.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "aliases": [
+        "claude-desktop",
+        "claude-app"
+      ]
+    },
+    {
+      "name": "Huawei CodeArts",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "codearts"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.codearts\\mcp.json"
+        ]
+      },
+      "aliases": [
+        "codearts",
+        "huawei-codearts"
+      ]
+    },
+    {
+      "name": "DeepSeek",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [
+          "%LOCALAPPDATA%\\Programs\\DeepSeek"
+        ],
+        "commands": [
+          "deepseek"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.deepseek\\mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.deepseek\\skills"
+      ],
+      "aliases": [
+        "deepseek",
+        "deepseek-app"
+      ]
+    },
+    {
+      "name": "GitHub Copilot",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "copilot"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.copilot\\mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.copilot\\skills"
+      ],
+      "config_path": "~/.copilot/mcp.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "aliases": [
+        "copilot",
+        "github-copilot"
+      ]
+    },
+    {
+      "name": "Amazon Q",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "q"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.aws\\amazonq\\mcp.json"
+        ]
+      },
+      "aliases": [
+        "amazon-q",
+        "q-developer"
+      ]
+    },
+    {
+      "name": "Tabnine",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "tabnine"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.tabnine\\mcp.json"
+        ]
+      },
+      "aliases": [
+        "tabnine"
+      ]
+    },
+    {
+      "name": "Cody",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "cody"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.sourcegraph\\cody\\mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.sourcegraph\\cody\\skills"
+      ],
+      "aliases": [
+        "cody",
+        "sourcegraph-cody"
+      ]
+    },
+    {
+      "name": "Continue",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "continue"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.continue\\config.json"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.continue\\skills"
+      ],
+      "aliases": [
+        "continue",
+        "continue-dev"
+      ]
+    },
+    {
+      "name": "Augment Code",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "augment"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.augment\\mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.augment\\skills"
+      ],
+      "aliases": [
+        "augment",
+        "augment-code"
+      ]
+    },
+    {
+      "name": "Codeium",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [
+          "%LOCALAPPDATA%\\Programs\\Codeium"
+        ],
+        "commands": [
+          "codeium"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.codeium\\mcp.json"
+        ]
+      },
+      "aliases": [
+        "codeium"
+      ]
+    },
+    {
+      "name": "Reasonix",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "reasonix"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.reasonix\\config.toml"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.reasonix\\skills"
+      ],
+      "config_path": "%USERPROFILE%\\.reasonix\\config.toml",
+      "format": "reasonix_toml",
+      "mcp_key_path": [
+        "plugins"
+      ],
+      "aliases": [
+        "reasonix"
+      ]
+    },
+    {
+      "name": "Hermes Agent",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "hermes"
+        ],
+        "config_paths": [
+          "%USERPROFILE%\\.hermes\\config.yaml"
+        ]
+      },
+      "skills_paths": [
+        "%USERPROFILE%\\.agents\\skills"
+      ],
+      "config_path": "%USERPROFILE%\\.hermes\\config.yaml",
+      "format": "yaml",
+      "mcp_key_path": [
+        "mcp_servers"
+      ],
+      "aliases": [
+        "hermes",
+        "hermes-agent"
+      ]
+    }
+  ],
+  "linux": [
+    {
+      "name": "Cursor",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "cursor",
+          "agent"
+        ],
+        "config_paths": [
+          "~/.config/Cursor/User/settings.json",
+          "~/.cursor/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.cursor/skills"
+      ],
+      "config_path": "~/.cursor/mcp.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "aliases": [
+        "cursor"
+      ]
+    },
+    {
+      "name": "VS Code",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "code"
+        ],
+        "config_paths": [
+          "~/.config/Code/User/settings.json",
+          "~/.config/Code/User/mcp.json"
+        ]
+      },
+      "config_path": "~/.config/Code/User/mcp.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.copilot/copilot-instructions.md"
+      ],
+      "aliases": [
+        "vscode",
+        "visual-studio-code"
+      ]
+    },
+    {
+      "name": "Windsurf",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "windsurf"
+        ],
+        "config_paths": [
+          "~/.config/Windsurf/User/settings.json",
+          "~/.codeium/windsurf/mcp_config.json"
+        ]
+      },
+      "config_path": "~/.codeium/windsurf/mcp_config.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.codeium/windsurf/memories/global_rules.md"
+      ],
+      "aliases": [
+        "windsurf"
+      ]
+    },
+    {
+      "name": "TRAE",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "trae"
+        ],
+        "config_paths": [
+          "~/.config/Trae/User/settings.json",
+          "~/.config/Trae/User/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.trae/skills"
+      ],
+      "config_path": "~/.config/Trae/User/mcp.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.trae/rules"
+      ],
+      "aliases": [
+        "trae",
+        "trae-cn",
+        "traecode"
+      ]
+    },
+    {
+      "name": "Zed",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [
+          "~/.local/zed.app/bin/zed"
+        ],
+        "commands": [
+          "zed"
+        ],
+        "config_paths": [
+          "~/.config/zed/settings.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.agents/skills"
+      ],
+      "config_path": "~/.config/zed/settings.json",
+      "format": "json",
+      "mcp_key_path": [
+        "context_servers"
+      ],
+      "rules_paths": [
+        "~/.config/zed/AGENTS.md"
+      ],
+      "aliases": [
+        "zed"
+      ]
+    },
+    {
+      "name": "JetBrains IntelliJ IDEA",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [
+          "~/.local/share/JetBrains/Toolbox/apps"
+        ],
+        "commands": [
+          "idea"
+        ],
+        "config_paths": [
+          "~/.config/JetBrains"
+        ]
+      },
+      "aliases": [
+        "intellij",
+        "idea"
+      ]
+    },
+    {
+      "name": "JetBrains PyCharm",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [
+          "~/.local/share/JetBrains/Toolbox/apps"
+        ],
+        "commands": [
+          "pycharm"
+        ],
+        "config_paths": [
+          "~/.config/JetBrains"
+        ]
+      },
+      "aliases": [
+        "pycharm"
+      ]
+    },
+    {
+      "name": "JetBrains WebStorm",
+      "type": "AI IDE",
+      "install": {
+        "app_bundles": [
+          "~/.local/share/JetBrains/Toolbox/apps"
+        ],
+        "commands": [
+          "webstorm"
+        ],
+        "config_paths": [
+          "~/.config/JetBrains"
+        ]
+      },
+      "aliases": [
+        "webstorm"
+      ]
+    },
+    {
+      "name": "Claude Code",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [
+          "~/.local/bin/claude"
+        ],
+        "commands": [
+          "claude"
+        ],
+        "config_paths": [
+          "~/.claude/settings.json",
+          "~/.claude.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.claude/skills"
+      ],
+      "config_path": "~/.claude.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.claude/CLAUDE.md"
+      ],
+      "aliases": [
+        "claude",
+        "claude-code"
+      ]
+    },
+    {
+      "name": "Codex",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "codex"
+        ],
+        "config_paths": [
+          "~/.codex/config.toml",
+          "~/.codex/auth.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.agents/skills"
+      ],
+      "config_path": "~/.codex/config.toml",
+      "format": "toml",
+      "mcp_key_path": [
+        "mcp_servers"
+      ],
+      "rules_paths": [
+        "~/.codex/AGENTS.md"
+      ],
+      "aliases": [
+        "codex",
+        "openai-codex"
+      ]
+    },
+    {
+      "name": "Gemini CLI",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "gemini"
+        ],
+        "config_paths": [
+          "~/.gemini/settings.json",
+          "~/.gemini/.env"
+        ]
+      },
+      "skills_paths": [
+        "~/.gemini/skills"
+      ],
+      "config_path": "~/.gemini/settings.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.gemini/GEMINI.md"
+      ],
+      "aliases": [
+        "gemini",
+        "gemini-cli"
+      ]
+    },
+    {
+      "name": "Cline",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [],
+        "config_paths": [
+          "~/.config/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.cline/skills"
+      ],
+      "config_path": "~/.config/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/Documents/Cline/Rules"
+      ],
+      "aliases": [
+        "cline"
+      ]
+    },
+    {
+      "name": "Roo Code",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [],
+        "config_paths": [
+          "~/.config/Code/User/globalStorage/RooVeterinaryInc.roo-cline/settings/mcp_settings.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.roo/skills"
+      ],
+      "config_path": "~/.config/Code/User/globalStorage/RooVeterinaryInc.roo-cline/settings/mcp_settings.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.roo/rules"
+      ],
+      "aliases": [
+        "roo",
+        "roo-code",
+        "roocode"
+      ]
+    },
+    {
+      "name": "Aider",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "aider"
+        ],
+        "config_paths": [
+          "~/.aider.conf.yml",
+          "~/.env"
+        ]
+      },
+      "aliases": [
+        "aider"
+      ]
+    },
+    {
+      "name": "OpenCode",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "opencode"
+        ],
+        "config_paths": [
+          "~/.config/opencode/opencode.json",
+          "~/.config/opencode/tui.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.config/opencode/skills"
+      ],
+      "config_path": "~/.config/opencode/opencode.json",
+      "format": "jsonc",
+      "mcp_key_path": [
+        "mcp"
+      ],
+      "rules_paths": [
+        "~/.config/opencode/AGENTS.md"
+      ],
+      "aliases": [
+        "opencode"
+      ]
+    },
+    {
+      "name": "Goose",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "goose"
+        ],
+        "config_paths": [
+          "~/.config/goose/config.yaml"
+        ]
+      },
+      "skills_paths": [
+        "~/.agents/skills"
+      ],
+      "config_path": "~/.config/goose/config.yaml",
+      "format": "yaml",
+      "mcp_key_path": [
+        "extensions"
+      ],
+      "rules_paths": [
+        "~/.config/goose/.goosehints"
+      ],
+      "aliases": [
+        "goose"
+      ]
+    },
+    {
+      "name": "WorkBuddy",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "workbuddy"
+        ],
+        "config_paths": [
+          "~/.workbuddy/settings.json",
+          "~/.workbuddy/models.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.workbuddy/skills"
+      ],
+      "config_path": "~/.workbuddy/mcp.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "rules_paths": [
+        "~/.workbuddy/SOUL.md"
+      ],
+      "aliases": [
+        "workbuddy"
+      ]
+    },
+    {
+      "name": "Cherry Studio",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [],
+        "config_paths": [
+          "~/.config/CherryStudio"
+        ]
+      },
+      "aliases": [
+        "cherry",
+        "cherry-studio"
+      ]
+    },
+    {
+      "name": "DeepSeek Harness",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "dsh",
+          "/usr/local/bin/dsh"
+        ],
+        "config_paths": [
+          "~/.dsh/settings.yaml",
+          "~/.dsh/profiles/acp/cordis.patch.yml",
+          "~/.dsh/profiles/desktop/cordis.patch.yml",
+          "~/.dsh/profiles/web/cordis.patch.yml",
+          "~/.dsh/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.dsh/skills"
+      ],
+      "config_path": "~/.dsh/profiles/acp/cordis.patch.yml",
+      "format": "cordis_yaml",
+      "mcp_key_path": [
+        "hermes"
+      ],
+      "rules_paths": [
+        "~/.dsh/AGENTS.md"
+      ],
+      "aliases": [
+        "dsh",
+        "ds-harness",
+        "deepseek-harness"
+      ]
+    },
+    {
+      "name": "通义灵码",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "qoder",
+          "lingma"
+        ],
+        "config_paths": [
+          "~/.qoder/settings.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.qoder/skills"
+      ],
+      "config_path": "~/.qoder/settings.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "aliases": [
+        "lingma",
+        "tongyi-lingma",
+        "qoder"
+      ]
+    },
+    {
+      "name": "百度 Comate",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "comate"
+        ],
+        "config_paths": [
+          "~/.comate/mcp.json"
+        ]
+      },
+      "aliases": [
+        "comate",
+        "baidu-comate"
+      ]
+    },
+    {
+      "name": "CodeBuddy",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "codebuddy",
+          "buddycn"
+        ],
+        "config_paths": [
+          "~/.codebuddy/settings.json",
+          "~/.codebuddy/models.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.codebuddy/skills"
+      ],
+      "config_path": "~/.codebuddy/mcp.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "aliases": [
+        "codebuddy",
+        "tencent-codebuddy"
+      ]
+    },
+    {
+      "name": "Kimi",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "kimi"
+        ],
+        "config_paths": [
+          "~/.kimi/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.kimi/skills"
+      ],
+      "aliases": [
+        "kimi",
+        "moonshot"
+      ]
+    },
+    {
+      "name": "Qwen",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "qwen"
+        ],
+        "config_paths": [
+          "~/.qwen/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.qwen/skills"
+      ],
+      "aliases": [
+        "qwen",
+        "tongyi-qianwen"
+      ]
+    },
+    {
+      "name": "豆包",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [],
+        "config_paths": []
+      },
+      "aliases": [
+        "doubao",
+        "bytedance-doubao",
+        "豆包工作"
+      ]
+    },
+    {
+      "name": "QwenWork",
+      "type": "AI Assistant",
+      "install": {
+        "app_bundles": [],
+        "commands": [],
+        "config_paths": []
+      },
+      "skills_paths": [
+        "~/.qwenworkcn/skills"
+      ],
+      "aliases": [
+        "qwenwork",
+        "qwenoffice",
+        "千问办公",
+        "千问工作"
+      ]
+    },
+    {
+      "name": "TraeWork",
+      "type": "AI Assistant",
+      "install": {
+        "app_bundles": [],
+        "commands": [],
+        "config_paths": []
+      },
+      "skills_paths": [
+        "~/.trae-cn/skills"
+      ],
+      "aliases": [
+        "traework",
+        "trae-work"
+      ]
+    },
+    {
+      "name": "Claude Desktop",
+      "type": "AI Assistant",
+      "install": {
+        "app_bundles": [],
+        "commands": [],
+        "config_paths": [
+          "~/.config/Claude/claude_desktop_config.json"
+        ]
+      },
+      "config_path": "~/.config/Claude/claude_desktop_config.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "aliases": [
+        "claude-desktop",
+        "claude-app"
+      ]
+    },
+    {
+      "name": "Huawei CodeArts",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "codearts"
+        ],
+        "config_paths": [
+          "~/.codearts/mcp.json"
+        ]
+      },
+      "aliases": [
+        "codearts",
+        "huawei-codearts"
+      ]
+    },
+    {
+      "name": "DeepSeek",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "deepseek"
+        ],
+        "config_paths": [
+          "~/.deepseek/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.deepseek/skills"
+      ],
+      "aliases": [
+        "deepseek",
+        "deepseek-app"
+      ]
+    },
+    {
+      "name": "GitHub Copilot",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "copilot"
+        ],
+        "config_paths": [
+          "~/.copilot/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.copilot/skills"
+      ],
+      "config_path": "~/.copilot/mcp.json",
+      "format": "json",
+      "mcp_key_path": [
+        "mcpServers"
+      ],
+      "aliases": [
+        "copilot",
+        "github-copilot"
+      ]
+    },
+    {
+      "name": "Amazon Q",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "q"
+        ],
+        "config_paths": [
+          "~/.aws/amazonq/mcp.json"
+        ]
+      },
+      "aliases": [
+        "amazon-q",
+        "q-developer"
+      ]
+    },
+    {
+      "name": "Tabnine",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "tabnine"
+        ],
+        "config_paths": [
+          "~/.tabnine/mcp.json"
+        ]
+      },
+      "aliases": [
+        "tabnine"
+      ]
+    },
+    {
+      "name": "Cody",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "cody"
+        ],
+        "config_paths": [
+          "~/.sourcegraph/cody/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.sourcegraph/cody/skills"
+      ],
+      "aliases": [
+        "cody",
+        "sourcegraph-cody"
+      ]
+    },
+    {
+      "name": "Continue",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "continue"
+        ],
+        "config_paths": [
+          "~/.continue/config.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.continue/skills"
+      ],
+      "aliases": [
+        "continue",
+        "continue-dev"
+      ]
+    },
+    {
+      "name": "Augment Code",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "augment"
+        ],
+        "config_paths": [
+          "~/.augment/mcp.json"
+        ]
+      },
+      "skills_paths": [
+        "~/.augment/skills"
+      ],
+      "aliases": [
+        "augment",
+        "augment-code"
+      ]
+    },
+    {
+      "name": "Codeium",
+      "type": "IDE Plugin",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "codeium"
+        ],
+        "config_paths": [
+          "~/.codeium/mcp.json"
+        ]
+      },
+      "aliases": [
+        "codeium"
+      ]
+    },
+    {
+      "name": "Reasonix",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "reasonix"
+        ],
+        "config_paths": [
+          "~/.reasonix/config.toml"
+        ]
+      },
+      "skills_paths": [
+        "~/.reasonix/skills"
+      ],
+      "config_path": "~/.reasonix/config.toml",
+      "format": "reasonix_toml",
+      "mcp_key_path": [
+        "plugins"
+      ],
+      "aliases": [
+        "reasonix"
+      ]
+    },
+    {
+      "name": "Hermes Agent",
+      "type": "AI Agent",
+      "install": {
+        "app_bundles": [],
+        "commands": [
+          "hermes"
+        ],
+        "config_paths": [
+          "~/.hermes/config.yaml"
+        ]
+      },
+      "skills_paths": [
+        "~/.agents/skills"
+      ],
+      "config_path": "~/.hermes/config.yaml",
+      "format": "yaml",
+      "mcp_key_path": [
+        "mcp_servers"
+      ],
+      "aliases": [
+        "hermes",
+        "hermes-agent"
+      ]
+    }
+  ]
+}

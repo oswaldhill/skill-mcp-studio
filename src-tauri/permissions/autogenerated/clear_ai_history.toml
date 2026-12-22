@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-clear-ai-history"
+description = "Enables the clear_ai_history command without any pre-configured scope."
+commands.allow = ["clear_ai_history"]
+
+[[permission]]
+identifier = "deny-clear-ai-history"
+description = "Denies the clear_ai_history command without any pre-configured scope."
+commands.deny = ["clear_ai_history"]

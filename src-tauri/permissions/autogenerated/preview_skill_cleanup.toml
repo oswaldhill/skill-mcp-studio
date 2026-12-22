@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-preview-skill-cleanup"
+description = "Enables the preview_skill_cleanup command without any pre-configured scope."
+commands.allow = ["preview_skill_cleanup"]
+
+[[permission]]
+identifier = "deny-preview-skill-cleanup"
+description = "Denies the preview_skill_cleanup command without any pre-configured scope."
+commands.deny = ["preview_skill_cleanup"]

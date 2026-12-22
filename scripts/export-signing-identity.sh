@@ -61,8 +61,8 @@ echo
 [ "${#P12PASS}" -ge 8 ] || die "密码至少 8 位"
 
 TMP_ALL="$(mktemp -t all-id).p12"
-TMP_PEM="$(mktemp -t all-id).pem"
-cleanup() { rm -f "$TMP_ALL" "$TMP_PEM" "$OUT_P12.crt.pem" "$OUT_P12.key.pem"; }
+TMP_KEY="$(mktemp -t all-id).key.pem"
+cleanup() { rm -f "$TMP_ALL" "$TMP_KEY"; }
 trap cleanup EXIT
 
 echo "    正在导出（等待授权中，最长 120 秒）..."
@@ -89,66 +89,27 @@ ok "已导出到临时文件"
 step "提取目标身份（排除无关证书）"
 # macOS 的 security export 用 RC2-40-CBC 加密 p12，OpenSSL 3.x 默认禁用了该
 # 弱算法，直接 openssl pkcs12 会报 "unknown cipher:RC2-40-CBC"。必须加 -legacy。
-if ! openssl pkcs12 -legacy -in "$TMP_ALL" -passin "pass:$P12PASS" -nodes -out "$TMP_PEM" 2>/dev/null; then
+if ! openssl pkcs12 -legacy -in "$TMP_ALL" -passin "pass:$P12PASS" -nocerts -nodes -out "$TMP_KEY" 2>/dev/null; then
   # 老版本 OpenSSL（1.x）不认 -legacy，回退普通方式
-  openssl pkcs12 -in "$TMP_ALL" -passin "pass:$P12PASS" -nodes -out "$TMP_PEM" 2>/dev/null \
+  openssl pkcs12 -in "$TMP_ALL" -passin "pass:$P12PASS" -nocerts -nodes -out "$TMP_KEY" 2>/dev/null \
     || die "临时 p12 解密失败"
 fi
 
-python3 - "$TMP_PEM" "$OUT_P12" "$P12PASS" "$IDENTITY" <<'PY'
-import re, subprocess, sys, pathlib
-pem_path, out_p12, password, identity = sys.argv[1:5]
-# 证书属性头（friendlyName 等）可能含中文，非 UTF-8；用 errors='ignore' 容错。
-# 需要匹配的 PEM 块本身是 ASCII，不受影响。
-text = pathlib.Path(pem_path).read_bytes().decode('utf-8', errors='ignore')
-certs = re.findall(r'-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----', text, re.S)
-keys = re.findall(r'-----BEGIN (?:RSA |EC |ENCRYPTED )?PRIVATE KEY-----.*?-----END (?:RSA |EC |ENCRYPTED )?PRIVATE KEY-----', text, re.S)
-
-target = None
-for cert in certs:
-    info = subprocess.run(['openssl','x509','-noout','-subject'],
-                          input=cert, capture_output=True, text=True).stdout
-    if identity in info:
-        target = cert
-        break
-if target is None:
-    sys.exit('    未在导出内容中找到目标证书')
-if not keys:
-    sys.exit('    导出内容中没有私钥（授权可能未完成）')
-
-def mod_cert(c):
-    return subprocess.run(['openssl','x509','-noout','-modulus'],
-                          input=c, capture_output=True, text=True).stdout.strip()
-def mod_key(k):
-    return subprocess.run(['openssl','rsa','-noout','-modulus'],
-                          input=k, capture_output=True, text=True).stdout.strip()
-
-# 按索引配对在输出顺序错乱时会静默配错，生成「能导入但签不出名」的坏 p12。
-# 用 RSA modulus 交叉校验，不匹配则遍历全部私钥精确查找。
-want = mod_cert(target)
-key = keys[0]
-if mod_key(key) != want:
-    for candidate in keys:
-        if mod_key(candidate) == want:
-            key = candidate
-            break
-    else:
-        sys.exit('    私钥与证书不匹配，且未找到配对私钥')
-
-crt_tmp, key_tmp = out_p12 + '.crt.pem', out_p12 + '.key.pem'
-pathlib.Path(crt_tmp).write_text(target + '\n')
-pathlib.Path(key_tmp).write_text(key + '\n')
-# 必须用 -legacy 导出：OpenSSL 3.x 默认生成 AES-256 + SHA-256 的现代 p12，
-# 而 macOS 的 security import 只认旧格式（RC2/3DES + SHA-1 MAC），
-# 现代格式会报 "MAC verification failed during PKCS12 import (wrong password?)"。
-r = subprocess.run(['openssl','pkcs12','-export','-legacy','-out',out_p12,
-                    '-inkey',key_tmp,'-in',crt_tmp,
-                    '-passout','pass:'+password], capture_output=True, text=True)
-if r.returncode != 0:
-    sys.exit('    重新打包失败: ' + r.stderr.strip())
-print('    ✓ 已生成 ' + out_p12)
-PY
-[ $? -eq 0 ] || die "提取失败"
+if [ ! -s "$TMP_KEY" ]; then
+  die "导出内容中没有私钥（授权可能未完成）"
+fi
+cert_pub="$(openssl x509 -in "$OUT_CRT" -pubkey -noout 2>/dev/null \
+  | openssl pkey -pubin -outform DER 2>/dev/null | shasum -a 256 | awk '{print $1}')"
+key_pub="$(openssl pkey -in "$TMP_KEY" -pubout -outform DER 2>/dev/null \
+  | shasum -a 256 | awk '{print $1}')"
+if [ -z "$cert_pub" ] || [ "$cert_pub" != "$key_pub" ]; then
+  die "私钥与证书不匹配，或私钥类型不受支持"
+fi
+# macOS 的 security import 只认旧格式（RC2/3DES + SHA-1 MAC）。
+openssl pkcs12 -export -legacy -out "$OUT_P12" -inkey "$TMP_KEY" -in "$OUT_CRT" \
+  -passout "pass:$P12PASS" >/dev/null 2>&1 \
+  || die "重新打包失败"
+ok "已生成 $OUT_P12"
 
 step "校验产物"
 openssl pkcs12 -in "$OUT_P12" -passin "pass:$P12PASS" -nokeys -info 2>/dev/null \

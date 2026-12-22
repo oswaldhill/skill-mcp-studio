@@ -45,7 +45,7 @@ open -a /Applications/skill-mcp-studio.app
 **先跑探针**：
 
 ```bash
-python3 -m unittest tests.test_gui_interaction   # 或任意交互测试
+cargo xtask test-ui          # Node helper + Chrome 131 交互测试
 ```
 
 | 探针结果 | 结论 |

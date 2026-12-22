@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-probe-ai-model"
+description = "Enables the probe_ai_model command without any pre-configured scope."
+commands.allow = ["probe_ai_model"]
+
+[[permission]]
+identifier = "deny-probe-ai-model"
+description = "Denies the probe_ai_model command without any pre-configured scope."
+commands.deny = ["probe_ai_model"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-restore-config-backup"
+description = "Enables the restore_config_backup command without any pre-configured scope."
+commands.allow = ["restore_config_backup"]
+
+[[permission]]
+identifier = "deny-restore-config-backup"
+description = "Denies the restore_config_backup command without any pre-configured scope."
+commands.deny = ["restore_config_backup"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rename-skill"
+description = "Enables the rename_skill command without any pre-configured scope."
+commands.allow = ["rename_skill"]
+
+[[permission]]
+identifier = "deny-rename-skill"
+description = "Denies the rename_skill command without any pre-configured scope."
+commands.deny = ["rename_skill"]

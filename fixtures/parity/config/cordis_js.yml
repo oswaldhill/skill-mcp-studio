@@ -1,0 +1,9 @@
+# cordis patch with custom tag
+- id: mcp-remote
+  config:
+    serverName: example-remote
+    url: https://example.invalid/mcp
+  disabled: !!js process.env.DISABLE === '1'
+- id: keep-entry
+  config:
+    note: keep-me

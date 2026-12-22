@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-refresh-snapshot"
+description = "Enables the refresh_snapshot command without any pre-configured scope."
+commands.allow = ["refresh_snapshot"]
+
+[[permission]]
+identifier = "deny-refresh-snapshot"
+description = "Denies the refresh_snapshot command without any pre-configured scope."
+commands.deny = ["refresh_snapshot"]

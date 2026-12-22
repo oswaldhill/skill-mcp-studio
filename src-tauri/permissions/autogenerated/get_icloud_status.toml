@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-icloud-status"
+description = "Enables the get_icloud_status command without any pre-configured scope."
+commands.allow = ["get_icloud_status"]
+
+[[permission]]
+identifier = "deny-get-icloud-status"
+description = "Denies the get_icloud_status command without any pre-configured scope."
+commands.deny = ["get_icloud_status"]

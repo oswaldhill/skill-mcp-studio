@@ -1,0 +1,24 @@
+[package]
+name = "sms-audit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+sms-contracts = { path = "../sms-contracts" }
+sms-foundation = { path = "../sms-foundation" }
+sms-config = { path = "../sms-config" }
+sms-skills = { path = "../sms-skills" }
+sms-mcp = { path = "../sms-mcp" }
+sms-dsh = { path = "../sms-dsh" }
+sms-data = { path = "../sms-data" }
+sms-ai = { path = "../sms-ai" }
+chrono = { workspace = true }
+csv = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

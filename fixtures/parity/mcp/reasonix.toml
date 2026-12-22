@@ -1,0 +1,5 @@
+# reasonix plugin array
+plugins = [
+  { name = "keep", command = "keep --flag" },
+  { name = "old", command = "npx -y old-server" },
+]

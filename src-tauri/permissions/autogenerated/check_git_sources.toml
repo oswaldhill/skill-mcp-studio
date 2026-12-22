@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-check-git-sources"
+description = "Enables the check_git_sources command without any pre-configured scope."
+commands.allow = ["check_git_sources"]
+
+[[permission]]
+identifier = "deny-check-git-sources"
+description = "Denies the check_git_sources command without any pre-configured scope."
+commands.deny = ["check_git_sources"]

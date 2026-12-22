@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-dsh-market"
+description = "Enables the get_dsh_market command without any pre-configured scope."
+commands.allow = ["get_dsh_market"]
+
+[[permission]]
+identifier = "deny-get-dsh-market"
+description = "Denies the get_dsh_market command without any pre-configured scope."
+commands.deny = ["get_dsh_market"]

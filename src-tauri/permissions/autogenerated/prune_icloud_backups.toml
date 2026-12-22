@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prune-icloud-backups"
+description = "Enables the prune_icloud_backups command without any pre-configured scope."
+commands.allow = ["prune_icloud_backups"]
+
+[[permission]]
+identifier = "deny-prune-icloud-backups"
+description = "Denies the prune_icloud_backups command without any pre-configured scope."
+commands.deny = ["prune_icloud_backups"]

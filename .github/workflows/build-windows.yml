@@ -5,8 +5,6 @@ on:
     branches: [master]
     tags: ['v*']
     paths-ignore:
-      # Q1-3：文档/说明类改动不可能影响构建产物，却会拉起三平台全量打包
-      # （macOS 那条 timeout 45 分钟）。tags 触发不受影响（发版必须构建）。
       - 'docs/**'
       - '**.md'
       - 'LICENSE'
@@ -14,181 +12,531 @@ on:
     branches: [master]
   workflow_dispatch:
 
-# B-4: 同一 ref 的重复触发串行化，取消在途旧跑。
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Q0-2：顶层收窄为只读。原来顶层就是 contents: write，而本 workflow 同时被
-# pull_request 触发 —— PR 场景下这一步授权超出所需（最小权限原则）。
-# 需要写权限的只有「上传 release 资产」，因此把它下放到发布 job（见文件末尾）。
 permissions:
   contents: read
 
 jobs:
-  build-windows:
-    name: Build Windows app (NSIS + MSI)
+  rust-windows:
+    name: Rust signed Windows build
     runs-on: windows-latest
-    timeout-minutes: 60
-    env:
-      # 将 secret 提升为 job 级环境变量，供步骤 if 条件判断。
-      # （GitHub Actions 的 secrets 上下文不可直接在 if 表达式中使用）
-      WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
-      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+    timeout-minutes: 90
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # Round 32（CI 抓出来的真缺陷）：beforeBuildCommand 跑的是 Python 脚本
-      # scripts/build_gui.py，但本 workflow 原先没装 Python —— macOS/Linux runner
-      # 恰好自带 python3 所以侥幸通过，Windows 上四段 || 全失败、构建中止
-      # （步骤 7 failure，HEAD 7fb4d22）。构建依赖必须显式声明。
-      - name: Setup Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.11'
+      - name: Require Authenticode signing credentials
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE) -or
+              [string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) {
+            Write-Error "::error::public Windows builds require WINDOWS_CERTIFICATE and WINDOWS_CERTIFICATE_PASSWORD; unsigned candidates are internal-only and never uploaded as release artifacts"
+            exit 1
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP "skill-mcp-studio-codesign.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
 
-      - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@1.98.1  # Q0-1: 钉具体版本；@stable 会在上游发版时无声切换编译器
+      - name: Setup Rust 1.98.1
+        uses: dtolnay/rust-toolchain@1.98.1
         with:
           targets: x86_64-pc-windows-msvc
+          components: rustfmt, clippy
 
-      - name: Cache Cargo dependencies
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
+      - name: Verify Rust 1.98.1
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $rustc = rustc --version
+          if ($LASTEXITCODE -ne 0 -or ($rustc -join " ") -notmatch '1\.98\.1') {
+            throw "rustc 1.98.1 verification failed: $rustc"
+          }
+          $rustfmt = rustfmt --version
+          if ($LASTEXITCODE -ne 0) { throw "rustfmt verification failed: $rustfmt" }
+          $clippy = cargo clippy --version
+          if ($LASTEXITCODE -ne 0) { throw "clippy verification failed: $clippy" }
 
-      - name: Setup Node
+      - name: Setup Node 20
         uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: '20'
 
-      # Round 32：gui/dist 被 .gitignore 排除，CI 全新 checkout 时不存在，
-      # 必须先生成 —— 显式放一步，失败时能直接看到是哪一步，而不是藏在
-      # Tauri 的 beforeBuildCommand 里只留下一个 exit code。
-      - name: Generate frontend dist (gui/dist)
-        run: |
-          python scripts/build_gui.py
-          python scripts/build_gui.py --check
-
-      - name: Install Tauri CLI
-        run: npm install -g @tauri-apps/cli@2
-
-      # 内置 CLI（v0.57.0 起 App 自带命令行工具，见 tauri.conf.json 的
-      # `bundle.resources`）。`src-tauri/binaries/` 是 PyInstaller 产物、**不进
-      # 版本库**，必须在这里现打；否则 tauri-build 报
-      # `resource path binaries/skill-mcp-studio-cli doesn't exist`。
-      # Windows 的解释器名是 python（不是 python3）。
-      - name: Bundle Python CLI (PyInstaller)
-        env:
-          # 控制台默认 cp936，脚本的中文提示会抛 UnicodeEncodeError（见脚本内注释）。
-          PYTHONIOENCODING: utf-8
-        run: |
-          # PyYAML / certifi 是 **运行时** 依赖（见 pyproject.toml）：
-          # PyInstaller 只打包它找得到的模块，CI 环境不装就会打出
-          # `ModuleNotFoundError: No module named 'yaml'` 的坏包 ——
-          # 本地能过是因为开发机早就装了它们。
-          python -m pip install --upgrade pip pyyaml certifi pyinstaller
-          python scripts/build_bundle.py
-
-      # 前端为纯静态单文件（gui/dashboard.html，frontendDist=../gui/dist，由 beforeBuildCommand 生成），无 npm 构建。
-      # 用 --bundles 覆盖 config 里 macOS 专属的 "app"，产出 Windows 安装包：
-      #   nsis -> .exe 安装器；msi -> .msi（WiX）。
-      # 注意：逗号分隔值必须加引号，否则 PowerShell 把 'nsis,msi' 当成数组拆开。
-      - name: Build Tauri app (NSIS + MSI)
-        working-directory: src-tauri
-        run: tauri build --bundles "nsis,msi"
-
-      - name: Collect artifacts
+      - name: Verify Node 20 and Tauri CLI 2.12.2
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          $bundle = "src-tauri/target/release/bundle"
-          Get-ChildItem -Path $bundle -Recurse -Include *.exe,*.msi |
-            Copy-Item -Destination dist -Force
-          # B-6: 生成 SHA256 校验和，供用户校验下载完整性。
-          $sums = Get-ChildItem -Path dist -Include *.exe,*.msi -Recurse |
-            ForEach-Object {
-              $h = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLower()
-              "$h  $($_.Name)"
+          $ErrorActionPreference = "Stop"
+          node -e "if (!process.versions.node.startsWith('20.')) process.exit(1)"
+          if ($LASTEXITCODE -ne 0) { throw "Node 20 verification failed" }
+          npm install --global @tauri-apps/cli@2.12.2
+          if ($LASTEXITCODE -ne 0) { throw "npm install failed" }
+          $tauriVersion = tauri --version
+          if ($LASTEXITCODE -ne 0 -or ($tauriVersion -join " ") -notmatch '2\.12\.2') {
+            throw "Tauri CLI 2.12.2 verification failed: $tauriVersion"
+          }
+
+      - name: Install pnpm for tag benchmark
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          npm install --global pnpm@10.28.2
+          if ($LASTEXITCODE -ne 0) { throw "pnpm install failed" }
+          $pnpmVersion = (pnpm --version).Trim()
+          if ($pnpmVersion -ne "10.28.2") {
+            throw "pnpm 10.28.2 verification failed: $pnpmVersion"
+          }
+
+      - name: Setup Chrome for Testing 131.0.6778.204
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: 131.0.6778.204
+
+      - name: Export pinned Chrome path
+        shell: pwsh
+        run: |
+          "CHROME_BIN=${{ steps.setup-chrome.outputs.chrome-path }}" |
+            Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Verify pinned Chrome
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # Chrome 131 on Windows does not emit --version to stdout; verify both
+          # setup-chrome's measured output and the executable's file metadata.
+          $setupVersion = "${{ steps.setup-chrome.outputs.chrome-version }}".Trim()
+          $chromeVersion = (Get-Item -LiteralPath $env:CHROME_BIN).VersionInfo.ProductVersion.Trim()
+          if ($setupVersion -ne "131.0.6778.204" -or
+              $chromeVersion -notmatch '^131\.0\.6778\.204(\.|\s|$)') {
+            throw "Chrome 131.0.6778.204 verification failed: setup=$setupVersion file=$chromeVersion"
+          }
+
+      - name: Cache Cargo roots and workspace target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-rust-1.98.1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-cargo-rust-1.98.1-
+
+      - name: Install and verify pinned Windows packaging tools
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          function Get-PinnedFile([string]$Url, [string]$OutFile, [string]$Algorithm, [string]$Expected) {
+            & curl.exe --fail --location --retry 3 --silent --show-error --output $OutFile $Url
+            if ($LASTEXITCODE -ne 0) { throw "download failed: $Url" }
+            $actual = (Get-FileHash -Path $OutFile -Algorithm $Algorithm).Hash.ToLowerInvariant()
+            if ($actual -ne $Expected.ToLowerInvariant()) {
+              throw "checksum mismatch for $Url"
             }
-          # 校验和文件带**平台后缀**（2026-12-15 修）：
-          # 三个平台的 workflow 各自生成同名 `SHA256SUMS` 并上传到同一个
-          # Release，后传的会覆盖前面的 —— 实测 v0.59.7 的 SHA256SUMS 里
-          # 只剩 Linux 的 5 条，macOS/Windows 的校验和全丢了。
-          # 加后缀后三份共存，各自只列本平台产物。
-          Set-Content -Path "dist\SHA256SUMS.windows" -Value $sums -Encoding ascii
-          Get-ChildItem dist | Select-Object Name, Length
+          }
 
-      # 仅当配置了 WINDOWS_CERTIFICATE（base64 .pfx）时用 signtool 签名；
-      # 未配置时跳过，构建不中断（安装包仍可用，只是触发 SmartScreen 警告）。
-      # 证书到位后：在仓库 Settings → Secrets 添加
-      #   WINDOWS_CERTIFICATE_PASSWORD（.pfx 导出密码）
-      #   WINDOWS_CERTIFICATE（PowerShell: [Convert]::ToBase64String([IO.File]::ReadAllBytes('cert.pfx'))）
-      # 即可自动启用签名，无需改代码。时间戳服务器默认 DigiCert，可用
-      #   WINDOWS_TIMESTAMP_URL 覆盖（企业可能要求内网时间戳）。
-      - name: Sign binaries (when certificate configured)
-        if: ${{ env.WINDOWS_CERTIFICATE != '' }}
+          $sevenZipInstaller = Join-Path $env:RUNNER_TEMP "7z2409-x64.exe"
+          Get-PinnedFile `
+            "https://www.7-zip.org/a/7z2409-x64.exe" `
+            $sevenZipInstaller `
+            "SHA256" `
+            "bdd1a33de78618d16ee4ce148b849932c05d0015491c34887846d431d29f308e"
+          $install = Start-Process -FilePath $sevenZipInstaller -ArgumentList "/S" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "7-Zip installer failed with $($install.ExitCode)" }
+          $sevenZip = @(
+            (Join-Path $env:ProgramFiles "7-Zip\7z.exe"),
+            (Join-Path ${env:ProgramFiles(x86)} "7-Zip\7z.exe")
+          ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+          if (-not $sevenZip) { throw "7z.exe not found after install" }
+          $sevenZipVersion = (Get-Item $sevenZip).VersionInfo.ProductVersion
+          if (-not $sevenZipVersion) { $sevenZipVersion = (Get-Item $sevenZip).VersionInfo.FileVersion }
+          if (-not $sevenZipVersion -or $sevenZipVersion -notmatch '^24\.09(\.|$)') {
+            throw "7-Zip 24.09 verification failed: $sevenZipVersion"
+          }
+          (Split-Path $sevenZip) | Out-File -FilePath $env:GITHUB_PATH -Encoding ascii -Append
+
+          $wixZip = Join-Path $env:RUNNER_TEMP "wix314-binaries.zip"
+          Get-PinnedFile `
+            "https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip" `
+            $wixZip `
+            "SHA256" `
+            "6ac824e1642d6f7277d0ed7ea09411a508f6116ba6fae0aa5f2c7daa2ff43d31"
+          $wixDir = Join-Path (Get-Location) "src-tauri\target\.tauri\WixTools314"
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $wixDir
+          New-Item -ItemType Directory -Force -Path $wixDir | Out-Null
+          Expand-Archive -Path $wixZip -DestinationPath $wixDir -Force
+          foreach ($file in @(
+            "candle.exe", "candle.exe.config", "darice.cub", "light.exe", "light.exe.config",
+            "wconsole.dll", "winterop.dll", "wix.dll", "WixUIExtension.dll", "WixUtilExtension.dll"
+          )) {
+            if (-not (Test-Path (Join-Path $wixDir $file))) { throw "missing WiX file: $file" }
+          }
+          $wixVersion = (Get-Item (Join-Path $wixDir "candle.exe")).VersionInfo.ProductVersion
+          if (-not $wixVersion) { $wixVersion = (Get-Item (Join-Path $wixDir "candle.exe")).VersionInfo.FileVersion }
+          if (-not $wixVersion -or $wixVersion -notmatch '^3\.14\.1(\.|$)') {
+            throw "WiX 3.14.1 verification failed: $wixVersion"
+          }
+
+          $nsisZip = Join-Path $env:RUNNER_TEMP "nsis-3.10.zip"
+          Get-PinnedFile `
+            "https://downloads.sourceforge.net/project/nsis/NSIS%203/3.10/nsis-3.10.zip" `
+            $nsisZip `
+            "SHA256" `
+            "fcdce3229717a2a148e7cda0ab5bdb667f39d8fb33ede1da8dabc336bd5ad110"
+          $nsisExtract = Join-Path $env:RUNNER_TEMP "nsis-3.10-extract"
+          Expand-Archive -Path $nsisZip -DestinationPath $nsisExtract -Force
+          $nsisRoot = Join-Path $nsisExtract "nsis-3.10"
+          $nsisDir = Join-Path (Get-Location) "src-tauri\target\.tauri\NSIS"
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $nsisDir
+          New-Item -ItemType Directory -Force -Path $nsisDir | Out-Null
+          Copy-Item -Path (Join-Path $nsisRoot "*") -Destination $nsisDir -Recurse -Force
+          $tauriUtilsDll = Join-Path $env:RUNNER_TEMP "nsis_tauri_utils.dll"
+          Get-PinnedFile `
+            "https://github.com/tauri-apps/nsis-tauri-utils/releases/download/nsis_tauri_utils-v0.5.3/nsis_tauri_utils.dll" `
+            $tauriUtilsDll `
+            "SHA1" `
+            "75197FEE3C6A814FE035788D1C34EAD39349B860"
+          $nsisPluginDir = Join-Path $nsisDir "Plugins\x86-unicode\additional"
+          New-Item -ItemType Directory -Force -Path $nsisPluginDir | Out-Null
+          Copy-Item -Force $tauriUtilsDll (Join-Path $nsisPluginDir "nsis_tauri_utils.dll")
+          foreach ($rel in @(
+            "makensis.exe", "Bin\makensis.exe", "Stubs\lzma-x86-unicode",
+            "Stubs\lzma_solid-x86-unicode", "Include\MUI2.nsh", "Include\FileFunc.nsh",
+            "Include\x64.nsh", "Include\nsDialogs.nsh", "Include\WinMessages.nsh",
+            "Include\Win\COM.nsh", "Include\Win\Propkey.nsh", "Include\Win\RestartManager.nsh",
+            "Plugins\x86-unicode\additional\nsis_tauri_utils.dll"
+          )) {
+            if (-not (Test-Path (Join-Path $nsisDir $rel))) { throw "missing NSIS file: $rel" }
+          }
+          $nsisVersion = (& (Join-Path $nsisDir "makensis.exe") /VERSION 2>&1 | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $nsisVersion -notmatch '3\.10') {
+            throw "NSIS 3.10 verification failed: $nsisVersion"
+          }
+
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" `
+            -Filter signtool.exe -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
+          if (-not $signtool) {
+            $command = Get-Command signtool.exe -ErrorAction SilentlyContinue
+            if ($command) { $signtool = Get-Item $command.Source }
+          }
+          if (-not $signtool) { throw "signtool.exe not found" }
+          (Split-Path $signtool.FullName) | Out-File -FilePath $env:GITHUB_PATH -Encoding ascii -Append
+
+      - name: Prepare generated frontend and CLI inputs
+        run: cargo xtask prepare
+
+      # The UI/Chrome suite is enforced by test.yml on Ubuntu; this packaging
+      # job still pins Chrome and verifies the installed binary version above.
+
+      - name: Build independent CLI
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo build --release --locked --target x86_64-pc-windows-msvc `
+            -p sms-cli --bin skill-mcp-studio-cli
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force -Path src-tauri\binaries,dist | Out-Null
+          $source = "src-tauri\target\x86_64-pc-windows-msvc\release\skill-mcp-studio-cli.exe"
+          if (-not (Test-Path $source)) { throw "built CLI missing: $source" }
+          Copy-Item -Force $source "src-tauri\binaries\skill-mcp-studio-cli.exe"
+          Copy-Item -Force $source "dist\skill-mcp-studio-x86_64-pc-windows-msvc.exe"
+
+      - name: Build unsigned Windows app shell
+        run: tauri build --target x86_64-pc-windows-msvc --no-bundle --no-sign
+
+      - name: Verify app shell before signing
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $app = "src-tauri\target\x86_64-pc-windows-msvc\release\skill-mcp-studio.exe"
+          $builtin = "src-tauri\binaries\skill-mcp-studio-cli.exe"
+          $standalone = "dist\skill-mcp-studio-x86_64-pc-windows-msvc.exe"
+          foreach ($path in @($app, $builtin, $standalone)) {
+            if (-not (Test-Path $path)) { throw "missing pre-sign artifact: $path" }
+          }
+
+      - name: Sign app main binary, built-in CLI, and standalone CLI
         shell: pwsh
         env:
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
           WINDOWS_TIMESTAMP_URL: ${{ secrets.WINDOWS_TIMESTAMP_URL || 'https://timestamp.digicert.com' }}
         run: |
-          Write-Host "导入 .pfx 证书用于代码签名"
-          $pfx = "$env:RUNNER_TEMP\codesign.pfx"
-          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
-          $timestamp = $env:WINDOWS_TIMESTAMP_URL
-          $files = Get-ChildItem -Path dist -Include *.exe,*.msi -Recurse
-          foreach ($f in $files) {
-            Write-Host "签名: $($f.FullName)"
-            & signtool sign /fd SHA256 /f $pfx /p $env:WINDOWS_CERTIFICATE_PASSWORD `
-              /tr $timestamp /td SHA256 $f.FullName
-            if ($LASTEXITCODE -ne 0) { Write-Error "signtool 签名失败"; exit $LASTEXITCODE }
+          $ErrorActionPreference = "Stop"
+          $pfx = Join-Path $env:RUNNER_TEMP "skill-mcp-studio-codesign.pfx"
+          $signtool = (Get-Command signtool.exe -ErrorAction Stop).Source
+          foreach ($path in @(
+            "src-tauri\target\x86_64-pc-windows-msvc\release\skill-mcp-studio.exe",
+            "src-tauri\binaries\skill-mcp-studio-cli.exe",
+            "dist\skill-mcp-studio-x86_64-pc-windows-msvc.exe"
+          )) {
+            & $signtool sign /fd SHA256 /f $pfx /p $env:WINDOWS_CERTIFICATE_PASSWORD `
+              /tr $env:WINDOWS_TIMESTAMP_URL /td SHA256 $path
+            if ($LASTEXITCODE -ne 0) { throw "signtool sign failed: $path" }
+            & $signtool verify /pa /v $path
+            if ($LASTEXITCODE -ne 0) { throw "signtool verify failed: $path" }
           }
-          Remove-Item $pfx -Force
-          Write-Host "签名完成，验证:"
-          foreach ($f in $files) { & signtool verify /pa /v $f.FullName }
 
-      # 非 tag 触发（push/PR/manual）：仅上传构建产物作为 artifact 校验
-      - name: Upload artifacts (build validation)
-        # 总是上传：tag 触发时由 release job 取用（Q0-2 拆 job 后必需）。
+      - name: Snapshot hashes and Authenticode before bundling
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $paths = [ordered]@{
+            main = "src-tauri\target\x86_64-pc-windows-msvc\release\skill-mcp-studio.exe"
+            builtin = "src-tauri\binaries\skill-mcp-studio-cli.exe"
+            standalone = "dist\skill-mcp-studio-x86_64-pc-windows-msvc.exe"
+          }
+          $snapshot = @{}
+          foreach ($key in $paths.Keys) {
+            $signature = Get-AuthenticodeSignature -FilePath $paths[$key]
+            if (-not $signature.SignerCertificate) { throw "missing Authenticode signer: $($paths[$key])" }
+            $snapshot[$key] = @{
+              hash = (Get-FileHash -Path $paths[$key] -Algorithm SHA256).Hash.ToLowerInvariant()
+              signer = $signature.SignerCertificate.Thumbprint
+            }
+          }
+          $snapshot | ConvertTo-Json -Depth 4 | Set-Content -Path (Join-Path $env:RUNNER_TEMP "prebundle-windows.json") -Encoding utf8
+
+      - name: Bundle NSIS and MSI without signing or binary patching
+        run: tauri bundle --target x86_64-pc-windows-msvc --bundles "nsis,msi" --no-sign --no-binary-patching
+
+      - name: Assert bundled inputs kept hashes and Authenticode
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $paths = [ordered]@{
+            main = "src-tauri\target\x86_64-pc-windows-msvc\release\skill-mcp-studio.exe"
+            builtin = "src-tauri\binaries\skill-mcp-studio-cli.exe"
+            standalone = "dist\skill-mcp-studio-x86_64-pc-windows-msvc.exe"
+          }
+          $before = Get-Content (Join-Path $env:RUNNER_TEMP "prebundle-windows.json") -Raw | ConvertFrom-Json
+          $signtool = (Get-Command signtool.exe -ErrorAction Stop).Source
+          foreach ($key in $paths.Keys) {
+            $hashAfter = (Get-FileHash -Path $paths[$key] -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($hashAfter -ne $before.$key.hash) { throw "binary changed while bundling: $key" }
+            $signature = Get-AuthenticodeSignature -FilePath $paths[$key]
+            if (-not $signature.SignerCertificate -or
+                $signature.SignerCertificate.Thumbprint -ne $before.$key.signer) {
+              throw "Authenticode signer changed while bundling: $key"
+            }
+            & $signtool verify /pa /v $paths[$key]
+            if ($LASTEXITCODE -ne 0) { throw "signtool verify failed after bundling: $($paths[$key])" }
+          }
+
+      - name: Verify embedded binaries inside NSIS and MSI are unchanged
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $before = Get-Content (Join-Path $env:RUNNER_TEMP "prebundle-windows.json") -Raw | ConvertFrom-Json
+          $signtool = (Get-Command signtool.exe -ErrorAction Stop).Source
+          $nsis = @(Get-ChildItem -Path "src-tauri\target\x86_64-pc-windows-msvc\release\bundle\nsis" -Filter *.exe -File)
+          $msi = @(Get-ChildItem -Path "src-tauri\target\x86_64-pc-windows-msvc\release\bundle\msi" -Filter *.msi -File)
+          if ($nsis.Count -ne 1 -or $msi.Count -ne 1) {
+            throw "expected exactly one NSIS .exe and one MSI; got $($nsis.Count) and $($msi.Count)"
+          }
+          $expectations = [ordered]@{
+            "skill-mcp-studio.exe" = $before.main
+            "skill-mcp-studio-cli.exe" = $before.builtin
+          }
+
+          $nsisDest = Join-Path $env:RUNNER_TEMP ("prebundle-nsis-extract-" + [guid]::NewGuid().ToString("N"))
+          New-Item -ItemType Directory -Force -Path $nsisDest | Out-Null
+          & 7z x -y $nsis[0].FullName "-o$nsisDest" | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7z extraction failed: $($nsis[0].Name)" }
+
+          # WiX stores MSI payloads in the embedded CAB under File table keys
+          # (for Tauri, "Path" and "PathFile_*"), so 7-Zip cannot recover the
+          # installed names or the binaries\ layout. An administrative install
+          # image preserves both while keeping signed binary bytes unchanged.
+          $msiDest = Join-Path $env:RUNNER_TEMP ("prebundle-msi-extract-" + [guid]::NewGuid().ToString("N"))
+          New-Item -ItemType Directory -Force -Path $msiDest | Out-Null
+          $msiArgs = @(
+            "/a",
+            ('"' + $msi[0].FullName + '"'),
+            "/qn",
+            ('TARGETDIR="' + $msiDest + '"')
+          )
+          $msiexec = Join-Path $env:SystemRoot "System32\msiexec.exe"
+          $msiProcess = Start-Process -FilePath $msiexec -ArgumentList $msiArgs -Wait -PassThru
+          if ($msiProcess.ExitCode -ne 0) {
+            throw "msiexec administrative extraction failed for $($msi[0].Name): exit $($msiProcess.ExitCode)"
+          }
+
+          $extractions = @(
+            @{ Installer = $nsis[0]; Root = $nsisDest }
+            @{ Installer = $msi[0]; Root = $msiDest }
+          )
+          foreach ($extraction in $extractions) {
+            $installer = $extraction.Installer
+            $dest = $extraction.Root
+            foreach ($name in $expectations.Keys) {
+              $found = @(Get-ChildItem -Path $dest -Recurse -File -Filter $name)
+              if ($found.Count -lt 1) { throw "missing $name inside $($installer.Name)" }
+              $expected = $expectations[$name]
+              foreach ($file in $found) {
+                $relative = [IO.Path]::GetRelativePath($dest, $file.FullName)
+                if ($name -eq "skill-mcp-studio-cli.exe" -and
+                    ($relative -notmatch '(^|\\)binaries\\skill-mcp-studio-cli\.exe$' -or
+                     $relative -match '(^|\\)resources\\binaries\\skill-mcp-studio-cli\.exe$')) {
+                  throw "unexpected embedded CLI path in $($installer.Name): $relative"
+                }
+                $hash = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ($hash -ne $expected.hash) {
+                  throw "$name changed inside $($installer.Name): $relative"
+                }
+                $signature = Get-AuthenticodeSignature -FilePath $file.FullName
+                if (-not $signature.SignerCertificate -or
+                    $signature.SignerCertificate.Thumbprint -ne $expected.signer) {
+                  throw "Authenticode signer changed for $name inside $($installer.Name): $relative"
+                }
+                & $signtool verify /pa /v $file.FullName
+                if ($LASTEXITCODE -ne 0) {
+                  throw "signtool verify failed for $name inside $($installer.Name): $relative"
+                }
+              }
+            }
+          }
+
+      - name: Sign final NSIS and MSI installers
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          WINDOWS_TIMESTAMP_URL: ${{ secrets.WINDOWS_TIMESTAMP_URL || 'https://timestamp.digicert.com' }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pfx = Join-Path $env:RUNNER_TEMP "skill-mcp-studio-codesign.pfx"
+          $signtool = (Get-Command signtool.exe -ErrorAction Stop).Source
+          $nsisDir = "src-tauri\target\x86_64-pc-windows-msvc\release\bundle\nsis"
+          $msiDir = "src-tauri\target\x86_64-pc-windows-msvc\release\bundle\msi"
+          $nsis = @(Get-ChildItem -Path $nsisDir -Filter *.exe -File)
+          $msi = @(Get-ChildItem -Path $msiDir -Filter *.msi -File)
+          if ($nsis.Count -ne 1 -or $msi.Count -ne 1) {
+            throw "expected exactly one NSIS .exe and one MSI; got $($nsis.Count) and $($msi.Count)"
+          }
+          foreach ($file in @($nsis[0], $msi[0])) {
+            & $signtool sign /fd SHA256 /f $pfx /p $env:WINDOWS_CERTIFICATE_PASSWORD `
+              /tr $env:WINDOWS_TIMESTAMP_URL /td SHA256 $file.FullName
+            if ($LASTEXITCODE -ne 0) { throw "signtool sign failed: $($file.Name)" }
+            & $signtool verify /pa /v $file.FullName
+            if ($LASTEXITCODE -ne 0) { throw "signtool verify failed: $($file.Name)" }
+            Copy-Item -Force $file.FullName dist
+          }
+
+      - name: Smoke test built-in and standalone CLI with isolated profile
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $smoke = Join-Path $env:RUNNER_TEMP "smoke-home"
+          $dirs = @(
+            $smoke,
+            (Join-Path $smoke "AppData\Roaming"),
+            (Join-Path $smoke "AppData\Local"),
+            (Join-Path $smoke "studio"),
+            (Join-Path $smoke "codex")
+          )
+          foreach ($dir in $dirs) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+          $env:USERPROFILE = $smoke
+          $env:HOME = $smoke
+          $env:APPDATA = Join-Path $smoke "AppData\Roaming"
+          $env:LOCALAPPDATA = Join-Path $smoke "AppData\Local"
+          $env:SKILL_MCP_STUDIO_HOME = Join-Path $smoke "studio"
+          $env:CODEX_HOME = Join-Path $smoke "codex"
+          $expected = Get-Content version.json -Raw | ConvertFrom-Json
+          foreach ($cli in @(
+            "src-tauri\binaries\skill-mcp-studio-cli.exe",
+            "dist\skill-mcp-studio-x86_64-pc-windows-msvc.exe"
+          )) {
+            $versionText = (& $cli --version --format json | Out-String)
+            if ($LASTEXITCODE -ne 0) { throw "CLI --version failed: $cli" }
+            $actual = $versionText | ConvertFrom-Json
+            foreach ($key in @("version", "semver_ok", "build", "build_number", "full")) {
+              if (-not ($actual.PSObject.Properties.Name -contains $key)) { throw "missing version field: $key" }
+            }
+            if ($actual.version -ne $expected.version -or $actual.build -ne $expected.build -or
+                $actual.build_number -ne $expected.build -or $actual.semver_ok -ne $true -or
+                [string]::IsNullOrWhiteSpace($actual.full)) {
+              throw "five-field version mismatch: $cli"
+            }
+            $managementText = (& $cli --management --format json | Out-String)
+            if ($LASTEXITCODE -ne 0) { throw "CLI --management failed: $cli" }
+            $null = $managementText | ConvertFrom-Json
+          }
+
+      - name: Generate post-sign checksums
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dist = (Resolve-Path dist).Path
+          $files = Get-ChildItem -Path $dist -File |
+            Where-Object { $_.Extension -in ".exe", ".msi" } |
+            Sort-Object Name
+          $lines = foreach ($file in $files) {
+            $hash = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($file.Name)"
+          }
+          $sumFile = Join-Path $dist "SHA256SUMS.windows-x64"
+          [IO.File]::WriteAllText($sumFile, ($lines -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
+          foreach ($line in $lines) {
+            if ($line -notmatch '^([0-9a-f]{64})  (.+)$') { throw "invalid checksum row: $line" }
+            $actual = (Get-FileHash -Path (Join-Path $dist $Matches[2]) -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $Matches[1]) { throw "checksum mismatch: $($Matches[2])" }
+          }
+
+      - name: Audit signed Windows artifacts
+        run: cargo xtask audit-artifacts --path dist --platform windows-x64
+
+      - name: Run Windows performance benchmark
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          cargo xtask benchmark --baseline parity/performance/windows-x64.json --json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Write release eligibility status
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dist = (Resolve-Path dist).Path
+          $version = (Get-Content version.json -Raw | ConvertFrom-Json).version
+          $status = [ordered]@{
+            schema_version = 1
+            platform = "windows-x64"
+            mode = "public"
+            release_eligible = $true
+            signed = $true
+            notarized = $false
+            commit = $env:GITHUB_SHA
+            tag = $env:GITHUB_REF_NAME
+            version = $version
+            checksum_file = "SHA256SUMS.windows-x64"
+          }
+          [IO.File]::WriteAllText(
+            (Join-Path $dist "release-status.json"),
+            ($status | ConvertTo-Json -Depth 4) + "`n",
+            [Text.UTF8Encoding]::new($false)
+          )
+
+      - name: Upload verified Windows artifacts
         uses: actions/upload-artifact@v6
         with:
-          name: skill-mcp-studio-windows
+          name: skill-mcp-studio-windows-x64
           if-no-files-found: error
           path: |
             dist/*.exe
             dist/*.msi
-            dist/SHA256SUMS.windows
+            dist/SHA256SUMS.windows-x64
+            dist/release-status.json
 
-  release-windows:
-    # Q0-2：发布单独成 job，只有它持有 contents: write。
-    # 原来 build 与 release 同在一个 job，顶层就必须给 contents: write，
-    # 而本 workflow 同时被 pull_request 触发 —— PR 场景下授权超出所需。
-    name: Publish GitHub Release (Windows)
-    needs: build-windows
-    if: ${{ startsWith(github.ref, 'refs/tags/') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    steps:
-      - name: Download build artifacts
-        uses: actions/download-artifact@v6
-        with:
-          name: skill-mcp-studio-windows
-          path: dist
-
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v3
-        with:
-          files: |
-            dist/*.msi
-            dist/*.exe
-            dist/SHA256SUMS.windows
-          # 正文由 release-notes.yml 统一写入。这里必须为 false：
-          # 三个平台各自 generate_release_notes 会把正文重复追加三次
-          # （v0.23.0 的 Release 正文即为三份重复内容）。
-          generate_release_notes: false
-          draft: false
-          prerelease: false
+      - name: Remove temporary signing certificate
+        if: always()
+        shell: pwsh
+        run: Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $env:RUNNER_TEMP "skill-mcp-studio-codesign.pfx")

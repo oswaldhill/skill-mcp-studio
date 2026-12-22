@@ -1,3 +1,4 @@
+<!-- no-python:allow-history:start -->
 # GitHub 分支清理记录（2026-11-14）
 
 用户要求 GitHub 上只保留 `master`。清理前快照如下（`git ls-remote --heads github`）。
@@ -52,3 +53,4 @@ Codeup（`origin`）上的同名历史分支**未受影响**。
 
 同时移除 `.github/dependabot.yml`，并确认仓库级 Dependabot security updates
 与 vulnerability alerts 处于关闭状态。清理后 GitHub 仅剩 `master`。
+<!-- no-python:allow-history:end -->

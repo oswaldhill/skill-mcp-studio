@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-add-ai-turn-extra"
+description = "Enables the add_ai_turn_extra command without any pre-configured scope."
+commands.allow = ["add_ai_turn_extra"]
+
+[[permission]]
+identifier = "deny-add-ai-turn-extra"
+description = "Denies the add_ai_turn_extra command without any pre-configured scope."
+commands.deny = ["add_ai_turn_extra"]

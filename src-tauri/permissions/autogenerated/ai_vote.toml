@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ai-vote"
+description = "Enables the ai_vote command without any pre-configured scope."
+commands.allow = ["ai_vote"]
+
+[[permission]]
+identifier = "deny-ai-vote"
+description = "Denies the ai_vote command without any pre-configured scope."
+commands.deny = ["ai_vote"]

@@ -1,0 +1,172 @@
+{
+  "cases": [
+    {
+      "assertion_test": "crates/sms-foundation/tests/transaction.rs::crash_after_commit_rolls_forward",
+      "expected": {
+        "all_targets_verified": true,
+        "recovery": "roll_forward_complete",
+        "state": "committed"
+      },
+      "id": "transaction_commit_crash",
+      "input": {
+        "committed_marker_present": true,
+        "state": "committed"
+      }
+    },
+    {
+      "assertion_test": "crates/sms-foundation/tests/transaction.rs::prepared_transaction_restores_before_commit",
+      "expected": {
+        "all_targets_restored": true,
+        "recovery": "rollback_prepared",
+        "state": "rolled_back"
+      },
+      "id": "transaction_prepared_recovery",
+      "input": {
+        "backup_present": true,
+        "pre_sha_matches": true,
+        "replaced_targets": [
+          0
+        ],
+        "state": "prepared",
+        "total_targets": 2
+      }
+    },
+    {
+      "assertion_test": "crates/sms-foundation/tests/transaction.rs::interrupted_rollback_resumes_idempotently",
+      "expected": {
+        "all_targets_restored": true,
+        "recovery": "resume_rollback",
+        "state": "rolled_back"
+      },
+      "id": "transaction_rollback_interrupted",
+      "input": {
+        "replaced_targets": [
+          0,
+          1
+        ],
+        "state": "rolling_back",
+        "total_targets": 3
+      }
+    },
+    {
+      "assertion_test": "crates/sms-foundation/tests/transaction.rs::rolled_back_transaction_verifies_pre_state_before_cleanup",
+      "expected": {
+        "all_targets_restored": true,
+        "recovery": "verify_and_cleanup",
+        "state": "cleaned"
+      },
+      "id": "transaction_rolled_back_verify",
+      "input": {
+        "pre_matches": true,
+        "state": "rolled_back",
+        "total_targets": 2
+      }
+    },
+    {
+      "assertion_test": "crates/sms-foundation/tests/transaction.rs::corrupt_transaction_log_fails_without_partial_write",
+      "expected": {
+        "error_code": "snapshot_corrupt",
+        "partial_write": false,
+        "recovery": "blocked"
+      },
+      "id": "transaction_corrupt_log",
+      "input": {
+        "state": "corrupt_json",
+        "targets": [
+          "config.yaml"
+        ]
+      }
+    },
+    {
+      "assertion_test": "crates/sms-foundation/tests/transaction.rs::sha_conflict_aborts_before_any_write",
+      "expected": {
+        "error_code": "stale_preview",
+        "partial_write": false,
+        "recovery": "abort"
+      },
+      "id": "transaction_sha_conflict",
+      "input": {
+        "actual_sha256": "<synthetic-actual>",
+        "expected_sha256": "<synthetic-expected>"
+      }
+    },
+    {
+      "assertion_test": "crates/sms-data/tests/recovery.rs::keychain_access_denied_never_rotates_key",
+      "expected": {
+        "error_code": "credential_denied",
+        "key_rotated": false
+      },
+      "id": "icloud_keychain_denied",
+      "input": {
+        "backup_schema": 2,
+        "secret_backend": "access_denied"
+      }
+    },
+    {
+      "assertion_test": "crates/sms-data/tests/cloud_backup.rs::legacy_schema1_is_read_only_compatible",
+      "expected": {
+        "readable": true,
+        "warning": "unauthenticated_legacy_backup",
+        "writes_new_schema": false
+      },
+      "id": "icloud_legacy_schema1",
+      "input": {
+        "integrity_present": false,
+        "schema": 1
+      }
+    },
+    {
+      "assertion_test": "crates/sms-data/tests/cloud_backup.rs::tampered_schema2_fails_integrity_check",
+      "expected": {
+        "error_code": "integrity_mismatch",
+        "readable": false
+      },
+      "id": "icloud_tampered_hmac",
+      "input": {
+        "schema": 2,
+        "tampered": "payload"
+      }
+    },
+    {
+      "assertion_test": "crates/sms-data/tests/webdav.rs::rejects_https_to_http_redirect",
+      "expected": {
+        "bytes_written": 0,
+        "error_code": "network_error",
+        "result": "rejected"
+      },
+      "id": "webdav_downgrade_redirect",
+      "input": {
+        "initial_scheme": "https",
+        "redirect": "http://example.invalid/file"
+      }
+    },
+    {
+      "assertion_test": "crates/sms-dsh/tests/backup.rs::sensitive_profile_restores_only_locally_with_hash_validation",
+      "expected": {
+        "cloud_allowed": false,
+        "restore_allowed": true,
+        "secret_file_permissions_verified": true
+      },
+      "id": "dsh_sensitive_backup_restore",
+      "input": {
+        "contains_secrets": true,
+        "hash_matches": true,
+        "source_kind": "dsh_profile"
+      }
+    },
+    {
+      "assertion_test": "crates/sms-data/tests/recovery.rs::multi_file_restore_rolls_back_on_failure",
+      "expected": {
+        "all_targets_restored": true,
+        "error_code": "execution_error",
+        "rollback_verified": true
+      },
+      "id": "multi_file_restore_rollback",
+      "input": {
+        "fail_after_replacements": 1,
+        "files": 2
+      }
+    }
+  ],
+  "schema_version": 1
+}

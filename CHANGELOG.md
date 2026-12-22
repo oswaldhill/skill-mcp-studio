@@ -5,15 +5,74 @@
 
 > 注：项目早期历史未按版本逐次发布，以下按可识别的版本里程碑汇总。
 
-## [Unreleased]
+## [v1.0.0] - 2026-12
 
-### 安全
+当前发布版本（build 248）。
 
-- 清理当前版本中的私有域名、账户示例与 Codeup 远端路径，新增隐私门禁 `scripts/check_privacy_leaks.py`，并接入 `scripts/ci_parity.sh` 与 GitHub Actions。门禁使用 SHA-256 摘要匹配已知敏感标识，避免在规则中再次写入明文，同时拦截个人邮箱与非占位主目录路径。
+本版完成 Skill MCP Studio 的全量 Rust 切换，发布物不再包含 Python 运行时、旧打包器
+或旧扫描脚本，并完成未使用技能清理、信息架构收口、安全与恢复边界修复。
+
+### 新增功能
+
+- 建立 13 个 crate 的 Rust workspace，覆盖契约、基础层、配置、Skills、MCP、DSH、
+  数据恢复、AI、审计、引擎、CLI、Tauri 与 xtask。
+- 新增未使用技能清理：覆盖度计算、候选筛选、提醒 snooze、revision 绑定、dry-run、
+  部分失败回执与重启后状态恢复。
+- 新增 MCP 单入口工作区：端点库、客户端挂载、市场、连通性四分区与安装后挂载引导。
+- 新增数据与恢复来源矩阵：技能备份/回收站、配置备份、iCloud、WebDAV、DSH 与操作回执
+  统一展示，空态也返回完整来源描述符。
+- 新增 AI 外发同意与工具确认：模型命令只登记内存 pending，`confirm_ai_egress` 单次消费；
+  TTY 同进程确认、非交互拒绝、dry-run 零网络与零消费。
+- 新增三平台统一发布工具链：产物审计、签名/公证校验、校验和、draft Release、冷启动与
+  性能基线门禁。
+
+### 修复问题
+
+- 修复 `--set-auth-secret` 接受空凭据或非 `keychain|file` 模式的问题，失败时零写盘、
+  不消费路径令牌。
+- 修复 `--dry-run` 在市场缓存、AI 外发、报告、侧车文件、清理提醒、WebDAV、Git 同步和
+  管道命令上的副作用，统一做到零写入、零网络写请求与退出码 0。
+- 修复 `--discover`、`--analyze`、`--skip-discovered`、`--strict-skill-state` 等旧参数
+  未真正接入分发语义的问题。
+- 修复概览与 popover 读取时写入快照的问题；只有显式“生成快照并对比”会写快照，
+  损坏快照不再被当作首次或覆盖。
+- 修复设置页保留 10 份技能备份的过时口径，统一为每技能保留最近 1 份。
+- 修复 DSH profile 删除限制误用于插件卸载的问题；插件卸载只作用于指定 profile。
+- 修复 AI 工具确认可被伪造、重放或跨窗口复用的问题；确认绑定会话、参数哈希、过期时间
+  与单次消费。
+- 修复 WebDAV 接受明文 HTTP、跨源凭据泄露与降级重定向的问题。
+- 修复备份与恢复事务在权限变更、符号链接交换、父目录替换和回滚中断时的安全边界。
+
+### 全新的体验
+
+- 管理台重构为 8 页信息架构，概览提供五个显式动作，MCP 收敛为单入口，数据恢复与 DSH
+  状态统一由后端类型化 DTO 驱动。
+- 设置页迁移“使用统计自动刷新”，新增“CLI/外部工具运行环境”只读状态卡。
+- 全部 167 个 Tauri 命令通过契约测试与最小权限 ACL；旧 `run_cli` 只保留固定只读白名单。
+- CLI 提供 235 个参数（230 个兼容参数 + 5 个清理参数），统一 JSON 输出、退出码和
+  `--dry-run` 语义。
+- 新增 SHA-256 摘要式隐私门禁，扫描当前工作树与未忽略文件，不把敏感规则再次写入源码。
+
+### 移除与迁移
+
+- 删除旧版脚本运行时、旧领域模块、旧打包脚本、旧测试与旧构建流程。
+- 桌面 App 保持 `skill-mcp-studio`，CLI 统一为 `skill-mcp-studio-cli`，`scan` 仅作兼容别名。
+- 现有配置、状态、日志、凭据、备份和 DSH 文件保持可读；旧路径存在时沿用，不覆盖用户数据。
+- 迁移与回滚说明见 `docs/release/v1.0-rust-cutover.md`。
+
+### 已知限制
+
+- 公开 macOS 产物必须使用 Developer ID 签名、公证与装订；Windows 必须使用 Authenticode。
+- Linux 性能基线与 Windows 性能基线必须在对应平台构建机采集，不能由其他平台代替。
+- 当前 macOS arm64 内部候选已完成本地 CI、性能基线与产物审计；Linux/Windows 性能基线、
+  三平台签名构建与真实安装冒烟仍需在对应发布流程完成，未签名候选不进入公开 Release。
+- 公开 Release 由三平台 draft 产物完成真实安装冒烟后再由授权操作解除草稿。
+
+<!-- no-python:allow-history:start -->
 
 ## [v0.60.0] - 2026-12
 
-当前发布版本（build 247）。
+历史发布版本（build 247）。
 
 本版新增 DeepSeek Harness ACP 配置纳管，修复发布校验和覆盖、打包态数据目录和 CI 门禁问题。
 
@@ -7487,7 +7546,8 @@ build 96。
 - README 增加 badges、仓库结构树、文档索引与管理台 UI 截图；
 - README「开发」章节补充 CI/发布说明与 Apple 签名 secrets 配置表。
 
-[Unreleased]: https://github.com/oswaldhill/skill-mcp-studio/compare/v0.60.0...HEAD
+[Unreleased]: https://github.com/oswaldhill/skill-mcp-studio/compare/v1.0.0...HEAD
+[v1.0.0]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v1.0.0
 [v0.60.0]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.60.0
 [v0.59.7]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.59.7
 [v0.59.6]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.59.6
@@ -7616,3 +7676,5 @@ build 96。
 [v0.19.0]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.19.0
 [v0.18.0]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.18.0
 [v0.16.1]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.16.1
+
+<!-- no-python:allow-history:end -->

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-priority-queue"
+description = "Enables the get_priority_queue command without any pre-configured scope."
+commands.allow = ["get_priority_queue"]
+
+[[permission]]
+identifier = "deny-get-priority-queue"
+description = "Denies the get_priority_queue command without any pre-configured scope."
+commands.deny = ["get_priority_queue"]

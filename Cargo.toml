@@ -1,0 +1,105 @@
+[workspace]
+members = ["crates/*", "src-tauri", "xtask"]
+resolver = "2"
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.90"
+
+[workspace.dependencies]
+# Serialization and configuration
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+toml = "1"
+toml_edit = "0.23"
+yaml-rust2 = "0.10"
+csv = "1"
+
+# Async, networking and streams
+tokio = { version = "1", features = [
+    "rt-multi-thread",
+    "macros",
+    "fs",
+    "process",
+    "sync",
+    "time",
+    "io-util",
+    "signal",
+    "net",
+] }
+tokio-util = "0.7"
+async-trait = "0.1"
+http = "1"
+bytes = "1"
+futures-core = "0.3"
+futures-util = "0.3"
+reqwest = { version = "0.12.24", default-features = false, features = [
+    "rustls-tls-native-roots",
+    "json",
+    "stream",
+    "system-proxy",
+] }
+rustls = "0.23"
+hickory-resolver = "0.25"
+url = "2"
+
+# CLI, time and identifiers
+clap = { version = "4", features = ["derive"] }
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+
+# Files, hashing and platform integration
+tempfile = "3"
+fs2 = "0.4"
+walkdir = "2"
+dunce = "1"
+sha2 = "0.10"
+hmac = "0.12"
+hex = "0.4"
+base64 = "0.22"
+nix = { version = "0.30", features = ["signal", "process", "fs"] }
+windows-sys = { version = "0.60", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }
+
+# Encryption and secret storage
+keyring = { version = "3", features = [
+    "apple-native",
+    "windows-native",
+    "sync-secret-service",
+    "crypto-rust",
+] }
+aes = "0.8"
+cbc = "0.1"
+pbkdf2 = "0.12"
+rand = "0.8"
+zeroize = "1"
+
+# Errors and diagnostics
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Platform packaging
+plist = "1"
+flate2 = "1"
+tar = "0.4"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+# Tauri
+tauri = "2.12.2"
+tauri-build = "2.7.1"
+tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
+
+# Test support
+wiremock = "0.6"
+insta = "1"
+tokio-test = "0.4"

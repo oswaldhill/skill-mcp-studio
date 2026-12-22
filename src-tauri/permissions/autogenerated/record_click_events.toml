@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-record-click-events"
+description = "Enables the record_click_events command without any pre-configured scope."
+commands.allow = ["record_click_events"]
+
+[[permission]]
+identifier = "deny-record-click-events"
+description = "Denies the record_click_events command without any pre-configured scope."
+commands.deny = ["record_click_events"]

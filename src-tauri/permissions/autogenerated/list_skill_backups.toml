@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-skill-backups"
+description = "Enables the list_skill_backups command without any pre-configured scope."
+commands.allow = ["list_skill_backups"]
+
+[[permission]]
+identifier = "deny-list-skill-backups"
+description = "Denies the list_skill_backups command without any pre-configured scope."
+commands.deny = ["list_skill_backups"]

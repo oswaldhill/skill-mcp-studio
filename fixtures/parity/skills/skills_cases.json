@@ -1,0 +1,28 @@
+{
+  "client_forms": {
+    "mixed": [
+      "symlink alpha",
+      "real directory beta"
+    ],
+    "per_skill": [
+      "alpha",
+      "beta"
+    ],
+    "root_fix_supported_false": "symlink to unified readonly client",
+    "root_fix_supported_true": "symlink to unified"
+  },
+  "expected_v1": {
+    "mixed": "actionable=false, migrate_command=null, manual_steps non-empty",
+    "root_fix_supported_false": "actionable=false, fix_supported=false, migrate_command=null, manual_steps non-empty",
+    "root_fix_supported_true": "actionable=false, fix_supported=true, migrate_command present, manual_steps empty",
+    "unknown": "actionable=false, migrate_command=null, manual_steps non-empty"
+  },
+  "schema_version": 1,
+  "unified_skills": [
+    "alpha",
+    "beta",
+    "gamma",
+    "legacy",
+    "unused"
+  ]
+}

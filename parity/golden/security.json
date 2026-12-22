@@ -1,0 +1,73 @@
+{
+  "cases": {
+    "dangling_symlink_v060": {
+      "content": "dangling-new\n",
+      "still_symlink_after_write": false
+    },
+    "symlink_follow_v060": {
+      "allowed_link_content": "new-through-link\n",
+      "link_still_symlink": true,
+      "outside_target_content": "new-through-link\n",
+      "v060_followed_outside_root": true
+    },
+    "tree_snapshot": [
+      {
+        "mode": "0755",
+        "path": "allowed",
+        "type": "dir"
+      },
+      {
+        "mode": "0600",
+        "path": "allowed/dangling.txt",
+        "sha256": "c25f28731facccb9a41f425d50d2ca322e139ae38c85d8dc206be9faa885763e",
+        "size": 13,
+        "type": "file"
+      },
+      {
+        "path": "allowed/link.txt",
+        "target": "<HOME>/outside/target.txt",
+        "type": "symlink"
+      },
+      {
+        "mode": "0755",
+        "path": "appdata",
+        "type": "dir"
+      },
+      {
+        "mode": "0755",
+        "path": "outside",
+        "type": "dir"
+      },
+      {
+        "mode": "0600",
+        "path": "outside/target.txt",
+        "sha256": "9d9c870c5439fb02727c8e821b9117c0ce70f824c2373b8a9d93d5663627203f",
+        "size": 17,
+        "type": "file"
+      }
+    ],
+    "v1_required": {
+      "credential_no_fragment": true,
+      "executable_assertion_bindings_required": true,
+      "path_policy_rejects_outside_symlink": true,
+      "secret_file_create_0600": true,
+      "symlink_mode_explicit": [
+        "RejectSymlink",
+        "WriteTargetWithinRoots"
+      ],
+      "windows_junction_check": true,
+      "windows_protected_dacl": true
+    }
+  },
+  "fixture_bindings": {
+    "recovery": "fixtures/parity/security/recovery_cases.json",
+    "required_case_fields": [
+      "input",
+      "expected",
+      "assertion_test"
+    ],
+    "security": "fixtures/parity/security/security_cases.json",
+    "symlinks": "fixtures/parity/security/symlink_cases.json"
+  },
+  "schema_version": 1
+}

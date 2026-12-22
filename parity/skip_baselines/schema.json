@@ -1,0 +1,45 @@
+{
+  "parse_rules": {
+    "chrome": "Read ui-tests machine-readable summary; missing summary is failure.",
+    "node": "Parse TAP '# SKIP' and node:test skip records; missing summary is failure.",
+    "rust": "Parse cargo test summary '0 ignored'; missing summary is failure."
+  },
+  "purpose": "Fail CI when tests are skipped or ignored beyond the explicit platform baseline.",
+  "required_fields": [
+    "platform",
+    "rust_expected_ignored",
+    "node_expected_skipped",
+    "chrome_expected_skipped"
+  ],
+  "schema_version": 1,
+  "waiver": {
+    "env": "SMS_SKIP_WAIVER_JSON",
+    "expected_temporary_delta": {
+      "additional_keys": false,
+      "required_keys": [
+        "rust",
+        "node",
+        "chrome"
+      ],
+      "type": "object",
+      "value_type": "non-negative integer"
+    },
+    "expired_or_invalid_policy": "fail",
+    "expires_at_format": "ISO-8601 UTC timestamp (YYYY-MM-DDTHH:MM:SSZ)",
+    "logging": "valid waiver is logged in CI artifacts and never silently applied",
+    "platform_enum": [
+      "macos-arm64",
+      "linux-x64",
+      "windows-x64"
+    ],
+    "platform_match_policy": "waiver platform must equal the current runner platform; mismatch fails",
+    "reason_policy": "non-empty string after trimming",
+    "required_fields": [
+      "platform",
+      "reason",
+      "expected_temporary_delta",
+      "expires_at"
+    ],
+    "self_check": "capture_python_baseline validates valid, wrong-platform, expired, empty-reason, malformed-timestamp, missing-key, extra-key and negative-delta cases"
+  }
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-tool-paths"
+description = "Enables the list_tool_paths command without any pre-configured scope."
+commands.allow = ["list_tool_paths"]
+
+[[permission]]
+identifier = "deny-list-tool-paths"
+description = "Denies the list_tool_paths command without any pre-configured scope."
+commands.deny = ["list_tool_paths"]

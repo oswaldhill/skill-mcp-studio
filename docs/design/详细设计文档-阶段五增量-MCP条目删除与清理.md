@@ -1,3 +1,4 @@
+<!-- no-python:allow-history:start -->
 # 详细设计文档 · 阶段五增量 · MCP 条目删除与清理
 
 - 日期：2026-09-20
@@ -265,3 +266,4 @@ R1 之所以成立，是因为注册表已有该数据：Codex 的 `app_bundles`
 - 不做「禁用 / 注释掉条目」（只做删除）；
 - 不做跨客户端批量（GUI 一次一个客户端；CLI 保持 `--remove-legacy-mcp` 无 `--client`
   时的原有全部客户端行为）。
+<!-- no-python:allow-history:end -->

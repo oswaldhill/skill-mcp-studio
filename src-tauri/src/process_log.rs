@@ -48,21 +48,19 @@ static LOG_PATH: OnceLock<Option<PathBuf>> = OnceLock::new();
 fn log_path() -> Option<&'static PathBuf> {
     LOG_PATH
         .get_or_init(|| {
-            let base = std::env::var_os("HOME")
-                .map(PathBuf::from)
-                .map(|h| {
-                    #[cfg(target_os = "macos")]
-                    {
-                        h.join("Library/Logs/SkillMCPStudio")
-                    }
-                    #[cfg(not(target_os = "macos"))]
-                    {
-                        let state = std::env::var_os("XDG_STATE_HOME")
-                            .map(PathBuf::from)
-                            .unwrap_or_else(|| h.join(".local/state"));
-                        state.join("skill-mcp-studio")
-                    }
-                });
+            let base = std::env::var_os("HOME").map(PathBuf::from).map(|h| {
+                #[cfg(target_os = "macos")]
+                {
+                    h.join("Library/Logs/SkillMCPStudio")
+                }
+                #[cfg(not(target_os = "macos"))]
+                {
+                    let state = std::env::var_os("XDG_STATE_HOME")
+                        .map(PathBuf::from)
+                        .unwrap_or_else(|| h.join(".local/state"));
+                    state.join("skill-mcp-studio")
+                }
+            });
             let dir = base?;
             if fs::create_dir_all(&dir).is_err() {
                 return None;

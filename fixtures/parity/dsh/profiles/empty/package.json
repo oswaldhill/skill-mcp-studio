@@ -1,0 +1,9 @@
+{
+  "name": "profile-empty",
+  "dependencies": {},
+  "dsh": {
+    "profile": {
+      "bundles": []
+    }
+  }
+}

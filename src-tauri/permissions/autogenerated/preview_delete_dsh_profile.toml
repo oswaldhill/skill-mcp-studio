@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-preview-delete-dsh-profile"
+description = "Enables the preview_delete_dsh_profile command without any pre-configured scope."
+commands.allow = ["preview_delete_dsh_profile"]
+
+[[permission]]
+identifier = "deny-preview-delete-dsh-profile"
+description = "Denies the preview_delete_dsh_profile command without any pre-configured scope."
+commands.deny = ["preview_delete_dsh_profile"]

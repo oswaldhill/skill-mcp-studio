@@ -1,0 +1,23 @@
+[package]
+name = "sms-dsh"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+chrono = { workspace = true }
+flate2 = { workspace = true }
+http = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sms-contracts = { path = "../sms-contracts" }
+sms-foundation = { path = "../sms-foundation" }
+tar = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+async-trait = { workspace = true }
+tokio = { workspace = true }

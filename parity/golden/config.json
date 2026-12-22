@@ -1,0 +1,81 @@
+{
+  "cases": {
+    "config_text_set_setting": {
+      "v060_output": "# top-level comment kept in v1\nsettings:\n  language: zh  # trailing comment must survive\n  patrol_enabled: true\nauto_discover:\n  enabled: true\nunified_skills_dir: \"~/.skills-manager/skills\"\ncustom_anchor: &base  # anchor comment\n  keep: true\n  nested: [one, two]\ncustom_ref: *base\n",
+      "v060_preserves_target_trailing_comment": false,
+      "v1_required": "preserve trailing comment and all unrelated bytes"
+    },
+    "cordis_parse": {
+      "mcp_entries": [
+        {
+          "config": {
+            "serverName": "example-remote",
+            "url": "https://example.invalid/mcp"
+          },
+          "disabled": "process.env.DISABLE === '1'",
+          "id": "mcp-remote"
+        }
+      ],
+      "parsed": [
+        {
+          "config": {
+            "serverName": "example-remote",
+            "url": "https://example.invalid/mcp"
+          },
+          "disabled": "process.env.DISABLE === '1'",
+          "id": "mcp-remote"
+        },
+        {
+          "config": {
+            "note": "keep-me"
+          },
+          "id": "keep-entry"
+        }
+      ]
+    },
+    "jsonc_remove": {
+      "v060_kept_multibyte_name": true,
+      "v060_kept_string_slashes": true,
+      "v060_output": "{\n  // leading comment\n  \"mcpServers\": {\n    \"keep\": {\n      \"url\": \"https://example.invalid/a//b\" // string contains slashes\n    }\n    \n  }\n}\n",
+      "v060_removed_target": true
+    },
+    "reasonix_json_parse": {
+      "keep": {
+        "args": [
+          "--flag"
+        ],
+        "command": "keep"
+      },
+      "old": {
+        "args": [
+          "-y",
+          "old-server"
+        ],
+        "command": "npx"
+      }
+    },
+    "reasonix_toml_parse": {
+      "keep": {
+        "command": "keep --flag"
+      },
+      "old": {
+        "command": "npx -y old-server"
+      }
+    },
+    "toml_parse_mcp_servers": {
+      "dotted.name": {
+        "url": "https://example.invalid/dotted"
+      },
+      "example": {
+        "command": "multi",
+        "url": "https://example.invalid/mcp"
+      }
+    },
+    "v1_invariants": {
+      "existing_yaml_source_span_edit": true,
+      "new_file_deterministic_emitter": true,
+      "toml_always_toml_edit": true
+    }
+  },
+  "schema_version": 1
+}

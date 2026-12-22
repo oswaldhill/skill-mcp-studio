@@ -3,9 +3,8 @@
 The automatic entry point is:
 
 ```bash
-cd ~/.skills-manager/skills/skills-mcp-unifier
-python3 scan.py --setup-all --dry-run
-python3 scan.py --setup-all --report
+skill-mcp-studio-cli --setup-all --dry-run
+skill-mcp-studio-cli --setup-all --report
 ```
 
 It configures only installed clients whose format is declared with

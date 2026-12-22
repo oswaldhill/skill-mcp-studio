@@ -3136,7 +3136,7 @@ sharedRow.state === "current"      → ok
           <h4>主题与验证</h4>
           <ul>
             <li><span class="cl-box" aria-hidden="true"></span>深浅两套主题都过一遍</li>
-            <li><span class="cl-box" aria-hidden="true"></span>跑 <code>python3 -m unittest tests.test_design_spec tests.test_dashboard_design_tokens tests.test_design_spec_contract</code></li>
+            <li><span class="cl-box" aria-hidden="true"></span>跑 <code>cargo xtask test-ui</code> 与 <code>node --test ui-tests/gui_helpers.test.mjs</code></li>
             <li><span class="cl-box" aria-hidden="true"></span>若新增组件或变体，已回写本文件对应章节</li>
           </ul>
         </div>

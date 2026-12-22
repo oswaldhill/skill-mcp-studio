@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-remove-client"
+description = "Enables the remove_client command without any pre-configured scope."
+commands.allow = ["remove_client"]
+
+[[permission]]
+identifier = "deny-remove-client"
+description = "Denies the remove_client command without any pre-configured scope."
+commands.deny = ["remove_client"]

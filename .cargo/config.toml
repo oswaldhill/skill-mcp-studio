@@ -1,0 +1,5 @@
+[build]
+target-dir = "src-tauri/target"
+
+[alias]
+xtask = "run --quiet --package xtask --"

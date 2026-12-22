@@ -1,3 +1,4 @@
+<!-- no-python:allow-history:start -->
 # skill-mcp-studio 详细设计文档
 
 **——阶段一：endpoint profile 抽象**
@@ -592,3 +593,4 @@ GUI（只读审计看板）将直接消费引擎输出，不做二次解析。�
 2. **state.yaml 跨 profile 对比** →【已决 D8】按 profile 分键存储快照，切换 profile 重置基线；
 3. **退出码** →【行动项 D9】已并入阶段二 §7.2，阶段二开工第一步 grep 排查「恒为 0」依赖；
 4. **规划文档联动修订** →【已决 D10】ADR-3 的「本地 stdio 桥」已修订为「任意 HTTP 端点」，stdio 探测并入阶段二 §5.2。
+<!-- no-python:allow-history:end -->

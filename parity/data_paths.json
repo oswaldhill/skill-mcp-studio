@@ -1,0 +1,410 @@
+{
+  "schema_version": 1,
+  "v060_observed": {
+    "installed_macos_linux": {
+      "ai_config": "~/.local/share/skill-mcp-studio/ai_config.json",
+      "ai_images": "~/.local/share/skill-mcp-studio/ai_images/",
+      "ai_prefs": "~/.local/share/skill-mcp-studio/ai_prefs.json",
+      "click_log": "~/.local/share/skill-mcp-studio/click_events.log",
+      "cloud_backup_defect": "v0.60 cloud_backup uses _repo_root() instead of user data root",
+      "config": "~/.local/share/skill-mcp-studio/config.yaml",
+      "data_root": "~/.local/share/skill-mcp-studio",
+      "discovered_tools": "~/.local/share/skill-mcp-studio/discovered_tools.yaml",
+      "dsh_market_catalog": "~/.local/share/skill-mcp-studio/dsh_market_catalog.json",
+      "dsh_profile_backups": "~/.local/share/skill-mcp-studio/dsh_profile_backups/",
+      "git_sources": "~/.local/share/skill-mcp-studio/data/git_sources.yaml",
+      "git_sources_exception": "both flat and nested candidates exist; v0.60 checks flat first then nested; new file defaults to nested in installed mode",
+      "github_token": "~/.local/share/skill-mcp-studio/github_token",
+      "ignored_changes": "~/.local/share/skill-mcp-studio/ignored_changes.yaml",
+      "last_snapshot": "~/.local/share/skill-mcp-studio/last_snapshot.yaml",
+      "local_overrides": "~/.local/share/skill-mcp-studio/local_overrides.yaml",
+      "locales": "~/.local/share/skill-mcp-studio/locales/",
+      "market_avatars": "~/.local/share/skill-mcp-studio/market_avatars/",
+      "market_check_cache": "~/.local/share/skill-mcp-studio/market_check_cache.json",
+      "market_descriptions": "~/.local/share/skill-mcp-studio/market_descriptions.json",
+      "market_featured": "~/.local/share/skill-mcp-studio/market_featured.json",
+      "market_sources": "~/.local/share/skill-mcp-studio/market_sources.yaml",
+      "mcp_market_featured": "~/.local/share/skill-mcp-studio/mcp_market_featured.json",
+      "mcp_market_index": "~/.local/share/skill-mcp-studio/mcp_market_index.json",
+      "model_specs_cache": "~/.local/share/skill-mcp-studio/model_specs_cache.json",
+      "operations_log": "~/.local/share/skill-mcp-studio/operations.log",
+      "report": "derived from core/reporter.py __file__ parent.parent at runtime: PyInstaller frozen bundle/_MEIPASS unpack root or bundle-relative path (not <data>/scan-report.md and not reliably writable)",
+      "shared_rules": "~/.local/share/skill-mcp-studio/shared_rules.md",
+      "shared_rules_settings": "~/.local/share/skill-mcp-studio/shared_rules_settings.json",
+      "skill_upgrade_backups": "~/.local/share/skill-mcp-studio/skill_backups/",
+      "skill_versions": "~/.local/share/skill-mcp-studio/skill_versions.json",
+      "skill_workspace_backup": "<unified>/_backup/",
+      "skill_workspace_trash": "<unified>/_trash/",
+      "state": "~/.local/share/skill-mcp-studio/state.yaml",
+      "webdav_config": "~/.local/share/skill-mcp-studio/webdav_config.yaml",
+      "webdav_credential": "~/.local/share/skill-mcp-studio/webdav_credential"
+    },
+    "installed_windows": {
+      "ai_images": "%LOCALAPPDATA%/skill-mcp-studio/ai_images/",
+      "config": "%LOCALAPPDATA%/skill-mcp-studio/config.yaml",
+      "data_root": "%LOCALAPPDATA%/skill-mcp-studio",
+      "git_sources": "%LOCALAPPDATA%/skill-mcp-studio/data/git_sources.yaml",
+      "git_sources_candidates": [
+        "%LOCALAPPDATA%/skill-mcp-studio/git_sources.yaml",
+        "%LOCALAPPDATA%/skill-mcp-studio/data/git_sources.yaml"
+      ],
+      "git_sources_exception": "flat candidate exists first; v0.60 reads flat before nested and new installed files default to nested",
+      "git_sources_flat_candidate": "%LOCALAPPDATA%/skill-mcp-studio/git_sources.yaml",
+      "market_avatars": "%LOCALAPPDATA%/skill-mcp-studio/market_avatars/",
+      "others": "flat under %LOCALAPPDATA%/skill-mcp-studio",
+      "report": "derived from core/reporter.py __file__ parent.parent at runtime: PyInstaller frozen bundle/_MEIPASS unpack root or bundle-relative path (not <data>/scan-report.md and not reliably writable)",
+      "shared_rules": "%LOCALAPPDATA%/skill-mcp-studio/shared_rules.md",
+      "shared_rules_settings": "%LOCALAPPDATA%/skill-mcp-studio/shared_rules_settings.json",
+      "skill_upgrade_backups": "%LOCALAPPDATA%/skill-mcp-studio/skill_backups/"
+    },
+    "source": {
+      "ai_config": "<repo>/data/ai_config.json",
+      "ai_images": "<repo>/data/ai_images/",
+      "ai_prefs": "<repo>/data/ai_prefs.json",
+      "click_log": "<repo>/data/click_events.log",
+      "cloud_backup_source_root": "<repo>",
+      "config": "<repo>/config.yaml",
+      "data_dir_base": "<repo>/data",
+      "discovered_tools": "<repo>/data/discovered_tools.yaml",
+      "dsh_market_catalog": "<repo>/data/dsh_market_catalog.json",
+      "dsh_profile_backups": "<repo>/data/dsh_profile_backups/",
+      "git_sources": "<repo>/data/git_sources.yaml",
+      "github_token": "<repo>/data/github_token",
+      "ignored_changes": "<repo>/data/ignored_changes.yaml",
+      "last_snapshot": "<repo>/data/last_snapshot.yaml",
+      "local_overrides": "<repo>/data/local_overrides.yaml",
+      "locales": "<repo>/data/locales/",
+      "market_avatars": "<repo>/data/market_avatars/",
+      "market_check_cache": "<repo>/data/market_check_cache.json",
+      "market_descriptions": "<repo>/data/market_descriptions.json",
+      "market_featured": "<repo>/data/market_featured.json",
+      "market_sources": "<repo>/data/market_sources.yaml",
+      "mcp_market_featured": "<repo>/data/mcp_market_featured.json",
+      "mcp_market_index": "<repo>/data/mcp_market_index.json",
+      "model_specs_cache": "<repo>/data/model_specs_cache.json",
+      "operations_log": "<repo>/data/operations.log",
+      "repo_root": "<repo>",
+      "report": "<repo>/scan-report.md",
+      "shared_rules": "<repo>/data/shared_rules.md",
+      "shared_rules_settings": "<repo>/data/shared_rules_settings.json",
+      "skill_upgrade_backups": "<repo>/data/skill_backups/",
+      "skill_versions": "<repo>/data/skill_versions.json",
+      "skill_workspace_backup": "<unified>/_backup/",
+      "skill_workspace_trash": "<unified>/_trash/",
+      "state": "<repo>/data/state.yaml",
+      "webdav_config": "<repo>/data/webdav_config.yaml",
+      "webdav_credential": "<repo>/data/webdav_credential"
+    },
+    "v060_cli_keep_override_for_upgrade_backups": false,
+    "v060_skill_upgrade_keep_default": 10,
+    "v060_sms_dev": {
+      "note": "source mode always uses repo data/",
+      "supported": false
+    }
+  },
+  "v1_apppaths": {
+    "cloud_backup": "use AppPaths per-file user data paths; iCloud directory remains ~/Library/Mobile Documents/com~apple~CloudDocs/skill-mcp-studio/backups/ on macOS only",
+    "env": {
+      "SKILL_MCP_STUDIO_HOME": "changes home_root (~/.agents, ~/.skills-manager); does not change app data root",
+      "SMS_DEV": "debug/test only: force source layout; ignored in release with diagnostic warning"
+    },
+    "existing_path_rule": "read and write the same existing legacy candidate; create canonical only when none exists; never overwrite user data on seed",
+    "files": {
+      "ai_config": {
+        "installed_macos_linux": "<data>/ai_config.json",
+        "installed_windows": "<data>/ai_config.json",
+        "method": "AppPaths::ai_config_path",
+        "rules": "credential-bearing file; 0600/protected DACL",
+        "source": "<repo>/data/ai_config.json"
+      },
+      "ai_images": {
+        "installed_macos_linux": "<data>/ai_images/",
+        "installed_windows": "<data>/ai_images/",
+        "method": "AppPaths::ai_images_dir",
+        "rules": "directory; same root as AI preferences",
+        "source": "<repo>/data/ai_images/"
+      },
+      "ai_prefs": {
+        "installed_macos_linux": "<data>/ai_prefs.json",
+        "installed_windows": "<data>/ai_prefs.json",
+        "method": "AppPaths::ai_prefs_path",
+        "rules": "flat in installed mode",
+        "source": "<repo>/data/ai_prefs.json"
+      },
+      "click_log": {
+        "installed_macos_linux": "<data>/click_events.log",
+        "installed_windows": "<data>/click_events.log",
+        "method": "AppPaths::click_log_path",
+        "rules": "privacy-preserving click metadata",
+        "source": "<repo>/data/click_events.log"
+      },
+      "config": {
+        "installed_macos_linux": "<data>/config.yaml",
+        "installed_windows": "<data>/config.yaml",
+        "method": "AppPaths::config_path",
+        "rules": "existing file wins; seed only when absent",
+        "source": "<repo>/config.yaml"
+      },
+      "discovered_tools": {
+        "installed_macos_linux": "<data>/discovered_tools.yaml",
+        "installed_windows": "<data>/discovered_tools.yaml",
+        "method": "AppPaths::discovered_tools_path",
+        "rules": "existing file wins; content seeding is separate from path existence",
+        "source": "<repo>/data/discovered_tools.yaml"
+      },
+      "dsh_market_catalog": {
+        "installed_macos_linux": "<data>/dsh_market_catalog.json",
+        "installed_windows": "<data>/dsh_market_catalog.json",
+        "method": "AppPaths::dsh_market_catalog_path",
+        "rules": "fixed read-only upstream catalog cache",
+        "source": "<repo>/data/dsh_market_catalog.json"
+      },
+      "dsh_profile_backups": {
+        "installed_macos_linux": "<data>/dsh_profile_backups/",
+        "installed_windows": "<data>/dsh_profile_backups/",
+        "method": "AppPaths::dsh_profile_backups_dir",
+        "rules": "directory; sensitive backups 0600/protected DACL; excluded from cloud/export",
+        "source": "<repo>/data/dsh_profile_backups/"
+      },
+      "git_sources": {
+        "installed_macos_linux": "<data>/data/git_sources.yaml",
+        "installed_windows": "<data>/data/git_sources.yaml",
+        "legacy_candidates_macos_linux": [
+          "<data>/git_sources.yaml",
+          "<data>/data/git_sources.yaml"
+        ],
+        "legacy_candidates_windows": [
+          "<data>/git_sources.yaml",
+          "<data>/data/git_sources.yaml"
+        ],
+        "method": "AppPaths::git_sources_path",
+        "rules": "new installed file defaults to nested <data>/data/git_sources.yaml; if flat and nested both exist, flat wins with conflict report; never silently merge",
+        "source": "<repo>/data/git_sources.yaml"
+      },
+      "github_token": {
+        "installed_macos_linux": "<data>/github_token",
+        "installed_windows": "<data>/github_token",
+        "method": "AppPaths::github_token_path",
+        "rules": "0600/protected DACL; metadata-only responses",
+        "source": "<repo>/data/github_token"
+      },
+      "ignored_changes": {
+        "installed_macos_linux": "<data>/ignored_changes.yaml",
+        "installed_windows": "<data>/ignored_changes.yaml",
+        "method": "AppPaths::ignored_changes_path",
+        "rules": "flat in installed mode",
+        "source": "<repo>/data/ignored_changes.yaml"
+      },
+      "last_snapshot": {
+        "installed_macos_linux": "<data>/last_snapshot.yaml",
+        "installed_windows": "<data>/last_snapshot.yaml",
+        "method": "AppPaths::last_snapshot_path",
+        "rules": "inspect/snapshot actions only read; explicit generate writes",
+        "source": "<repo>/data/last_snapshot.yaml"
+      },
+      "local_overrides": {
+        "installed_macos_linux": "<data>/local_overrides.yaml",
+        "installed_windows": "<data>/local_overrides.yaml",
+        "method": "AppPaths::local_overrides_path",
+        "rules": "flat in installed mode; profile_sources applied in order",
+        "source": "<repo>/data/local_overrides.yaml"
+      },
+      "locales": {
+        "installed_macos_linux": "<data>/locales/",
+        "installed_windows": "<data>/locales/",
+        "method": "AppPaths::locales_dir",
+        "rules": "custom locale packs preserved; built-ins remain app resources",
+        "source": "<repo>/data/locales/"
+      },
+      "market_avatars": {
+        "installed_macos_linux": "<data>/market_avatars/",
+        "installed_windows": "<data>/market_avatars/",
+        "method": "AppPaths::market_avatars_dir",
+        "rules": "cache directory",
+        "source": "<repo>/data/market_avatars/"
+      },
+      "market_check_cache": {
+        "installed_macos_linux": "<data>/market_check_cache.json",
+        "installed_windows": "<data>/market_check_cache.json",
+        "method": "AppPaths::market_check_cache_path",
+        "rules": "rebuildable cache with TTL",
+        "source": "<repo>/data/market_check_cache.json"
+      },
+      "market_descriptions": {
+        "installed_macos_linux": "<data>/market_descriptions.json",
+        "installed_windows": "<data>/market_descriptions.json",
+        "method": "AppPaths::market_descriptions_path",
+        "rules": "rebuildable cache",
+        "source": "<repo>/data/market_descriptions.json"
+      },
+      "market_featured": {
+        "installed_macos_linux": "<data>/market_featured.json",
+        "installed_windows": "<data>/market_featured.json",
+        "method": "AppPaths::market_featured_path",
+        "rules": "rebuildable cache",
+        "source": "<repo>/data/market_featured.json"
+      },
+      "market_sources": {
+        "installed_macos_linux": "<data>/market_sources.yaml",
+        "installed_windows": "<data>/market_sources.yaml",
+        "method": "AppPaths::market_sources_path",
+        "rules": "flat in installed mode",
+        "source": "<repo>/data/market_sources.yaml"
+      },
+      "mcp_market_featured": {
+        "installed_macos_linux": "<data>/mcp_market_featured.json",
+        "installed_windows": "<data>/mcp_market_featured.json",
+        "method": "AppPaths::mcp_market_featured_path",
+        "rules": "rebuildable cache",
+        "source": "<repo>/data/mcp_market_featured.json"
+      },
+      "mcp_market_index": {
+        "installed_macos_linux": "<data>/mcp_market_index.json",
+        "installed_windows": "<data>/mcp_market_index.json",
+        "method": "AppPaths::mcp_market_index_path",
+        "rules": "rebuildable cache",
+        "source": "<repo>/data/mcp_market_index.json"
+      },
+      "model_specs_cache": {
+        "installed_macos_linux": "<data>/model_specs_cache.json",
+        "installed_windows": "<data>/model_specs_cache.json",
+        "method": "AppPaths::model_specs_cache_path",
+        "rules": "rebuildable cache",
+        "source": "<repo>/data/model_specs_cache.json"
+      },
+      "operations_log": {
+        "installed_macos_linux": "<data>/operations.log",
+        "installed_windows": "<data>/operations.log",
+        "method": "AppPaths::operations_log_path",
+        "rules": "JSONL append + fsync + lock",
+        "source": "<repo>/data/operations.log"
+      },
+      "report": {
+        "installed_macos_linux": "<data>/scan-report.md",
+        "installed_windows": "<data>/scan-report.md",
+        "method": "AppPaths::report_path",
+        "rules": "mode 0644; create sibling .bak-<stamp> before replacing an existing report; dry-run writes nothing",
+        "source": "<repo>/scan-report.md"
+      },
+      "resources": {
+        "installed_macos_linux": "<resource_dir> or compile-time embedded",
+        "installed_windows": "<resource_dir> or compile-time embedded",
+        "method": "AppPaths::resource_dir",
+        "rules": "version.json/config.default.yaml/built-in locale are read-only resources; never written to user data",
+        "source": "<repo>/resources or compile-time embedded"
+      },
+      "shared_rules": {
+        "installed_macos_linux": "<data>/shared_rules.md",
+        "installed_windows": "<data>/shared_rules.md",
+        "method": "AppPaths::shared_rules_path",
+        "rules": "rules writes go through sms-config + foundation transaction",
+        "source": "<repo>/data/shared_rules.md"
+      },
+      "shared_rules_settings": {
+        "installed_macos_linux": "<data>/shared_rules_settings.json",
+        "installed_windows": "<data>/shared_rules_settings.json",
+        "method": "AppPaths::shared_rules_settings_path",
+        "rules": "flat in installed mode",
+        "source": "<repo>/data/shared_rules_settings.json"
+      },
+      "skill_backups": {
+        "installed_macos_linux": "<data>/skill_backups/",
+        "installed_windows": "<data>/skill_backups/",
+        "method": "AppPaths::skill_upgrade_backups_dir",
+        "rules": "upgrade backups only; keep default 1 and honor explicit --keep; separate from workspace _backup/_trash",
+        "source": "<repo>/data/skill_backups/"
+      },
+      "skill_cleanup_state": {
+        "installed_macos_linux": "<data>/skill_cleanup_state.yaml",
+        "installed_windows": "<data>/skill_cleanup_state.yaml",
+        "method": "AppPaths::cleanup_state_path",
+        "rules": "new v1.0 state; absent in v0.60",
+        "source": "<repo>/data/skill_cleanup_state.yaml"
+      },
+      "skill_versions": {
+        "installed_macos_linux": "<data>/skill_versions.json",
+        "installed_windows": "<data>/skill_versions.json",
+        "method": "AppPaths::skill_versions_path",
+        "rules": "preserve flat installed layout",
+        "source": "<repo>/data/skill_versions.json"
+      },
+      "skill_workspace_backup": {
+        "installed_macos_linux": "<unified>/_backup/",
+        "installed_windows": "<unified>/_backup/",
+        "method": "SkillWorkspacePaths::backup_dir",
+        "rules": "workspace backups; excluded from scanning; never cloud-synced",
+        "source": "<unified>/_backup/"
+      },
+      "skill_workspace_trash": {
+        "installed_macos_linux": "<unified>/_trash/",
+        "installed_windows": "<unified>/_trash/",
+        "method": "SkillWorkspacePaths::trash_dir",
+        "rules": "workspace trash; excluded from scanning; never cloud-synced",
+        "source": "<unified>/_trash/"
+      },
+      "state": {
+        "installed_macos_linux": "<data>/state.yaml",
+        "installed_windows": "<data>/state.yaml",
+        "method": "AppPaths::state_path",
+        "rules": "includes deleted_default_clients tombstones",
+        "source": "<repo>/data/state.yaml"
+      },
+      "transactions": {
+        "installed_macos_linux": "<data>/transactions/",
+        "installed_windows": "<data>/transactions/",
+        "method": "AppPaths::transaction_log_dir",
+        "rules": "FileTransaction journal/recovery directory; recovered before AppServices registers write commands",
+        "source": "<repo>/data/transactions/"
+      },
+      "webdav_config": {
+        "installed_macos_linux": "<data>/webdav_config.yaml",
+        "installed_windows": "<data>/webdav_config.yaml",
+        "method": "AppPaths::webdav_config_path",
+        "rules": "flat in installed mode; https-only validation",
+        "source": "<repo>/data/webdav_config.yaml"
+      },
+      "webdav_credential": {
+        "installed_macos_linux": "<data>/webdav_credential",
+        "installed_windows": "<data>/webdav_credential",
+        "method": "AppPaths::webdav_credential_path",
+        "rules": "0600/protected DACL; metadata-only responses",
+        "source": "<repo>/data/webdav_credential"
+      }
+    },
+    "git_sources_candidates_installed": [
+      "<data>/git_sources.yaml",
+      "<data>/data/git_sources.yaml"
+    ],
+    "git_sources_candidates_installed_windows": [
+      "<data>/git_sources.yaml",
+      "<data>/data/git_sources.yaml"
+    ],
+    "git_sources_conflict": "preserve v0.60 priority: existing flat path wins; nested path is canonical only when neither exists; report conflict; never silently merge",
+    "layout_roots": {
+      "installed_macos_linux": "<data> = ~/.local/share/skill-mcp-studio",
+      "installed_windows": "<data> = %LOCALAPPDATA%/skill-mcp-studio",
+      "source": "<repo>"
+    },
+    "report": {
+      "dry_run": "no file write",
+      "installed": "<data>/scan-report.md",
+      "mode": "0644",
+      "overwrite": "create sibling .bak-<stamp> before replacing an existing report",
+      "source": "<repo>/scan-report.md"
+    },
+    "resources": "version.json/config.default.yaml/locale embedded at compile time or resolved from Tauri resource_dir; never written to user data dir",
+    "secret_files": {
+      "config_backups": "all client config .bak files are 0600 regardless of source mode",
+      "unix_mode": "0600",
+      "windows_acl": "protected DACL granting full access only to current user SID; inheritance disabled"
+    },
+    "skill_backups": {
+      "keep_default": 1,
+      "keep_override": "CLI, automatic pruning and GUI honor explicit --keep",
+      "upgrade_backups": "AppPaths::skill_upgrade_backups_dir() => <data>/skill_backups",
+      "workspace_backups": "SkillWorkspacePaths::backup_dir() => <unified>/_backup",
+      "workspace_trash": "SkillWorkspacePaths::trash_dir() => <unified>/_trash"
+    },
+    "transactions": "<data>/transactions/"
+  }
+}

@@ -1,0 +1,24 @@
+[package]
+name = "sms-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+autobins = false
+default-run = "skill-mcp-studio-cli"
+
+[[bin]]
+name = "skill-mcp-studio-cli"
+path = "src/bin/skill-mcp-studio-cli.rs"
+
+[[bin]]
+name = "scan"
+path = "src/bin/scan.rs"
+
+[dependencies]
+sms-contracts = { path = "../sms-contracts" }
+sms-engine = { path = "../sms-engine" }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+tempfile = { workspace = true }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-locale-template"
+description = "Enables the get_locale_template command without any pre-configured scope."
+commands.allow = ["get_locale_template"]
+
+[[permission]]
+identifier = "deny-get-locale-template"
+description = "Denies the get_locale_template command without any pre-configured scope."
+commands.deny = ["get_locale_template"]

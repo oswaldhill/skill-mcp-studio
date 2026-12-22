@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-skill-provenance"
+description = "Enables the get_skill_provenance command without any pre-configured scope."
+commands.allow = ["get_skill_provenance"]
+
+[[permission]]
+identifier = "deny-get-skill-provenance"
+description = "Denies the get_skill_provenance command without any pre-configured scope."
+commands.deny = ["get_skill_provenance"]

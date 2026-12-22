@@ -4,86 +4,54 @@
 <meta charset="UTF-8">
 <title>Skill MCP Studio</title>
 <style>
-  /* ── Popover 自有 token 体系 ──────────────────────────────────
-     规范说 popover 不复用管理台 token，但不等于不定义。
-     此前所有取值裸写散落在样式里（14px/6px/8px/4px/2px 圆角、
-     13/12/10/9/22px 字号、#1d1d1f/#34c759/#ff9500 等颜色），
-     改一处要全文搜替换。现在集中定义，浅深两套同步。 */
   :root {
     color-scheme: light;
-    /* 表面 */
-    --pop-bg: rgba(248, 248, 250, 0.88);
-    --pop-panel: rgba(255, 255, 255, 0.6);
-    --pop-sep: rgba(0, 0, 0, 0.06);
-    --pop-scrollbar: rgba(0, 0, 0, 0.15);
+    --pop-bg: rgba(248, 248, 250, 0.9);
+    --pop-panel: rgba(255, 255, 255, 0.7);
+    --pop-sep: rgba(0, 0, 0, 0.07);
+    --pop-scrollbar: rgba(0, 0, 0, 0.16);
     --pop-btn-secondary-bg: rgba(0, 0, 0, 0.06);
     --pop-btn-secondary-hover: rgba(0, 0, 0, 0.1);
     --pop-refresh-hover: rgba(0, 122, 255, 0.08);
-    /* 文字 */
     --pop-text: #1d1d1f;
-    --pop-text-muted: #8e8e93;
-    --pop-text-faint: #c0c0c5;
-    --pop-text-zero: #c7c7cc;
-    --pop-on-btn: #fff;
-    /* 强调 */
+    --pop-text-muted: #6e6e73;
+    --pop-text-faint: #8e8e93;
+    --pop-on-btn: #ffffff;
     --pop-accent: #007aff;
     --pop-accent-strong: #0066d6;
-    /* 语义 */
-    --pop-ok: #34c759;
-    --pop-warn: #ff9500;
-    --pop-err: #ff3b30;
-    --pop-gray: #c7c7cc;
-    /* 阴影 */
-    --pop-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 12px 40px rgba(0, 0, 0, 0.28);
-    --pop-dot-glow-ok: 0 0 6px rgba(52, 199, 89, 0.4);
-    --pop-dot-glow-warn: 0 0 6px rgba(255, 149, 0, 0.4);
-    /* 字号 */
-    --pop-fs-title: 13px;
-    --pop-fs-body: 12px;
-    --pop-fs-label: 10px;
-    --pop-fs-badge: 9px;
-    --pop-fs-value: 22px;
-    /* 圆角 */
+    --pop-ok: #258c3f;
+    --pop-warn: #b25c00;
+    --pop-err: #c72c23;
+    --pop-gray: #a7a7ad;
+    --pop-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 12px 40px rgba(0, 0, 0, 0.24);
+    --pop-dot-glow-ok: 0 0 6px rgba(52, 199, 89, 0.35);
+    --pop-dot-glow-warn: 0 0 6px rgba(255, 149, 0, 0.35);
     --pop-r-panel: 14px;
     --pop-r-control: 8px;
     --pop-r-hair: 4px;
     --pop-r-pill: 50%;
-    /* 间距 */
-    --pop-gap-1: 4px;
-    --pop-gap-2: 6px;
-    --pop-gap-3: 8px;
-    --pop-pad-body: 8px;
-    --pop-pad-head: 12px 14px 8px;
-    --pop-pad-grid: 0 10px 8px;
-    --pop-pad-card: 8px 10px;
-    --pop-pad-sep: 4px 14px;
-    --pop-pad-item: 4px 14px;
-    --pop-pad-empty: 10px 14px;
-    --pop-pad-foot: 6px 12px 12px;
-    /* 动效 */
     --pop-ease: ease-in-out;
   }
   html.dark {
     color-scheme: dark;
-    --pop-bg: rgba(30, 30, 34, 0.88);
-    --pop-panel: rgba(50, 50, 55, 0.6);
-    --pop-sep: rgba(255, 255, 255, 0.08);
-    --pop-scrollbar: rgba(255, 255, 255, 0.18);
+    --pop-bg: rgba(30, 30, 34, 0.92);
+    --pop-panel: rgba(50, 50, 55, 0.7);
+    --pop-sep: rgba(255, 255, 255, 0.1);
+    --pop-scrollbar: rgba(255, 255, 255, 0.2);
     --pop-btn-secondary-bg: rgba(255, 255, 255, 0.08);
     --pop-btn-secondary-hover: rgba(255, 255, 255, 0.12);
     --pop-refresh-hover: rgba(0, 122, 255, 0.16);
     --pop-text: #f4f4f5;
-    --pop-text-muted: #a1a1aa;
-    --pop-text-faint: #71717a;
-    --pop-text-zero: #3a3a3e;
-    --pop-on-btn: #0a1220;
+    --pop-text-muted: #c3c3ca;
+    --pop-text-faint: #9c9ca6;
+    --pop-on-btn: #08111f;
     --pop-accent: #60a5fa;
     --pop-accent-strong: #3b82f6;
-    --pop-ok: #34c759;
+    --pop-ok: #6ee7a0;
     --pop-warn: #fbbf24;
-    --pop-err: #f87171;
-    --pop-gray: #52525b;
-    --pop-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 12px 40px rgba(0, 0, 0, 0.5);
+    --pop-err: #fca5a5;
+    --pop-gray: #71717a;
+    --pop-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 12px 40px rgba(0, 0, 0, 0.5);
     --pop-dot-glow-ok: 0 0 6px rgba(52, 199, 89, 0.3);
     --pop-dot-glow-warn: 0 0 6px rgba(251, 191, 36, 0.3);
   }
@@ -91,9 +59,9 @@
   html, body { background: transparent; }
   body {
     font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
-    font-size: var(--pop-fs-title);
+    font-size: 13px;
     color: var(--pop-text);
-    padding: var(--pop-pad-body);
+    padding: 8px;
     -webkit-user-select: none;
     user-select: none;
   }
@@ -109,99 +77,130 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: var(--pop-pad-head);
+    padding: 12px 14px 8px;
   }
-  .head-left { display: flex; align-items: center; gap: var(--pop-gap-3); }
+  .head-left { display: flex; align-items: center; gap: 8px; }
   .status-dot {
-    width: 8px; height: 8px; border-radius: var(--pop-r-pill);
+    width: 8px;
+    height: 8px;
+    border-radius: var(--pop-r-pill);
     background: var(--pop-ok);
     box-shadow: var(--pop-dot-glow-ok);
   }
-  .status-dot.alert { background: var(--pop-warn); box-shadow: var(--pop-dot-glow-warn); }
-  /* 缓存态：灰点 + 轻微呼吸，表示「这是旧数据，正在刷新」 */
+  .status-dot.alert { background: var(--pop-err); box-shadow: none; }
   .status-dot.stale { background: var(--pop-gray); box-shadow: none; animation: stalePulse 1.2s var(--pop-ease) infinite; }
-  @keyframes stalePulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
-  .title { font-size: var(--pop-fs-title); font-weight: 600; color: var(--pop-text); }
+  @keyframes stalePulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  .title { font-size: 13px; font-weight: 600; color: var(--pop-text); }
   .refresh {
-    border: none; background: transparent; color: var(--pop-accent);
-    font-size: var(--pop-fs-body); padding: 3px var(--pop-gap-3); border-radius: var(--pop-r-control); cursor: pointer;
+    border: none;
+    background: transparent;
+    color: var(--pop-accent);
+    font-size: 12px;
+    padding: 3px 8px;
+    border-radius: var(--pop-r-control);
+    cursor: pointer;
   }
   .refresh:hover { background: var(--pop-refresh-hover); }
+  .section { padding: 6px 10px 8px; }
+  .section-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--pop-text-faint);
+    text-transform: uppercase;
+    margin: 2px 4px 5px;
+  }
   .grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--pop-gap-2);
-    padding: var(--pop-pad-grid);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 0 10px 8px;
   }
   .card {
     background: var(--pop-panel);
     border-radius: var(--pop-r-control);
-    padding: var(--pop-pad-card);
+    padding: 8px 10px;
     display: flex;
     flex-direction: column;
-    gap: var(--pop-gap-1);
+    gap: 4px;
+    min-width: 0;
   }
   .card-label {
     display: flex;
     align-items: center;
-    gap: var(--pop-gap-1);
-    font-size: var(--pop-fs-label);
+    gap: 4px;
+    font-size: 10px;
     color: var(--pop-text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-    font-weight: 500;
+    font-weight: 600;
   }
   .card-badge {
-    font-size: var(--pop-fs-badge);
+    font-size: 9px;
     font-weight: 700;
     color: var(--pop-on-btn);
     padding: 1px 4px;
     border-radius: var(--pop-r-hair);
-    letter-spacing: 0;
   }
+  .badge-agents { background: var(--pop-accent); }
+  .badge-mcp { background: var(--pop-ok); }
+  .badge-skills { background: var(--pop-warn); }
   .card-value {
-    font-size: var(--pop-fs-value);
+    font-size: 21px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--pop-text);
     line-height: 1.2;
   }
-  .card-value.zero { color: var(--pop-text-zero); }
-  .sep { height: 1px; background: var(--pop-sep); margin: var(--pop-pad-sep); }
-  .list { max-height: 140px; overflow-y: auto; padding: 2px 0 6px; }
+  .card-value.zero { color: var(--pop-text-faint); }
+  .sep { height: 1px; background: var(--pop-sep); margin: 4px 14px; }
+  .list { max-height: 152px; overflow-y: auto; padding: 2px 0 6px; }
   .list::-webkit-scrollbar { width: 4px; }
   .list::-webkit-scrollbar-thumb { background: var(--pop-scrollbar); border-radius: var(--pop-r-hair); }
   .item {
-    display: flex; gap: var(--pop-gap-3); align-items: flex-start;
-    padding: var(--pop-pad-item); font-size: var(--pop-fs-body); line-height: 1.4;
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    padding: 5px 10px;
+    font-size: 12px;
+    line-height: 1.4;
   }
   .dot {
-    flex: 0 0 auto; width: 6px; height: 6px; border-radius: var(--pop-r-pill);
-    background: var(--pop-text-muted); margin-top: 4px;
+    flex: 0 0 auto;
+    width: 6px;
+    height: 6px;
+    border-radius: var(--pop-r-pill);
+    background: var(--pop-text-muted);
+    margin-top: 4px;
   }
-  .dot.added { background: var(--pop-ok); }
-  .dot.removed { background: var(--pop-err); }
-  .dot.changed { background: var(--pop-warn); }
-  .item .nm { color: var(--pop-text); font-weight: 500; }
+  .dot.added, .dot.ok { background: var(--pop-ok); }
+  .dot.removed, .dot.error { background: var(--pop-err); }
+  .dot.changed, .dot.warning { background: var(--pop-warn); }
+  .item .nm { color: var(--pop-text); font-weight: 600; }
   .item .detail { color: var(--pop-text-muted); }
   .empty-msg {
-    padding: var(--pop-pad-empty);
+    padding: 12px 14px;
     text-align: center;
     color: var(--pop-text-muted);
-    font-size: var(--pop-fs-body);
+    font-size: 12px;
+    line-height: 1.5;
   }
   .empty-msg .check {
-    display: inline-flex; align-items: center; gap: 5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
   }
-  .empty-msg .check svg { width: 14px; height: 14px; }
-  .meta {
-    padding: var(--pop-pad-item);
-    font-size: var(--pop-fs-label);
-    color: var(--pop-text-faint);
-    text-align: center;
+  .check-icon { width: 14px; height: 14px; color: var(--pop-ok); }
+  .corrupt-box {
+    margin: 4px 10px 10px;
+    padding: 9px 10px;
+    border-radius: var(--pop-r-control);
+    background: var(--pop-panel);
+    color: var(--pop-err);
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
   }
   .foot {
-    padding: var(--pop-pad-foot);
+    padding: 6px 12px 12px;
     display: flex;
     gap: 8px;
   }
@@ -210,29 +209,19 @@
     border: none;
     border-radius: var(--pop-r-control);
     padding: 7px 0;
-    font-size: var(--pop-fs-body);
+    font-size: 12px;
     font-weight: 500;
     cursor: pointer;
     transition: background 0.15s var(--pop-ease);
   }
-  .btn-primary {
-    background: var(--pop-accent);
-    color: var(--pop-on-btn);
-  }
+  .btn-primary { background: var(--pop-accent); color: var(--pop-on-btn); }
   .btn-primary:hover { background: var(--pop-accent-strong); }
-  .btn-secondary {
-    background: var(--pop-btn-secondary-bg);
-    color: var(--pop-text);
-  }
+  .btn-secondary { background: var(--pop-btn-secondary-bg); color: var(--pop-text); }
   .btn-secondary:hover { background: var(--pop-btn-secondary-hover); }
-
-  /* 键盘可达性：无鼠标也能操作（UI 技能规范要求可见焦点环） */
   .refresh:focus-visible, .btn:focus-visible {
     outline: 2px solid var(--pop-accent);
     outline-offset: 2px;
   }
-
-  /* 尊重系统「减少动态效果」偏好 */
   @media (prefers-reduced-motion: reduce) {
     .status-dot.stale { animation: none; }
   }
@@ -242,60 +231,85 @@
   <div class="panel">
     <div class="head">
       <div class="head-left">
-        <span class="status-dot" id="status-dot"></span>
+        <span class="status-dot" id="status-dot" aria-hidden="true"></span>
         <span class="title">Skill MCP Studio</span>
       </div>
-      <button class="refresh" id="refresh">刷新</button>
+      <button class="refresh" id="refresh" type="button">刷新</button>
     </div>
     <div id="content"><div class="empty-msg">加载中...</div></div>
     <div class="foot">
-      <button class="btn btn-secondary" id="open-full">打开主面板</button>
+      <button class="btn btn-secondary" id="open-full" type="button">打开主面板</button>
     </div>
   </div>
-
 <script>
-// 四格统计（v0.39.8）：原第四格是 Hook，但 Hook 功能已于 v0.33.0 整体下线，
-// 该格永远读到 0，用户截图反馈「Hook 还存在」。改为 DSH 插件（与「DSH 插件」页同源）。
-const DIMS = [
-  ["agents", "IDE/Agent", "var(--pop-accent)"],
-  ["mcp", "MCP", "var(--pop-ok)"],
-  ["skills", "Skill", "var(--pop-warn)"],
-  ["dsh", "DSH 插件", "var(--pop-accent)"],
+"use strict";
+const DIM_META = [
+  ["agents", "客户端", "agents"],
+  ["mcp", "MCP", "mcp"],
+  ["skills", "技能", "skills"],
 ];
-
-// 供「打开主面板」决定落点：有变更 → 变更详情，无变更 → 概览。
-// 声明在顶部：renderDiff 会写它，若留在文件末尾的 let 会触发 TDZ。
+const CACHE_KEY = "sms.popover.v1.cache";
 let LAST_HAD_CHANGES = false;
+let LAST_COMPARISON = null;
+let LAST_PRIORITY = null;
+let LOADING = false;
 
-function esc(s) {
-  return String(s)
+function esc(value) {
+  return String(value == null ? "" : value)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+async function invoke(name, request) {
+  const bridge = window.__TAURI__ && (
+    (window.__TAURI__.core && window.__TAURI__.core.invoke) || window.__TAURI__.invoke
+  );
+  if (typeof bridge !== "function") throw new Error("Tauri bridge unavailable");
+  return bridge(name, { request });
 }
 
 async function fitWindow() {
   const panel = document.querySelector(".panel");
   if (!panel) return;
-  await new Promise(function (r) { requestAnimationFrame(r); });
-  const h = Math.ceil(panel.getBoundingClientRect().height) + 16;
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  const height = Math.ceil(panel.getBoundingClientRect().height) + 16;
   try {
     const tw = window.__TAURI__.window;
-    await tw.getCurrentWindow().setSize(new tw.LogicalSize(300, Math.max(h, 200)));
-  } catch (e) { /* 忽略 */ }
+    const api = tw.getCurrentWindow();
+    if (tw.LogicalSize) await api.setSize(new tw.LogicalSize(320, Math.max(height, 200)));
+    else await api.setSize({ width: 320, height: Math.max(height, 200) });
+  } catch (_) { /* window sizing is best effort */ }
 }
 
-async function render(body) {
+async function render(html) {
   const content = document.getElementById("content");
-  content.innerHTML = body;
+  content.innerHTML = html;
   await fitWindow();
 }
 
-function renderDiff(diff, fromCache) {
+function renderPriority(priority) {
+  const items = priority && Array.isArray(priority.items) ? priority.items : [];
+  if (!items.length) return "";
+  const rows = items.map((item) => {
+    const severity = String(item.severity || "info");
+    const cls = /error|fail/.test(severity) ? "error" : (/warn/.test(severity) ? "warning" : "ok");
+    return `<div class="item">
+      <span class="dot ${cls}"></span>
+      <span><span class="nm">${esc(item.title || item.id || "?")}</span>
+      <span class="detail">${esc(item.target || "")}</span></span>
+    </div>`;
+  }).join("");
+  return `<div class="sep"></div><div class="section">
+    <div class="section-title">优先处理</div>
+    <div class="list">${rows}</div>
+  </div>`;
+}
+
+function renderData(comparison, priority, fromCache) {
   const dot = document.getElementById("status-dot");
-  // 缓存渲染时状态点转灰并标记，避免用户把旧数据当成实时结果；
-  // 非缓存路径先把 stale 类与提示清掉，否则提前 return 的分支
-  // （!diff / is_first）会把「正在刷新」的提示残留下来。
   if (fromCache) {
     dot.className = "status-dot stale";
     dot.title = "显示的是上次结果，正在刷新";
@@ -303,160 +317,135 @@ function renderDiff(diff, fromCache) {
     dot.className = "status-dot";
     dot.title = "";
   }
-  if (!diff) {
+  if (!comparison) {
     dot.className = "status-dot alert";
-    render('<div class="empty-msg">无法获取快照</div>');
+    render('<div class="empty-msg">无法获取快照对比</div>');
     return;
   }
-  if (diff.is_first) {
+  LAST_COMPARISON = comparison;
+  const status = String(comparison.status || "");
+  if (status === "corrupt") {
+    dot.className = "status-dot alert";
+    LAST_HAD_CHANGES = false;
+    const priorityHtml = renderPriority(priority);
+    render(`<div class="corrupt-box"><strong>快照损坏</strong><div>${esc(comparison.corrupt_reason || "未知损坏原因")}</div></div>${priorityHtml}`);
+    return;
+  }
+  if (comparison.is_first || status === "fresh") {
     dot.className = "status-dot";
-    render('<div class="empty-msg">首次快照，已保存基线</div>');
+    LAST_HAD_CHANGES = false;
+    render(`<div class="empty-msg">首次快照，暂无历史基线</div>${renderPriority(priority)}`);
     return;
   }
-  const summary = diff.summary || {};
-  const totals = diff.totals || {};
-  const dims = diff.dimensions || {};
-  let changed = 0;
+  const dims = comparison.dimensions || {};
+  const summary = comparison.summary || {};
+  let changed = comparison.has_changes === true || status === "changed";
+  let allChanges = [];
+  for (const [key, label] of DIM_META) {
+    const list = Array.isArray(dims[key]) ? dims[key] : [];
+    if (list.length) changed = true;
+    for (const change of list) allChanges.push({ dim: key, label, change });
+  }
+  LAST_HAD_CHANGES = changed;
 
-  // 卡片主数字显示「当前数量」（totals），有变更时补一个变更数徽标。
-  // 原因：无变更时 diff 的 summary 必然全为 0，只显示变更数会是一片 0，
-  // 看不出系统规模。
   let html = '<div class="grid">';
-  for (const pair of DIMS) {
-    const key = pair[0];
-    const n = totals[key] || 0;
-    const delta = summary[key] || 0;
-    changed += delta;
-    const cls = n > 0 ? "" : "zero";
-    let badge = "";
-    if (delta > 0) {
-      badge = '<span class="card-badge" style="background:' + pair[2] + '">+' + delta + "</span>";
-    }
-    html +=
-      '<div class="card">' +
-      '<span class="card-label">' + pair[1] + badge + '</span>' +
-      '<span class="card-value ' + cls + '">' + n + '</span>' +
-      "</div>";
+  for (const [key, label] of DIM_META) {
+    const count = Number(summary[key] || 0);
+    const badge = count > 0
+      ? `<span class="card-badge badge-${key}">+${esc(count)}</span>`
+      : "";
+    html += `<div class="card">
+      <span class="card-label">${esc(label)}${badge}</span>
+      <span class="card-value${count === 0 ? " zero" : ""}">${esc(count)}</span>
+    </div>`;
   }
   html += "</div>";
-
-  // 供「打开主面板」决定落点：有变更 → 变更详情，无变更 → 概览
-  LAST_HAD_CHANGES = changed > 0;
-
-  if (changed === 0) {
+  if (!changed && !allChanges.length) {
     dot.className = "status-dot";
-    dot.title = "";
-    html += '<div class="sep"></div>';
-    html += '<div class="empty-msg"><span class="check">';
-    html += '<svg viewBox="0 0 24 24" fill="none" stroke="var(--pop-ok)" style="stroke: var(--pop-ok)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
-    html += ' 配置无变更</span></div>';
+    html += `<div class="sep"></div><div class="empty-msg"><span class="check">
+      <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+      配置无变更</span></div>`;
+    html += renderPriority(priority);
     render(html);
     return;
   }
-
   dot.className = "status-dot alert";
-  dot.title = "";
-  const items = [];
-  for (const dim of Object.keys(dims)) {
-    const changes = dims[dim];
-    if (!changes || !changes.length) continue;
-    for (const c of changes) {
-      const t = c.type || "";
-      const cls = t.indexOf("added") >= 0 ? "added" : t.indexOf("removed") >= 0 ? "removed" : "changed";
-      items.push(
-        '<div class="item"><span class="dot ' + cls + '"></span>' +
-        '<span><span class="nm">' + esc(c.name || "?") + '</span> ' +
-        '<span class="detail">' + esc(c.detail || "") + '</span></span></div>'
-      );
-    }
+  if (allChanges.length) {
+    const rows = allChanges.map(({ label, change }) => {
+      const type = String(change && change.type || "");
+      const cls = /added/.test(type) ? "added" : (/removed/.test(type) ? "removed" : "changed");
+      return `<div class="item">
+        <span class="dot ${cls}"></span>
+        <span><span class="nm">${esc(change && change.name || "?")}</span>
+        <span class="detail">${esc(label)} · ${esc(change && change.detail || type)}</span></span>
+      </div>`;
+    }).join("");
+    html += `<div class="sep"></div><div class="list">${rows}</div>`;
   }
-  if (items.length) {
-    html += '<div class="sep"></div><div class="list">' + items.join("") + "</div>";
-  }
+  html += renderPriority(priority);
   render(html);
 }
-
-// 上次结果的本地缓存键。为什么要缓存：--snapshot 实测约 1.6 秒，
-// 用户点开弹框若直接显示「检查中...」会有一段空等。改为先用上次结果
-// 立即出图，再在后台刷新，感知延迟降到 0。
-const CACHE_KEY = "sms.popover.lastDiff";
 
 function readCache() {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     return raw ? JSON.parse(raw) : null;
-  } catch (e) {
-    return null;   // 隐私模式/配额满时静默降级为无缓存
+  } catch (_) {
+    return null;
   }
 }
 
-function writeCache(diff) {
+function writeCache(comparison, priority) {
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify(diff));
-  } catch (e) {
-    /* 写不进去不影响功能，只是下次仍需现算 */
-  }
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ comparison, priority }));
+  } catch (_) { /* cache is optional */ }
 }
 
-async function loadSnapshot(opts) {
-  const showSpinner = opts && opts.spinner;
+async function loadSnapshot(options) {
+  if (LOADING) return;
+  LOADING = true;
+  const showSpinner = !options || options.spinner !== false;
   const cached = readCache();
-  // 有缓存就先渲染，用户立刻看到内容；没有才显示等待提示
-  if (cached) {
-    renderDiff(cached, true);
-  } else if (showSpinner !== false) {
-    render('<div class="empty-msg">检查中...</div>');
+  if (cached && cached.comparison) {
+    renderData(cached.comparison, cached.priority || null, true);
+  } else if (showSpinner) {
+    await render('<div class="empty-msg">检查中...</div>');
   }
   try {
-    const res = await window.__TAURI__.core.invoke("run_cli", {
-      args: ["--snapshot", "--format", "json"],
-    });
-    // run_cli 返回的是 JSON 字符串外壳 {code, stdout, stderr, cancelled}，
-    // 真正的 diff 在 stdout 字段里（它是字符串，需要再解析一层）。
-    let payload = res;
-    if (typeof payload === "string") {
-      try { payload = JSON.parse(payload); } catch (e) { payload = null; }
-    }
-    let out = "";
-    if (payload && typeof payload.stdout === "string") {
-      out = payload.stdout;
-    } else if (typeof res === "string") {
-      out = res;
-    }
-    let diff = null;
-    try {
-      diff = JSON.parse(out);
-    } catch (e) {
-      const lines = out.split("\n").filter(function (l) {
-        return l.trim().charCodeAt(0) === 123;
-      });
-      diff = lines.length ? JSON.parse(lines[0]) : null;
-    }
-    if (diff) writeCache(diff);
-    renderDiff(diff);
-  } catch (e) {
-    // 有缓存时保留旧内容而不是清空 —— 暂时拿不到新数据不该让界面变空
-    if (!cached) render('<div class="empty-msg">加载失败</div>');
+    const [comparison, priority] = await Promise.all([
+      invoke("get_snapshot_comparison", { only: [], profile: null }),
+      invoke("get_priority_queue", { profile: null }),
+    ]);
+    LAST_PRIORITY = priority;
+    writeCache(comparison, priority);
+    renderData(comparison, priority, false);
+  } catch (_) {
+    if (!cached) await render('<div class="empty-msg">加载失败</div>');
+  } finally {
+    LOADING = false;
   }
 }
 
-document.getElementById("refresh").addEventListener("click", loadSnapshot);
-// 有变更时直接落到「变更详情」并刷新那次对比，用户少点一次；
-// 无变更时回概览，避免打开一个空页面。
-document.getElementById("open-full").addEventListener("click", async function () {
+document.getElementById("refresh").addEventListener("click", () => {
+  loadSnapshot({ spinner: true });
+});
+
+document.getElementById("open-full").addEventListener("click", async () => {
   const page = LAST_HAD_CHANGES ? "changes" : "overview";
   try {
-    await window.__TAURI__.core.invoke("show_main_window", { page: page });
-  } catch (e) { /* 忽略 */ }
+    await invoke("show_main_window", { page });
+  } catch (_) { /* ignore bridge failure in preview */ }
 });
 
-window.addEventListener("keydown", function (e) {
-  if (e.key === "Escape") {
-    try { window.__TAURI__.window.getCurrentWindow().hide(); } catch (err) { /* 忽略 */ }
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    try {
+      window.__TAURI__.window.getCurrentWindow().hide();
+    } catch (_) { /* ignore */ }
   }
 });
 
-loadSnapshot();
+loadSnapshot({ spinner: true });
 window.__reloadPopover = loadSnapshot;
 </script>
 </body>

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-upgrade-market-skill"
+description = "Enables the upgrade_market_skill command without any pre-configured scope."
+commands.allow = ["upgrade_market_skill"]
+
+[[permission]]
+identifier = "deny-upgrade-market-skill"
+description = "Denies the upgrade_market_skill command without any pre-configured scope."
+commands.deny = ["upgrade_market_skill"]

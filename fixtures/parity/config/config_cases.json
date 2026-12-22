@@ -1,0 +1,30 @@
+{
+  "cases": [
+    {
+      "id": "yaml_comments_and_js",
+      "input": "config/config_comments.yaml",
+      "v1_required": "single-key edit preserves comments, anchors, quoting, order and unrelated bytes"
+    },
+    {
+      "id": "cordis_custom_tag",
+      "input": "config/cordis_js.yml",
+      "v1_required": "parse !!js without using a full-document rewrite on edit"
+    },
+    {
+      "id": "toml_multiline_and_dotted_key",
+      "input": "config/mcp.toml",
+      "v1_required": "toml_edit always for existing files"
+    },
+    {
+      "id": "jsonc_multibyte_and_string_slashes",
+      "input": "config/settings.jsonc",
+      "v1_required": "remove only target member; unrelated bytes untouched"
+    },
+    {
+      "id": "generic_yaml_client",
+      "input": "config/generic_client.yaml",
+      "v1_required": "preserve comments/anchors/formatting when adding or removing an MCP server"
+    }
+  ],
+  "schema_version": 1
+}

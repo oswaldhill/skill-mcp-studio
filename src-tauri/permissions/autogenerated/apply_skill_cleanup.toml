@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-apply-skill-cleanup"
+description = "Enables the apply_skill_cleanup command without any pre-configured scope."
+commands.allow = ["apply_skill_cleanup"]
+
+[[permission]]
+identifier = "deny-apply-skill-cleanup"
+description = "Denies the apply_skill_cleanup command without any pre-configured scope."
+commands.deny = ["apply_skill_cleanup"]

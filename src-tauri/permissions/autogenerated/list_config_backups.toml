@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-config-backups"
+description = "Enables the list_config_backups command without any pre-configured scope."
+commands.allow = ["list_config_backups"]
+
+[[permission]]
+identifier = "deny-list-config-backups"
+description = "Denies the list_config_backups command without any pre-configured scope."
+commands.deny = ["list_config_backups"]

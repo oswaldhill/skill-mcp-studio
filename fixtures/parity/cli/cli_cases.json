@@ -1,0 +1,126 @@
+{
+  "contextual_constraints": [
+    {
+      "applies_to": [
+        "--add-endpoint",
+        "--update-endpoint"
+      ],
+      "id": "endpoint_auth_source",
+      "one_of": [
+        "--endpoint-auth-token",
+        "--endpoint-auth-mode=env|keychain|file"
+      ]
+    },
+    {
+      "applies_to": [
+        "--set-auth-secret"
+      ],
+      "id": "set_auth_secret_inputs",
+      "requires": [
+        "--endpoint-auth-token",
+        "--endpoint-auth-mode=keychain|file"
+      ]
+    },
+    {
+      "applies_to": [
+        "--write-rules"
+      ],
+      "id": "rules_write_source",
+      "one_of": [
+        "--rules-file",
+        "--rules-content"
+      ]
+    }
+  ],
+  "new_cleanup_flags": 5,
+  "parse_cases": [
+    {
+      "args": [
+        "--keep"
+      ],
+      "error": "missing value"
+    },
+    {
+      "args": [
+        "--keep",
+        "3"
+      ],
+      "expect": {
+        "keep": 3
+      }
+    },
+    {
+      "args": [
+        "--endpoint-arg",
+        "a",
+        "--endpoint-arg",
+        "b"
+      ],
+      "expect": {
+        "endpoint_arg": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "args": [
+        "--ai-turn-extra",
+        "key",
+        "{}"
+      ],
+      "expect": {
+        "ai_turn_extra": [
+          "key",
+          "{}"
+        ]
+      }
+    },
+    {
+      "args": [
+        "--set-tool-path",
+        "Cursor",
+        "commands",
+        "cursor"
+      ],
+      "expect": {
+        "set_tool_path": [
+          "Cursor",
+          "commands",
+          "cursor"
+        ]
+      }
+    },
+    {
+      "args": [
+        "--shared-rules-toggle",
+        "Cursor",
+        "on"
+      ],
+      "expect": {
+        "shared_rules_toggle": [
+          "Cursor",
+          "on"
+        ]
+      }
+    },
+    {
+      "args": [
+        "--format",
+        "json"
+      ],
+      "expect": {
+        "format": "json"
+      }
+    }
+  ],
+  "schema_version": 1,
+  "v1_custom_version_keys": [
+    "version",
+    "semver_ok",
+    "build",
+    "build_number",
+    "full"
+  ],
+  "version_command": "python3 scan.py --version"
+}
