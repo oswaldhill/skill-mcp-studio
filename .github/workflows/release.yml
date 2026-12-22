@@ -268,6 +268,26 @@ jobs:
           gh run download $env:RUN_ID --name skill-mcp-studio-windows-x64 --dir release\windows-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Trust Windows signing certificate
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE) -or
+              [string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) {
+            throw "WINDOWS_CERTIFICATE and WINDOWS_CERTIFICATE_PASSWORD are required to verify Windows signatures"
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP "skill-mcp-studio-codesign.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          $cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($pfx, $env:WINDOWS_CERTIFICATE_PASSWORD)
+          $store = [System.Security.Cryptography.X509Certificates.X509Store]::new("Root", "LocalMachine")
+          $store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
+          try { $store.Add($cert) } finally { $store.Close() }
+          Remove-Item -Force $pfx
+          Write-Host "Trusted Windows signing certificate thumbprint: $($cert.Thumbprint)"
+
       - name: Verify status, checksums, and Authenticode
         shell: pwsh
         env:

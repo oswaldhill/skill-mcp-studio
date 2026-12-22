@@ -43,6 +43,11 @@ jobs:
           }
           $pfx = Join-Path $env:RUNNER_TEMP "skill-mcp-studio-codesign.pfx"
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          $cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($pfx, $env:WINDOWS_CERTIFICATE_PASSWORD)
+          $store = [System.Security.Cryptography.X509Certificates.X509Store]::new("Root", "LocalMachine")
+          $store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
+          try { $store.Add($cert) } finally { $store.Close() }
+          Write-Host "Trusted Windows signing certificate thumbprint: $($cert.Thumbprint)"
 
       - name: Setup Rust 1.98.1
         uses: dtolnay/rust-toolchain@1.98.1
