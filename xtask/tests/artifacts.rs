@@ -798,6 +798,7 @@ fn linux_appimage_ignores_bundled_system_library_size_for_app_payload_budget() {
             &root.join("usr/lib/libwebkit2gtk-4.1.so.0"),
             90 * 1024 * 1024,
         );
+        write_file(&root, "usr/lib/libgio-2.0.so.0", forbidden_python_runtime());
         Ok(CommandOutput::success())
     };
     let report = artifacts::audit_dir(

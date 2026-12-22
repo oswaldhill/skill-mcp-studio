@@ -639,9 +639,8 @@ fn audit_linux_appimage_tree(root: &Path, label: &str, errors: &mut Vec<String>)
                 *oversized = true;
             }
             let lower = relative.to_ascii_lowercase();
-            let third_party_library = lower.starts_with("usr/lib/")
-                && !lower.starts_with("usr/lib/skill-mcp-studio/")
-                && (lower.ends_with(".so") || lower.contains(".so."));
+            let third_party_library =
+                lower.starts_with("usr/lib/") && !lower.starts_with("usr/lib/skill-mcp-studio/");
             if !third_party_library {
                 app_files.push((relative, path));
             }
@@ -912,10 +911,11 @@ fn audit_artifact<R: Executor + ?Sized>(
                 errors.push(error);
                 return;
             }
-            if !dest.path().join("squashfs-root").is_dir() {
+            let app_root = dest.path().join("squashfs-root");
+            if !app_root.is_dir() {
                 errors.push(format!("{label} AppImage 解包后缺少 squashfs-root"));
             }
-            audit_linux_appimage_tree(dest.path(), label, errors);
+            audit_linux_appimage_tree(&app_root, label, errors);
         }
     }
 }

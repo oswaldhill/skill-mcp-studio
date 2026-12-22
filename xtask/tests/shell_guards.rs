@@ -1,7 +1,7 @@
 mod support;
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use support::workspace_root;
 
@@ -12,6 +12,7 @@ fn guard_path() -> PathBuf {
 #[cfg(target_os = "macos")]
 mod harness {
     use super::*;
+    use std::path::Path;
     use std::process::{Command, Output};
 
     use support::TempDir;
