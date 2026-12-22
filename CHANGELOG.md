@@ -63,9 +63,9 @@
 ### 已知限制
 
 - 公开 macOS 产物必须使用 Developer ID 签名、公证与装订；Windows 必须使用 Authenticode。
-- Linux 性能基线与 Windows 性能基线必须在对应平台构建机采集，不能由其他平台代替。
-- 当前 macOS arm64 内部候选已完成本地 CI、性能基线与产物审计；Linux/Windows 性能基线、
-  三平台签名构建与真实安装冒烟仍需在对应发布流程完成，未签名候选不进入公开 Release。
+- 三平台 v0.60 性能基线已采集并纳入 `parity/performance/`；公开版仍需配置 macOS
+  Developer ID 签名/公证与 Windows Authenticode 凭据，并完成三平台签名构建与真实安装冒烟。
+- 当前 macOS arm64 内部候选已完成本地 CI、性能基线与产物审计；未签名候选不进入公开 Release。
 - 公开 Release 由三平台 draft 产物完成真实安装冒烟后再由授权操作解除草稿。
 
 <!-- no-python:allow-history:start -->

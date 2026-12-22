@@ -1,0 +1,233 @@
+{
+  "allowed_platforms": [
+    "macos-arm64",
+    "linux-x64",
+    "windows-x64"
+  ],
+  "command_required_fields": [
+    "command",
+    "exit_code",
+    "samples_ms",
+    "p50_ms",
+    "p95_ms",
+    "max_ms",
+    "peak_rss_bytes",
+    "peak_rss_note"
+  ],
+  "commands": {
+    "endpoint_status": {
+      "command": [
+        "<PYTHON>",
+        "<WORKSPACE>/scan.py",
+        "--config",
+        "<CONFIG>/config.yaml",
+        "--endpoint-status",
+        "--format",
+        "json"
+      ],
+      "exit_code": 0,
+      "max_ms": 34417.427,
+      "p50_ms": 30848.903,
+      "p95_ms": 34040.642,
+      "peak_rss_bytes": 50196480,
+      "peak_rss_note": "measured",
+      "samples_ms": [
+        31197.492,
+        30679.937,
+        30691.203,
+        30539.918,
+        30746.896,
+        30691.274,
+        31523.702,
+        33580.127,
+        34417.427,
+        30950.91
+      ]
+    },
+    "management": {
+      "command": [
+        "<PYTHON>",
+        "<WORKSPACE>/scan.py",
+        "--config",
+        "<CONFIG>/config.yaml",
+        "--management",
+        "--format",
+        "json"
+      ],
+      "exit_code": 0,
+      "max_ms": 18464.606,
+      "p50_ms": 17365.252,
+      "p95_ms": 18195.432,
+      "peak_rss_bytes": 51810304,
+      "peak_rss_note": "measured",
+      "samples_ms": [
+        17402.866,
+        17320.458,
+        17275.424,
+        17352.466,
+        17866.441,
+        18464.606,
+        17394.906,
+        17378.038,
+        17292.801,
+        17169.668
+      ]
+    },
+    "skill_usage": {
+      "command": [
+        "<PYTHON>",
+        "<WORKSPACE>/scan.py",
+        "--config",
+        "<CONFIG>/config.yaml",
+        "--skill-usage",
+        "--format",
+        "json"
+      ],
+      "exit_code": 0,
+      "max_ms": 825.095,
+      "p50_ms": 799.493,
+      "p95_ms": 819.544,
+      "peak_rss_bytes": 39505920,
+      "peak_rss_note": "measured",
+      "samples_ms": [
+        799.156,
+        799.83,
+        812.76,
+        795.348,
+        825.095,
+        788.127,
+        807.922,
+        794.645,
+        790.761,
+        807.368
+      ]
+    },
+    "version": {
+      "command": [
+        "<PYTHON>",
+        "<WORKSPACE>/scan.py",
+        "--config",
+        "<CONFIG>/config.yaml",
+        "--version"
+      ],
+      "exit_code": 0,
+      "max_ms": 385.246,
+      "p50_ms": 359.25,
+      "p95_ms": 385.089,
+      "peak_rss_bytes": 37515264,
+      "peak_rss_note": "measured",
+      "samples_ms": [
+        351.861,
+        358.987,
+        348.547,
+        361.636,
+        355.916,
+        354.682,
+        385.246,
+        384.898,
+        368.573,
+        359.513
+      ]
+    }
+  },
+  "corpus": {
+    "clients": 3,
+    "fingerprint": {
+      "algorithm": "sha256",
+      "required": true,
+      "scope": "complete normalized corpus tree: relative POSIX paths, entry types and file bytes; 127.0.0.1:<port> normalized to 127.0.0.1:<MOCK_PORT>; validation recomputes from the deterministic generator"
+    },
+    "mcp_endpoints": 64,
+    "records_per_file": 20,
+    "seed": 20261222,
+    "session_files": 1000,
+    "skills": 200,
+    "total_records": 20000
+  },
+  "corpus_fingerprint": "d30c597c9d1a85d978909c8f35599966917e03296f95870035380016eafebb18",
+  "corpus_fingerprint_algorithm": "sha256",
+  "corpus_id": "perf-corpus-v1",
+  "derived_baseline_targets": {
+    "cleanup_preview_baseline_command": "skill_usage",
+    "endpoint_status_baseline_command": "endpoint_status",
+    "management_baseline_command": "management",
+    "v060_has_cleanup_command": false
+  },
+  "environment": {
+    "arch": "AMD64",
+    "build_profile": "v0.60-python-reference",
+    "captured_at": "2026-12-22T15:55:21Z",
+    "cpu_count": 4,
+    "cpu_model": "unknown",
+    "memory_bytes": 17174360064,
+    "os": "Windows",
+    "os_release": "10",
+    "python": "3.11.9",
+    "pyyaml": "6.0.3",
+    "rust": "rustc 1.98.1 (48a229cea 2026-09-01)"
+  },
+  "environment_field_rules": {
+    "command_interpreter_placeholder": "<PYTHON>",
+    "platform_mapping": {
+      "linux-x64": {
+        "arch_in": [
+          "x86_64",
+          "amd64"
+        ],
+        "os": "Linux"
+      },
+      "macos-arm64": {
+        "arch_in": [
+          "arm64"
+        ],
+        "os": "Darwin"
+      },
+      "windows-x64": {
+        "arch_in": [
+          "AMD64",
+          "x86_64"
+        ],
+        "os": "Windows"
+      }
+    },
+    "python": "must be the Python 3.11 reference runtime",
+    "pyyaml": "must match the declared reference_python_dependencies.PyYAML exactly",
+    "rust": "must match ^rustc 1\\.98\\.1(?: |$); 'unavailable' is invalid"
+  },
+  "environment_required_fields": [
+    "os",
+    "os_release",
+    "arch",
+    "cpu_model",
+    "cpu_count",
+    "memory_bytes",
+    "rust",
+    "python",
+    "pyyaml",
+    "build_profile",
+    "captured_at"
+  ],
+  "platform": "windows-x64",
+  "protocol": {
+    "samples": 10,
+    "warmups": 1
+  },
+  "reference_python_dependencies": {
+    "PyYAML": "6.0.3"
+  },
+  "schema_version": 1,
+  "thresholds": {
+    "app_size_mib_max": 80,
+    "cancel_ack_ms": 1000,
+    "child_exit_ms": 3000,
+    "cleanup_vs_skill_usage_p50_ratio": 1.2,
+    "cleanup_vs_skill_usage_p95_ratio": 1.35,
+    "cli_size_mib_max": 20,
+    "endpoint_status_p50_ratio": 1.1,
+    "management_p50_ratio": 1.1,
+    "max_concurrency": 8,
+    "peak_rss_ratio": 1.25,
+    "version_p50_ms": 100,
+    "version_p95_ms": 150
+  }
+}

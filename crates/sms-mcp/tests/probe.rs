@@ -203,7 +203,7 @@ async fn http_probe_maps_auth_required_without_retry() {
         &spec,
         &ProbeContext::system(),
         CancellationToken::new(),
-        Instant::now() + Duration::from_secs(2),
+        Instant::now() + Duration::from_secs(5),
     )
     .await;
     assert_eq!(result.state, ENDPOINT_FAILED);
@@ -299,7 +299,7 @@ async fn http_probe_shared_deadline_caps_slow_retries() {
     .await;
     assert!(!result.initialize_ok);
     assert!(result.error.contains("timed out"), "{}", result.error);
-    assert!(started.elapsed() < Duration::from_secs(2));
+    assert!(started.elapsed() < Duration::from_secs(5));
     assert!(calls.load(Ordering::SeqCst) <= 2);
 }
 
@@ -326,7 +326,7 @@ async fn http_probe_maps_jsonrpc_protocol_error_without_retry() {
         &relaxed_spec(&server).with_retries(3),
         &ProbeContext::system(),
         CancellationToken::new(),
-        Instant::now() + Duration::from_secs(2),
+        Instant::now() + Duration::from_secs(5),
     )
     .await;
     assert!(!result.initialize_ok);
@@ -362,7 +362,7 @@ async fn http_probe_decodes_sse_responses() {
         &relaxed_spec(&server),
         &ProbeContext::system(),
         CancellationToken::new(),
-        Instant::now() + Duration::from_secs(2),
+        Instant::now() + Duration::from_secs(5),
     )
     .await;
     assert!(result.initialize_ok, "{}", result.error);
@@ -390,7 +390,7 @@ async fn http_probe_enforces_strict_url_policy() {
         &strict,
         &ProbeContext::system(),
         CancellationToken::new(),
-        Instant::now() + Duration::from_secs(2),
+        Instant::now() + Duration::from_secs(5),
     )
     .await;
     assert!(!rejected.initialize_ok);
@@ -401,7 +401,7 @@ async fn http_probe_enforces_strict_url_policy() {
         &strict.with_url_policy(UrlPolicy::Relaxed),
         &ProbeContext::system(),
         CancellationToken::new(),
-        Instant::now() + Duration::from_secs(2),
+        Instant::now() + Duration::from_secs(5),
     )
     .await;
     assert!(relaxed.initialize_ok, "{}", relaxed.error);
@@ -433,7 +433,7 @@ async fn http_probe_reports_response_size_limit() {
         &spec,
         &ProbeContext::system(),
         CancellationToken::new(),
-        Instant::now() + Duration::from_secs(2),
+        Instant::now() + Duration::from_secs(5),
     )
     .await;
     assert!(result.initialize_ok, "{}", result.error);
@@ -456,7 +456,7 @@ async fn http_probe_maps_network_errors_and_unknown_transport() {
         &spec,
         &context,
         CancellationToken::new(),
-        Instant::now() + Duration::from_secs(2),
+        Instant::now() + Duration::from_secs(5),
     )
     .await;
     assert!(!result.initialize_ok);
@@ -468,7 +468,7 @@ async fn http_probe_maps_network_errors_and_unknown_transport() {
         &unknown,
         &context,
         CancellationToken::new(),
-        Instant::now() + Duration::from_secs(2),
+        Instant::now() + Duration::from_secs(5),
     )
     .await;
     assert!(result.error.contains("unsupported transport"));

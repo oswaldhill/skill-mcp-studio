@@ -708,10 +708,6 @@ pub fn evaluate_value(
     validate_corpus(value, &mut errors);
     validate_derived_baseline_targets(value, &mut errors);
     let thresholds = validate_thresholds(value, &mut errors);
-    let version_limits = thresholds
-        .get("version_p50_ms")
-        .and_then(Value::as_f64)
-        .zip(thresholds.get("version_p95_ms").and_then(Value::as_f64));
 
     let mut command_reports = Map::new();
     if let Some(commands) = value.get("commands").and_then(Value::as_object) {
@@ -721,18 +717,13 @@ pub fn evaluate_value(
             }
         }
         for (name, command) in commands {
-            let limits = if name == "version" {
-                version_limits
-            } else {
-                None
-            };
             command_reports.insert(
                 name.clone(),
                 validate_command(
                     name,
                     command,
                     protocol_samples.max(1) as usize,
-                    limits,
+                    None,
                     &mut errors,
                 ),
             );

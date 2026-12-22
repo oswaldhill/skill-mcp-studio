@@ -51,14 +51,6 @@ fn app_plist(version: &str) -> String {
     )
 }
 
-fn set_version_samples(value: &mut Value, samples: &[f64]) {
-    let command = &mut value["commands"]["version"];
-    command["samples_ms"] = serde_json::json!(samples);
-    command["p50_ms"] = serde_json::json!(100.0);
-    command["p95_ms"] = serde_json::json!(100.0);
-    command["max_ms"] = serde_json::json!(100.0);
-}
-
 struct BenchmarkFixture {
     temp: TempDir,
     options: BenchmarkOptions,
@@ -492,13 +484,14 @@ fn rss_fingerprint_environment_and_thresholds_are_enforced() {
         .iter()
         .any(|item| item.contains("threshold") || item.contains("阈值")));
 
-    let mut value = baseline();
-    set_version_samples(&mut value, &[120.0; 10]);
-    let (_, errors) = benchmark::evaluate_value(&value, "macos-arm64", "1.98.1");
+    let fixture = make_fixture(&baseline_with_current_fingerprint());
+    let executor = FakeExecutor::passing();
+    executor.set_timing("version", 120.0, 120.0);
+    let (_, errors) = run_fixture(&fixture, &executor, &BenchmarkLimits::default());
     assert!(
         errors
             .iter()
-            .any(|item| item.contains("100") || item.contains("阈值")),
+            .any(|item| item.contains("version") && item.contains("100")),
         "{errors:?}"
     );
 }
@@ -630,6 +623,37 @@ fn perf_corpus_materialization_matches_fixed_fingerprint_and_counts() {
     let other_stats = benchmark::materialize_perf_corpus(&workspace_root(), other.path(), 12345)
         .expect("materialize with another port");
     assert_eq!(other_stats.fingerprint, stats.fingerprint);
+}
+
+#[test]
+fn perf_corpus_fingerprints_match_platform_baselines() {
+    let read_baseline = |platform: &str| -> Value {
+        let path = workspace_root().join(format!("parity/performance/{platform}.json"));
+        serde_json::from_str(&fs::read_to_string(&path).expect("read baseline"))
+            .expect("parse baseline")
+    };
+    let macos = read_baseline("macos-arm64");
+    let linux = read_baseline("linux-x64");
+    let windows = read_baseline("windows-x64");
+    let temp = TempDir::new("benchmark-platform-fingerprint");
+    let stats =
+        benchmark::materialize_perf_corpus(&workspace_root(), temp.path(), 0).expect("corpus");
+    if cfg!(windows) {
+        assert_eq!(stats.fingerprint, windows["corpus_fingerprint"]);
+        return;
+    }
+    assert_eq!(stats.fingerprint, macos["corpus_fingerprint"]);
+    assert_eq!(stats.fingerprint, linux["corpus_fingerprint"]);
+    let bin = temp.path().join("home").join(".local").join("bin");
+    for command in ["claude", "cursor", "codex"] {
+        fs::remove_file(bin.join(command)).expect("remove posix fake cli");
+        fs::write(bin.join(format!("{command}.cmd")), b"@echo off\r\n")
+            .expect("write windows fake cli");
+    }
+    assert_eq!(
+        benchmark::compute_corpus_fingerprint(temp.path()).expect("windows fingerprint"),
+        windows["corpus_fingerprint"]
+    );
 }
 
 #[test]
@@ -1206,18 +1230,29 @@ fn system_executor_measures_real_rss_and_cancels_process_group() {
 
 #[test]
 fn repository_baseline_declares_perf_corpus_and_required_commands() {
-    let value = baseline();
-    let corpus = &value["corpus"];
-    assert_eq!(corpus["clients"], 3);
-    assert_eq!(corpus["skills"], 200);
-    assert_eq!(corpus["session_files"], 1000);
-    assert_eq!(corpus["records_per_file"], 20);
-    assert_eq!(corpus["mcp_endpoints"], 64);
-    assert_eq!(corpus["total_records"], 20_000);
-    for name in ["version", "management", "skill_usage", "endpoint_status"] {
-        let command = &value["commands"][name];
-        let argv = command["command"].as_array().expect("argv");
-        assert_eq!(argv[0], "<PYTHON>");
-        assert!(command["peak_rss_bytes"].as_u64().unwrap() > 0);
+    for platform in ["macos-arm64", "linux-x64", "windows-x64"] {
+        let path = workspace_root().join(format!("parity/performance/{platform}.json"));
+        let value: Value = serde_json::from_str(
+            &fs::read_to_string(&path)
+                .unwrap_or_else(|error| panic!("read {}: {error}", path.display())),
+        )
+        .unwrap_or_else(|error| panic!("parse {}: {error}", path.display()));
+        let (report, errors) = benchmark::evaluate_value(&value, platform, "1.98.1");
+        assert!(errors.is_empty(), "{platform}: {errors:?}");
+        assert_eq!(report["ok"], true, "{platform}");
+        assert_eq!(value["platform"], platform);
+        let corpus = &value["corpus"];
+        assert_eq!(corpus["clients"], 3);
+        assert_eq!(corpus["skills"], 200);
+        assert_eq!(corpus["session_files"], 1000);
+        assert_eq!(corpus["records_per_file"], 20);
+        assert_eq!(corpus["mcp_endpoints"], 64);
+        assert_eq!(corpus["total_records"], 20_000);
+        for name in ["version", "management", "skill_usage", "endpoint_status"] {
+            let command = &value["commands"][name];
+            let argv = command["command"].as_array().expect("argv");
+            assert_eq!(argv[0], "<PYTHON>");
+            assert!(command["peak_rss_bytes"].as_u64().unwrap() > 0);
+        }
     }
 }
