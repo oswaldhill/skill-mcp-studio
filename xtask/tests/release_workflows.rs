@@ -46,7 +46,9 @@ fn draft_release_accepts_internal_macos_without_publishing() {
     let text = workflow("release.yml");
     for required in [
         "Import and trust self-signed macOS certificate",
+        "sudo -n true",
         "sudo security add-trusted-cert",
+        "security verify-cert -c \"$CERT_PEM\" -r \"$CERT_PEM\" -p codeSign",
         "security verify-cert",
         "security find-identity",
         ".mode == \"internal\" and .distribution == \"internal\" and .signing == \"self-signed\"",

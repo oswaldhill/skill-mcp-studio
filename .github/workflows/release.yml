@@ -205,9 +205,15 @@ jobs:
             echo "::error::internal macOS mode requires a self-signed signing certificate"
             exit 1
           fi
-          sudo security add-trusted-cert -d -r trustRoot -p codeSign \
-            -k /Library/Keychains/System.keychain "$CERT_PEM"
-          security verify-cert -c "$CERT_PEM" -p codeSign >/dev/null
+          if sudo -n true 2>/dev/null; then
+            sudo security add-trusted-cert -d -r trustRoot -p codeSign \
+              -k /Library/Keychains/System.keychain "$CERT_PEM"
+            security verify-cert -c "$CERT_PEM" -p codeSign >/dev/null
+            echo "Self-signed certificate trusted for code signing in this ephemeral runner"
+          else
+            security verify-cert -c "$CERT_PEM" -r "$CERT_PEM" -p codeSign >/dev/null
+            echo "No passwordless sudo: verified self-signed certificate as its own code-signing root"
+          fi
           security find-identity -p codesigning "$KEYCHAIN_PATH" \
             | grep -F "$APPLE_SIGNING_IDENTITY" >/dev/null
           rm -f "$CERT_P12"
