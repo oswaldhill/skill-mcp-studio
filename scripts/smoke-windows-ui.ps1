@@ -17,9 +17,15 @@ Add-Type @"
 using System;
 using System.Runtime.InteropServices;
 public static class SmsMouse {
+  [StructLayout(LayoutKind.Sequential)]
+  public struct POINT { public int X; public int Y; }
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT point);
+  [DllImport("user32.dll")] public static extern IntPtr ChildWindowFromPointEx(IntPtr parent, POINT point, uint flags);
+  [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr hWnd, ref POINT point);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
   public static void LeftClick(int x, int y) {
     SetCursorPos(x, y);
     mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
@@ -27,6 +33,23 @@ public static class SmsMouse {
   }
   public static void Wheel(int delta) {
     mouse_event(0x0800, 0, 0, unchecked((uint)delta), UIntPtr.Zero);
+  }
+  public static void PostClick(int x, int y) {
+    POINT screen = new POINT { X = x, Y = y };
+    IntPtr hwnd = WindowFromPoint(screen);
+    if (hwnd == IntPtr.Zero) return;
+    while (true) {
+      POINT client = screen;
+      ScreenToClient(hwnd, ref client);
+      IntPtr child = ChildWindowFromPointEx(hwnd, client, 0x0001 | 0x0002 | 0x0004);
+      if (child == IntPtr.Zero || child == hwnd) break;
+      hwnd = child;
+    }
+    POINT finalPoint = screen;
+    ScreenToClient(hwnd, ref finalPoint);
+    IntPtr lParam = (IntPtr)((finalPoint.Y << 16) | (finalPoint.X & 0xffff));
+    PostMessage(hwnd, 0x0201, (IntPtr)1, lParam);
+    PostMessage(hwnd, 0x0202, IntPtr.Zero, lParam);
   }
 }
 "@
@@ -250,15 +273,10 @@ function Click-ModalClose($Window) {
     Write-UiLog "modal close candidate: '$($button.Current.Name)' at $($r.Left),$($r.Top),$($r.Width)x$($r.Height)"
   }
   if ($buttons.Count -gt 0) {
-    try {
-      $buttons[0].SetFocus()
-      Start-Sleep -Milliseconds 100
-      [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
-    } catch {
-      Write-UiLog "modal close focus/enter failed: $($_.Exception.Message)"
-      $r = $buttons[0].Current.BoundingRectangle
-      [SmsMouse]::LeftClick([int]($r.Left + $r.Width / 2), [int]($r.Top + $r.Height / 2))
-    }
+    $r = $buttons[0].Current.BoundingRectangle
+    $x = [int]($r.Left + $r.Width / 2)
+    $y = [int]($r.Top + $r.Height / 2)
+    [SmsMouse]::PostClick($x, $y)
     Start-Sleep -Milliseconds 500
     return
   }
