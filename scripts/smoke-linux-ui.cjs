@@ -528,7 +528,7 @@ const NAV_COORDINATES = {
   "设置": 740,
 };
 
-async function clickNav(nav) {
+async function clickNav(nav, marker = "") {
   const button = await findButton(nav, { navigation: true, visibleOnly: true });
   if (button) {
     await clickItem(button);
@@ -555,16 +555,35 @@ async function clickNav(nav) {
   } catch (error) {
     log(`navigation candidate probe failed: ${error.message}`);
   }
-  const y = NAV_COORDINATES[nav];
-  assert(y, `navigation item not found: ${nav}`);
-  const { width } = displaySize();
-  run("xdotool", ["mousemove", "60", String(y)]);
-  run("xdotool", ["click", "1"]);
-  await sleep(120);
-  run("xdotool", ["click", "1"]);
-  invalidateItems();
-  await sleep(300);
-  log(`navigation clicked by coordinate: ${nav}`);
+  const baseY = NAV_COORDINATES[nav];
+  assert(baseY, `navigation item not found: ${nav}`);
+  const points = [];
+  for (const x of [60, 120, 200]) {
+    for (const y of [baseY - 8, baseY, baseY + 8]) {
+      points.push([x, y]);
+    }
+  }
+  for (const [x, y] of points) {
+    run("xdotool", ["mousemove", String(x), String(y)]);
+    run("xdotool", ["click", "1"]);
+    await sleep(80);
+    run("xdotool", ["click", "1"]);
+    invalidateItems();
+    await sleep(600);
+    if (!marker) {
+      log(`navigation clicked by coordinate: ${nav} (${x},${y})`);
+      return;
+    }
+    try {
+      if (copyPageText().includes(marker)) {
+        log(`navigation clicked by coordinate: ${nav} (${x},${y})`);
+        return;
+      }
+    } catch {
+      // Try the next point.
+    }
+  }
+  throw new Error(`navigation did not reach marker '${marker}' for ${nav}`);
 }
 
 async function setField(label, value) {
@@ -612,7 +631,7 @@ function capture(evidenceDir, name) {
 }
 
 async function assertPage(nav, marker, evidenceDir, screenshot) {
-  await clickNav(nav);
+  await clickNav(nav, marker);
   capture(evidenceDir, `debug-${screenshot}`);
   await waitText(marker, 30000);
   await waitVersionText();
@@ -685,7 +704,7 @@ async function runFullFlow(evidenceDir, home) {
   await assertPage("数据与恢复", "备份范围与恢复矩阵", evidenceDir, "page-data");
   await assertPage("设置", "外观、语言、巡检、工具环境与关于", evidenceDir, "page-settings");
 
-  await clickNav("技能");
+  await clickNav("技能", "统一技能目录与来源");
   await waitText("统一技能目录与来源");
   await scrollUntilText("查看并清理");
   await clickButton("查看并清理", { visibleOnly: true });
@@ -726,7 +745,7 @@ async function runFullFlow(evidenceDir, home) {
   await waitTextGone("已启用 smoke-skill @ Codex");
   log("skill toggle OK: disable + enable receipts observed");
 
-  await clickNav("DSH 插件");
+  await clickNav("DSH 插件", "DSH 受控管理");
   await waitText("DSH 受控管理");
   await clickButton("管理 profile", { visibleOnly: true });
   await waitText("管理 DSH profile");
@@ -759,7 +778,7 @@ async function runFullFlow(evidenceDir, home) {
   assert(actualDigest === expectedDigest, "DSH profile backup digest mismatch");
   log("DSH backup permissions OK: 0600 archive/digest and digest verified");
 
-  await clickNav("数据与恢复");
+  await clickNav("数据与恢复", "备份范围与恢复矩阵");
   await waitText("备份范围与恢复矩阵");
   for (const source of [
     "Client configuration backups",
