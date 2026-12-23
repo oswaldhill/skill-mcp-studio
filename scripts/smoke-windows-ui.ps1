@@ -531,7 +531,7 @@ try {
     Sort-Object LastWriteTime -Descending)
   Assert-True ($backups.Count -ge 1) "DSH profile backup archive not found"
   $archivePath = $backups[0].FullName
-  $digestPath = "$archivePath.sha256"
+  $digestPath = Join-Path $backupDir (($backups[0].Name -replace '\.tar\.gz$', '.sha256'))
   Assert-True (Test-Path -LiteralPath $digestPath) "DSH profile backup digest not found"
   $actualDigest = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
   $expectedDigest = (Get-Content -LiteralPath $digestPath -Raw).Trim()
