@@ -6,7 +6,15 @@ on:
       tag:
         description: "Published release tag to verify"
         required: true
-        default: "v1.0.0"
+        default: "v1.0.1"
+      expected_version:
+        description: "Expected application version"
+        required: true
+        default: "1.0.1"
+      expected_build:
+        description: "Expected build number"
+        required: true
+        default: "249"
 
 permissions:
   contents: read
@@ -62,8 +70,8 @@ jobs:
       - name: Run Linux install and smoke tests
         env:
           EXPECTED_TAG: ${{ inputs.tag }}
-          EXPECTED_VERSION: "1.0.0"
-          EXPECTED_BUILD: "248"
+          EXPECTED_VERSION: ${{ inputs.expected_version }}
+          EXPECTED_BUILD: ${{ inputs.expected_build }}
           NODE_PATH: ${{ runner.temp }}/sms-linux-ui/node_modules
         run: |
           set -euo pipefail

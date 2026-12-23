@@ -3,9 +3,9 @@ set -euo pipefail
 
 ARTIFACT_DIR="${1:-release/linux-x64}"
 EVIDENCE_DIR="${2:-smoke-evidence/linux}"
-EXPECTED_TAG="${EXPECTED_TAG:-v1.0.0}"
-EXPECTED_VERSION="${EXPECTED_VERSION:-1.0.0}"
-EXPECTED_BUILD="${EXPECTED_BUILD:-248}"
+EXPECTED_TAG="${EXPECTED_TAG:-v1.0.1}"
+EXPECTED_VERSION="${EXPECTED_VERSION:-1.0.1}"
+EXPECTED_BUILD="${EXPECTED_BUILD:-249}"
 
 mkdir -p "$EVIDENCE_DIR/logs" "$EVIDENCE_DIR/screenshots"
 LOG="$EVIDENCE_DIR/logs/smoke.log"
@@ -90,6 +90,7 @@ run_ui() {
   local ui_log="$EVIDENCE_DIR/logs/${label}-ui.log"
 
   APP_PATH="$app_path" EVIDENCE_DIR="$EVIDENCE_DIR" UI_LOG="$ui_log" UI_MODE="$mode" \
+    EXPECTED_VERSION="$EXPECTED_VERSION" EXPECTED_BUILD="$EXPECTED_BUILD" \
     xvfb-run -a dbus-run-session -- bash -c '
       set -euo pipefail
       export XDG_RUNTIME_DIR="$(mktemp -d)"

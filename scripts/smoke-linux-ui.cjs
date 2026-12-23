@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 const fs = require("node:fs");
+const crypto = require("node:crypto");
 const os = require("node:os");
 const path = require("node:path");
 const { spawn, spawnSync } = require("node:child_process");
 const dbus = require("dbus-next");
 const { Message } = dbus;
 
-const VERSION_TEXT = "v1.0.0 (build 248)";
+const EXPECTED_VERSION = process.env.EXPECTED_VERSION || "1.0.1";
+const EXPECTED_BUILD = process.env.EXPECTED_BUILD || "249";
+const VERSION_TEXT = `v${EXPECTED_VERSION} (build ${EXPECTED_BUILD})`;
 const SHOWING_STATE = 25;
 
 let accessibilityBus = null;
@@ -551,6 +554,23 @@ async function runFullFlow(evidenceDir, home) {
   await waitTextGone("smoke-empty");
   await waitText("DSH 受控管理");
   log("DSH profile backup/delete OK");
+  const backupDir = path.join(home, ".local/share/skill-mcp-studio/dsh_profile_backups");
+  const backupName = fs.readdirSync(backupDir)
+    .filter((name) => name.startsWith("dsh_smoke-empty_") && name.endsWith(".tar.gz"))
+    .sort()
+    .pop();
+  assert(backupName, "DSH profile backup archive not found");
+  const backupArchive = path.join(backupDir, backupName);
+  const backupDigest = path.join(backupDir, backupName.replace(/\.tar\.gz$/, ".sha256"));
+  assert(fs.existsSync(backupDigest), "DSH profile backup digest not found");
+  for (const file of [backupArchive, backupDigest]) {
+    const mode = fs.statSync(file).mode & 0o777;
+    assert(mode === 0o600, `DSH backup file is not 0600: ${file} (${mode.toString(8)})`);
+  }
+  const actualDigest = crypto.createHash("sha256").update(fs.readFileSync(backupArchive)).digest("hex");
+  const expectedDigest = fs.readFileSync(backupDigest, "utf8").trim();
+  assert(actualDigest === expectedDigest, "DSH profile backup digest mismatch");
+  log("DSH backup permissions OK: 0600 archive/digest and digest verified");
 
   await clickItem(await findButton("数据与恢复", { navigation: true, visibleOnly: true }));
   await waitText("备份范围与恢复矩阵");
