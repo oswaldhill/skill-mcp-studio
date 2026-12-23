@@ -453,6 +453,8 @@ async function waitTextGone(needle, timeoutMs = 30000, options = {}) {
 }
 
 function copyPageText() {
+  const { width } = displaySize();
+  run("xdotool", ["mousemove", String(Math.floor(width * 0.4)), "60", "click", "1"]);
   run("xdotool", ["key", "--clearmodifiers", "ctrl+a"]);
   run("xdotool", ["key", "--clearmodifiers", "ctrl+c"]);
   return run("xclip", ["-o", "-selection", "clipboard"]);
