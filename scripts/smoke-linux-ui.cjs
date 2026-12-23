@@ -475,7 +475,9 @@ function copyPageText() {
   run("xdotool", ["mousemove", String(Math.floor(width * 0.4)), "60", "click", "1"]);
   run("xdotool", ["key", "--clearmodifiers", "ctrl+a"]);
   run("xdotool", ["key", "--clearmodifiers", "ctrl+c"]);
-  return run("xclip", ["-o", "-selection", "clipboard"]);
+  const text = run("xclip", ["-o", "-selection", "clipboard"]);
+  run("xdotool", ["mousemove", "20", "20", "click", "1"]);
+  return text;
 }
 
 async function waitVersionText(timeoutMs = 45000) {
