@@ -538,6 +538,16 @@ async function clickNav(nav, marker = "") {
   }
   const baseY = NAV_COORDINATES[nav];
   assert(baseY, `navigation item not found: ${nav}`);
+  if (nav === "DSH 插件") {
+    run("xdotool", ["mousemove", "60", "175"]);
+    run("xdotool", ["click", "1"]);
+    await sleep(600);
+    try {
+      log(`post-mcp clients click reached clients=${copyPageText().includes("安装状态、配置正确性")}`);
+    } catch (error) {
+      log(`post-mcp clients click probe failed: ${error.message}`);
+    }
+  }
   const points = [];
   for (const x of [60, 120, 200]) {
     for (const y of [baseY - 8, baseY, baseY + 8]) {
