@@ -1,0 +1,77 @@
+name: Smoke Windows App
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Build Windows App run id (artifact source)"
+        required: true
+        default: "51222328903"
+      tag:
+        description: "Expected release tag"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  smoke-windows:
+    name: Install and smoke test signed Windows artifacts
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download Windows artifacts
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path release\windows-x64 | Out-Null
+          gh run download $env:RUN_ID --name skill-mcp-studio-windows-x64 --dir release\windows-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Trust Windows signing certificate
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE) -or
+              [string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) {
+            throw "WINDOWS_CERTIFICATE and WINDOWS_CERTIFICATE_PASSWORD are required to verify Windows signatures"
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP "skill-mcp-studio-codesign.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          $cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($pfx, $env:WINDOWS_CERTIFICATE_PASSWORD)
+          $store = [System.Security.Cryptography.X509Certificates.X509Store]::new("Root", "LocalMachine")
+          $store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
+          try { $store.Add($cert) } finally { $store.Close() }
+          Remove-Item -Force $pfx
+          Write-Host "Trusted Windows signing certificate thumbprint: $($cert.Thumbprint)"
+
+      - name: Run Windows install and smoke tests
+        shell: pwsh
+        env:
+          EXPECTED_TAG: ${{ inputs.tag }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          & ./scripts/smoke-windows.ps1 -ArtifactDir "release\windows-x64" -EvidenceDir "smoke-evidence" -ExpectedTag $env:EXPECTED_TAG -ExpectedVersion "1.0.0" -ExpectedBuild 248
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: windows-smoke-evidence
+          if-no-files-found: warn
+          path: smoke-evidence/**
