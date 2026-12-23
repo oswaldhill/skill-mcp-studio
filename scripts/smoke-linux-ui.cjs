@@ -847,7 +847,7 @@ async function runFullFlow(evidenceDir, home) {
     run("xdotool", ["mousemove", "640", "168"]);
     run("xdotool", ["click", "1"]);
     run("xdotool", ["type", "--clearmodifiers", "--delay", "30", "desktop"]);
-    run("xdotool", ["mousemove", "972", "215"]);
+    run("xdotool", ["mousemove", "972", "242"]);
     run("xdotool", ["click", "1"]);
     await sleep(800);
     capture(evidenceDir, "dsh-restore-protected");
@@ -855,7 +855,7 @@ async function runFullFlow(evidenceDir, home) {
     run("xdotool", ["click", "1"]);
     run("xdotool", ["key", "--clearmodifiers", "ctrl+a"]);
     run("xdotool", ["type", "--clearmodifiers", "--delay", "30", "smoke-restored"]);
-    run("xdotool", ["mousemove", "972", "215"]);
+    run("xdotool", ["mousemove", "972", "242"]);
     run("xdotool", ["click", "1"]);
     await waitText("已恢复到 profile smoke-restored");
   } else {
