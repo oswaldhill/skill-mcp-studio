@@ -311,6 +311,17 @@ jobs:
           }
           $snapshot | ConvertTo-Json -Depth 4 | Set-Content -Path (Join-Path $env:RUNNER_TEMP "prebundle-windows.json") -Encoding utf8
 
+      - name: Clean stale Windows bundle outputs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          foreach ($dir in @(
+            "src-tauri\target\x86_64-pc-windows-msvc\release\bundle\nsis",
+            "src-tauri\target\x86_64-pc-windows-msvc\release\bundle\msi"
+          )) {
+            if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
+          }
+
       - name: Bundle NSIS and MSI without signing or binary patching
         run: tauri bundle --target x86_64-pc-windows-msvc --bundles "nsis,msi" --no-sign --no-binary-patching
 

@@ -133,6 +133,12 @@ jobs:
           sha256sum "$BUILTIN" | awk '{print $1}' > "$RUNNER_TEMP/builtin-before.sha256"
           sha256sum "$STANDALONE" | awk '{print $1}' > "$RUNNER_TEMP/standalone-before.sha256"
 
+      - name: Clean stale Linux bundle outputs
+        run: |
+          set -euo pipefail
+          BUNDLE="src-tauri/target/x86_64-unknown-linux-gnu/release/bundle"
+          rm -rf "$BUNDLE/deb" "$BUNDLE/rpm" "$BUNDLE/appimage"
+
       - name: Bundle DEB, RPM, and AppImage without patching or signing
         run: tauri bundle --target x86_64-unknown-linux-gnu --bundles deb,rpm,appimage --no-binary-patching --no-sign
 

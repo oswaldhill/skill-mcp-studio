@@ -146,6 +146,11 @@ jobs:
             src-tauri/target/aarch64-apple-darwin/release/skill-mcp-studio-cli \
             dist/skill-mcp-studio-aarch64-apple-darwin
 
+      - name: Clean stale macOS bundle outputs
+        run: |
+          set -euo pipefail
+          rm -rf src-tauri/target/release/bundle/macos src-tauri/target/release/bundle/dmg
+
       - name: Build unsigned app shell before signing
         run: tauri build --bundles app --no-sign
 
@@ -294,6 +299,11 @@ jobs:
           xcrun stapler staple "$APP"
           xcrun stapler validate "$APP"
           spctl --assess --type execute --verbose=4 "$APP"
+
+      - name: Remove stale macOS release archives
+        run: |
+          set -euo pipefail
+          rm -f dist/*.dmg dist/*.app.zip
 
       - name: Package signed app with xtask and verify inputs are unchanged
         env:
