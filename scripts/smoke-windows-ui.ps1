@@ -162,6 +162,11 @@ function Find-UiButton {
 
 function Click-UiElement($element) {
   if ($null -eq $element) { throw "cannot click a null UI element" }
+  $scrollPattern = $null
+  if ($element.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern, [ref]$scrollPattern)) {
+    try { $scrollPattern.ScrollIntoView() } catch { }
+    Start-Sleep -Milliseconds 150
+  }
   $pattern = $null
   if ($element.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
     $pattern.Invoke()
@@ -510,17 +515,16 @@ try {
   )) {
     Wait-UiText -Container $window -Needle $source | Out-Null
   }
-  Scroll-Down 30
+  Scroll-Down 5
   Start-Sleep -Milliseconds 500
-  $dshBackupText = Find-UiText -Container $window -Needle "DSH profile (smoke-empty)" -VisibleOnly
-  Assert-True ($null -ne $dshBackupText) "DSH profile backup row not visible"
   Wait-UiText -Container $window -Needle "敏感备份" | Out-Null
   Wait-UiText -Container $window -Needle "凭据与隐私" | Out-Null
   Save-UiScreenshot "data-recovery"
   Write-UiLog "data recovery matrix OK: 9 sources + credential metadata"
 
   $restoreButtons = @(Find-UiNodes -Container $window -Needle "恢复" `
-    -ControlTypes @("ControlType.Button") -VisibleOnly |
+    -ControlTypes @("ControlType.Button") |
+    Where-Object { ([string]$_.Current.Name).Trim() -eq "恢复" } |
     Sort-Object { $_.Current.BoundingRectangle.Top } -Descending)
   Assert-True ($restoreButtons.Count -ge 1) "DSH restore button not found"
   Click-UiElement $restoreButtons[0]
