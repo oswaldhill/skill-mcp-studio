@@ -431,6 +431,9 @@ try {
   Wait-UiText -Container $window -Needle "日志覆盖不足，默认不勾选任何技能" | Out-Null
   Save-UiScreenshot "cleanup-panel"
   Click-ModalClose $window
+  Save-UiScreenshot "after-cleanup-close"
+  $cleanupStillVisible = Find-UiText -Container $window -Needle "未使用技能清理" -VisibleOnly
+  Write-UiLog "cleanup text visible after close: $([bool]$cleanupStillVisible)"
   Wait-UiTextGone -Container $window -Needle "未使用技能清理" -VisibleOnly
   Write-UiLog "cleanup panel OK: coverage, empty prompt, notice"
 
