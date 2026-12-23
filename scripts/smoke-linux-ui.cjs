@@ -127,7 +127,9 @@ async function connectAccessibilityBus() {
   const reply = await sessionBus.call(message);
   sessionBus.disconnect();
   assert(reply && reply.body && reply.body[0], "failed to resolve accessibility bus address");
-  return dbus.sessionBus({ busAddress: reply.body[0] });
+  const address = reply.body[0];
+  process.env.AT_SPI_BUS_ADDRESS = address;
+  return dbus.sessionBus({ busAddress: address });
 }
 
 async function getApplicationRefs() {
@@ -621,6 +623,7 @@ async function main() {
     GTK_MODULES: "atk-bridge",
     GNOME_ACCESSIBILITY: "1",
     GTK_A11Y: "atspi",
+    ACCESSIBILITY_ENABLED: "1",
   };
   for (const key of ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"]) {
     fs.mkdirSync(environment[key], { recursive: true });
@@ -633,6 +636,8 @@ async function main() {
     stdio: ["ignore", output, output],
   });
   try {
+    await sleep(3000);
+    capture(args.evidence, "startup");
     await waitUntil(
       async () => {
         if (child.exitCode !== null) {

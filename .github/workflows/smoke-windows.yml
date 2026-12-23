@@ -10,7 +10,15 @@ on:
       tag:
         description: "Expected release tag"
         required: true
-        default: "v1.0.0"
+        default: "v1.0.1"
+      expected_version:
+        description: "Expected application version"
+        required: true
+        default: "1.0.1"
+      expected_build:
+        description: "Expected build number"
+        required: true
+        default: "249"
 
 permissions:
   contents: read
@@ -74,9 +82,11 @@ jobs:
         shell: pwsh
         env:
           EXPECTED_TAG: ${{ inputs.tag }}
+          EXPECTED_VERSION: ${{ inputs.expected_version }}
+          EXPECTED_BUILD: ${{ inputs.expected_build }}
         run: |
           $ErrorActionPreference = "Stop"
-          & ./scripts/smoke-windows.ps1 -ArtifactDir "release\windows-x64" -EvidenceDir "smoke-evidence" -ExpectedTag $env:EXPECTED_TAG -ExpectedVersion "1.0.0" -ExpectedBuild 248
+          & ./scripts/smoke-windows.ps1 -ArtifactDir "release\windows-x64" -EvidenceDir "smoke-evidence" -ExpectedTag $env:EXPECTED_TAG -ExpectedVersion $env:EXPECTED_VERSION -ExpectedBuild ([int]$env:EXPECTED_BUILD)
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload smoke evidence

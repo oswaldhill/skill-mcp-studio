@@ -3,8 +3,8 @@ param(
   [Parameter(Mandatory = $true)][string]$EvidenceDir,
   [Parameter(Mandatory = $true)][string]$LogPath,
   [string]$Label = "windows",
-  [string]$ExpectedVersion = "1.0.0",
-  [int]$ExpectedBuild = 248
+  [string]$ExpectedVersion = "1.0.1",
+  [int]$ExpectedBuild = 249
 )
 
 $ErrorActionPreference = "Stop"
@@ -19,6 +19,7 @@ using System.Runtime.InteropServices;
 public static class SmsMouse {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
   public static void LeftClick(int x, int y) {
     SetCursorPos(x, y);
     mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
@@ -236,6 +237,23 @@ function Click-Nav($Window, [string]$Text) {
 
 function Click-ModalClose($Window) {
   $rect = $Window.Current.BoundingRectangle
+  [SmsMouse]::SetForegroundWindow([IntPtr]$Window.Current.NativeWindowHandle) | Out-Null
+  $buttons = @(Find-UiNodes -Container $Window -Needle "关闭" `
+    -ControlTypes @("ControlType.Button") -VisibleOnly | Where-Object {
+      $r = $_.Current.BoundingRectangle
+      $r.Top -gt ($rect.Top + 60) -and
+      $r.Top -lt ($rect.Top + 200) -and
+      $r.Left -gt ($rect.Right - 250)
+    } | Sort-Object { $_.Current.BoundingRectangle.Top } -Descending)
+  foreach ($button in $buttons) {
+    $r = $button.Current.BoundingRectangle
+    Write-UiLog "modal close candidate: '$($button.Current.Name)' at $($r.Left),$($r.Top),$($r.Width)x$($r.Height)"
+  }
+  if ($buttons.Count -gt 0) {
+    Click-UiElement $buttons[0]
+    Start-Sleep -Milliseconds 300
+    return
+  }
   $dialogWidth = [Math]::Min(980, [Math]::Max(320, $rect.Width - 40))
   $dialogRight = $rect.Left + (($rect.Width + $dialogWidth) / 2)
   [SmsMouse]::LeftClick([int]($dialogRight - 32), [int]($rect.Top + 115))

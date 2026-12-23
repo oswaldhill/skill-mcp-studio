@@ -5,9 +5,23 @@
 
 > 注：项目早期历史未按版本逐次发布，以下按可识别的版本里程碑汇总。
 
+## [v1.0.1] - 2026-12
+
+当前发布版本（build 249）。
+
+本版修复 Windows 桌面端外部工具探测的两个问题，不改变 v1.0.0 已发布资产。
+
+### 修复
+
+- Windows GUI 进程启动 CLI 与外部工具子进程时统一设置 `CREATE_NO_WINDOW`，避免探测
+  `--version` 时弹出控制台窗口或出现 `0x800700e8`。
+- Windows 外部工具解析继承并读取 `PATHEXT`、`ProgramFiles`、`ProgramFiles(x86)`、
+  `LOCALAPPDATA`、`APPDATA`、`SystemRoot` 等环境上下文，补齐 Git、Node.js、npx 与
+  pnpm 的常见安装目录回退，修复设置页全部显示缺失的问题。
+
 ## [v1.0.0] - 2026-12
 
-当前发布版本（build 248）。
+历史发布版本（build 248）。
 
 本版完成 Skill MCP Studio 的全量 Rust 切换，发布物不再包含 Python 运行时、旧打包器
 或旧扫描脚本，并完成未使用技能清理、信息架构收口、安全与恢复边界修复。
@@ -7550,7 +7564,8 @@ build 96。
 - README 增加 badges、仓库结构树、文档索引与管理台 UI 截图；
 - README「开发」章节补充 CI/发布说明与 Apple 签名 secrets 配置表。
 
-[Unreleased]: https://github.com/oswaldhill/skill-mcp-studio/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/oswaldhill/skill-mcp-studio/compare/v1.0.1...HEAD
+[v1.0.1]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v1.0.1
 [v1.0.0]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v1.0.0
 [v0.60.0]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.60.0
 [v0.59.7]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.59.7

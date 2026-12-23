@@ -23,6 +23,8 @@ pub const PNPM_MIN_VERSION: (u64, u64, u64) = (8, 0, 0);
 
 const DEFAULT_MAX_STDOUT: usize = 4 * 1024 * 1024;
 const DEFAULT_MAX_STDERR: usize = 2 * 1024 * 1024;
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct EnvPolicy {
@@ -47,9 +49,18 @@ impl EnvPolicy {
         Self {
             inherit: [
                 "PATH",
+                "PATHEXT",
                 "HOME",
                 "USERPROFILE",
                 "SYSTEMROOT",
+                "SYSTEMDRIVE",
+                "COMSPEC",
+                "HOMEDRIVE",
+                "HOMEPATH",
+                "APPDATA",
+                "LOCALAPPDATA",
+                "PROGRAMFILES",
+                "PROGRAMFILES(X86)",
                 "TEMP",
                 "TMP",
                 "LANG",
@@ -146,21 +157,30 @@ impl EnvPolicy {
         self.resolve_env(|key| std::env::var(key).ok())
     }
 
-    fn path_value(&self) -> Option<String> {
-        if self.remove.iter().any(|key| env_keys_equal(key, "PATH")) {
+    fn value(&self, key: &str) -> Option<String> {
+        if self
+            .remove
+            .iter()
+            .any(|removed| env_keys_equal(removed, key))
+        {
             return None;
         }
-        self.set
+        if let Some((_, value)) = self
+            .set
             .iter()
-            .find(|(key, _)| env_keys_equal(key, "PATH"))
-            .map(|(_, value)| value.clone())
-            .or_else(|| {
-                self.inherit
-                    .iter()
-                    .any(|key| env_keys_equal(key, "PATH"))
-                    .then(|| std::env::var("PATH").ok())
-                    .flatten()
-            })
+            .find(|(candidate, _)| env_keys_equal(candidate, key))
+        {
+            return Some(value.clone());
+        }
+        self.inherit
+            .iter()
+            .any(|candidate| env_keys_equal(candidate, key))
+            .then(|| std::env::var(key).ok())
+            .flatten()
+    }
+
+    fn path_value(&self) -> Option<String> {
+        self.value("PATH")
     }
 }
 
@@ -272,6 +292,10 @@ impl SystemProcessRunner {
         {
             use std::os::unix::process::CommandExt;
             command.as_std_mut().process_group(0);
+        }
+        #[cfg(windows)]
+        {
+            command.creation_flags(CREATE_NO_WINDOW);
         }
         Ok((resolved, command))
     }
@@ -1044,10 +1068,12 @@ pub fn resolve_executable(
         } else {
             cwd.unwrap_or_else(|| Path::new(".")).join(program)
         };
-        return resolve_explicit_candidate(&candidate, program);
+        let pathext = env.value("PATHEXT");
+        return resolve_explicit_candidate(&candidate, program, pathext.as_deref());
     }
 
     let mut dirs = Vec::new();
+    let pathext = env.value("PATHEXT");
     if let Some(path_value) = env.path_value() {
         dirs.extend(std::env::split_paths(&OsString::from(path_value)));
     }
@@ -1059,7 +1085,7 @@ pub fn resolve_executable(
         if !seen.insert(key) {
             continue;
         }
-        if let Some(found) = find_in_dir(&dir, program) {
+        if let Some(found) = find_in_dir(&dir, program, pathext.as_deref()) {
             return Ok(found);
         }
     }
@@ -1069,8 +1095,12 @@ pub fn resolve_executable(
     ))
 }
 
-fn resolve_explicit_candidate(candidate: &Path, program: &str) -> Result<PathBuf, AppError> {
-    if let Some(found) = candidate_variants(candidate)
+fn resolve_explicit_candidate(
+    candidate: &Path,
+    program: &str,
+    pathext: Option<&str>,
+) -> Result<PathBuf, AppError> {
+    if let Some(found) = candidate_variants(candidate, pathext)
         .into_iter()
         .find(|path| is_executable(path))
     {
@@ -1082,13 +1112,13 @@ fn resolve_explicit_candidate(candidate: &Path, program: &str) -> Result<PathBuf
     ))
 }
 
-fn find_in_dir(dir: &Path, program: &str) -> Option<PathBuf> {
-    candidate_variants(&dir.join(program))
+fn find_in_dir(dir: &Path, program: &str, pathext: Option<&str>) -> Option<PathBuf> {
+    candidate_variants(&dir.join(program), pathext)
         .into_iter()
         .find(|path| is_executable(path))
 }
 
-fn candidate_variants(base: &Path) -> Vec<PathBuf> {
+fn candidate_variants(base: &Path, pathext: Option<&str>) -> Vec<PathBuf> {
     #[cfg(windows)]
     {
         let prefers_cmd = base.extension().is_none()
@@ -1106,8 +1136,7 @@ fn candidate_variants(base: &Path) -> Vec<PathBuf> {
             .and_then(|value| value.to_str())
             .map(|value| value.to_ascii_lowercase());
         if !matches!(ext.as_deref(), Some("exe" | "cmd" | "bat" | "com" | "ps1")) {
-            let pathext =
-                std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_string());
+            let pathext = pathext.unwrap_or(".COM;.EXE;.BAT;.CMD");
             for suffix in pathext.split(';').filter(|value| !value.is_empty()) {
                 let candidate = OsString::from(base.as_os_str());
                 let mut candidate = candidate;
@@ -1119,6 +1148,7 @@ fn candidate_variants(base: &Path) -> Vec<PathBuf> {
     }
     #[cfg(not(windows))]
     {
+        let _ = pathext;
         vec![base.to_path_buf()]
     }
 }
@@ -1163,13 +1193,18 @@ fn default_search_dirs(env: &EnvPolicy) -> Vec<PathBuf> {
     }
     #[cfg(windows)]
     {
-        let local_app_data = env
-            .set
-            .get("LOCALAPPDATA")
-            .cloned()
-            .or_else(|| std::env::var("LOCALAPPDATA").ok());
-        let program_files = std::env::var("ProgramFiles").ok();
+        let local_app_data = env.value("LOCALAPPDATA");
+        let program_files = env.value("PROGRAMFILES");
+        let program_files_x86 = env.value("PROGRAMFILES(X86)");
+        let app_data = env.value("APPDATA");
+        let system_root = env.value("SYSTEMROOT");
+        let user_profile = env.value("USERPROFILE");
         if let Some(root) = program_files {
+            dirs.push(PathBuf::from(&root).join("nodejs"));
+            dirs.push(PathBuf::from(&root).join("Git").join("cmd"));
+            dirs.push(PathBuf::from(&root).join("Git").join("bin"));
+        }
+        if let Some(root) = program_files_x86 {
             dirs.push(PathBuf::from(&root).join("nodejs"));
             dirs.push(PathBuf::from(&root).join("Git").join("cmd"));
             dirs.push(PathBuf::from(&root).join("Git").join("bin"));
@@ -1177,9 +1212,22 @@ fn default_search_dirs(env: &EnvPolicy) -> Vec<PathBuf> {
         if let Some(root) = local_app_data {
             dirs.push(PathBuf::from(&root).join("Programs").join("nodejs"));
             dirs.push(PathBuf::from(root).join("pnpm"));
+            dirs.push(PathBuf::from(root).join("Microsoft").join("WindowsApps"));
         }
-        if let Some(root) = std::env::var("APPDATA").ok() {
+        if let Some(root) = app_data {
             dirs.push(PathBuf::from(root).join("npm"));
+        }
+        if let Some(root) = system_root {
+            dirs.push(PathBuf::from(&root).join("System32"));
+            dirs.push(
+                PathBuf::from(&root)
+                    .join("System32")
+                    .join("WindowsPowerShell")
+                    .join("v1.0"),
+            );
+        }
+        if let Some(root) = user_profile {
+            dirs.push(PathBuf::from(&root).join(".cargo").join("bin"));
         }
     }
     dirs
@@ -1700,6 +1748,62 @@ mod windows_tests {
         let entries: Vec<PathBuf> =
             std::env::split_paths(&OsString::from(child_env.get("PATH").unwrap())).collect();
         assert_eq!(entries.first(), Some(&bin));
+    }
+
+    #[test]
+    fn windows_uses_pathext_from_child_environment_policy() {
+        let temp = tempfile::tempdir().unwrap();
+        let bin = temp.path().join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let executable = bin.join("custom-tool.custom");
+        std::fs::write(&executable, b"placeholder").unwrap();
+        let env = EnvPolicy::clean()
+            .with_var("PATH", bin.to_string_lossy().into_owned())
+            .with_var("PATHEXT", ".CUSTOM");
+        let resolved = resolve_executable("custom-tool", &env, None, &[]).unwrap();
+        assert_eq!(resolved, executable);
+    }
+
+    #[test]
+    fn windows_finds_git_from_program_files_fallback() {
+        let temp = tempfile::tempdir().unwrap();
+        let program_files = temp.path().join("ProgramFiles");
+        let bin = program_files.join("Git").join("cmd");
+        std::fs::create_dir_all(&bin).unwrap();
+        let executable = bin.join("git.exe");
+        std::fs::write(&executable, b"placeholder").unwrap();
+        let env = EnvPolicy::clean()
+            .with_var("PROGRAMFILES", program_files.to_string_lossy().into_owned());
+        let resolved = resolve_executable("git", &env, None, &[]).unwrap();
+        assert_eq!(resolved, executable);
+    }
+
+    #[tokio::test]
+    async fn windows_child_processes_do_not_create_console_windows() {
+        let script = r#"Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class ConsoleProbe {
+  [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+}
+'@; [Console]::WriteLine([ConsoleProbe]::GetConsoleWindow() -ne [IntPtr]::Zero)"#;
+        let mut spec = ProcessSpec::new("powershell.exe");
+        spec.args = vec![
+            "-NoProfile".to_string(),
+            "-NonInteractive".to_string(),
+            "-Command".to_string(),
+            script.to_string(),
+        ];
+        let output = SystemProcessRunner::new()
+            .run(spec, CancellationToken::new())
+            .await
+            .unwrap();
+        assert_eq!(output.status, Some(0));
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(
+            stdout.trim().eq_ignore_ascii_case("False"),
+            "unexpected console probe output: {stdout:?}"
+        );
     }
 }
 

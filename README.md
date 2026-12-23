@@ -1,8 +1,8 @@
 # Skill MCP Studio
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v1.0.0-blue" alt="version">
-  <img src="https://img.shields.io/badge/build-248-lightgrey" alt="build">
+  <img src="https://img.shields.io/badge/version-v1.0.1-blue" alt="version">
+  <img src="https://img.shields.io/badge/build-249-lightgrey" alt="build">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license">
   <img src="https://img.shields.io/badge/Rust-1.98.1-orange" alt="rust">
   <img src="https://img.shields.io/github/actions/workflow/status/oswaldhill/skill-mcp-studio/test.yml?branch=master&label=CI" alt="CI">
@@ -13,7 +13,7 @@
 v1.0 将桌面后端、领域引擎、共享编排和命令行全部迁移到 Rust，发布物不再包含
 Python 运行时、旧打包器或旧扫描脚本。
 
-当前版本示例：如 `v1.0.0`。
+当前版本示例：如 `v1.0.1`。
 
 当前工程规模：
 
@@ -21,7 +21,7 @@ Python 运行时、旧打包器或旧扫描脚本。
 - Rust 源码模块：<!--stats:rust-modules-->127<!--/stats--> 个（兼容标记
   <!--stats:core-modules-->127<!--/stats-->）
 - Rust 测试文件：<!--stats:test-files-->107<!--/stats--> 个，测试函数
-  <!--stats:rust-tests-->761<!--/stats--> 项
+  <!--stats:rust-tests-->764<!--/stats--> 项
 - CLI 参数：<!--stats:cli-options-->235<!--/stats--> 个（230 个兼容参数 + 5 个清理参数）
 - 管理台：<!--stats:gui-pages-sidebar-->8<!--/stats--> 个侧栏页面，
   <!--stats:gui-pages-total-->8<!--/stats--> 个页面容器

@@ -54,7 +54,7 @@ async fn missing_and_old_tools_are_reported_without_blocking() {
     verify_embedded_tool_policy().unwrap();
     let runner = ScriptedRunner {
         replies: Mutex::new(VecDeque::from([
-            Ok((0, r#"{"version":"1.0.0","build":248}"#.into())),
+            Ok((0, r#"{"version":"1.0.1","build":249}"#.into())),
             Ok((0, "git version 2.25.0".into())),
             Ok((0, "20.9.0".into())),
             Ok((0, "7.1.0".into())),
