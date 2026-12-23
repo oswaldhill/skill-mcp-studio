@@ -536,78 +536,6 @@ async function clickNav(nav, marker = "") {
     await clickItem(button);
     return;
   }
-  try {
-    const items = await refreshItems();
-    const candidates = findItems(items, nav, { visibleOnly: true });
-    const details = [];
-    for (const candidate of candidates.slice(0, 6)) {
-      let rect = null;
-      try {
-        rect = await getExtents(candidate);
-      } catch {
-        rect = null;
-      }
-      details.push({
-        name: candidate.name,
-        role: candidate.roleNameCache,
-        rect,
-      });
-    }
-    log(`navigation candidates for ${nav}: ${JSON.stringify(details)}`);
-  } catch (error) {
-    log(`navigation candidate probe failed: ${error.message}`);
-  }
-  const paletteQuery = { MCP: "MCP", "DSH 插件": "DSH", "AI 顾问": "AI" }[nav];
-  if (paletteQuery) {
-    run("xdotool", ["mousemove", "512", "60"]);
-    run("xdotool", ["click", "1"]);
-    await sleep(200);
-    run("xdotool", ["key", "--clearmodifiers", "ctrl+k"]);
-    await sleep(300);
-    run("xdotool", ["type", "--clearmodifiers", "--delay", "30", paletteQuery]);
-    await sleep(400);
-    run("xdotool", ["key", "--clearmodifiers", "Return"]);
-    await sleep(800);
-    if (!marker || copyPageText().includes(marker)) {
-      log(`navigation activated by command palette: ${nav}`);
-      return;
-    }
-    run("xdotool", ["key", "--clearmodifiers", "Escape"]);
-  }
-  if (nav === "MCP") {
-    run("xdotool", ["mousemove", "60", "175"]);
-    run("xdotool", ["click", "1"]);
-    await sleep(600);
-    try {
-      log(`post-skills clients click reached clients=${copyPageText().includes("安装状态、配置正确性")}`);
-    } catch (error) {
-      log(`post-skills clients click probe failed: ${error.message}`);
-    }
-    run("xdotool", ["mousemove", "60", "95"]);
-    run("xdotool", ["click", "1"]);
-    invalidateItems();
-    await sleep(500);
-    const manageMcp = await findButton("管理 MCP 端点", { visibleOnly: true });
-    log(`overview MCP quick action found=${Boolean(manageMcp)}`);
-    if (manageMcp) {
-      await clickItem(manageMcp);
-      await sleep(800);
-      if (!marker || copyPageText().includes(marker)) {
-        log("navigation activated by overview quick action: MCP");
-        return;
-      }
-    }
-    run("xdotool", ["key", "--clearmodifiers", "ctrl+k"]);
-    await sleep(300);
-    run("xdotool", ["type", "--clearmodifiers", "--delay", "30", "MCP"]);
-    await sleep(400);
-    run("xdotool", ["key", "--clearmodifiers", "Return"]);
-    await sleep(800);
-    if (!marker || copyPageText().includes(marker)) {
-      log("navigation activated by command palette from overview: MCP");
-      return;
-    }
-  }
   const baseY = NAV_COORDINATES[nav];
   assert(baseY, `navigation item not found: ${nav}`);
   const points = [];
@@ -634,23 +562,6 @@ async function clickNav(nav, marker = "") {
       }
     } catch {
       // Try the next point.
-    }
-  }
-  const navOrder = ["概览", "客户端", "技能", "MCP", "DSH 插件", "AI 顾问", "数据与恢复", "设置"];
-  const navIndex = navOrder.indexOf(nav);
-  if (navIndex >= 0) {
-    run("xdotool", ["mousemove", "60", "95"]);
-    run("xdotool", ["click", "1"]);
-    await sleep(400);
-    for (let index = 0; index < navIndex; index += 1) {
-      run("xdotool", ["key", "--clearmodifiers", "Tab"]);
-      await sleep(120);
-    }
-    run("xdotool", ["key", "--clearmodifiers", "Return"]);
-    await sleep(700);
-    if (!marker || copyPageText().includes(marker)) {
-      log(`navigation activated by keyboard: ${nav}`);
-      return;
     }
   }
   if (process.env.EVIDENCE_DIR) {
