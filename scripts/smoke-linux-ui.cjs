@@ -378,11 +378,25 @@ async function findButton(needle, options = {}) {
 }
 
 async function waitText(needle, timeoutMs = 45000, options = {}) {
-  return waitUntil(
-    () => findText(needle, { ...options, force: true }),
-    timeoutMs,
-    `UI text '${needle}'`,
-  );
+  try {
+    return await waitUntil(
+      () => findText(needle, { ...options, force: true }),
+      timeoutMs,
+      `UI text '${needle}'`,
+    );
+  } catch (error) {
+    try {
+      const items = await refreshItems(true);
+      const candidates = items
+        .map((item) => item.name)
+        .filter((name) => name && (name.includes("1.0") || name.includes("build") || name.includes("v1")))
+        .slice(0, 20);
+      log(`waitText failed '${needle}'; items=${items.length}; candidates=${JSON.stringify(candidates)}`);
+    } catch (debugError) {
+      log(`waitText debug failed: ${debugError.message}`);
+    }
+    throw error;
+  }
 }
 
 async function waitTextGone(needle, timeoutMs = 30000, options = {}) {
@@ -670,7 +684,11 @@ async function main() {
     CODEX_HOME: path.join(home, ".codex"),
     GDK_BACKEND: "x11",
     WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: "1",
+    WEBKIT_FORCE_SANDBOX: "0",
     WEBKIT_DISABLE_COMPOSITING_MODE: "1",
+    WEBKIT_DISABLE_DMABUF_RENDERER: "1",
+    LIBGL_ALWAYS_SOFTWARE: "1",
+    XDG_SESSION_TYPE: "x11",
     NO_AT_BRIDGE: "0",
     GTK_MODULES: "atk-bridge",
     GNOME_ACCESSIBILITY: "1",
@@ -695,6 +713,18 @@ async function main() {
     try {
       const windows = run("xdotool", ["search", "--name", "Skill MCP Studio"]).trim();
       log(`xdotool windows: ${windows || "(none)"}`);
+      const windowId = windows.split(/\s+/).find(Boolean);
+      if (windowId) {
+        try {
+          run("xdotool", ["windowactivate", "--sync", windowId]);
+        } catch {
+          try {
+            run("xdotool", ["windowfocus", windowId]);
+          } catch (error) {
+            log(`xdotool focus failed: ${error.message}`);
+          }
+        }
+      }
     } catch (error) {
       log(`xdotool window probe failed: ${error.message}`);
     }
