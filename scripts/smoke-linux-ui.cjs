@@ -558,6 +558,7 @@ async function clickNav(nav, marker = "") {
   if (nav === "MCP") {
     run("xdotool", ["mousemove", "60", "95"]);
     run("xdotool", ["click", "1"]);
+    invalidateItems();
     await sleep(500);
     const manageMcp = await findButton("管理 MCP 端点", { visibleOnly: true });
     if (manageMcp) {
