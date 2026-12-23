@@ -753,6 +753,7 @@ async function runFullFlow(evidenceDir, home) {
     run("xdotool", ["click", "1"]);
     await sleep(150);
     run("xdotool", ["type", "--clearmodifiers", "--delay", "30", "smoke-empty"]);
+    capture(evidenceDir, "debug-dsh-typed");
     run("xdotool", ["mousemove", "951", "416"]);
     run("xdotool", ["click", "1"]);
   } else {
