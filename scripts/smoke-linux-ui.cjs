@@ -387,20 +387,19 @@ async function findButton(needle, options = {}) {
   const leftLimit = Math.min(320, Math.max(220, Math.floor(width / 5)));
   const valid = [];
   for (const candidate of candidates) {
+    if (navigation) {
+      const rect = await getExtents(candidate);
+      if (rect.x < leftLimit && candidate.name.startsWith(needle)) {
+        valid.push(candidate);
+      }
+      continue;
+    }
     const role = await roleName(candidate);
     if (role) {
       if (!["push button", "button", "toggle button", "check box", "radio button", "switch"].includes(role)) {
         continue;
       }
     } else if (!(await hasAction(candidate))) {
-      continue;
-    }
-    if (navigation) {
-      const rect = await getExtents(candidate);
-      if (rect.x >= leftLimit || !candidate.name.startsWith(needle)) {
-        continue;
-      }
-      valid.push(candidate);
       continue;
     }
     valid.push(candidate);
