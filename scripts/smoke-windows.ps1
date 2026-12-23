@@ -221,6 +221,10 @@ function Test-NsisInstall {
   Write-Log "NSIS uninstall exit code: $($uninstall.ExitCode)"
   Wait-UntilGone (Join-Path $found "skill-mcp-studio.exe") 30
   Assert-True (-not (Test-Path (Join-Path $found "skill-mcp-studio.exe"))) "NSIS uninstall left skill-mcp-studio.exe behind"
+  foreach ($key in @("HKLM:\Software\skillmcp\skill-mcp-studio", "HKCU:\Software\skillmcp\skill-mcp-studio")) {
+    if (Test-Path $key) { Remove-Item -Recurse -Force $key -ErrorAction SilentlyContinue }
+  }
+  if (Test-Path $found) { Remove-Item -Recurse -Force $found -ErrorAction SilentlyContinue }
   Write-Log "NSIS uninstall OK"
 }
 
