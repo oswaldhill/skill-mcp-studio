@@ -588,7 +588,8 @@ async function clickNav(nav, marker = "") {
     const ids = run("xdotool", ["search", "--onlyvisible", "--name", ""]).trim().split(/\s+/).filter(Boolean);
     const names = ids.slice(0, 20).map((id) => {
       try {
-        return `${id}:${run("xdotool", ["getwindowname", id]).trim()}`;
+        const geometry = run("xdotool", ["getwindowgeometry", "--shell", id]).trim().replace(/\n/g, ",");
+        return `${id}:${run("xdotool", ["getwindowname", id]).trim()}:${geometry}`;
       } catch {
         return `${id}:?`;
       }
