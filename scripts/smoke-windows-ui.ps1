@@ -130,6 +130,8 @@ function Find-UiButton {
   $nodes = Find-UiNodes -Container $Container -Needle $Needle -ControlTypes $types -VisibleOnly:$VisibleOnly
   if ($Exact) {
     $nodes = @($nodes | Where-Object { ([string]$_.Current.Name).Trim() -eq $Needle })
+    $nodes = @($nodes | Sort-Object { $_.Current.BoundingRectangle.Top } -Descending)
+    return ($nodes | Select-Object -First 1)
   }
   return ($nodes | Select-Object -Last 1)
 }
