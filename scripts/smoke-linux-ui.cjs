@@ -847,9 +847,9 @@ async function runFullFlow(evidenceDir, home) {
     run("xdotool", ["mousemove", "640", "168"]);
     run("xdotool", ["click", "1"]);
     run("xdotool", ["type", "--clearmodifiers", "--delay", "30", "desktop"]);
-    run("xdotool", ["mousemove", "972", "242"]);
+    run("xdotool", ["mousemove", "972", "215"]);
     run("xdotool", ["click", "1"]);
-    await sleep(800);
+    await waitText("内置 desktop profile 受独立安全保护，不能作为恢复目标");
     capture(evidenceDir, "dsh-restore-protected");
     run("xdotool", ["mousemove", "640", "168"]);
     run("xdotool", ["click", "1"]);
