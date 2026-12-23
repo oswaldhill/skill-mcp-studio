@@ -534,6 +534,27 @@ async function clickNav(nav) {
     await clickItem(button);
     return;
   }
+  try {
+    const items = await refreshItems();
+    const candidates = findItems(items, nav, { visibleOnly: true });
+    const details = [];
+    for (const candidate of candidates.slice(0, 6)) {
+      let rect = null;
+      try {
+        rect = await getExtents(candidate);
+      } catch {
+        rect = null;
+      }
+      details.push({
+        name: candidate.name,
+        role: candidate.roleNameCache,
+        rect,
+      });
+    }
+    log(`navigation candidates for ${nav}: ${JSON.stringify(details)}`);
+  } catch (error) {
+    log(`navigation candidate probe failed: ${error.message}`);
+  }
   const y = NAV_COORDINATES[nav];
   assert(y, `navigation item not found: ${nav}`);
   const { width } = displaySize();
