@@ -1211,8 +1211,8 @@ fn default_search_dirs(env: &EnvPolicy) -> Vec<PathBuf> {
         }
         if let Some(root) = local_app_data {
             dirs.push(PathBuf::from(&root).join("Programs").join("nodejs"));
-            dirs.push(PathBuf::from(root).join("pnpm"));
-            dirs.push(PathBuf::from(root).join("Microsoft").join("WindowsApps"));
+            dirs.push(PathBuf::from(&root).join("pnpm"));
+            dirs.push(PathBuf::from(&root).join("Microsoft").join("WindowsApps"));
         }
         if let Some(root) = app_data {
             dirs.push(PathBuf::from(root).join("npm"));
