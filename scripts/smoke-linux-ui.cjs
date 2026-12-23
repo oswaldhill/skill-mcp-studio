@@ -475,13 +475,32 @@ async function waitTextGone(needle, timeoutMs = 30000, options = {}) {
 
 function copyPageText() {
   const { width } = displaySize();
-  run("xdotool", ["mousemove", String(Math.floor(width * 0.4)), "60", "click", "1"]);
-  run("xdotool", ["key", "--clearmodifiers", "ctrl+a"]);
-  run("xdotool", ["key", "--clearmodifiers", "ctrl+c"]);
-  const text = run("xclip", ["-o", "-selection", "clipboard"]);
-  run("xdotool", ["key", "--clearmodifiers", "Right"]);
-  run("xdotool", ["mousemove", "20", "20", "click", "1"]);
-  return text;
+  let lastError = null;
+  for (const [x, y] of [
+    [Math.floor(width * 0.4), 60],
+    [Math.floor(width * 0.5), 120],
+  ]) {
+    run("xdotool", ["mousemove", String(x), String(y), "click", "1"]);
+    run("sleep", ["0.12"]);
+    run("xdotool", ["key", "--clearmodifiers", "ctrl+a"]);
+    run("sleep", ["0.15"]);
+    run("xdotool", ["key", "--clearmodifiers", "ctrl+c"]);
+    run("sleep", ["0.2"]);
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const text = run("xclip", ["-o", "-selection", "clipboard"]);
+        if (text.trim()) {
+          run("xdotool", ["key", "--clearmodifiers", "Right"]);
+          run("xdotool", ["mousemove", "20", "20", "click", "1"]);
+          return text;
+        }
+      } catch (error) {
+        lastError = error;
+      }
+      run("sleep", ["0.15"]);
+    }
+  }
+  throw lastError || new Error("clipboard page text unavailable");
 }
 
 async function waitVersionText(timeoutMs = 45000) {
