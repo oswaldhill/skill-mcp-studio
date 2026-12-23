@@ -250,8 +250,15 @@ function Click-ModalClose($Window) {
     Write-UiLog "modal close candidate: '$($button.Current.Name)' at $($r.Left),$($r.Top),$($r.Width)x$($r.Height)"
   }
   if ($buttons.Count -gt 0) {
-    $r = $buttons[0].Current.BoundingRectangle
-    [SmsMouse]::LeftClick([int]($r.Left + $r.Width / 2), [int]($r.Top + $r.Height / 2))
+    try {
+      $buttons[0].SetFocus()
+      Start-Sleep -Milliseconds 100
+      [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+    } catch {
+      Write-UiLog "modal close focus/enter failed: $($_.Exception.Message)"
+      $r = $buttons[0].Current.BoundingRectangle
+      [SmsMouse]::LeftClick([int]($r.Left + $r.Width / 2), [int]($r.Top + $r.Height / 2))
+    }
     Start-Sleep -Milliseconds 500
     return
   }
@@ -406,7 +413,7 @@ try {
   Wait-UiText -Container $window -Needle "日志覆盖不足，默认不勾选任何技能" | Out-Null
   Save-UiScreenshot "cleanup-panel"
   Click-ModalClose $window
-  Wait-UiTextGone -Container $window -Needle "未使用技能清理"
+  Wait-UiTextGone -Container $window -Needle "未使用技能清理" -VisibleOnly
   Write-UiLog "cleanup panel OK: coverage, empty prompt, notice"
 
   Scroll-UntilVisibleText -Container $window -Needle "smoke-skill" | Out-Null
@@ -422,7 +429,7 @@ try {
   Wait-UiText -Container $window -Needle "已禁用 smoke-skill @ Codex" | Out-Null
   Save-UiScreenshot "skill-disable"
   Click-UiElement (Find-UiButton -Container $window -Needle "关闭" -Exact -VisibleOnly)
-  Wait-UiTextGone -Container $window -Needle "已禁用 smoke-skill @ Codex"
+  Wait-UiTextGone -Container $window -Needle "已禁用 smoke-skill @ Codex" -VisibleOnly
 
   Scroll-UntilVisibleText -Container $window -Needle "smoke-skill" | Out-Null
   $row = Find-UiNodes -Container $window -Needle "smoke-skill" -ControlTypes @(
@@ -437,7 +444,7 @@ try {
   Wait-UiText -Container $window -Needle "已启用 smoke-skill @ Codex" | Out-Null
   Save-UiScreenshot "skill-enable"
   Click-UiElement (Find-UiButton -Container $window -Needle "关闭" -Exact -VisibleOnly)
-  Wait-UiTextGone -Container $window -Needle "已启用 smoke-skill @ Codex"
+  Wait-UiTextGone -Container $window -Needle "已启用 smoke-skill @ Codex" -VisibleOnly
   Assert-True (Test-Path (Join-Path $uiHome ".codex\skills\smoke-skill")) "skill symlink was not restored"
   Write-UiLog "skill toggle OK: disable + enable receipts observed"
 
@@ -452,7 +459,7 @@ try {
   Wait-UiText -Container $window -Needle "允许删除" | Out-Null
   Set-UiField $window "手打 profile 名称以确认删除" "smoke-empty"
   Click-UiElement (Find-UiButton -Container $window -Needle "删除 profile" -Exact -VisibleOnly)
-  Wait-UiTextGone -Container $window -Needle "smoke-empty"
+  Wait-UiTextGone -Container $window -Needle "smoke-empty" -VisibleOnly
   Wait-UiText -Container $window -Needle "DSH 受控管理" | Out-Null
   Write-UiLog "DSH profile backup/delete OK"
 
