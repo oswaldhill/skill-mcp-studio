@@ -650,6 +650,8 @@ async function main() {
   }
 
   accessibilityBus = await connectAccessibilityBus();
+  environment.AT_SPI_BUS_ADDRESS = process.env.AT_SPI_BUS_ADDRESS;
+  log("accessibility bus ready");
   const output = fs.openSync(args.log, "a");
   const child = spawn(args.app, [], {
     env: environment,
