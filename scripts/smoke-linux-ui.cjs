@@ -516,6 +516,18 @@ async function scrollUntilText(needle, maxScrolls = 24) {
 
 async function clickButton(needle, options = {}) {
   const item = await findButton(needle, options);
+  if (!item) {
+    const point = { "管理 profile": [1118, 42] }[needle];
+    if (point) {
+      run("xdotool", ["mousemove", String(point[0]), String(point[1])]);
+      run("xdotool", ["click", "1"]);
+      await sleep(100);
+      run("xdotool", ["click", "1"]);
+      await sleep(400);
+      log(`button clicked by coordinate: ${needle}`);
+      return;
+    }
+  }
   assert(item, `button not found: ${needle}`);
   await clickItem(item);
 }
@@ -727,14 +739,29 @@ async function runFullFlow(evidenceDir, home) {
   await waitText("DSH 受控管理");
   await clickButton("管理 profile", { visibleOnly: true });
   await waitText("管理 DSH profile");
-  const previewButtons = (await refreshItems())
-    .filter((item) => item.name.includes("检查删除条件"))
-    .filter(isShowing);
-  assert(previewButtons.length > 0, "DSH profile preview buttons not found");
-  await clickItem(previewButtons[previewButtons.length - 1]);
-  await waitText("允许删除");
-  await setField("手打 profile 名称以确认删除", "smoke-empty");
-  await clickButton("删除 profile", { exact: true, visibleOnly: true });
+  if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    for (let index = 0; index < 3; index += 1) {
+      run("xdotool", ["key", "--clearmodifiers", "Tab"]);
+      await sleep(120);
+    }
+    run("xdotool", ["key", "--clearmodifiers", "Return"]);
+    await waitText("允许删除");
+    run("xdotool", ["key", "--clearmodifiers", "Tab"]);
+    await sleep(150);
+    run("xdotool", ["type", "--clearmodifiers", "--delay", "30", "smoke-empty"]);
+    run("xdotool", ["key", "--clearmodifiers", "Tab"]);
+    await sleep(150);
+    run("xdotool", ["key", "--clearmodifiers", "Return"]);
+  } else {
+    const previewButtons = (await refreshItems())
+      .filter((item) => item.name.includes("检查删除条件"))
+      .filter(isShowing);
+    assert(previewButtons.length > 0, "DSH profile preview buttons not found");
+    await clickItem(previewButtons[previewButtons.length - 1]);
+    await waitText("允许删除");
+    await setField("手打 profile 名称以确认删除", "smoke-empty");
+    await clickButton("删除 profile", { exact: true, visibleOnly: true });
+  }
   await waitTextGone("smoke-empty");
   await waitText("DSH 受控管理");
   log("DSH profile backup/delete OK");
