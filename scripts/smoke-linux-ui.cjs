@@ -1,0 +1,643 @@
+#!/usr/bin/env node
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { spawn, spawnSync } = require("node:child_process");
+const dbus = require("dbus-next");
+const { Message } = dbus;
+
+const VERSION_TEXT = "v1.0.0 (build 248)";
+const SHOWING_STATE = 25;
+
+let accessibilityBus = null;
+let logFd = null;
+
+function log(message) {
+  const line = `[linux-ui] ${message}`;
+  console.log(line);
+  if (logFd !== null) {
+    fs.writeSync(logFd, `${line}\n`);
+  }
+}
+
+function sleep(milliseconds) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(message);
+  }
+}
+
+function run(command, args, options = {}) {
+  const result = spawnSync(command, args, { encoding: "utf8", ...options });
+  if (result.status !== 0) {
+    throw new Error(
+      `${command} ${args.join(" ")} failed (${result.status}): ${result.stderr || result.stdout || ""}`,
+    );
+  }
+  return result.stdout;
+}
+
+async function waitUntil(predicate, timeoutMs, description) {
+  const deadline = Date.now() + timeoutMs;
+  let lastError = null;
+  while (Date.now() < deadline) {
+    try {
+      const value = await predicate();
+      if (value) {
+        return value;
+      }
+    } catch (error) {
+      lastError = error;
+    }
+    await sleep(250);
+  }
+  const suffix = lastError ? `: ${lastError.message}` : "";
+  throw new Error(`timed out waiting for ${description}${suffix}`);
+}
+
+function parseArgs(argv) {
+  const parsed = { mode: "full" };
+  for (let index = 2; index < argv.length; index += 1) {
+    const key = argv[index];
+    const value = argv[index + 1];
+    if (key === "--app" || key === "--evidence" || key === "--log" || key === "--mode") {
+      parsed[key.slice(2)] = value;
+      index += 1;
+    } else {
+      throw new Error(`unknown argument: ${key}`);
+    }
+  }
+  for (const key of ["app", "evidence", "log"]) {
+    assert(parsed[key], `missing --${key}`);
+  }
+  assert(["full", "basic"].includes(parsed.mode), `invalid --mode: ${parsed.mode}`);
+  return parsed;
+}
+
+function refFrom(value) {
+  assert(Array.isArray(value) && value.length === 2, "invalid AT-SPI reference");
+  return { bus: value[0], path: value[1] };
+}
+
+function refKey(ref) {
+  return `${ref.bus}\0${ref.path}`;
+}
+
+async function dbusCall(ref, iface, member, signature = "", body = []) {
+  const message = new Message({
+    destination: ref.bus,
+    path: ref.path,
+    interface: iface,
+    member,
+    signature,
+    body,
+  });
+  const reply = await accessibilityBus.call(message);
+  assert(reply, `no D-Bus reply for ${iface}.${member}`);
+  return reply.body;
+}
+
+async function connectAccessibilityBus() {
+  if (process.env.AT_SPI_BUS_ADDRESS) {
+    return dbus.sessionBus({ busAddress: process.env.AT_SPI_BUS_ADDRESS });
+  }
+  const sessionBus = dbus.sessionBus();
+  const message = new Message({
+    destination: "org.a11y.Bus",
+    path: "/org/a11y/bus",
+    interface: "org.a11y.Bus",
+    member: "GetAddress",
+  });
+  const reply = await sessionBus.call(message);
+  sessionBus.disconnect();
+  assert(reply && reply.body && reply.body[0], "failed to resolve accessibility bus address");
+  return dbus.sessionBus({ busAddress: reply.body[0] });
+}
+
+async function getApplicationRefs() {
+  const root = { bus: "org.a11y.atspi.Registry", path: "/org/a11y/atspi/accessible/root" };
+  const body = await dbusCall(root, "org.a11y.atspi.Accessible", "GetChildren");
+  const children = Array.isArray(body[0]) ? body[0] : [];
+  return children
+    .map(refFrom)
+    .filter((ref) => ref.bus && ref.path && ref.path !== "/org/a11y/atspi/null");
+}
+
+function parseCacheItem(item) {
+  assert(Array.isArray(item) && item.length >= 10, "invalid AT-SPI cache item");
+  const [
+    objectRef,
+    applicationRef,
+    parentRef,
+    index,
+    childCount,
+    interfaces,
+    name,
+    role,
+    description,
+    states,
+  ] = item;
+  return {
+    ref: refFrom(objectRef),
+    application: refFrom(applicationRef),
+    parent: refFrom(parentRef),
+    index,
+    childCount,
+    interfaces: Array.isArray(interfaces) ? interfaces : [],
+    name: typeof name === "string" ? name : "",
+    role,
+    description: typeof description === "string" ? description : "",
+    states: Array.isArray(states) ? states : [],
+    roleNameCache: null,
+  };
+}
+
+async function getCacheItemsForApplication(applicationRef) {
+  const body = await dbusCall(
+    { bus: applicationRef.bus, path: "/org/a11y/atspi/cache" },
+    "org.a11y.atspi.Cache",
+    "GetItems",
+  );
+  const items = Array.isArray(body[0]) ? body[0] : [];
+  return items.map(parseCacheItem);
+}
+
+async function refreshItems() {
+  const applications = await getApplicationRefs();
+  const byRef = new Map();
+  for (const application of applications) {
+    try {
+      const items = await getCacheItemsForApplication(application);
+      for (const item of items) {
+        byRef.set(refKey(item.ref), item);
+      }
+    } catch (error) {
+      log(`cache read skipped for ${application.bus}: ${error.message}`);
+    }
+  }
+  return [...byRef.values()];
+}
+
+function isShowing(item) {
+  return Array.isArray(item.states) && item.states.includes(SHOWING_STATE);
+}
+
+function includesText(item, needle) {
+  return (
+    item.name.toLowerCase().includes(needle.toLowerCase()) ||
+    item.description.toLowerCase().includes(needle.toLowerCase())
+  );
+}
+
+function findItems(items, needle, options = {}) {
+  const {
+    visibleOnly = false,
+    interfaces = [],
+    exact = false,
+  } = options;
+  return items
+    .filter((item) => {
+      if (visibleOnly && !isShowing(item)) {
+        return false;
+      }
+      if (exact) {
+        if (item.name.trim() !== needle) {
+          return false;
+        }
+      } else if (!includesText(item, needle)) {
+        return false;
+      }
+      if (interfaces.length > 0 && !interfaces.every((iface) => item.interfaces.includes(iface))) {
+        return false;
+      }
+      return true;
+    })
+    .sort((left, right) => left.name.length - right.name.length);
+}
+
+async function roleName(item) {
+  if (item.roleNameCache !== null) {
+    return item.roleNameCache;
+  }
+  const body = await dbusCall(item.ref, "org.a11y.atspi.Accessible", "GetRoleName");
+  item.roleNameCache = typeof body[0] === "string" ? body[0] : "";
+  return item.roleNameCache;
+}
+
+async function getExtents(item) {
+  const body = await dbusCall(item.ref, "org.a11y.atspi.Component", "GetExtents", "u", [0]);
+  const [x, y, width, height] = body[0];
+  return { x, y, width, height };
+}
+
+function displaySize() {
+  const [width, height] = run("xdotool", ["getdisplaygeometry"]).trim().split(/\s+/).map(Number);
+  return { width, height };
+}
+
+function scrollPage(direction = "down", clicks = 1) {
+  const { width, height } = displaySize();
+  const button = direction === "down" ? "5" : "4";
+  run("xdotool", ["mousemove", String(Math.floor(width / 2)), String(Math.floor(height / 2))]);
+  for (let index = 0; index < clicks; index += 1) {
+    run("xdotool", ["click", button]);
+  }
+}
+
+async function mouseClick(item) {
+  const rect = await getExtents(item);
+  const x = Math.floor(rect.x + Math.max(1, rect.width / 2));
+  const y = Math.floor(rect.y + Math.max(1, rect.height / 2));
+  run("xdotool", ["mousemove", String(x), String(y), "click", "1"]);
+  await sleep(250);
+}
+
+async function clickItem(item) {
+  assert(item, "cannot click a missing accessibility item");
+  if (item.interfaces.includes("org.a11y.atspi.Action")) {
+    try {
+      const actionsBody = await dbusCall(item.ref, "org.a11y.atspi.Action", "GetActions");
+      const actions = Array.isArray(actionsBody[0]) ? actionsBody[0] : [];
+      if (actions.length > 0) {
+        const result = await dbusCall(item.ref, "org.a11y.atspi.Action", "DoAction", "i", [0]);
+        if (result[0] !== false) {
+          await sleep(250);
+          return;
+        }
+      }
+    } catch (error) {
+      log(`action fallback for '${item.name}': ${error.message}`);
+    }
+  }
+  await mouseClick(item);
+}
+
+async function findText(needle, options = {}) {
+  const items = await refreshItems();
+  return findItems(items, needle, options)[0] || null;
+}
+
+async function findButton(needle, options = {}) {
+  const { exact = false, visibleOnly = true, navigation = false } = options;
+  const items = await refreshItems();
+  const candidates = findItems(items, needle, {
+    visibleOnly,
+    interfaces: ["org.a11y.atspi.Action"],
+    exact,
+  });
+  const { width } = displaySize();
+  const leftLimit = Math.min(320, Math.max(220, Math.floor(width / 5)));
+  for (const candidate of candidates) {
+    const role = await roleName(candidate);
+    if (!["push button", "button", "toggle button", "check box", "radio button", "switch"].includes(role)) {
+      continue;
+    }
+    if (navigation) {
+      const rect = await getExtents(candidate);
+      if (rect.x >= leftLimit || !candidate.name.startsWith(needle)) {
+        continue;
+      }
+    }
+    return candidate;
+  }
+  return null;
+}
+
+async function waitText(needle, timeoutMs = 45000, options = {}) {
+  return waitUntil(
+    () => findText(needle, options),
+    timeoutMs,
+    `UI text '${needle}'`,
+  );
+}
+
+async function waitTextGone(needle, timeoutMs = 30000, options = {}) {
+  await waitUntil(
+    async () => !(await findText(needle, options)),
+    timeoutMs,
+    `UI text '${needle}' to disappear`,
+  );
+}
+
+async function scrollUntilText(needle, maxScrolls = 24) {
+  for (let index = 0; index <= maxScrolls; index += 1) {
+    const item = await findText(needle, { visibleOnly: true });
+    if (item) {
+      return item;
+    }
+    scrollPage("down", 2);
+    await sleep(250);
+  }
+  return null;
+}
+
+async function clickButton(needle, options = {}) {
+  const item = await findButton(needle, options);
+  assert(item, `button not found: ${needle}`);
+  await clickItem(item);
+}
+
+async function setField(label, value) {
+  let field = await findText(label, { visibleOnly: true });
+  assert(field, `field label not found: ${label}`);
+  let candidates = findItems(await refreshItems(), label, { visibleOnly: true }).filter((item) =>
+    item.interfaces.includes("org.a11y.atspi.Text") || item.interfaces.includes("org.a11y.atspi.EditableText"),
+  );
+  for (const candidate of candidates) {
+    const role = await roleName(candidate);
+    if (["entry", "text"].includes(role)) {
+      field = candidate;
+      break;
+    }
+  }
+  if (!candidates.length) {
+    const all = (await refreshItems()).filter((item) =>
+      isShowing(item) &&
+      (item.interfaces.includes("org.a11y.atspi.Text") || item.interfaces.includes("org.a11y.atspi.EditableText")),
+    );
+    for (let index = all.length - 1; index >= 0; index -= 1) {
+      if (["entry", "text"].includes(await roleName(all[index]))) {
+        field = all[index];
+        break;
+      }
+    }
+  }
+  await mouseClick(field);
+  run("xdotool", ["key", "--clearmodifiers", "ctrl+a"]);
+  run("xdotool", ["type", "--clearmodifiers", "--delay", "5", value]);
+  await sleep(150);
+}
+
+function capture(evidenceDir, name) {
+  const target = path.join(evidenceDir, "screenshots", `${name}.png`);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  try {
+    run("import", ["-window", "root", target]);
+  } catch (error) {
+    log(`screenshot failed for ${name}: ${error.message}`);
+  }
+}
+
+async function assertPage(nav, marker, evidenceDir, screenshot) {
+  const button = await findButton(nav, { navigation: true, visibleOnly: true });
+  assert(button, `navigation button not found: ${nav}`);
+  await clickItem(button);
+  await waitText(marker, 30000);
+  await waitText(VERSION_TEXT);
+  capture(evidenceDir, screenshot);
+  log(`page OK: ${nav} (${marker})`);
+}
+
+function seedHome() {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "sms-linux-ui-"));
+  const dataRoot = path.join(home, ".local/share/skill-mcp-studio");
+  const skillsRoot = path.join(home, ".skills");
+  const codexSkills = path.join(home, ".codex/skills");
+  const dshProfiles = path.join(home, ".dsh/profiles");
+  for (const directory of [
+    dataRoot,
+    path.join(skillsRoot, "smoke-skill"),
+    codexSkills,
+    path.join(dshProfiles, "desktop"),
+    path.join(dshProfiles, "keep"),
+    path.join(dshProfiles, "smoke-empty"),
+  ]) {
+    fs.mkdirSync(directory, { recursive: true });
+  }
+  fs.writeFileSync(
+    path.join(dataRoot, "config.yaml"),
+    `schema_version: 1
+auto_discover:
+  enabled: false
+unified_skills_dir: ${skillsRoot}
+profiles: {}
+tools:
+- name: Codex
+  type: AI Coding Assistant
+  backup_suffix: .bak
+  skills_paths:
+  - ${codexSkills}
+`,
+  );
+  fs.writeFileSync(
+    path.join(skillsRoot, "smoke-skill/SKILL.md"),
+    "---\nname: smoke-skill\ndescription: Isolated Linux smoke test skill\n---\n# Smoke Skill\n",
+  );
+  fs.symlinkSync(path.join(skillsRoot, "smoke-skill"), path.join(codexSkills, "smoke-skill"), "dir");
+  for (const name of ["desktop", "keep", "smoke-empty"]) {
+    fs.writeFileSync(
+      path.join(dshProfiles, name, "package.json"),
+      `${JSON.stringify({ name: `${name}-smoke`, private: true })}\n`,
+    );
+  }
+  fs.writeFileSync(
+    path.join(dshProfiles, "smoke-empty/cordis.patch.yml"),
+    "hermes:\n  api_key: SMOKE_SECRET_DO_NOT_USE\n  note: profile backup smoke\n",
+  );
+  fs.writeFileSync(
+    path.join(dshProfiles, "smoke-empty/smoke-marker.txt"),
+    "marker: profile-restore-ok\n",
+  );
+  return home;
+}
+
+async function runFullFlow(evidenceDir, home) {
+  await waitText(VERSION_TEXT);
+  capture(evidenceDir, "overview");
+  await assertPage("概览", "客户端、技能、MCP 健康总览", evidenceDir, "page-overview");
+  await assertPage("客户端", "安装状态、配置正确性、Skills 路径", evidenceDir, "page-clients");
+  await assertPage("技能", "统一技能目录与来源", evidenceDir, "page-skills");
+  await assertPage("MCP", "端点库与活动端点", evidenceDir, "page-mcp");
+  await assertPage("DSH 插件", "DSH 受控管理", evidenceDir, "page-dsh");
+  await assertPage("AI 顾问", "AI 权限", evidenceDir, "page-ai");
+  await assertPage("数据与恢复", "备份范围与恢复矩阵", evidenceDir, "page-data");
+  await assertPage("设置", "外观、语言、巡检、工具环境与关于", evidenceDir, "page-settings");
+
+  await clickItem(await findButton("技能", { navigation: true, visibleOnly: true }));
+  await waitText("统一技能目录与来源");
+  await scrollUntilText("查看并清理");
+  await clickButton("查看并清理", { visibleOnly: true });
+  await waitText("未使用技能清理");
+  await waitText("覆盖质量");
+  await waitText("仅移除客户端链接，不删除技能本体");
+  await waitText("日志覆盖不足，默认不勾选任何技能");
+  capture(evidenceDir, "cleanup-panel");
+  await clickButton("关闭", { exact: true, visibleOnly: true });
+  await waitTextGone("未使用技能清理");
+  log("cleanup panel OK: coverage, empty prompt, notice");
+
+  await scrollUntilText("smoke-skill");
+  let row = (await findText("smoke-skill", { visibleOnly: true }));
+  assert(row, "smoke-skill row not found");
+  await clickItem(row);
+  await waitText("每客户端启用状态");
+  let toggle = await findButton("切换 smoke-skill 在 Codex 的启用状态", { visibleOnly: true });
+  assert(toggle, "skill toggle switch not found");
+  await clickItem(toggle);
+  await waitText("已禁用 smoke-skill @ Codex");
+  capture(evidenceDir, "skill-disable");
+  await clickButton("关闭", { exact: true, visibleOnly: true });
+  await waitTextGone("已禁用 smoke-skill @ Codex");
+
+  await scrollUntilText("smoke-skill");
+  row = await findText("smoke-skill", { visibleOnly: true });
+  assert(row, "smoke-skill row not clickable after disable");
+  await clickItem(row);
+  await waitText("每客户端启用状态");
+  toggle = await findButton("切换 smoke-skill 在 Codex 的启用状态", { visibleOnly: true });
+  assert(toggle, "skill toggle switch not found after disable");
+  await clickItem(toggle);
+  await waitText("已启用 smoke-skill @ Codex");
+  capture(evidenceDir, "skill-enable");
+  await clickButton("关闭", { exact: true, visibleOnly: true });
+  await waitTextGone("已启用 smoke-skill @ Codex");
+  log("skill toggle OK: disable + enable receipts observed");
+
+  await clickItem(await findButton("DSH 插件", { navigation: true, visibleOnly: true }));
+  await waitText("DSH 受控管理");
+  await clickButton("管理 profile", { visibleOnly: true });
+  await waitText("管理 DSH profile");
+  const previewButtons = (await refreshItems())
+    .filter((item) => item.name.includes("检查删除条件") && item.interfaces.includes("org.a11y.atspi.Action"))
+    .filter(isShowing);
+  assert(previewButtons.length > 0, "DSH profile preview buttons not found");
+  await clickItem(previewButtons[previewButtons.length - 1]);
+  await waitText("允许删除");
+  await setField("手打 profile 名称以确认删除", "smoke-empty");
+  await clickButton("删除 profile", { exact: true, visibleOnly: true });
+  await waitTextGone("smoke-empty");
+  await waitText("DSH 受控管理");
+  log("DSH profile backup/delete OK");
+
+  await clickItem(await findButton("数据与恢复", { navigation: true, visibleOnly: true }));
+  await waitText("备份范围与恢复矩阵");
+  for (const source of [
+    "Client configuration backups",
+    "Redacted configuration export",
+    "Encrypted iCloud backup",
+    "WebDAV synchronization status",
+    "Operation receipts",
+    "技能升级备份",
+    "技能工作区备份",
+    "技能工作区回收站",
+    "DSH profile backups",
+  ]) {
+    await waitText(source);
+  }
+  await scrollUntilText("DSH profile (smoke-empty)");
+  await waitText("敏感备份");
+  await waitText("凭据与隐私");
+  capture(evidenceDir, "data-recovery");
+  log("data recovery matrix OK: 9 sources + credential metadata");
+
+  const restoreButtons = (await refreshItems())
+    .filter((item) => item.name.trim() === "恢复" && item.interfaces.includes("org.a11y.atspi.Action"))
+    .filter(isShowing);
+  assert(restoreButtons.length > 0, "DSH restore button not found");
+  await clickItem(restoreButtons[restoreButtons.length - 1]);
+  await waitText("从本机敏感备份恢复 DSH profile");
+  await setField("恢复目标 profile", "desktop");
+  await clickButton("恢复", { exact: true, visibleOnly: true });
+  await waitText("内置 desktop profile 受独立安全保护，不能作为恢复目标");
+  capture(evidenceDir, "dsh-restore-protected");
+  await setField("恢复目标 profile", "smoke-restored");
+  await clickButton("恢复", { exact: true, visibleOnly: true });
+  await waitText("已恢复到 profile smoke-restored");
+  capture(evidenceDir, "dsh-restore-success");
+  for (const name of ["package.json", "cordis.patch.yml", "smoke-marker.txt"]) {
+    assert(
+      fs.existsSync(path.join(home, ".dsh/profiles/smoke-restored", name)),
+      `restored file missing: ${name}`,
+    );
+  }
+  log("DSH restore OK: protected target refused; smoke-restored files present");
+}
+
+async function runBasicFlow(evidenceDir) {
+  await waitText(VERSION_TEXT);
+  capture(evidenceDir, "appimage-overview");
+  log("basic app launch OK: version footer rendered");
+}
+
+async function main() {
+  const args = parseArgs(process.argv);
+  fs.mkdirSync(path.dirname(args.log), { recursive: true });
+  logFd = fs.openSync(args.log, "a");
+  const home = seedHome();
+  log(`isolated home: ${home}`);
+  const environment = {
+    ...process.env,
+    HOME: home,
+    XDG_CONFIG_HOME: path.join(home, ".config"),
+    XDG_DATA_HOME: path.join(home, ".local/share"),
+    XDG_CACHE_HOME: path.join(home, ".cache"),
+    SKILL_MCP_STUDIO_HOME: home,
+    CODEX_HOME: path.join(home, ".codex"),
+    GDK_BACKEND: "x11",
+    WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: "1",
+    WEBKIT_DISABLE_COMPOSITING_MODE: "1",
+    NO_AT_BRIDGE: "0",
+    GTK_MODULES: "atk-bridge",
+  };
+  for (const key of ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"]) {
+    fs.mkdirSync(environment[key], { recursive: true });
+  }
+
+  const output = fs.openSync(args.log, "a");
+  const child = spawn(args.app, [], {
+    env: environment,
+    stdio: ["ignore", output, output],
+  });
+  try {
+    accessibilityBus = await connectAccessibilityBus();
+    await waitUntil(
+      async () => {
+        if (child.exitCode !== null) {
+          throw new Error(`app exited before accessibility registration (${child.exitCode})`);
+        }
+        const items = await refreshItems();
+        return items.some((item) =>
+          item.name.includes("Skill MCP Studio") ||
+          item.name.toLowerCase().includes("skill-mcp-studio"),
+        );
+      },
+      60000,
+      "accessibility application registration",
+    );
+    await waitText("概览", 60000);
+    if (args.mode === "full") {
+      await runFullFlow(args.evidence, home);
+    } else {
+      await runBasicFlow(args.evidence);
+    }
+  } finally {
+    child.kill("SIGTERM");
+    await sleep(500);
+    if (child.exitCode === null) {
+      child.kill("SIGKILL");
+    }
+    if (accessibilityBus) {
+      accessibilityBus.disconnect();
+    }
+    fs.closeSync(output);
+    if (logFd !== null) {
+      fs.closeSync(logFd);
+    }
+  }
+  console.log(JSON.stringify({ ok: true, mode: args.mode, home }));
+}
+
+main().catch((error) => {
+  log(`FAILED: ${error.stack || error.message}`);
+  if (logFd !== null) {
+    try {
+      fs.closeSync(logFd);
+    } catch {
+      // ignore
+    }
+  }
+  process.exit(1);
+});

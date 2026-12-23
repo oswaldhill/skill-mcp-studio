@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "Build Windows App run id (artifact source)"
-        required: true
-        default: "51222328903"
+        description: "Optional Build Windows App run id; leave empty to use published release assets"
+        required: false
+        default: ""
       tag:
         description: "Expected release tag"
         required: true
@@ -20,7 +20,7 @@ jobs:
   smoke-windows:
     name: Install and smoke test signed Windows artifacts
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - name: Checkout
@@ -33,10 +33,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.run_id }}
+          TAG: ${{ inputs.tag }}
         run: |
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force -Path release\windows-x64 | Out-Null
-          gh run download $env:RUN_ID --name skill-mcp-studio-windows-x64 --dir release\windows-x64
+          if ([string]::IsNullOrWhiteSpace($env:RUN_ID)) {
+            gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --dir release\windows-x64 `
+              --pattern '*.msi' `
+              --pattern '*setup.exe' `
+              --pattern 'skill-mcp-studio-x86_64-pc-windows-msvc.exe' `
+              --pattern 'SHA256SUMS.windows-x64' `
+              --pattern 'release-status.windows-x64.json'
+          } else {
+            gh run download $env:RUN_ID --repo $env:GITHUB_REPOSITORY `
+              --name skill-mcp-studio-windows-x64 --dir release\windows-x64
+          }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Trust Windows signing certificate

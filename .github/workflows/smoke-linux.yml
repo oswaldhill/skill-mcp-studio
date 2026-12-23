@@ -1,0 +1,79 @@
+name: Smoke Linux App
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Published release tag to verify"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-linux:
+    name: Linux ${{ matrix.os }} install and smoke test
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Linux smoke dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl dbus dbus-x11 at-spi2-core \
+            xvfb xauth xdotool imagemagick gnome-keyring libsecret-tools \
+            rpm cpio file libwebkit2gtk-4.1-0 libgtk-3-0 \
+            libayatana-appindicator3-1 fonts-noto-cjk libgl1-mesa-dri
+
+      - name: Install Linux accessibility client
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/sms-linux-ui" dbus-next@0.10.2 --no-audit --no-fund
+
+      - name: Download published Linux release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p release/linux-x64
+          gh release download "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --dir release/linux-x64 \
+            --pattern 'SHA256SUMS.linux-x64' \
+            --pattern 'release-status.linux-x64.json' \
+            --pattern '*.deb' \
+            --pattern '*.rpm' \
+            --pattern '*.AppImage' \
+            --pattern 'skill-mcp-studio-x86_64-unknown-linux-gnu'
+
+      - name: Run Linux install and smoke tests
+        env:
+          EXPECTED_TAG: ${{ inputs.tag }}
+          EXPECTED_VERSION: "1.0.0"
+          EXPECTED_BUILD: "248"
+          NODE_PATH: ${{ runner.temp }}/sms-linux-ui/node_modules
+        run: |
+          set -euo pipefail
+          chmod +x scripts/smoke-linux.sh scripts/smoke-linux-ui.cjs
+          ./scripts/smoke-linux.sh release/linux-x64 smoke-evidence/linux
+
+      - name: Upload Linux smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: linux-smoke-evidence-${{ matrix.os }}
+          if-no-files-found: warn
+          path: smoke-evidence/linux/**

@@ -39,7 +39,10 @@ function Get-Signtool {
 
 function Test-ArtifactMetadata {
   $statusPath = Join-Path $ArtifactDir "release-status.json"
-  Assert-True (Test-Path $statusPath) "missing release-status.json"
+  if (-not (Test-Path $statusPath)) {
+    $statusPath = Join-Path $ArtifactDir "release-status.windows-x64.json"
+  }
+  Assert-True (Test-Path $statusPath) "missing release-status.json or release-status.windows-x64.json"
   $status = Get-Content $statusPath -Raw | ConvertFrom-Json
   Assert-True ($status.platform -eq "windows-x64") "release-status platform mismatch: $($status.platform)"
   Assert-True ($status.mode -eq "public") "release-status mode mismatch: $($status.mode)"
@@ -192,6 +195,24 @@ function Test-GuiLaunch([string]$appPath, [string]$label) {
   Write-Log "GUI launch OK ($label)"
 }
 
+function Test-WindowsUiSmoke([string]$appPath, [string]$label) {
+  $uiScript = Join-Path $PSScriptRoot "smoke-windows-ui.ps1"
+  $uiLog = Join-Path $EvidenceDir "windows-ui.log"
+  Assert-True (Test-Path $uiScript) "missing Windows UI smoke script: $uiScript"
+  try {
+    & $uiScript `
+      -AppPath $appPath `
+      -EvidenceDir $EvidenceDir `
+      -LogPath $uiLog `
+      -Label $label `
+      -ExpectedVersion $ExpectedVersion `
+      -ExpectedBuild $ExpectedBuild
+  } catch {
+    throw "Windows UI smoke failed ($label): $($_.Exception.Message)"
+  }
+  Write-Log "GUI UI smoke OK ($label)"
+}
+
 function Wait-UntilGone([string]$path, [int]$seconds) {
   $deadline = (Get-Date).AddSeconds($seconds)
   while ((Test-Path $path) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
@@ -215,7 +236,7 @@ function Test-NsisInstall {
   $paths = Test-InstalledFiles $found "nsis"
   Assert-True (Test-Path (Join-Path $found "uninstall.exe")) "NSIS missing uninstall.exe"
   Invoke-CliSmoke $paths.BuiltinCli "nsis-builtin"
-  Test-GuiLaunch $paths.App "nsis"
+  Test-WindowsUiSmoke $paths.App "nsis"
   $uninstaller = Join-Path $found "uninstall.exe"
   $uninstall = Start-Process -FilePath $uninstaller -ArgumentList "/S" -Wait -PassThru
   Write-Log "NSIS uninstall exit code: $($uninstall.ExitCode)"
@@ -246,7 +267,7 @@ function Test-MsiInstall {
   Write-Log "MSI installed at: $found"
   $paths = Test-InstalledFiles $found "msi"
   Invoke-CliSmoke $paths.BuiltinCli "msi-builtin"
-  Test-GuiLaunch $paths.App "msi"
+  Test-WindowsUiSmoke $paths.App "msi"
   $uninstall = Start-Process -FilePath "msiexec.exe" -ArgumentList "/x", "`"$($msi[0].FullName)`"", "/qn", "/norestart" -Wait -PassThru
   Assert-True ($uninstall.ExitCode -eq 0 -or $uninstall.ExitCode -eq 3010) "MSI uninstall failed with exit code $($uninstall.ExitCode)"
   Wait-UntilGone (Join-Path $found "skill-mcp-studio.exe") 30
@@ -272,11 +293,11 @@ $summary = [ordered]@{
     "standalone-cli",
     "nsis-install",
     "nsis-cli",
-    "nsis-gui",
+    "nsis-gui-ui",
     "nsis-uninstall",
     "msi-install",
     "msi-cli",
-    "msi-gui",
+    "msi-gui-ui",
     "msi-uninstall"
   )
 }
