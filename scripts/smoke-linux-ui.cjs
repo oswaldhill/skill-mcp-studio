@@ -840,19 +840,37 @@ async function runFullFlow(evidenceDir, home) {
   capture(evidenceDir, "data-recovery");
   log("data recovery matrix OK: 9 sources + credential metadata");
 
-  const restoreButtons = (await refreshItems())
-    .filter((item) => item.name.trim() === "恢复")
-    .filter(isShowing);
-  assert(restoreButtons.length > 0, "DSH restore button not found");
-  await clickItem(restoreButtons[restoreButtons.length - 1]);
-  await waitText("从本机敏感备份恢复 DSH profile");
-  await setField("恢复目标 profile", "desktop");
-  await clickButton("恢复", { exact: true, visibleOnly: true });
-  await waitText("内置 desktop profile 受独立安全保护，不能作为恢复目标");
-  capture(evidenceDir, "dsh-restore-protected");
-  await setField("恢复目标 profile", "smoke-restored");
-  await clickButton("恢复", { exact: true, visibleOnly: true });
-  await waitText("已恢复到 profile smoke-restored");
+  if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    run("xdotool", ["mousemove", "1193", "434"]);
+    run("xdotool", ["click", "1"]);
+    await waitText("从本机敏感备份恢复 DSH profile");
+    run("xdotool", ["key", "--clearmodifiers", "Tab"]);
+    run("xdotool", ["type", "--clearmodifiers", "--delay", "30", "desktop"]);
+    run("xdotool", ["key", "--clearmodifiers", "Tab"]);
+    run("xdotool", ["key", "--clearmodifiers", "Return"]);
+    await waitText("内置 desktop profile 受独立安全保护，不能作为恢复目标");
+    capture(evidenceDir, "dsh-restore-protected");
+    run("xdotool", ["key", "--clearmodifiers", "Shift+Tab"]);
+    run("xdotool", ["key", "--clearmodifiers", "ctrl+a"]);
+    run("xdotool", ["type", "--clearmodifiers", "--delay", "30", "smoke-restored"]);
+    run("xdotool", ["key", "--clearmodifiers", "Tab"]);
+    run("xdotool", ["key", "--clearmodifiers", "Return"]);
+    await waitText("已恢复到 profile smoke-restored");
+  } else {
+    const restoreButtons = (await refreshItems())
+      .filter((item) => item.name.trim() === "恢复")
+      .filter(isShowing);
+    assert(restoreButtons.length > 0, "DSH restore button not found");
+    await clickItem(restoreButtons[restoreButtons.length - 1]);
+    await waitText("从本机敏感备份恢复 DSH profile");
+    await setField("恢复目标 profile", "desktop");
+    await clickButton("恢复", { exact: true, visibleOnly: true });
+    await waitText("内置 desktop profile 受独立安全保护，不能作为恢复目标");
+    capture(evidenceDir, "dsh-restore-protected");
+    await setField("恢复目标 profile", "smoke-restored");
+    await clickButton("恢复", { exact: true, visibleOnly: true });
+    await waitText("已恢复到 profile smoke-restored");
+  }
   capture(evidenceDir, "dsh-restore-success");
   for (const name of ["package.json", "cordis.patch.yml", "smoke-marker.txt"]) {
     assert(
