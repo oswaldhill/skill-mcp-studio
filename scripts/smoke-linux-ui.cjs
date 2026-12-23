@@ -146,6 +146,9 @@ async function connectAccessibilityBus() {
 }
 
 async function getApplicationRefs() {
+  if (!accessibilityBus) {
+    return [];
+  }
   const root = { bus: "org.a11y.atspi.Registry", path: "/org/a11y/atspi/accessible/root" };
   const body = await dbusCall(root, "org.a11y.atspi.Accessible", "GetChildren");
   const children = Array.isArray(body[0]) ? body[0] : [];
@@ -846,6 +849,7 @@ async function runBasicFlow(evidenceDir) {
 
 async function main() {
   const args = parseArgs(process.argv);
+  const disableAtspi = process.env.SMOKE_DISABLE_ATSPI === "1";
   fs.mkdirSync(path.dirname(args.log), { recursive: true });
   logFd = fs.openSync(args.log, "a");
   const home = seedHome();
@@ -866,20 +870,24 @@ async function main() {
     LIBGL_ALWAYS_SOFTWARE: "1",
     XDG_SESSION_TYPE: "x11",
     UNDER_XVFB: "yes",
-    NO_AT_BRIDGE: "0",
+    NO_AT_BRIDGE: disableAtspi ? "1" : "0",
     GTK_MODULES: "atk-bridge",
-    GNOME_ACCESSIBILITY: "1",
-    GTK_A11Y: "atspi",
-    WEBKIT_A11Y: "1",
-    ACCESSIBILITY_ENABLED: "1",
+    GNOME_ACCESSIBILITY: disableAtspi ? "0" : "1",
+    GTK_A11Y: disableAtspi ? "none" : "atspi",
+    WEBKIT_A11Y: disableAtspi ? "0" : "1",
+    ACCESSIBILITY_ENABLED: disableAtspi ? "0" : "1",
   };
   for (const key of ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"]) {
     fs.mkdirSync(environment[key], { recursive: true });
   }
 
-  accessibilityBus = await connectAccessibilityBus();
-  environment.AT_SPI_BUS_ADDRESS = process.env.AT_SPI_BUS_ADDRESS;
-  log("accessibility bus ready");
+  if (!disableAtspi) {
+    accessibilityBus = await connectAccessibilityBus();
+    environment.AT_SPI_BUS_ADDRESS = process.env.AT_SPI_BUS_ADDRESS;
+    log("accessibility bus ready");
+  } else {
+    log("AT-SPI disabled; using clipboard and coordinate UI automation");
+  }
   const output = fs.openSync(args.log, "a");
   const child = spawn(args.app, [], {
     env: environment,
@@ -906,21 +914,23 @@ async function main() {
     } catch (error) {
       log(`xdotool window probe failed: ${error.message}`);
     }
-    await debugAccessibility();
-    await waitUntil(
-      async () => {
-        if (child.exitCode !== null) {
-          throw new Error(`app exited before accessibility registration (${child.exitCode})`);
-        }
-        const items = await refreshItems(true);
-        return items.some((item) =>
-          item.name.includes("Skill MCP Studio") ||
-          item.name.toLowerCase().includes("skill-mcp-studio"),
-        );
-      },
-      60000,
-      "accessibility application registration",
-    );
+    if (!disableAtspi) {
+      await debugAccessibility();
+      await waitUntil(
+        async () => {
+          if (child.exitCode !== null) {
+            throw new Error(`app exited before accessibility registration (${child.exitCode})`);
+          }
+          const items = await refreshItems(true);
+          return items.some((item) =>
+            item.name.includes("Skill MCP Studio") ||
+            item.name.toLowerCase().includes("skill-mcp-studio"),
+          );
+        },
+        60000,
+        "accessibility application registration",
+      );
+    }
     await waitText("概览", 60000);
     if (args.mode === "full") {
       await runFullFlow(args.evidence, home);

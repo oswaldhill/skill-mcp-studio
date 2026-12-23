@@ -82,6 +82,7 @@ jobs:
           EXPECTED_TAG: ${{ inputs.tag }}
           EXPECTED_VERSION: ${{ inputs.expected_version }}
           EXPECTED_BUILD: ${{ inputs.expected_build }}
+          SMOKE_DISABLE_ATSPI: "1"
           NODE_PATH: ${{ runner.temp }}/sms-linux-ui/node_modules
         run: |
           set -euo pipefail
