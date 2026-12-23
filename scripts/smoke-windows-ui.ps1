@@ -434,6 +434,34 @@ try {
   Assert-Page $window "数据与恢复" "备份范围与恢复矩阵" "page-data"
   Assert-Page $window "设置" "外观、语言、巡检、工具环境与关于" "page-settings"
 
+  Scroll-UntilVisibleText -Container $window -Needle "CLI / 外部工具运行环境" | Out-Null
+  Wait-UiText -Container $window -Needle "内置 CLI" | Out-Null
+  foreach ($tool in @("Git", "Node.js", "npx", "pnpm")) {
+    Wait-UiText -Container $window -Needle $tool | Out-Null
+  }
+  Wait-UiTextGone -Container $window -Needle "正在检查工具环境" | Out-Null
+  Scroll-Down 8
+  Start-Sleep -Milliseconds 500
+  $missingPath = Find-UiText -Container $window -Needle "未找到路径"
+  Assert-True ($null -eq $missingPath) "external tool path is missing in Settings"
+  $missingVersion = Find-UiText -Container $window -Needle "实际版本: -"
+  Assert-True ($null -eq $missingVersion) "external tool actual version is missing in Settings"
+  $consoleError = Find-UiText -Container $window -Needle "2147942632"
+  if ($null -eq $consoleError) { $consoleError = Find-UiText -Container $window -Needle "0x800700e8" }
+  Assert-True ($null -eq $consoleError) "Windows console spawn error text is visible"
+  $topWindows = $root.FindAll([System.Windows.Automation.TreeScope]::Children,
+    [System.Windows.Automation.Condition]::TrueCondition)
+  foreach ($top in $topWindows) {
+    try {
+      Assert-True ([string]$top.Current.Name -notmatch "skill-mcp-studio-cli\.exe") `
+        "unexpected CLI console window appeared: $($top.Current.Name)"
+    } catch {
+      if ($_.Exception.Message -like "unexpected CLI console window*") { throw }
+    }
+  }
+  Save-UiScreenshot "settings-external-tools"
+  Write-UiLog "external tools OK: internal CLI, Git, Node.js, npx, pnpm all resolved; no console error window"
+
   Click-Nav $window "技能"
   Wait-UiText -Container $window -Needle "统一技能目录与来源" | Out-Null
   Scroll-UntilVisibleText -Container $window -Needle "查看并清理" | Out-Null

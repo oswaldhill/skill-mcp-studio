@@ -36,6 +36,16 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Setup Rust 1.98.1
+        uses: dtolnay/rust-toolchain@1.98.1
+
+      - name: Run Windows process regression tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo test -p sms-foundation --lib windows_tests -- --nocapture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Download Windows artifacts
         shell: pwsh
         env:
@@ -77,6 +87,18 @@ jobs:
           try { $store.Add($cert) } finally { $store.Close() }
           Remove-Item -Force $pfx
           Write-Host "Trusted Windows signing certificate thumbprint: $($cert.Thumbprint)"
+
+      - name: Install pnpm for external tool checks
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          npm install --global pnpm@10.28.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $npmPrefix = (npm config get prefix).Trim()
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $npmPrefix | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          $env:Path = "$npmPrefix;$env:Path"
+          pnpm --version
 
       - name: Run Windows install and smoke tests
         shell: pwsh
