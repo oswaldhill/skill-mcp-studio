@@ -575,6 +575,14 @@ async function clickNav(nav, marker = "") {
     run("xdotool", ["key", "--clearmodifiers", "Escape"]);
   }
   if (nav === "MCP") {
+    run("xdotool", ["mousemove", "60", "175"]);
+    run("xdotool", ["click", "1"]);
+    await sleep(600);
+    try {
+      log(`post-skills clients click reached clients=${copyPageText().includes("安装状态、配置正确性")}`);
+    } catch (error) {
+      log(`post-skills clients click probe failed: ${error.message}`);
+    }
     run("xdotool", ["mousemove", "60", "95"]);
     run("xdotool", ["click", "1"]);
     invalidateItems();
