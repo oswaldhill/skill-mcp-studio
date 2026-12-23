@@ -537,7 +537,7 @@ async function clickNav(nav) {
   const y = NAV_COORDINATES[nav];
   assert(y, `navigation item not found: ${nav}`);
   const { width } = displaySize();
-  run("xdotool", ["mousemove", String(Math.floor(width * 0.1)), String(y)]);
+  run("xdotool", ["mousemove", "60", String(y)]);
   run("xdotool", ["click", "1"]);
   await sleep(120);
   run("xdotool", ["click", "1"]);
