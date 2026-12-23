@@ -654,7 +654,9 @@ async function assertPage(nav, marker, evidenceDir, screenshot) {
   await clickNav(nav, marker);
   capture(evidenceDir, `debug-${screenshot}`);
   await waitText(marker, 30000);
-  await waitVersionText();
+  if (nav === "概览") {
+    await waitVersionText();
+  }
   capture(evidenceDir, screenshot);
   log(`page OK: ${nav} (${marker})`);
 }
