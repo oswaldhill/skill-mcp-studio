@@ -49,6 +49,16 @@ jobs:
         run: |
           set -euo pipefail
           npm install --prefix "$RUNNER_TEMP/sms-linux-ui" dbus-next@0.10.2 --no-audit --no-fund
+          mkdir -p "$RUNNER_TEMP/sms-linux-ui/node_modules/usocket"
+          cat > "$RUNNER_TEMP/sms-linux-ui/node_modules/usocket/index.js" <<'EOF'
+          const net = require("node:net");
+          class USocket {
+            constructor(options) {
+              return net.createConnection({ path: options.path });
+            }
+          }
+          module.exports = { USocket };
+          EOF
 
       - name: Download published Linux release assets
         env:

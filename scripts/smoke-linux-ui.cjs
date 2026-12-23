@@ -153,7 +153,10 @@ async function debugAccessibility() {
     log(`AT-SPI probe applications=${refs.length}`);
     for (const ref of refs.slice(0, 5)) {
       try {
-        const name = await dbusCall(ref, "org.a11y.atspi.Accessible", "GetName");
+        const name = await dbusCall(ref, "org.freedesktop.DBus.Properties", "Get", "ss", [
+          "org.a11y.atspi.Accessible",
+          "Name",
+        ]);
         log(`AT-SPI probe application name=${JSON.stringify(name[0])}`);
       } catch (error) {
         log(`AT-SPI probe application read failed: ${error.message}`);
@@ -188,13 +191,22 @@ async function loadNode(ref, depth, seen, items) {
   items.push(node);
 
   const [nameResult, roleResult, stateResult, childrenResult] = await Promise.allSettled([
-    dbusCall(ref, "org.a11y.atspi.Accessible", "GetName"),
+    dbusCall(ref, "org.freedesktop.DBus.Properties", "Get", "ss", [
+      "org.a11y.atspi.Accessible",
+      "Name",
+    ]),
     dbusCall(ref, "org.a11y.atspi.Accessible", "GetRoleName"),
     dbusCall(ref, "org.a11y.atspi.Accessible", "GetState"),
     dbusCall(ref, "org.a11y.atspi.Accessible", "GetChildren"),
   ]);
   if (nameResult.status === "fulfilled" && typeof nameResult.value[0] === "string") {
     node.name = nameResult.value[0];
+  } else if (
+    nameResult.status === "fulfilled" &&
+    nameResult.value[0] &&
+    typeof nameResult.value[0].value === "string"
+  ) {
+    node.name = nameResult.value[0].value;
   }
   if (roleResult.status === "fulfilled" && typeof roleResult.value[0] === "string") {
     node.roleNameCache = roleResult.value[0];
