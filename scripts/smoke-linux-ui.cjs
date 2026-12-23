@@ -105,6 +105,19 @@ async function connectAccessibilityBus() {
     return dbus.sessionBus({ busAddress: process.env.AT_SPI_BUS_ADDRESS });
   }
   const sessionBus = dbus.sessionBus();
+  try {
+    const enableMessage = new Message({
+      destination: "org.a11y.Bus",
+      path: "/org/a11y/bus",
+      interface: "org.freedesktop.DBus.Properties",
+      member: "Set",
+      signature: "ssv",
+      body: ["org.a11y.Status", "IsEnabled", new dbus.Variant("b", true)],
+    });
+    await sessionBus.call(enableMessage);
+  } catch (error) {
+    log(`could not enable accessibility status: ${error.message}`);
+  }
   const message = new Message({
     destination: "org.a11y.Bus",
     path: "/org/a11y/bus",
@@ -606,18 +619,20 @@ async function main() {
     WEBKIT_DISABLE_COMPOSITING_MODE: "1",
     NO_AT_BRIDGE: "0",
     GTK_MODULES: "atk-bridge",
+    GNOME_ACCESSIBILITY: "1",
+    GTK_A11Y: "atspi",
   };
   for (const key of ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"]) {
     fs.mkdirSync(environment[key], { recursive: true });
   }
 
+  accessibilityBus = await connectAccessibilityBus();
   const output = fs.openSync(args.log, "a");
   const child = spawn(args.app, [], {
     env: environment,
     stdio: ["ignore", output, output],
   });
   try {
-    accessibilityBus = await connectAccessibilityBus();
     await waitUntil(
       async () => {
         if (child.exitCode !== null) {

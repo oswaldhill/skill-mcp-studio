@@ -235,19 +235,11 @@ function Click-Nav($Window, [string]$Text) {
 }
 
 function Click-ModalClose($Window) {
-  $windowTop = $Window.Current.BoundingRectangle.Top
-  $buttons = @(Find-UiNodes -Container $Window -Needle "关闭" `
-    -ControlTypes @("ControlType.Button") -VisibleOnly | Where-Object {
-      ([string]$_.Current.Name).Trim() -eq "关闭" -and
-      $_.Current.BoundingRectangle.Top -gt ($windowTop + 60)
-    } | Sort-Object { $_.Current.BoundingRectangle.Top } -Descending)
-  if ($buttons.Count -gt 0) {
-    Click-UiElement $buttons[0]
-    return
-  }
   $rect = $Window.Current.BoundingRectangle
-  [SmsMouse]::LeftClick([int]($rect.Right - 56), [int]($rect.Top + 115))
-  Start-Sleep -Milliseconds 300
+  $dialogWidth = [Math]::Min(980, [Math]::Max(320, $rect.Width - 40))
+  $dialogRight = $rect.Left + (($rect.Width + $dialogWidth) / 2)
+  [SmsMouse]::LeftClick([int]($dialogRight - 32), [int]($rect.Top + 115))
+  Start-Sleep -Milliseconds 500
 }
 
 function Assert-Page($Window, [string]$Nav, [string]$Marker, [string]$Screenshot) {
