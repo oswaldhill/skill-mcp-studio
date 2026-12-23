@@ -600,6 +600,20 @@ async function clickNav(nav, marker = "") {
       return;
     }
   }
+  const paletteQuery = { MCP: "MCP", "DSH 插件": "DSH", "AI 顾问": "AI" }[nav];
+  if (paletteQuery) {
+    run("xdotool", ["key", "--clearmodifiers", "ctrl+k"]);
+    await sleep(300);
+    run("xdotool", ["type", "--clearmodifiers", "--delay", "30", paletteQuery]);
+    await sleep(400);
+    run("xdotool", ["key", "--clearmodifiers", "Return"]);
+    await sleep(800);
+    if (!marker || copyPageText().includes(marker)) {
+      log(`navigation activated by command palette: ${nav}`);
+      return;
+    }
+    run("xdotool", ["key", "--clearmodifiers", "Escape"]);
+  }
   throw new Error(`navigation did not reach marker '${marker}' for ${nav}`);
 }
 
