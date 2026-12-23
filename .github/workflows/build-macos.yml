@@ -32,14 +32,10 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Require macOS signing credentials
-        id: signing
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -euo pipefail
           missing=0
@@ -52,14 +48,6 @@ jobs:
           if [ "$missing" -ne 0 ]; then
             echo "::error::macOS builds require APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD and APPLE_SIGNING_IDENTITY"
             exit 1
-          fi
-          if [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_PASSWORD:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
-            echo "notarize=true" >> "$GITHUB_OUTPUT"
-            echo "Developer ID + notarization credentials present: public signed/notarized build"
-          else
-            echo "notarize=false" >> "$GITHUB_OUTPUT"
-            echo "SMS_MACOS_INTERNAL=1" >> "$GITHUB_ENV"
-            echo "No notarization credentials: self-signed internal build (release_eligible=false)"
           fi
 
       - name: Setup Rust 1.98.1
@@ -156,30 +144,73 @@ jobs:
           install -m 0755 dist/skill-mcp-studio-aarch64-apple-darwin "$EMBEDDED"
           cmp -s dist/skill-mcp-studio-aarch64-apple-darwin "$EMBEDDED"
 
-      - name: Import signing certificate
+      - name: Import signing certificate and select distribution mode
+        id: signing_mode
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -euo pipefail
           KEYCHAIN_PATH="$RUNNER_TEMP/skill-mcp-studio-signing.keychain-db"
           KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
-          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/skill-mcp-studio-cert.p12"
+          CERT_P12="$RUNNER_TEMP/skill-mcp-studio-cert.p12"
+          CERT_PEM="$RUNNER_TEMP/skill-mcp-studio-cert.pem"
+          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$CERT_P12"
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 3600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security import "$RUNNER_TEMP/skill-mcp-studio-cert.p12" -k "$KEYCHAIN_PATH" \
+          security import "$CERT_P12" -k "$KEYCHAIN_PATH" \
             -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s \
             -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH" >/dev/null
-          security list-keychains -d user -s "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" /Library/Keychains/System.keychain
           security default-keychain -d user -s "$KEYCHAIN_PATH"
-          security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -F "$APPLE_SIGNING_IDENTITY" >/dev/null
-          rm -f "$RUNNER_TEMP/skill-mcp-studio-cert.p12"
+          security find-certificate -c "$APPLE_SIGNING_IDENTITY" -p "$KEYCHAIN_PATH" > "$CERT_PEM"
+          test -s "$CERT_PEM"
+          SUBJECT="$(openssl x509 -in "$CERT_PEM" -noout -subject | sed 's/^subject=//')"
+          ISSUER="$(openssl x509 -in "$CERT_PEM" -noout -issuer | sed 's/^issuer=//')"
+          if [ "$SUBJECT" = "$ISSUER" ]; then
+            echo "self_signed=true" >> "$GITHUB_OUTPUT"
+            echo "notarize=false" >> "$GITHUB_OUTPUT"
+            echo "SMS_MACOS_INTERNAL=1" >> "$GITHUB_ENV"
+            echo "Self-signed signing certificate detected: internal build; Apple notarization is skipped"
+          else
+            if [ -z "${APPLE_ID:-}" ] || [ -z "${APPLE_PASSWORD:-}" ] || [ -z "${APPLE_TEAM_ID:-}" ]; then
+              echo "::error::non-self-signed macOS signing certificate requires APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID"
+              exit 1
+            fi
+            echo "self_signed=false" >> "$GITHUB_OUTPUT"
+            echo "notarize=true" >> "$GITHUB_OUTPUT"
+            echo "Developer ID signing certificate detected: public signed/notarized build"
+          fi
+          rm -f "$CERT_P12"
+
+      - name: Trust self-signed certificate and verify signing identity
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          SELF_SIGNED: ${{ steps.signing_mode.outputs.self_signed }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN_PATH="$RUNNER_TEMP/skill-mcp-studio-signing.keychain-db"
+          CERT_PEM="$RUNNER_TEMP/skill-mcp-studio-cert.pem"
+          if [ "$SELF_SIGNED" = "true" ]; then
+            sudo security add-trusted-cert -d -r trustRoot -p codeSign \
+              -k /Library/Keychains/System.keychain "$CERT_PEM"
+            security verify-cert -c "$CERT_PEM" -p codeSign >/dev/null
+            security find-identity -p codesigning "$KEYCHAIN_PATH" \
+              | grep -F "$APPLE_SIGNING_IDENTITY" >/dev/null
+            echo "Self-signed certificate trusted for code signing in this ephemeral runner"
+          else
+            security find-identity -v -p codesigning "$KEYCHAIN_PATH" \
+              | grep -F "$APPLE_SIGNING_IDENTITY" >/dev/null
+          fi
 
       - name: Store notarization credentials
-        if: steps.signing.outputs.notarize == 'true'
+        if: steps.signing_mode.outputs.notarize == 'true'
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
@@ -195,12 +226,22 @@ jobs:
       - name: Sign app main binary, embedded CLI, standalone CLI, and app bundle
         env:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          NOTARIZE: ${{ steps.signing.outputs.notarize }}
+          NOTARIZE: ${{ steps.signing_mode.outputs.notarize }}
         run: |
           set -euo pipefail
           APP="src-tauri/target/release/bundle/macos/skill-mcp-studio.app"
           EMBEDDED="$APP/Contents/Resources/binaries/skill-mcp-studio-cli"
           STANDALONE="dist/skill-mcp-studio-aarch64-apple-darwin"
+          verify_authority() {
+            local target="$1"
+            local display
+            display="$(codesign --display --verbose=4 "$target" 2>&1)"
+            printf '%s\n' "$display" | grep -F "Authority=$APPLE_SIGNING_IDENTITY" >/dev/null
+            if printf '%s\n' "$display" | grep -F "Signature=adhoc" >/dev/null; then
+              echo "::error::ad-hoc signature is not allowed: $target"
+              return 1
+            fi
+          }
           sign() {
             if [ "$NOTARIZE" = "true" ]; then
               codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$1"
@@ -215,9 +256,12 @@ jobs:
           codesign --verify --deep --strict --verbose=4 "$APP"
           codesign --verify --strict --verbose=4 "$EMBEDDED"
           codesign --verify --strict --verbose=4 "$STANDALONE"
+          verify_authority "$APP"
+          verify_authority "$EMBEDDED"
+          verify_authority "$STANDALONE"
 
       - name: Notarize and staple app bundle
-        if: steps.signing.outputs.notarize == 'true'
+        if: steps.signing_mode.outputs.notarize == 'true'
         run: |
           set -euo pipefail
           APP="src-tauri/target/release/bundle/macos/skill-mcp-studio.app"
@@ -236,7 +280,7 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          NOTARIZE: ${{ steps.signing.outputs.notarize }}
+          NOTARIZE: ${{ steps.signing_mode.outputs.notarize }}
         run: |
           set -euo pipefail
           APP="src-tauri/target/release/bundle/macos/skill-mcp-studio.app"
@@ -311,7 +355,7 @@ jobs:
 
       - name: Write release eligibility status
         env:
-          NOTARIZE: ${{ steps.signing.outputs.notarize }}
+          NOTARIZE: ${{ steps.signing_mode.outputs.notarize }}
         run: |
           set -euo pipefail
           node -e '
@@ -322,6 +366,8 @@ jobs:
               schema_version: 1,
               platform: "macos-arm64",
               mode: notarized ? "public" : "internal",
+              distribution: notarized ? "public" : "internal",
+              signing: notarized ? "developer-id" : "self-signed",
               release_eligible: notarized,
               signed: true,
               notarized,
@@ -344,3 +390,10 @@ jobs:
             dist/skill-mcp-studio-aarch64-apple-darwin
             dist/SHA256SUMS.macos-arm64
             dist/release-status.json
+
+      - name: Remove temporary signing material
+        if: always()
+        run: |
+          set -euo pipefail
+          security delete-keychain "$RUNNER_TEMP/skill-mcp-studio-signing.keychain-db" >/dev/null 2>&1 || true
+          rm -f "$RUNNER_TEMP/skill-mcp-studio-cert.p12" "$RUNNER_TEMP/skill-mcp-studio-cert.pem"

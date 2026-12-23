@@ -86,6 +86,12 @@ xcrun stapler validate skill-mcp-studio.app
 5. 运行 `cargo xtask audit-artifacts --path <dir> --platform macos-arm64`；
 6. 三平台全部通过后由 `release.yml` 生成 draft Release。
 
+CI 同时支持明确的内部自签名路径：`build-macos.yml` 会检查导入证书的 subject 与
+issuer，若为自签名证书则跳过 Apple 公证，在临时 runner 中信任该证书并验证
+`codesign` 签名与 Authority；`release-status.json` 固定写入 `mode=internal`、
+`distribution=internal`、`signing=self-signed`、`notarized=false` 与
+`release_eligible=false`。该产物只能进入 draft Release，不得标为已公证或公开可用。
+
 未签名候选只能显式带 `--allow-unsigned-internal` 做内部预检，输出固定
 `release_eligible=false`，不能进入公开 Release。
 
