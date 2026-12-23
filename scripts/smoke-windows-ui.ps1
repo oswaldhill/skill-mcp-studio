@@ -324,12 +324,12 @@ description: Isolated Windows smoke test skill
   New-Item -ItemType SymbolicLink -Path $linkPath -Target $targetPath | Out-Null
 
   foreach ($name in @("desktop", "keep", "smoke-empty")) {
-    Set-Content -Path (Join-Path $smokeHome ".dsh\profiles\$name\package.json") \
+    Set-Content -Path (Join-Path $smokeHome ".dsh\profiles\$name\package.json") `
       -Value (('{"name":"' + $name + '-smoke","private":true}') + "`n") -Encoding utf8
   }
-  Set-Content -Path (Join-Path $smokeHome ".dsh\profiles\smoke-empty\cordis.patch.yml") \
+  Set-Content -Path (Join-Path $smokeHome ".dsh\profiles\smoke-empty\cordis.patch.yml") `
     -Value "hermes:`n  api_key: SMOKE_SECRET_DO_NOT_USE`n  note: profile backup smoke`n" -Encoding utf8
-  Set-Content -Path (Join-Path $smokeHome ".dsh\profiles\smoke-empty\smoke-marker.txt") \
+  Set-Content -Path (Join-Path $smokeHome ".dsh\profiles\smoke-empty\smoke-marker.txt") `
     -Value "marker: profile-restore-ok`n" -Encoding utf8
   return $smokeHome
 }
@@ -413,7 +413,7 @@ try {
   Wait-UiText -Container $window -Needle "DSH 受控管理" | Out-Null
   Click-UiElement (Find-UiButton -Container $window -Needle "管理 profile" -VisibleOnly)
   Wait-UiText -Container $window -Needle "管理 DSH profile" | Out-Null
-  $previewButtons = @(Find-UiNodes -Container $window -Needle "检查删除条件" \
+  $previewButtons = @(Find-UiNodes -Container $window -Needle "检查删除条件" `
     -ControlTypes @("ControlType.Button") -VisibleOnly)
   Assert-True ($previewButtons.Count -ge 1) "DSH profile preview buttons not found"
   Click-UiElement $previewButtons[-1]
@@ -445,7 +445,7 @@ try {
   Save-UiScreenshot "data-recovery"
   Write-UiLog "data recovery matrix OK: 9 sources + credential metadata"
 
-  $restoreButtons = @(Find-UiNodes -Container $window -Needle "恢复" \
+  $restoreButtons = @(Find-UiNodes -Container $window -Needle "恢复" `
     -ControlTypes @("ControlType.Button") -VisibleOnly)
   Assert-True ($restoreButtons.Count -ge 1) "DSH restore button not found"
   Click-UiElement $restoreButtons[-1]
@@ -459,7 +459,7 @@ try {
   Wait-UiText -Container $window -Needle "已恢复到 profile smoke-restored" | Out-Null
   Save-UiScreenshot "dsh-restore-success"
   foreach ($name in @("package.json", "cordis.patch.yml", "smoke-marker.txt")) {
-    Assert-True (Test-Path (Join-Path $uiHome ".dsh\profiles\smoke-restored\$name")) \
+    Assert-True (Test-Path (Join-Path $uiHome ".dsh\profiles\smoke-restored\$name")) `
       "restored DSH file missing: $name"
   }
   Write-UiLog "DSH restore OK: protected target refused; smoke-restored files present"

@@ -202,7 +202,7 @@ env -u DBUS_SESSION_BUS_ADDRESS HOME="$SECRET_HOME" XDG_CONFIG_HOME="$SECRET_HOM
   "$STANDALONE" --auth-secret-status demo --check-credential --format json \
   > "$EVIDENCE_DIR/logs/secret-service-unavailable.json"
 jq -e '.entries[0].available==false' "$EVIDENCE_DIR/logs/secret-service-unavailable.json" >/dev/null
-if grep -R -l 'SMOKE_SECRET_DO_NOT_USE' "$SECRET_HOME" >/dev/null 2>&1; then
+if grep -R -l 'SMOKE_AUTH_SECRET_VALUE_7F3A' "$SECRET_HOME" >/dev/null 2>&1; then
   fail "plaintext secret appeared in isolated home without Secret Service"
 fi
 log "Secret Service unavailable path OK: no plaintext fallback"
@@ -218,12 +218,12 @@ SECRET_HOME="$SECRET_HOME" SECRET_SET="$SECRET_SET" SECRET_STATUS="$SECRET_STATU
     export HOME="$SECRET_HOME" XDG_CONFIG_HOME="$SECRET_HOME/.config" XDG_DATA_HOME="$SECRET_HOME/.local/share"
     export XDG_CACHE_HOME="$SECRET_HOME/.cache" SKILL_MCP_STUDIO_HOME="$SECRET_HOME" CODEX_HOME="$SECRET_HOME/.codex"
     "$STANDALONE" --set-auth-secret demo --endpoint-auth-mode keychain \
-      --endpoint-auth-keychain smoke-service --endpoint-auth-token SMOKE_SECRET_DO_NOT_USE --format json \
+      --endpoint-auth-keychain smoke-service --endpoint-auth-token SMOKE_AUTH_SECRET_VALUE_7F3A --format json \
       > "$SECRET_SET"
     "$STANDALONE" --auth-secret-status demo --check-credential --format json > "$SECRET_STATUS"
   '
 jq -e '.entries[0].available==true and .entries[0].entry_exists==true' "$SECRET_STATUS" >/dev/null
-if grep -R -l 'SMOKE_SECRET_DO_NOT_USE' "$SECRET_HOME" >/dev/null 2>&1; then
+if grep -R -l 'SMOKE_AUTH_SECRET_VALUE_7F3A' "$SECRET_HOME" >/dev/null 2>&1; then
   fail "plaintext secret was written to isolated home with Secret Service"
 fi
 log "Secret Service present path OK"
