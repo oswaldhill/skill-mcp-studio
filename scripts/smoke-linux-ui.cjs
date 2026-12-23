@@ -190,10 +190,15 @@ async function loadNode(ref, depth, seen, items) {
   seen.set(key, node);
   items.push(node);
 
-  const [nameResult, roleResult, stateResult, childrenResult] = await Promise.allSettled([
+  const [nameResult, descriptionResult, roleResult, stateResult, childrenResult] =
+    await Promise.allSettled([
     dbusCall(ref, "org.freedesktop.DBus.Properties", "Get", "ss", [
       "org.a11y.atspi.Accessible",
       "Name",
+    ]),
+    dbusCall(ref, "org.freedesktop.DBus.Properties", "Get", "ss", [
+      "org.a11y.atspi.Accessible",
+      "Description",
     ]),
     dbusCall(ref, "org.a11y.atspi.Accessible", "GetRoleName"),
     dbusCall(ref, "org.a11y.atspi.Accessible", "GetState"),
@@ -207,6 +212,15 @@ async function loadNode(ref, depth, seen, items) {
     typeof nameResult.value[0].value === "string"
   ) {
     node.name = nameResult.value[0].value;
+  }
+  if (descriptionResult.status === "fulfilled" && typeof descriptionResult.value[0] === "string") {
+    node.description = descriptionResult.value[0];
+  } else if (
+    descriptionResult.status === "fulfilled" &&
+    descriptionResult.value[0] &&
+    typeof descriptionResult.value[0].value === "string"
+  ) {
+    node.description = descriptionResult.value[0].value;
   }
   if (roleResult.status === "fulfilled" && typeof roleResult.value[0] === "string") {
     node.roleNameCache = roleResult.value[0];
@@ -391,7 +405,11 @@ async function waitText(needle, timeoutMs = 45000, options = {}) {
         .map((item) => item.name)
         .filter((name) => name && (name.includes("1.0") || name.includes("build") || name.includes("v1")))
         .slice(0, 20);
-      log(`waitText failed '${needle}'; items=${items.length}; candidates=${JSON.stringify(candidates)}`);
+      const sample = items
+        .slice(0, 30)
+        .map((item) => `${item.roleNameCache}:${item.name || ""}:${item.description || ""}`)
+        .map((entry) => entry.slice(0, 180));
+      log(`waitText failed '${needle}'; items=${items.length}; candidates=${JSON.stringify(candidates)}; sample=${JSON.stringify(sample)}`);
     } catch (debugError) {
       log(`waitText debug failed: ${debugError.message}`);
     }
