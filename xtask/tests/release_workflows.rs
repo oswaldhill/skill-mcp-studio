@@ -19,6 +19,8 @@ fn macos_build_has_explicit_self_signed_internal_path() {
         "SMS_MACOS_INTERNAL=1",
         "sed 's/^subject=//'",
         "sed 's/^issuer=//'",
+        "Ensure Cargo is on PATH",
+        "security verify-cert -c \"$CERT_PEM\" -r \"$CERT_PEM\" -p codeSign",
         "security add-trusted-cert",
         "security verify-cert",
         "security find-identity",

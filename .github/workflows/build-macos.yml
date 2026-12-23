@@ -32,6 +32,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Ensure Cargo is on PATH
+        run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
       - name: Require macOS signing credentials
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -207,7 +210,8 @@ jobs:
               security verify-cert -c "$CERT_PEM" -p codeSign >/dev/null
               echo "Self-signed certificate trusted for code signing in this ephemeral runner"
             else
-              echo "No passwordless sudo: skipping system trust for self-signed internal certificate"
+              security verify-cert -c "$CERT_PEM" -r "$CERT_PEM" -p codeSign >/dev/null
+              echo "No passwordless sudo: verified self-signed certificate as its own code-signing root"
             fi
             security find-identity -p codesigning "$KEYCHAIN_PATH" \
               | grep -F "$APPLE_SIGNING_IDENTITY" >/dev/null
