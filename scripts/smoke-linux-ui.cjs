@@ -828,6 +828,10 @@ async function runFullFlow(evidenceDir, home) {
     await waitText(source);
   }
   await scrollUntilText("DSH profile (smoke-empty)");
+  if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    scrollPage("down", 8);
+    await sleep(400);
+  }
   await waitText("敏感备份");
   await waitText("凭据与隐私");
   if (process.env.SMOKE_DISABLE_ATSPI === "1") {
