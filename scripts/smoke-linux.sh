@@ -194,6 +194,8 @@ profiles:
     url: https://example.invalid/mcp
     auth_mode: keychain
     auth_keychain: smoke-service
+profile_sources:
+- $SECRET_HOME/.local/share/skill-mcp-studio/profiles.local.yaml
 tools: []
 EOF
 env -u DBUS_SESSION_BUS_ADDRESS HOME="$SECRET_HOME" XDG_CONFIG_HOME="$SECRET_HOME/.config" \

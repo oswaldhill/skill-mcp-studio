@@ -290,6 +290,7 @@ async function findButton(needle, options = {}) {
   });
   const { width } = displaySize();
   const leftLimit = Math.min(320, Math.max(220, Math.floor(width / 5)));
+  let fallback = null;
   for (const candidate of candidates) {
     const role = await roleName(candidate);
     if (!["push button", "button", "toggle button", "check box", "radio button", "switch"].includes(role)) {
@@ -300,10 +301,11 @@ async function findButton(needle, options = {}) {
       if (rect.x >= leftLimit || !candidate.name.startsWith(needle)) {
         continue;
       }
+      return candidate;
     }
-    return candidate;
+    fallback = candidate;
   }
-  return null;
+  return navigation ? null : fallback;
 }
 
 async function waitText(needle, timeoutMs = 45000, options = {}) {
@@ -341,30 +343,36 @@ async function clickButton(needle, options = {}) {
 }
 
 async function setField(label, value) {
-  let field = await findText(label, { visibleOnly: true });
-  assert(field, `field label not found: ${label}`);
-  let candidates = findItems(await refreshItems(), label, { visibleOnly: true }).filter((item) =>
-    item.interfaces.includes("org.a11y.atspi.Text") || item.interfaces.includes("org.a11y.atspi.EditableText"),
+  const items = (await refreshItems()).filter(
+    (item) =>
+      isShowing(item) &&
+      (item.interfaces.includes("org.a11y.atspi.Text") || item.interfaces.includes("org.a11y.atspi.EditableText")),
   );
-  for (const candidate of candidates) {
-    const role = await roleName(candidate);
-    if (["entry", "text"].includes(role)) {
+  let field = null;
+  for (const candidate of findItems(items, label, { visibleOnly: true })) {
+    if ((await roleName(candidate)) === "entry") {
       field = candidate;
       break;
     }
   }
-  if (!candidates.length) {
-    const all = (await refreshItems()).filter((item) =>
-      isShowing(item) &&
-      (item.interfaces.includes("org.a11y.atspi.Text") || item.interfaces.includes("org.a11y.atspi.EditableText")),
-    );
-    for (let index = all.length - 1; index >= 0; index -= 1) {
-      if (["entry", "text"].includes(await roleName(all[index]))) {
-        field = all[index];
+  if (!field) {
+    const entries = [];
+    for (const candidate of items) {
+      if ((await roleName(candidate)) === "entry") {
+        entries.push(candidate);
+      }
+    }
+    field = entries[entries.length - 1] || null;
+  }
+  if (!field) {
+    for (const candidate of findItems(items, label, { visibleOnly: true })) {
+      if ((await roleName(candidate)) === "text") {
+        field = candidate;
         break;
       }
     }
   }
+  assert(field, `entry field not found for label: ${label}`);
   await mouseClick(field);
   run("xdotool", ["key", "--clearmodifiers", "ctrl+a"]);
   run("xdotool", ["type", "--clearmodifiers", "--delay", "5", value]);

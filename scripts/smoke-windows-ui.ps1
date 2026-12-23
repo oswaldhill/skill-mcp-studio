@@ -367,7 +367,10 @@ try {
 
   Click-Nav $window "技能"
   Wait-UiText -Container $window -Needle "统一技能目录与来源" | Out-Null
-  Click-UiElement (Find-UiButton -Container $window -Needle "查看并清理" -VisibleOnly)
+  Scroll-UntilVisibleText -Container $window -Needle "查看并清理" | Out-Null
+  $cleanupButton = Find-UiButton -Container $window -Needle "查看并清理" -VisibleOnly
+  Assert-True ($null -ne $cleanupButton) "cleanup panel button not found"
+  Click-UiElement $cleanupButton
   Wait-UiText -Container $window -Needle "未使用技能清理" | Out-Null
   Wait-UiText -Container $window -Needle "覆盖质量" | Out-Null
   Wait-UiText -Container $window -Needle "仅移除客户端链接，不删除技能本体" | Out-Null
