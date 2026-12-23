@@ -7,8 +7,8 @@ const { spawn, spawnSync } = require("node:child_process");
 const dbus = require("dbus-next");
 const { Message } = dbus;
 
-const EXPECTED_VERSION = process.env.EXPECTED_VERSION || "1.0.1";
-const EXPECTED_BUILD = process.env.EXPECTED_BUILD || "249";
+const EXPECTED_VERSION = process.env.EXPECTED_VERSION || "1.0.2";
+const EXPECTED_BUILD = process.env.EXPECTED_BUILD || "250";
 const VERSION_TEXT = `v${EXPECTED_VERSION} (build ${EXPECTED_BUILD})`;
 const SHOWING_STATE = 25;
 const ROLE_NAMES = {

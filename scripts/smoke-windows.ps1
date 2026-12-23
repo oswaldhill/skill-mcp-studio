@@ -1,9 +1,9 @@
 param(
   [string]$ArtifactDir = "release\windows-x64",
   [string]$EvidenceDir = "smoke-evidence",
-  [string]$ExpectedTag = "v1.0.1",
-  [string]$ExpectedVersion = "1.0.1",
-  [int]$ExpectedBuild = 249
+  [string]$ExpectedTag = "v1.0.2",
+  [string]$ExpectedVersion = "1.0.2",
+  [int]$ExpectedBuild = 250
 )
 
 $ErrorActionPreference = "Stop"

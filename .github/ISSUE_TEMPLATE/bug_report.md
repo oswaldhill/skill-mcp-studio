@@ -8,7 +8,7 @@ assignees: ""
 
 ## 环境
 
-- 版本：`skill-mcp-studio-cli --version` 输出（如 `v1.0.1 build 249`）
+- 版本：`skill-mcp-studio-cli --version` 输出（如 `v1.0.2 build 250`）
 - 操作系统：macOS / Windows / Linux + 版本
 - 外部工具：`git --version` / `pnpm --version`（按需）
 - 运行方式：CLI 命令 / Tauri 桌面 App

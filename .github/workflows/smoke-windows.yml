@@ -10,15 +10,15 @@ on:
       tag:
         description: "Expected release tag"
         required: true
-        default: "v1.0.1"
+        default: "v1.0.2"
       expected_version:
         description: "Expected application version"
         required: true
-        default: "1.0.1"
+        default: "1.0.2"
       expected_build:
         description: "Expected build number"
         required: true
-        default: "249"
+        default: "250"
 
 permissions:
   contents: read

@@ -4360,7 +4360,7 @@ checksum = "54b968a05db2b6e4775083dace666558c5ebb5fce602385006c48dfe8d68454e"
 
 [[package]]
 name = "skill-mcp-studio"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "chrono",
  "serde",
@@ -4391,7 +4391,7 @@ checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
 name = "sms-ai"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -4419,7 +4419,7 @@ dependencies = [
 
 [[package]]
 name = "sms-audit"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "chrono",
  "csv",
@@ -4438,7 +4438,7 @@ dependencies = [
 
 [[package]]
 name = "sms-cli"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "serde_json",
  "sms-contracts",
@@ -4448,7 +4448,7 @@ dependencies = [
 
 [[package]]
 name = "sms-config"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "chrono",
  "serde",
@@ -4465,7 +4465,7 @@ dependencies = [
 
 [[package]]
 name = "sms-contracts"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "chrono",
  "serde",
@@ -4474,7 +4474,7 @@ dependencies = [
 
 [[package]]
 name = "sms-data"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "aes",
  "async-trait",
@@ -4504,7 +4504,7 @@ dependencies = [
 
 [[package]]
 name = "sms-dsh"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -4522,7 +4522,7 @@ dependencies = [
 
 [[package]]
 name = "sms-engine"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -4550,7 +4550,7 @@ dependencies = [
 
 [[package]]
 name = "sms-foundation"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -4585,7 +4585,7 @@ dependencies = [
 
 [[package]]
 name = "sms-mcp"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "async-trait",
  "bytes",
@@ -4611,7 +4611,7 @@ dependencies = [
 
 [[package]]
 name = "sms-skills"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "chrono",
  "serde",
@@ -6595,7 +6595,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "serde_json",
  "toml 1.2.3+spec-1.1.0",

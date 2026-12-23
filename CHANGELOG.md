@@ -5,9 +5,19 @@
 
 > 注：项目早期历史未按版本逐次发布，以下按可识别的版本里程碑汇总。
 
+## [v1.0.2] - 2026-12
+
+当前发布版本（build 250）。
+
+### 修复
+
+- `npx --version` 返回的是随 npm 分发的版本号，改为与 npx 的最低兼容版本
+  `9.0.0` 比较，不再误用 Node.js 最低版本 `20.0.0`，修复设置页把 npm 10.x
+  标记为 `too_old` 的问题。
+
 ## [v1.0.1] - 2026-12
 
-当前发布版本（build 249）。
+历史发布版本（build 249）。
 
 本版修复 Windows 桌面端外部工具探测的两个问题，不改变 v1.0.0 已发布资产。
 
@@ -7564,7 +7574,8 @@ build 96。
 - README 增加 badges、仓库结构树、文档索引与管理台 UI 截图；
 - README「开发」章节补充 CI/发布说明与 Apple 签名 secrets 配置表。
 
-[Unreleased]: https://github.com/oswaldhill/skill-mcp-studio/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/oswaldhill/skill-mcp-studio/compare/v1.0.2...HEAD
+[v1.0.2]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v1.0.2
 [v1.0.1]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v1.0.1
 [v1.0.0]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v1.0.0
 [v0.60.0]: https://github.com/oswaldhill/skill-mcp-studio/releases/tag/v0.60.0

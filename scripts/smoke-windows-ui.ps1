@@ -3,8 +3,8 @@ param(
   [Parameter(Mandatory = $true)][string]$EvidenceDir,
   [Parameter(Mandatory = $true)][string]$LogPath,
   [string]$Label = "windows",
-  [string]$ExpectedVersion = "1.0.1",
-  [int]$ExpectedBuild = 249
+  [string]$ExpectedVersion = "1.0.2",
+  [int]$ExpectedBuild = 250
 )
 
 $ErrorActionPreference = "Stop"
