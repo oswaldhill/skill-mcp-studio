@@ -587,6 +587,19 @@ async function clickNav(nav, marker = "") {
     log(`navigation failure dialog probe failed: ${error.message}`);
   }
   try {
+    const ids = run("xdotool", ["search", "--onlyvisible", "--name", ""]).trim().split(/\s+/).filter(Boolean);
+    const names = ids.slice(0, 20).map((id) => {
+      try {
+        return `${id}:${run("xdotool", ["getwindowname", id]).trim()}`;
+      } catch {
+        return `${id}:?`;
+      }
+    });
+    log(`navigation failure windows: ${JSON.stringify(names)}`);
+  } catch (error) {
+    log(`navigation failure window probe failed: ${error.message}`);
+  }
+  try {
     log(`navigation failure page text: ${JSON.stringify(copyPageText().slice(0, 240))}`);
   } catch (error) {
     log(`navigation failure page text unavailable: ${error.message}`);
