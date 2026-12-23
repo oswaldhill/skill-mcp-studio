@@ -568,6 +568,15 @@ async function clickNav(nav, marker = "") {
     capture(process.env.EVIDENCE_DIR, `debug-nav-failed-${nav}`);
   }
   try {
+    const items = await refreshItems(true);
+    const dialogs = items
+      .filter((item) => item.roleNameCache === "dialog" || /对话框|任务进行中|未使用技能清理|整理建议/.test(item.name))
+      .map((item) => ({ role: item.roleNameCache, name: item.name.slice(0, 80) }));
+    log(`navigation failure dialogs: ${JSON.stringify(dialogs)}`);
+  } catch (error) {
+    log(`navigation failure dialog probe failed: ${error.message}`);
+  }
+  try {
     log(`navigation failure page text: ${JSON.stringify(copyPageText().slice(0, 240))}`);
   } catch (error) {
     log(`navigation failure page text unavailable: ${error.message}`);
