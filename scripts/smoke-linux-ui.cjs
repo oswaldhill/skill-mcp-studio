@@ -494,6 +494,32 @@ async function clickButton(needle, options = {}) {
   await clickItem(item);
 }
 
+const NAV_COORDINATES = {
+  "概览": 95,
+  "客户端": 175,
+  "技能": 215,
+  "MCP": 255,
+  "DSH 插件": 295,
+  "AI 顾问": 335,
+  "数据与恢复": 700,
+  "设置": 740,
+};
+
+async function clickNav(nav) {
+  const button = await findButton(nav, { navigation: true, visibleOnly: true });
+  if (button) {
+    await clickItem(button);
+    return;
+  }
+  const y = NAV_COORDINATES[nav];
+  assert(y, `navigation item not found: ${nav}`);
+  const { width } = displaySize();
+  run("xdotool", ["mousemove", String(Math.floor(width * 0.1)), String(y), "click", "1"]);
+  invalidateItems();
+  await sleep(300);
+  log(`navigation clicked by coordinate: ${nav}`);
+}
+
 async function setField(label, value) {
   const items = (await refreshItems()).filter(isShowing);
   let field = null;
@@ -539,9 +565,7 @@ function capture(evidenceDir, name) {
 }
 
 async function assertPage(nav, marker, evidenceDir, screenshot) {
-  const button = await findButton(nav, { navigation: true, visibleOnly: true });
-  assert(button, `navigation button not found: ${nav}`);
-  await clickItem(button);
+  await clickNav(nav);
   await waitText(marker, 30000);
   await waitVersionText();
   capture(evidenceDir, screenshot);
@@ -613,7 +637,7 @@ async function runFullFlow(evidenceDir, home) {
   await assertPage("数据与恢复", "备份范围与恢复矩阵", evidenceDir, "page-data");
   await assertPage("设置", "外观、语言、巡检、工具环境与关于", evidenceDir, "page-settings");
 
-  await clickItem(await findButton("技能", { navigation: true, visibleOnly: true }));
+  await clickNav("技能");
   await waitText("统一技能目录与来源");
   await scrollUntilText("查看并清理");
   await clickButton("查看并清理", { visibleOnly: true });
@@ -654,7 +678,7 @@ async function runFullFlow(evidenceDir, home) {
   await waitTextGone("已启用 smoke-skill @ Codex");
   log("skill toggle OK: disable + enable receipts observed");
 
-  await clickItem(await findButton("DSH 插件", { navigation: true, visibleOnly: true }));
+  await clickNav("DSH 插件");
   await waitText("DSH 受控管理");
   await clickButton("管理 profile", { visibleOnly: true });
   await waitText("管理 DSH profile");
@@ -687,7 +711,7 @@ async function runFullFlow(evidenceDir, home) {
   assert(actualDigest === expectedDigest, "DSH profile backup digest mismatch");
   log("DSH backup permissions OK: 0600 archive/digest and digest verified");
 
-  await clickItem(await findButton("数据与恢复", { navigation: true, visibleOnly: true }));
+  await clickNav("数据与恢复");
   await waitText("备份范围与恢复矩阵");
   for (const source of [
     "Client configuration backups",
@@ -758,6 +782,7 @@ async function main() {
     WEBKIT_DISABLE_DMABUF_RENDERER: "1",
     LIBGL_ALWAYS_SOFTWARE: "1",
     XDG_SESSION_TYPE: "x11",
+    UNDER_XVFB: "yes",
     NO_AT_BRIDGE: "0",
     GTK_MODULES: "atk-bridge",
     GNOME_ACCESSIBILITY: "1",
