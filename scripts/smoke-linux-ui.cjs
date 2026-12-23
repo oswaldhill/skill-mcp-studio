@@ -419,12 +419,30 @@ async function findButton(needle, options = {}) {
 }
 
 async function waitText(needle, timeoutMs = 45000, options = {}) {
+  const deadline = Date.now() + timeoutMs;
+  let lastError = null;
   try {
-    return await waitUntil(
-      () => findText(needle, { ...options, force: true }),
-      timeoutMs,
-      `UI text '${needle}'`,
-    );
+    while (Date.now() < deadline) {
+      try {
+        const node = await findText(needle, { ...options, force: true });
+        if (node) {
+          return node;
+        }
+      } catch (error) {
+        lastError = error;
+      }
+      try {
+        const pageText = copyPageText();
+        if (pageText.includes(needle)) {
+          log(`text verified via clipboard: ${needle}`);
+          return { name: needle, description: "" };
+        }
+      } catch (clipboardError) {
+        lastError = clipboardError;
+      }
+      await sleep(500);
+    }
+    throw new Error(`timed out waiting for UI text '${needle}'${lastError ? `: ${lastError.message}` : ""}`);
   } catch (error) {
     try {
       const items = await refreshItems(true);
