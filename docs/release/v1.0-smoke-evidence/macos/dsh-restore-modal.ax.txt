@@ -1,0 +1,23 @@
+Window: "Skill MCP Studio · 管理台", App: skill-mcp-studio.
+0 standard window Skill MCP Studio · 管理台, Secondary Actions: Raise
+	1 scroll area
+		2 HTML content Description: Skill MCP Studio 管理台, URL: tauri://localhost/dashboard.html
+			3 container 恢复 DSH profile 备份
+				4 text 从本机敏感备份恢复 DSH profile
+				5 button 关闭
+				6 text 敏感备份只允许本机恢复。内置 desktop profile 受独立安全保护，不能作为恢复目标。
+				7 container
+					8 text 恢复目标 profile
+					9 text field (settable) 恢复目标 profile
+				10 button 恢复
+	11 close button
+	12 full screen button Help: this button also has an action to zoom the window, Secondary Actions: zoom the window
+	13 minimize button
+	14 text Skill MCP Studio · 管理台
+15 menu bar
+	16 skill-mcp-studio
+	17 File
+	18 Edit
+	19 View
+	20 Window
+	21 Help

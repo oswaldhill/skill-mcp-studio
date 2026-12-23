@@ -1,0 +1,31 @@
+[linux-ui] isolated home: /tmp/sms-linux-ui-IUaG1b
+[linux-ui] accessibility bus ready
+
+** (skill-mcp-studio:3801): WARNING **: 21:21:26.679: WEBKIT_FORCE_SANDBOX no longer allows disabling the sandbox. Use WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 instead.
+[linux-ui] xdotool windows: 2097155
+[linux-ui] AT-SPI probe applications=1
+[linux-ui] AT-SPI probe application name={"signature":"s","value":"skill-mcp-studio"}
+[linux-ui] text verified via clipboard: 概览
+[linux-ui] text verified via clipboard: v1.0.1 (build 249)
+[linux-ui] navigation clicked by coordinate: 概览 (60,95)
+[linux-ui] text verified via clipboard: 客户端、技能、MCP 健康总览
+[linux-ui] text verified via clipboard: v1.0.1 (build 249)
+[linux-ui] page OK: 概览 (客户端、技能、MCP 健康总览)
+[linux-ui] navigation clicked by coordinate: 客户端 (60,175)
+[linux-ui] text verified via clipboard: 安装状态、配置正确性、Skills 路径
+[linux-ui] page OK: 客户端 (安装状态、配置正确性、Skills 路径)
+[linux-ui] navigation clicked by coordinate: MCP (60,255)
+[linux-ui] text verified via clipboard: 端点库与活动端点
+[linux-ui] page OK: MCP (端点库与活动端点)
+[linux-ui] navigation clicked by coordinate: DSH 插件 (60,295)
+[linux-ui] text verified via clipboard: DSH 受控管理
+[linux-ui] page OK: DSH 插件 (DSH 受控管理)
+[linux-ui] navigation clicked by coordinate: AI 顾问 (60,335)
+[linux-ui] text verified via clipboard: AI 权限
+[linux-ui] page OK: AI 顾问 (AI 权限)
+[linux-ui] navigation clicked by coordinate: 数据与恢复 (200,692)
+[linux-ui] text verified via clipboard: 备份范围与恢复矩阵
+[linux-ui] page OK: 数据与恢复 (备份范围与恢复矩阵)
+[linux-ui] navigation failure dialogs: []
+[linux-ui] navigation failure windows: ["1293::WINDOW=1293,X=0,Y=0,WIDTH=1280,HEIGHT=1024,SCREEN=0","2097155:Skill MCP Studio · 管理台:WINDOW=2097155,X=0,Y=0,WIDTH=1280,HEIGHT=860,SCREEN=0","2097156::WINDOW=2097156,X=-2,Y=-2,WIDTH=1,HEIGHT=1,SCREEN=0"]
+[linux-ui] navigation failure page text unavailable: xclip -o -selection clipboard failed (1): Error: target STRING not available

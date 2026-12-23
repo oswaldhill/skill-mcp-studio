@@ -1,0 +1,13 @@
+test process::windows_tests::windows_uses_pathext_from_child_environment_policy ... ok
+test process::windows_tests::windows_prefers_cmd_shim_and_preserves_sibling_node_path ... ok
+test process::windows_tests::windows_finds_git_from_program_files_fallback ... ok
+test process::windows_tests::windows_child_processes_do_not_create_console_windows ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 26.01s
+test desktop_restore_guard_is_independent_from_delete_and_last_profile_guards ... ok
+test local_profile_restore_succeeds_with_verified_sensitive_files ... ok
+test failed_local_restore_preserves_existing_profile_and_cleans_staging ... ok
+test plugin_three_states_and_sensitive_profile_report_redaction ... ok
+test profile_delete_guards_cover_last_desktop_and_empty_profiles ... ok
+test sensitive_backup_is_private_and_blocked_from_cloud_sync_and_export ... ok
+test uninstall_changes_only_selected_profile_and_never_deletes_profiles ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s

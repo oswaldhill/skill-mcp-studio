@@ -1,0 +1,47 @@
+Window: "Skill MCP Studio · 管理台", App: skill-mcp-studio.
+0 standard window Skill MCP Studio · 管理台, Secondary Actions: Raise
+	1 scroll area
+		2 HTML content Description: Skill MCP Studio 管理台, URL: tauri://localhost/dashboard.html
+			3 container
+				4 text Skill / MCP STUDIO
+				5 button 概览
+				6 button (expanded) 管理, Secondary Actions: Collapse
+				7 button 客户端 1
+				8 button 技能 1
+				9 button MCP 0
+				10 button DSH 插件 0
+				11 button AI 顾问
+				12 button (expanded) 系统, Secondary Actions: Collapse
+				13 button 数据与恢复
+				14 button 设置
+				15 text 实时读取，写入带备份回滚 v1.0.0 (build 248) ⌘K 命令面板
+			16 container
+				17 heading DSH 插件, Value: 2
+					18 text DSH 插件
+				19 text 受控管理：查看三态、patch 脱敏摘要、按显式 profile 安装或卸载插件；删除 profile 只允许空 profile
+				20 button 插件市场, Help: 浏览 DSH 插件市场（33k+ 插件，按 star 排行）
+				21 button 管理 profile, Help: 查看/删除多余的 profile（会先备份）
+				22 button 重新读取
+				23 heading DSH 受控管理, Value: 3
+					24 text DSH 受控管理
+				25 text 按显式 profile 安装或卸载插件，patch 内容脱敏展示 profile 3 插件 0 异常 0
+				26 heading desktop, Value: 3
+					27 text desktop
+				28 text 插件 0 已启用 0 patch：0 项，0 层，含密钥：否（脱敏显示） 脱敏显示 所有 profile 均未声明任何插件
+				29 heading keep, Value: 3
+					30 text keep
+				31 text 插件 0 已启用 0 patch：0 项，0 层，含密钥：否（脱敏显示） 脱敏显示 所有 profile 均未声明任何插件
+				32 heading smoke-empty, Value: 3
+					33 text smoke-empty
+				34 text 插件 0 已启用 0 patch：0 项，1 层，含密钥：否（脱敏显示） 脱敏显示 所有 profile 均未声明任何插件 删除 profile 仅允许空 profile；内置 desktop 与最后一个 profile 禁止删除；必须手打名称确认并先创建敏感备份。卸载插件不删除 profile。
+	35 close button
+	36 full screen button Help: this button also has an action to zoom the window, Secondary Actions: zoom the window
+	37 minimize button
+	38 text Skill MCP Studio · 管理台
+39 menu bar
+	40 skill-mcp-studio
+	41 File
+	42 Edit
+	43 View
+	44 Window
+	45 Help

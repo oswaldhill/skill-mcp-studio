@@ -1,0 +1,20 @@
+Window: "Skill MCP Studio · 管理台", App: skill-mcp-studio.
+0 standard window Skill MCP Studio · 管理台, Secondary Actions: Raise
+	1 scroll area
+		2 HTML content Description: Skill MCP Studio 管理台, URL: tauri://localhost/dashboard.html
+			3 container 对话框
+				4 container 已完成
+					5 text 已完成
+					6 text 已启用 smoke-skill @ Codex
+					7 button 关闭
+	8 close button
+	9 full screen button Help: this button also has an action to zoom the window, Secondary Actions: zoom the window
+	10 minimize button
+	11 text Skill MCP Studio · 管理台
+12 menu bar
+	13 skill-mcp-studio
+	14 File
+	15 Edit
+	16 View
+	17 Window
+	18 Help

@@ -1,0 +1,23 @@
+--- builtin --version --format json ---
+{
+  "build": 248,
+  "build_number": 248,
+  "full": "v1.0.0 (build 248)",
+  "semver_ok": true,
+  "version": "1.0.0"
+}
+--- standalone --version --format json ---
+{
+  "build": 248,
+  "build_number": 248,
+  "full": "v1.0.0 (build 248)",
+  "semver_ok": true,
+  "version": "1.0.0"
+}
+--- validation ---
+true
+true
+--- builtin management JSON ---
+builtin_management_json=valid
+--- standalone management JSON ---
+standalone_management_json=valid

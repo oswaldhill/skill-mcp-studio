@@ -1,0 +1,81 @@
+Window: "Skill MCP Studio · 管理台", App: skill-mcp-studio.
+0 standard window Skill MCP Studio · 管理台, Secondary Actions: Raise
+	1 scroll area
+		2 HTML content Description: Skill MCP Studio 管理台, URL: tauri://localhost/dashboard.html
+			3 container
+				4 text Skill / MCP STUDIO
+				5 button 概览
+				6 button (expanded) 管理, Secondary Actions: Collapse
+				7 button 客户端 0
+				8 button 技能 0
+				9 button MCP 0
+				10 button DSH 插件 0
+				11 button AI 顾问
+				12 button (expanded) 系统, Secondary Actions: Collapse
+				13 button 数据与恢复
+				14 button 设置
+				15 text 实时读取，写入带备份回滚 v1.0.0 (build 248) ⌘K 命令面板
+			16 container
+				17 heading 概览, Value: 2
+					18 text 概览
+				19 text 客户端、技能、MCP 健康总览
+				20 toolbar 概览操作
+					21 button 刷新数据
+					22 button 运行审计
+					23 button 生成快照并对比
+					24 button 探测全部端点
+					25 button 开始诊断
+				26 container 检测到已安装的 IDE / Agent 客户端数量
+					27 text 0
+					28 text 已安装客户端
+				29 container 统一技能目录中的技能数量
+					30 text 0
+					31 text 统一技能
+				32 container 端点库中的 MCP 端点数量
+					33 text 0
+					34 text MCP 端点
+				35 text 快捷操作
+				36 button 管理 MCP 端点
+				37 button 清理未使用技能
+				38 button 数据与恢复
+				39 button 诊断
+				40 button 设置
+				41 heading 优先处理, Value: 3
+					42 text 优先处理
+				43 text 由后端优先队列聚合当前最值得处理的事项 内置语言包 high 未找到 zh.json；请重新安装或确认资源目录完整 前往诊断页处理并复验
+				44 button 打开
+				45 text 本机探测 medium 受管客户端 0（已装 0，其中有技能目录 0）· 技能 0 · MCP 0 · DSH 0；请在设置中检查客户端配置，或开启自动发现并核对扫描路径 前往诊断页处理并复验
+				46 button 打开
+				47 text AI 接入 medium 缺：API Key、模型、端点地址；请在设置页填写后保存 前往诊断页处理并复验
+				48 button 打开
+				49 text 模型容量 medium 尚未配置模型；请在设置页填写模型或手动设置上下文与输出上限 前往诊断页处理并复验
+				50 button 打开
+				51 text AI 配置 medium 尚未配置；请在设置页填写端点与密钥 前往诊断页处理并复验
+				52 button 打开
+				53 text 数据目录 medium 数据目录尚未创建：/tmp/sms-macos-empty.rBFd4C/.local/share/skill-mcp-studio；首次写入时会创建 前往诊断页处理并复验
+				54 button 打开
+				55 text 配置文件 medium 不存在：/tmp/sms-macos-empty.rBFd4C/.local/share/skill-mcp-studio/config.yaml（首次运行会自动生成） 前往诊断页处理并复验
+				56 button 打开
+				57 text 数据目录布局 medium 数据目录尚未创建（首次写入时创建）；data_root=/tmp/sms-macos-empty.rBFd4C/.local/share/skill-mcp-studio 查看诊断报告
+				58 button 打开
+				59 text 数据目录可写 medium 无法仅凭只读权限/属性确认可写性；未创建探针文件 查看诊断报告
+				60 button 打开
+				61 heading 最近变更, Value: 3
+					62 text 最近变更
+				63 text 与上次快照相比，IDE / Agent、MCP、技能有哪些变化
+				64 button 查看详情
+				65 text 首次快照，暂无历史基线
+				66 heading 端点状态, Value: 3
+					67 text 端点状态
+				68 text 仅展示最近一次主动探测结果，不重复触发探测 尚未主动探测端点
+	69 close button
+	70 full screen button Help: this button also has an action to zoom the window, Secondary Actions: zoom the window
+	71 minimize button
+	72 text Skill MCP Studio · 管理台
+73 menu bar
+	74 skill-mcp-studio
+	75 File
+	76 Edit
+	77 View
+	78 Window
+	79 Help

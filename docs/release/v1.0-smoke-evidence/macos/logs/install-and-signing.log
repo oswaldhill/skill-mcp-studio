@@ -1,0 +1,73 @@
+timestamp=2026-12-23T10:29:23Z
+uname=Darwin mac-mini 27.3.0 Darwin Kernel Version 27.3.0: Sat Nov 14 16:57:33 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T8152 arm64
+macos=27.3
+--- checksums ---
+skill-mcp-studio_1.0.0_arm64.dmg: OK
+skill-mcp-studio.app.zip: OK
+skill-mcp-studio-aarch64-apple-darwin: OK
+--- release status ---
+{
+  "schema_version": 1,
+  "platform": "macos-arm64",
+  "mode": "internal",
+  "distribution": "internal",
+  "signing": "self-signed",
+  "release_eligible": false,
+  "signed": true,
+  "notarized": false,
+  "commit": "205ac874c4124509d99f3cbc89c01660404f2dc6",
+  "tag": "v1.0.0",
+  "version": "1.0.0",
+  "checksum_file": "SHA256SUMS.macos-arm64"
+}
+--- backup ---
+path=/Users/user/Backups/skill-mcp-studio/skill-mcp-studio-0.59.7-20261223.app
+version=0.59.7
+build=0.59.7
+--- installed Info.plist ---
+short_version=1.0.0
+bundle_version=1.0.0
+--- codesign ---
+/Applications/skill-mcp-studio.app: valid on disk
+/Applications/skill-mcp-studio.app: satisfies its Designated Requirement
+codesign_exit=0
+Executable=/Applications/skill-mcp-studio.app/Contents/MacOS/skill-mcp-studio
+Identifier=io.skillmcp.studio
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20400 size=51403 flags=0x0(none) hashes=1600+3 location=embedded
+VersionPlatform=1
+VersionMin=720896
+VersionSDK=1770240
+Hash type=sha256 size=32
+CandidateCDHash sha256=e06c065686034fb8f78a2394b76d188bc7024b97
+CandidateCDHashFull sha256=e06c065686034fb8f78a2394b76d188bc7024b9792a7758cb72fa9e2dcb2d634
+Hash choices=sha256
+CMSDigest=e06c065686034fb8f78a2394b76d188bc7024b9792a7758cb72fa9e2dcb2d634
+CMSDigestType=2
+Executable Segment base=0
+Executable Segment limit=25247744
+Executable Segment flags=0x1
+Page size=16384
+CDHash=e06c065686034fb8f78a2394b76d188bc7024b97
+Signature size=1804
+Authority=user Local Development
+Signed Time=Dec 23, 2026 at 12:59:14
+Info.plist entries=14
+TeamIdentifier=not set
+Sealed Resources version=2 rules=13 files=2
+Internal requirements count=1 size=96
+Total signatures=1
+Chosen signature=1
+--- spctl (N/A: internal self-signed, not notarized) ---
+/Applications/skill-mcp-studio.app: rejected
+spctl_exit=3
+--- stapler (N/A: internal self-signed, not notarized) ---
+Processing: /Applications/skill-mcp-studio.app
+skill-mcp-studio.app does not have a ticket stapled to it.
+stapler_exit=65
+--- mounted DMG app codesign ---
+/var/folders/tm/2pwxq42n5_9f5ccdvr7s4z1h0000gn/T/tmp.GtClwIS0He/skill-mcp-studio.app: valid on disk
+/var/folders/tm/2pwxq42n5_9f5ccdvr7s4z1h0000gn/T/tmp.GtClwIS0He/skill-mcp-studio.app: satisfies its Designated Requirement
+mounted_codesign_exit=0
+mounted_info_short_version=1.0.0
+mounted_info_bundle_version=1.0.0

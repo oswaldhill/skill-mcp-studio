@@ -1,0 +1,40 @@
+Window: "Skill MCP Studio · 管理台", App: skill-mcp-studio.
+0 standard window Skill MCP Studio · 管理台, Secondary Actions: Raise
+	1 scroll area
+		2 HTML content Description: Skill MCP Studio 管理台, URL: tauri://localhost/dashboard.html
+			3 container
+				4 text Skill / MCP STUDIO
+				5 button 概览
+				6 button (expanded) 管理, Secondary Actions: Collapse
+				7 button 客户端 20
+				8 button 技能 253
+				9 button MCP 0
+				10 button DSH 插件 0
+				11 button AI 顾问
+				12 button (expanded) 系统, Secondary Actions: Collapse
+				13 button 数据与恢复
+				14 button 设置
+				15 text 实时读取，写入带备份回滚 v1.0.0 (build 248) ⌘K 命令面板
+			16 container (showing 0-100 of 142 items)
+				17 heading AI 顾问, Value: 2
+					18 text AI 顾问
+				19 text 基于当前安装情况，分析该装什么、现有该怎么整理
+				20 button 新对话
+				21 button 模型设置
+				22 button 读取现状
+				23 text AI 权限
+				24 switch (settable, boolean) 本地读取, Value: off
+				25 text 本地读取
+				26 switch (settable, boolean) 允许联网（远程模型 API 与网络工具）, Value: off
+				27 text 允许联网（远程模型 API 与网络工具）
+				28 switch (settable, boolean) 允许修改, Value: off
+				29 text 允许修改
+				30 button 读取根与权限
+				31 text [AI 对话内容已脱敏，仅保留页面结构与页脚]
+	32 close button
+	33 full screen button Help: this button also has an action to zoom the window, Secondary Actions: zoom the window
+	34 minimize button
+	35 text Skill MCP Studio · 管理台
+36 menu bar
+	37 skill-mcp-studio
+	38 File

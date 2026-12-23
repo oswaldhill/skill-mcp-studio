@@ -1,0 +1,72 @@
+2026-12-23T14:53:12.4249824+00:00 [windows-ui:nsis] isolated home: D:\a\_temp\sms-ui-nsis-9e760f5a78944c5189f55b296c965cb3
+2026-12-23T14:53:20.3022160+00:00 [windows-ui:nsis] screenshot saved: smoke-evidence\screenshots\overview.png
+2026-12-23T14:53:21.0730462+00:00 [windows-ui:nsis] screenshot saved: smoke-evidence\screenshots\page-overview.png
+2026-12-23T14:53:21.0741867+00:00 [windows-ui:nsis] page OK: 概览 (客户端、技能、MCP 健康总览)
+2026-12-23T14:53:21.7292008+00:00 [windows-ui:nsis] screenshot saved: smoke-evidence\screenshots\page-clients.png
+2026-12-23T14:53:21.7303625+00:00 [windows-ui:nsis] page OK: 客户端 (安装状态、配置正确性、Skills 路径)
+2026-12-23T14:53:22.4332233+00:00 [windows-ui:nsis] screenshot saved: smoke-evidence\screenshots\page-skills.png
+2026-12-23T14:53:22.4346962+00:00 [windows-ui:nsis] page OK: 技能 (统一技能目录与来源)
+2026-12-23T14:53:23.1114164+00:00 [windows-ui:nsis] screenshot saved: smoke-evidence\screenshots\page-mcp.png
+2026-12-23T14:53:23.1126417+00:00 [windows-ui:nsis] page OK: MCP (端点库与活动端点)
+2026-12-23T14:53:23.7597654+00:00 [windows-ui:nsis] screenshot saved: smoke-evidence\screenshots\page-dsh.png
+2026-12-23T14:53:23.7608762+00:00 [windows-ui:nsis] page OK: DSH 插件 (DSH 受控管理)
+2026-12-23T14:53:24.4009556+00:00 [windows-ui:nsis] screenshot saved: smoke-evidence\screenshots\page-ai.png
+2026-12-23T14:53:24.4021856+00:00 [windows-ui:nsis] page OK: AI 顾问 (AI 权限)
+2026-12-23T14:53:25.1528256+00:00 [windows-ui:nsis] screenshot saved: smoke-evidence\screenshots\page-data.png
+2026-12-23T14:53:25.1540589+00:00 [windows-ui:nsis] page OK: 数据与恢复 (备份范围与恢复矩阵)
+2026-12-23T14:53:25.8691176+00:00 [windows-ui:nsis] screenshot saved: smoke-evidence\screenshots\page-settings.png
+2026-12-23T14:53:25.8702643+00:00 [windows-ui:nsis] page OK: 设置 (外观、语言、巡检、工具环境与关于)
+2026-12-23T14:53:28.4243788+00:00 [windows-ui:nsis] screenshot saved: smoke-evidence\screenshots\settings-external-tools.png
+2026-12-23T14:53:28.4254786+00:00 [windows-ui:nsis] external tools OK: internal CLI, Git, Node.js, npx, pnpm all resolved; no console error window
+2026-12-23T14:53:29.8174351+00:00 [windows-ui:nsis] screenshot saved: smoke-evidence\screenshots\cleanup-panel.png
+2026-12-23T14:53:29.8685845+00:00 [windows-ui:nsis] modal close candidate: '关闭' at 945,98,52x33
+2026-12-23T14:53:30.4346507+00:00 [windows-ui:nsis] screenshot saved: smoke-evidence\screenshots\after-cleanup-close.png
+2026-12-23T14:53:30.5010704+00:00 [windows-ui:nsis] cleanup text visible after close: True
+2026-12-23T14:53:30.5021134+00:00 [windows-ui:nsis] cleanup panel OK: coverage, empty prompt, notice
+2026-12-23T14:53:31.7275650+00:00 [windows-ui:nsis] screenshot saved: smoke-evidence\screenshots\skill-disable.png
+2026-12-23T14:53:33.9533737+00:00 [windows-ui:nsis] screenshot saved: smoke-evidence\screenshots\skill-enable.png
+2026-12-23T14:53:34.9922331+00:00 [windows-ui:nsis] skill toggle OK: disable + enable receipts observed
+2026-12-23T14:53:40.1855733+00:00 [windows-ui:nsis] DSH profile backup/delete OK
+2026-12-23T14:53:40.2096361+00:00 [windows-ui:nsis] DSH backup DACL OK: protected current-user-only ACL and digest verified
+2026-12-23T14:53:45.0122286+00:00 [windows-ui:nsis] screenshot saved: smoke-evidence\screenshots\data-recovery.png
+2026-12-23T14:53:45.0132322+00:00 [windows-ui:nsis] data recovery matrix OK: 9 sources + credential metadata
+2026-12-23T14:53:46.4114714+00:00 [windows-ui:nsis] screenshot saved: smoke-evidence\screenshots\dsh-restore-protected.png
+2026-12-23T14:53:47.3995055+00:00 [windows-ui:nsis] screenshot saved: smoke-evidence\screenshots\dsh-restore-success.png
+2026-12-23T14:53:47.4011778+00:00 [windows-ui:nsis] DSH restore OK: protected target refused; smoke-restored files present
+2026-12-23T14:53:47.4019963+00:00 [windows-ui:nsis] ALL WINDOWS UI CHECKS PASSED
+2026-12-23T14:53:49.8692984+00:00 [windows-ui:msi] isolated home: D:\a\_temp\sms-ui-msi-449b65df6f7f468b99d2c92e9fe7232b
+2026-12-23T14:53:51.9656557+00:00 [windows-ui:msi] screenshot saved: smoke-evidence\screenshots\overview.png
+2026-12-23T14:53:52.6358403+00:00 [windows-ui:msi] screenshot saved: smoke-evidence\screenshots\page-overview.png
+2026-12-23T14:53:52.6368259+00:00 [windows-ui:msi] page OK: 概览 (客户端、技能、MCP 健康总览)
+2026-12-23T14:53:53.2932365+00:00 [windows-ui:msi] screenshot saved: smoke-evidence\screenshots\page-clients.png
+2026-12-23T14:53:53.2941054+00:00 [windows-ui:msi] page OK: 客户端 (安装状态、配置正确性、Skills 路径)
+2026-12-23T14:53:53.9785481+00:00 [windows-ui:msi] screenshot saved: smoke-evidence\screenshots\page-skills.png
+2026-12-23T14:53:53.9795194+00:00 [windows-ui:msi] page OK: 技能 (统一技能目录与来源)
+2026-12-23T14:53:54.6514369+00:00 [windows-ui:msi] screenshot saved: smoke-evidence\screenshots\page-mcp.png
+2026-12-23T14:53:54.6525021+00:00 [windows-ui:msi] page OK: MCP (端点库与活动端点)
+2026-12-23T14:53:55.2755072+00:00 [windows-ui:msi] screenshot saved: smoke-evidence\screenshots\page-dsh.png
+2026-12-23T14:53:55.2764626+00:00 [windows-ui:msi] page OK: DSH 插件 (DSH 受控管理)
+2026-12-23T14:53:55.9042770+00:00 [windows-ui:msi] screenshot saved: smoke-evidence\screenshots\page-ai.png
+2026-12-23T14:53:55.9052621+00:00 [windows-ui:msi] page OK: AI 顾问 (AI 权限)
+2026-12-23T14:53:56.6359346+00:00 [windows-ui:msi] screenshot saved: smoke-evidence\screenshots\page-data.png
+2026-12-23T14:53:56.6368109+00:00 [windows-ui:msi] page OK: 数据与恢复 (备份范围与恢复矩阵)
+2026-12-23T14:53:57.3533000+00:00 [windows-ui:msi] screenshot saved: smoke-evidence\screenshots\page-settings.png
+2026-12-23T14:53:57.3542914+00:00 [windows-ui:msi] page OK: 设置 (外观、语言、巡检、工具环境与关于)
+2026-12-23T14:53:59.8870793+00:00 [windows-ui:msi] screenshot saved: smoke-evidence\screenshots\settings-external-tools.png
+2026-12-23T14:53:59.8881370+00:00 [windows-ui:msi] external tools OK: internal CLI, Git, Node.js, npx, pnpm all resolved; no console error window
+2026-12-23T14:54:01.2770160+00:00 [windows-ui:msi] screenshot saved: smoke-evidence\screenshots\cleanup-panel.png
+2026-12-23T14:54:01.3147993+00:00 [windows-ui:msi] modal close candidate: '关闭' at 945,98,52x33
+2026-12-23T14:54:01.8707582+00:00 [windows-ui:msi] screenshot saved: smoke-evidence\screenshots\after-cleanup-close.png
+2026-12-23T14:54:01.9364547+00:00 [windows-ui:msi] cleanup text visible after close: True
+2026-12-23T14:54:01.9373789+00:00 [windows-ui:msi] cleanup panel OK: coverage, empty prompt, notice
+2026-12-23T14:54:03.1428949+00:00 [windows-ui:msi] screenshot saved: smoke-evidence\screenshots\skill-disable.png
+2026-12-23T14:54:05.3614758+00:00 [windows-ui:msi] screenshot saved: smoke-evidence\screenshots\skill-enable.png
+2026-12-23T14:54:06.3679753+00:00 [windows-ui:msi] skill toggle OK: disable + enable receipts observed
+2026-12-23T14:54:11.5412183+00:00 [windows-ui:msi] DSH profile backup/delete OK
+2026-12-23T14:54:11.5458573+00:00 [windows-ui:msi] DSH backup DACL OK: protected current-user-only ACL and digest verified
+2026-12-23T14:54:16.3719325+00:00 [windows-ui:msi] screenshot saved: smoke-evidence\screenshots\data-recovery.png
+2026-12-23T14:54:16.3728600+00:00 [windows-ui:msi] data recovery matrix OK: 9 sources + credential metadata
+2026-12-23T14:54:17.8254093+00:00 [windows-ui:msi] screenshot saved: smoke-evidence\screenshots\dsh-restore-protected.png
+2026-12-23T14:54:18.7303720+00:00 [windows-ui:msi] screenshot saved: smoke-evidence\screenshots\dsh-restore-success.png
+2026-12-23T14:54:18.7316559+00:00 [windows-ui:msi] DSH restore OK: protected target refused; smoke-restored files present
+2026-12-23T14:54:18.7324168+00:00 [windows-ui:msi] ALL WINDOWS UI CHECKS PASSED

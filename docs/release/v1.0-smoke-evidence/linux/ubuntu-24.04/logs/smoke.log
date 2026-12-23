@@ -1,0 +1,85 @@
+2026-12-23T21:21:15Z Linux smoke start tag=v1.0.1 version=1.0.1 build=249
+2026-12-23T21:21:15Z host: Linux runnervmdxvd2 7.0.0-1020-azure #21~24.04.2-Ubuntu SMP PREEMPT Tue Nov 10 01:36:36 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+2026-12-23T21:21:15Z os-release: Ubuntu 24.04.5 LTS
+skill-mcp-studio-1.0.1-1.x86_64.rpm: OK
+skill-mcp-studio-x86_64-unknown-linux-gnu: OK
+skill-mcp-studio_1.0.1_amd64.AppImage: OK
+skill-mcp-studio_1.0.1_amd64.deb: OK
+{
+  "schema_version": 1,
+  "platform": "linux-x64",
+  "mode": "public",
+  "release_eligible": true,
+  "signed": false,
+  "notarized": false,
+  "signature_policy": "linux-packages-unsigned-or-configured-key",
+  "commit": "7d920ed878a138134526ffe747982c0c736aeef3",
+  "tag": "v1.0.1",
+  "version": "1.0.1",
+  "checksum_file": "SHA256SUMS.linux-x64"
+}
+ new Debian package, version 2.0.
+ size 20823630 bytes: control archive=551 bytes.
+     315 bytes,     9 lines      control
+     506 bytes,     6 lines      md5sums
+ Package: skill-mcp-studio
+ Version: 1.0.1
+ Architecture: amd64
+ Installed-Size: 50274
+ Maintainer: skill-mcp-studio
+ Priority: optional
+ Depends: libwebkit2gtk-4.1-0, libgtk-3-0, libayatana-appindicator3-1, libwebkit2gtk-4.1-0, libgtk-3-0
+ Description: Skill MCP Studio — read-only audit dashboard (Tauri shell)
+  (none)
+libwebkit2gtk-4.1-0, libgtk-3-0, libayatana-appindicator3-1, libwebkit2gtk-4.1-0, libgtk-3-0
+libwebkit2gtk-4.1.so.0()(64bit)
+libgtk-3.so.0()(64bit)
+rpmlib(CompressedFileNames) = 3.0.4-1
+rpmlib(FileDigests) = 4.6.0-1
+rpmlib(PayloadFilesHavePrefix) = 4.0-1
+/usr/bin/skill-mcp-studio
+/usr/lib/skill-mcp-studio
+/usr/lib/skill-mcp-studio/binaries/skill-mcp-studio-cli
+/usr/share/applications/skill-mcp-studio.desktop
+/usr/share/icons/hicolor/128x128/apps/skill-mcp-studio.png
+/usr/share/icons/hicolor/256x256@2/apps/skill-mcp-studio.png
+/usr/share/icons/hicolor/32x32/apps/skill-mcp-studio.png
+2026-12-23T21:21:16Z appimage_bundled_webkit=true
+2026-12-23T21:21:16Z CLI OK (standalone): v1.0.1 (build 249)
+2026-12-23T21:21:16Z CLI OK (appimage-builtin): v1.0.1 (build 249)
+2026-12-23T21:21:16Z cleanup preview revision OK: 30b8d4da535c39d1b2050b4436b02536c79967546ad74090eb558ffa97af90b7
+2026-12-23T21:21:16Z Secret Service unavailable path OK: no plaintext fallback
+2026-12-23T21:21:16Z Secret Service present path OK
+2026-12-23T21:21:16Z installing deb
+2026-12-23T21:21:19Z CLI OK (deb-builtin): v1.0.1 (build 249)
+[linux-ui] isolated home: /tmp/sms-linux-ui-6aAgRA
+dbus-daemon[8804]: [session uid=1001 pid=8804] Activating service name='org.a11y.Bus' requested by ':1.0' (uid=1001 pid=8808 comm="node scripts/smoke-linux-ui.cjs --app /usr/bin/ski" label="unconfined")
+dbus-daemon[8804]: [session uid=1001 pid=8804] Successfully activated service 'org.a11y.Bus'
+dbus-daemon[8804]: [session uid=1001 pid=8804] Activating service name='ca.desrt.dconf' requested by ':1.1' (uid=1001 pid=8816 comm="/usr/libexec/at-spi-bus-launcher" label="unconfined")
+dbus-daemon[8804]: [session uid=1001 pid=8804] Successfully activated service 'ca.desrt.dconf'
+[linux-ui] accessibility bus ready
+dbus-daemon[8827]: Activating service name='org.a11y.atspi.Registry' requested by ':1.1' (uid=1001 pid=8828 comm="/usr/bin/skill-mcp-studio" label="unconfined")
+dbus-daemon[8827]: Successfully activated service 'org.a11y.atspi.Registry'
+SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
+[linux-ui] xdotool windows: 2097155
+[linux-ui] AT-SPI probe applications=1
+[linux-ui] AT-SPI probe application name={"signature":"s","value":"skill-mcp-studio"}
+[linux-ui] text verified via clipboard: v1.0.1 (build 249)
+[linux-ui] navigation clicked by coordinate: 概览 (60,87)
+[linux-ui] text verified via clipboard: 客户端、技能、MCP 健康总览
+[linux-ui] text verified via clipboard: v1.0.1 (build 249)
+[linux-ui] page OK: 概览 (客户端、技能、MCP 健康总览)
+[linux-ui] navigation clicked by coordinate: 客户端 (60,175)
+[linux-ui] text verified via clipboard: 安装状态、配置正确性、Skills 路径
+[linux-ui] page OK: 客户端 (安装状态、配置正确性、Skills 路径)
+[linux-ui] navigation clicked by coordinate: MCP (60,255)
+[linux-ui] page OK: MCP (端点库与活动端点)
+[linux-ui] navigation failure dialogs: []
+[linux-ui] navigation failure windows: ["543::WINDOW=543,X=0,Y=0,WIDTH=1280,HEIGHT=1024,SCREEN=0","2097155:Skill MCP Studio · 管理台:WINDOW=2097155,X=0,Y=0,WIDTH=1280,HEIGHT=860,SCREEN=0","2097156::WINDOW=2097156,X=-2,Y=-2,WIDTH=1,HEIGHT=1,SCREEN=0"]
+[linux-ui] navigation failure page text: "Skill / MCP\nSTUDIO\n\n概览\n\n管理\n\n客户端\n1\n\n技能\n1\n\nMCP\n0\n\nDSH 插件\n0\n\nAI 顾问\n\n系统\n\n数据与恢复\n\n设置\n实时读取，写入带备份回滚\nv1.0.1 (build 249)\n⌘K\n命令面板\nMCP\n端点库、客户端挂载、市场、凭据引用、活动端点与探测统一在此页管理\n服务市场\n探测全部端点\n添加端点\n刷新 MCP\n端点库与活动端点\n新增、编辑、删除、测试与设置活动端点\n活动端点\n\n端点库为空\n端点凭据引用\n只显示模式、来源与存在性，"
+[linux-ui] FAILED: Error: navigation did not reach marker 'DSH 受控管理' for DSH 插件
+    at clickNav (/home/runner/work/skill-mcp-studio/skill-mcp-studio/scripts/smoke-linux-ui.cjs:601:9)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async assertPage (/home/runner/work/skill-mcp-studio/skill-mcp-studio/scripts/smoke-linux-ui.cjs:649:3)
+    at async runFullFlow (/home/runner/work/skill-mcp-studio/skill-mcp-studio/scripts/smoke-linux-ui.cjs:718:3)
+    at async main (/home/runner/work/skill-mcp-studio/skill-mcp-studio/scripts/smoke-linux-ui.cjs:926:7)

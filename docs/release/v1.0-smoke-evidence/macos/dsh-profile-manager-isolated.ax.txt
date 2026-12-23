@@ -1,0 +1,35 @@
+Window: "Skill MCP Studio · 管理台", App: skill-mcp-studio.
+0 standard window Skill MCP Studio · 管理台, Secondary Actions: Raise
+	1 scroll area
+		2 HTML content Description: Skill MCP Studio 管理台, URL: tauri://localhost/dashboard.html
+			3 container 管理 DSH profile
+				4 text 管理 DSH profile
+				5 button 关闭
+				6 text 仅允许删除空 profile；内置 desktop 与最后一个 profile 禁止删除；必须手打名称确认，删除前创建敏感备份。
+				7 text desktop
+				8 text 插件 0
+				9 text /tmp/sms-macos-isolated.hxob8Z/.dsh/profiles/desktop
+				10 button 检查删除条件
+				11 text keep
+				12 text 插件 0
+				13 text /tmp/sms-macos-isolated.hxob8Z/.dsh/profiles/keep
+				14 button 检查删除条件
+				15 text smoke-empty
+				16 text 插件 0
+				17 text /tmp/sms-macos-isolated.hxob8Z/.dsh/profiles/smoke-empty
+				18 button 检查删除条件
+				19 container
+					20 text 手打 profile 名称以确认删除
+					21 text field (settable) 手打 profile 名称以确认删除
+				22 button (disabled) 删除 profile
+	23 close button
+	24 full screen button Help: this button also has an action to zoom the window, Secondary Actions: zoom the window
+	25 minimize button
+	26 text Skill MCP Studio · 管理台
+27 menu bar
+	28 skill-mcp-studio
+	29 File
+	30 Edit
+	31 View
+	32 Window
+	33 Help

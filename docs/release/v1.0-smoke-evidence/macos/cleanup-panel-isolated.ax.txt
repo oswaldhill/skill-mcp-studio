@@ -1,0 +1,63 @@
+Window: "Skill MCP Studio · 管理台", App: skill-mcp-studio.
+0 standard window Skill MCP Studio · 管理台, Secondary Actions: Raise
+	1 scroll area
+		2 HTML content Description: Skill MCP Studio 管理台, URL: tauri://localhost/dashboard.html
+			3 container 未使用技能清理
+				4 text 未使用技能清理
+				5 button 刷新预览
+				6 button 关闭
+				7 text 日志来源
+				8 text codex
+				9 text 扫描 / 解析文件
+				10 text 0 扫描，0 解析
+				11 text 有效时间戳记录
+				12 text 0 有效，共 0 条记录
+				13 text 时间范围
+				14 text 无有效时间戳
+				15 text 从未使用
+				16 text 1
+				17 text 达到阈值
+				18 text 0
+				19 text 覆盖质量
+				20 text 不足
+				21 container 按未使用时长筛选
+					22 toggle button 从未使用 1, Value: off
+					23 toggle button 7 天 1, Value: off
+					24 toggle button 14 天 1, Value: on
+					25 toggle button 30 天 1, Value: off
+					26 toggle button 90 天 1, Value: off
+				27 text 尚未选择技能
+				28 button 取消选择
+				29 button (disabled) 关闭所选技能
+				30 text 日志覆盖不足，默认不勾选任何技能。请查看覆盖详情后再手动选择。
+				31 text 扫描 0，解析 0，坏行 0，扫描错误 0
+				32 content list
+					33 container 未找到 Codex 会话日志
+						34 text • 未找到 Codex 会话日志
+				35 text 仅移除客户端链接，不删除技能本体。需要恢复时，可在技能详情中重新启用。
+				36 table
+					37 row (selectable) 选择
+技能名
+使用记录
+当前启用
+可关闭链接
+提示
+					38 row (selectable)
+						39 cell (selectable)
+							40 checkbox (settable, integer) 选择 smoke-skill, Value: 0
+						41 cell (selectable) smoke-skill
+						42 cell (selectable) 从未使用
+						43 cell (selectable) 1/1
+						44 cell (selectable) 1 条
+						45 cell (selectable) 可关闭
+	46 close button
+	47 full screen button Help: this button also has an action to zoom the window, Secondary Actions: zoom the window
+	48 minimize button
+	49 text Skill MCP Studio · 管理台
+50 menu bar
+	51 skill-mcp-studio
+	52 File
+	53 Edit
+	54 View
+	55 Window
+	56 Help

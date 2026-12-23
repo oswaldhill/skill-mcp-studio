@@ -1,0 +1,177 @@
+Window: "Skill MCP Studio · 管理台", App: skill-mcp-studio.
+0 standard window Skill MCP Studio · 管理台, Secondary Actions: Raise
+	1 scroll area
+		2 HTML content Description: Skill MCP Studio 管理台, URL: tauri://localhost/dashboard.html
+			3 container
+				4 text Skill / MCP STUDIO
+				5 button 概览
+				6 button (expanded) 管理, Secondary Actions: Collapse
+				7 button 客户端 1
+				8 button 技能 1
+				9 button MCP 0
+				10 button DSH 插件 0
+				11 button AI 顾问
+				12 button (expanded) 系统, Secondary Actions: Collapse
+				13 button 数据与恢复
+				14 button 设置
+				15 text 实时读取，写入带备份回滚 v1.0.0 (build 248) ⌘K 命令面板
+			16 container (showing 0-100 of 260 items)
+				17 heading 数据与恢复, Value: 2
+					18 text 数据与恢复
+				19 text 备份范围、恢复、导出同步、凭据元数据、变更记录与操作历史 已恢复到 profile smoke-restored
+				20 heading 备份范围与恢复矩阵, Value: 3
+					21 text 备份范围与恢复矩阵
+				22 text 由后端来源描述符驱动，即使尚无备份也展示完整范围
+				23 table
+					24 row (selectable) 来源
+包含密钥
+密钥位置
+允许上云
+参与同步
+跨设备恢复
+保留策略
+恢复方式
+					25 row (selectable)
+						26 cell (selectable) Client configuration backups
+config_backup
+config_backups
+						27 cell (selectable) 是
+						28 cell (selectable) 无
+						29 cell (selectable) 否
+						30 cell (selectable) 否
+						31 cell (selectable) 否
+						32 cell (selectable) manual
+						33 cell (selectable) config_backup
+					34 row (selectable)
+						35 cell (selectable) Redacted configuration export
+config_export
+config_export
+						36 cell (selectable) 否
+						37 cell (selectable) 无
+						38 cell (selectable) 是
+						39 cell (selectable) 否
+						40 cell (selectable) 是
+						41 cell (selectable) overwrite
+						42 cell (selectable) config_bundle_import
+					43 row (selectable)
+						44 cell (selectable) Encrypted iCloud backup
+icloud
+icloud
+						45 cell (selectable) 是
+						46 cell (selectable) 本机系统钥匙串
+						47 cell (selectable) 是
+						48 cell (selectable) 是
+						49 cell (selectable) 否
+						50 cell (selectable) keep=1
+						51 cell (selectable) icloud
+					52 row (selectable)
+						53 cell (selectable) WebDAV synchronization status
+webdav
+webdav
+						54 cell (selectable) 否
+						55 cell (selectable) 无
+						56 cell (selectable) 否
+						57 cell (selectable) 否
+						58 cell (selectable) 否
+						59 cell (selectable) last_synced
+						60 cell (selectable) none
+					61 row (selectable)
+						62 cell (selectable) Operation receipts
+operations
+operations
+						63 cell (selectable) 否
+						64 cell (selectable) 无
+						65 cell (selectable) 否
+						66 cell (selectable) 否
+						67 cell (selectable) 否
+						68 cell (selectable) jsonl_history
+						69 cell (selectable) none
+					70 row (selectable)
+						71 cell (selectable) 技能升级备份
+skill_backup
+skill_backups
+						72 cell (selectable) 否
+						73 cell (selectable) 本机文件系统
+						74 cell (selectable) 否
+						75 cell (selectable) 否
+						76 cell (selectable) 是
+						77 cell (selectable) per-skill keep 1
+						78 cell (selectable) skill_backup
+					79 row (selectable)
+						80 cell (selectable) 技能工作区备份
+skill_workspace_backup
+skill_workspace_backup
+						81 cell (selectable) 否
+						82 cell (selectable) 本机文件系统
+						83 cell (selectable) 否
+						84 cell (selectable) 否
+						85 cell (selectable) 否
+						86 cell (selectable) manual
+						87 cell (selectable) skill_workspace
+					88 row (selectable)
+						89 cell (selectable) 技能工作区回收站
+skill_workspace_trash
+skill_workspace_trash
+						90 cell (selectable) 否
+						91 cell (selectable) 本机文件系统
+						92 cell (selectable) 否
+						93 cell (selectable) 否
+						94 cell (selectable) 否
+						95 cell (selectable) manual
+						96 cell (selectable) skill_workspace
+					97 row (selectable)
+						98 cell (selectable) DSH profile backups
+dsh_profile
+dsh_profile
+						99 cell (selectable) 是
+						100 cell (selectable) 本机敏感文件
+						101 cell (selectable) 否
+						102 cell (selectable) 否
+						103 cell (selectable) 否
+						104 cell (selectable) until_deleted
+						105 cell (selectable) dsh_profile
+				106 heading iCloud 备份 · 本机灾备（含密钥）, Value: 3
+					107 text iCloud 备份 · 本机灾备（含密钥）
+				108 text 仅系统钥匙串、强制 HMAC，换机不可直接解密 可用性 是 备份数量 0 最近备份 - 密钥位置 本机系统钥匙串 密钥状态 后端错误 跨设备恢复 否
+				109 heading 导出、导入与从文件恢复, Value: 3
+					110 text 导出、导入与从文件恢复
+				111 text 配置导出为脱敏包；含凭据文件只在本机恢复
+				112 button 导出到文件
+				113 button 导出到 iCloud
+				114 button 从文件导入
+				115 button 从 iCloud 导入
+				116 button 从文件恢复配置备份
+				117 text 脱敏导出不包含凭据，可跨设备导入；DSH 与配置 .bak 为仅限本机的敏感备份，禁止云同步。
+				118 heading 具体备份条目, Value: 3
+					119 text 具体备份条目
+				120 text 恢复请求统一使用后端 backup_id，展示路径不会回填到请求 iCloud 加密备份 0 此来源暂无备份 配置 .bak 备份 0 此来源暂无备份 技能升级备份 0 此来源暂无备份 技能工作区备份 1 技能工作区备份（smoke-skill-20261223-102408.265724-0000） backup/smoke-skill-20261223-102408.265724-0000 2026-12-23 18:24 122 B 密钥位置: 本机文件系统 /tmp/sms-macos-isolated.hxob8Z/.skills/_backup/smoke-skill-20261223-102408.265724-0000
+				121 button 恢复
+				122 text 技能回收站 0 此来源暂无备份 DSH profile 敏感备份 1 DSH profile (smoke-empty) dsh_smoke-empty_20261223T102613.593667Z_066b2782 2026-12-23 18:26 614 B 敏感备份 密钥位置: 本机敏感文件 /tmp/sms-macos-isolated.hxob8Z/.local/share/skill-mcp-studio/dsh_profile_backups/dsh_smoke-empty_20261223T102613.593667Z_066b2782.tar.gz
+				123 button 恢复
+				124 heading 远程同步（WebDAV）, Value: 3
+					125 text 远程同步（WebDAV）
+				126 text 强制 HTTPS，仅同步 4 个个人配置文件，不含凭据、备份与技能正文 未配置 远端 URL
+				127 text field (settable) 远端 URL, Placeholder: https://dav.example.invalid/studio
+				128 text 凭据
+				129 secure text field (settable) 凭据
+				130 button 保存
+				131 button 保存
+				132 button 推送到远端
+				133 button 从远端拉取
+				134 heading 凭据与隐私, Value: 3
+					135 text 凭据与隐私
+				136 text 独立状态命令聚合，只显示元数据，不混入备份来源 GitHub API Token 未配置 file missing MCP / 无条目 未配置 none missing AI 未配置 ai_config.json missing WebDAV 未配置 webdav_credential missing DSH 未配置 local_file none 已检查 2 个 profile，0 个 patch 声明含密钥
+				137 heading 操作历史, Value: 3
+					138 text 操作历史
+				139 text 关键写操作回执与逐目标状态 record_click_events 98af324f-5d52-4d64-9d9f-7303ecd98f06 succeeded 2026-12-23 18:26 internal 变更: /tmp/sms-macos-isolated.hxob8Z/.local/share/skill-mcp-studio/click_events.log /tmp/sms-macos-isolated.hxob8Z/.local/share/skill-mcp-studio/click_events.log succeeded verified delete_dsh_profile 5b558e8e-e6e3-4d7f-9896-60059150262e succeeded 2026-12-23 18:26 secret
+	140 close button
+	141 full screen button Help: this button also has an action to zoom the window, Secondary Actions: zoom the window
+	142 minimize button
+	143 text Skill MCP Studio · 管理台
+144 menu bar
+	145 skill-mcp-studio
+	146 File
+	147 Edit
+	148 View
+	149 Window
+	150 Help

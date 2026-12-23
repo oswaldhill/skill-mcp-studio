@@ -1,0 +1,80 @@
+Window: "Skill MCP Studio · 管理台", App: skill-mcp-studio.
+0 standard window Skill MCP Studio · 管理台, Secondary Actions: Raise
+	1 scroll area
+		2 HTML content Description: Skill MCP Studio 管理台, URL: tauri://localhost/dashboard.html
+			3 container
+				4 text Skill / MCP STUDIO
+				5 button 概览
+				6 button (expanded) 管理, Secondary Actions: Collapse
+				7 button 客户端 20
+				8 button 技能 253
+				9 button MCP 0
+				10 button DSH 插件 0
+				11 button AI 顾问
+				12 button (expanded) 系统, Secondary Actions: Collapse
+				13 button 数据与恢复
+				14 button 设置
+				15 text 实时读取，写入带备份回滚 v1.0.0 (build 248) ⌘K 命令面板
+			16 container
+				17 heading 设置, Value: 2
+					18 text 设置
+				19 text 外观、语言、巡检、工具环境与关于
+				20 heading 外观, Value: 4
+					21 text 外观
+				22 text 主题
+				23 container 主题
+					24 button 浅色
+					25 button 深色
+					26 button 跟随系统
+				27 text 界面缩放
+				28 container 界面缩放
+					29 button 90%
+					30 button 100%
+					31 button 110%
+					32 button 125%
+				33 text 主题与缩放偏好保存在本机（localStorage），缩放会即时生效。
+				34 heading 界面语言, Value: 4
+					35 text 界面语言
+				36 text 语言
+				37 pop up button (collapsed) 语言, Value: 中文 (zh), Secondary Actions: Expand
+				38 text 可选语言来自 locale/；如需自定义，把 <语言代码>.json 放到
+				39 button 导入语言包
+				40 button 导出模板
+				41 heading 后台巡检（定时检查）, Value: 4
+					42 text 后台巡检（定时检查）
+				43 text 启用后台巡检
+				44 switch (settable, boolean) 启用后台巡检, Value: off
+				45 text 巡检间隔
+				46 container 巡检间隔
+					47 button 5 分钟
+					48 button 15 分钟
+					49 button 30 分钟
+					50 button 60 分钟
+					51 button 120 分钟
+				52 text 后台按间隔对比配置变更，有变更时更新托盘并通知。
+				53 heading 诊断, Value: 4
+					54 text 诊断
+				55 text 一键检查环境、内置工具、配置、本机探测与 AI 接入。不消耗 token，不改任何文件。
+				56 button 开始诊断
+				57 button 复制报告
+				58 heading CLI / 外部工具运行环境, Value: 4
+					59 text CLI / 外部工具运行环境
+				60 text 只读检查内置 CLI、Git、Node、npx skills@1.12.1 与 pnpm；缺失或过旧只提示，不阻塞 App
+				61 button 刷新
+				62 text 内置 CLI core.cli /Applications/skill-mcp-studio.app/Contents/Resources/binaries/skill-mcp-studio-cli 实际版本: 1.0.0 最低版本: 1.0.0 期望包: skill-mcp-studio-cli 可用 Git skills.git /usr/bin/git 实际版本: 2.54.0 最低版本: 2.30.0 可用 Node.js skills.market /Users/user/.local/state/fnm_multishells/61827_1798020467047/bin/node 实际版本: 20.20.2 最低版本: 20.0.0 可用 npx skills.market /Users/user/.local/state/fnm_multishells/61827_1798020467047/bin/npx 实际版本: 10.8.2 最低版本: 20.0.0 期望包: skills@1.12.1 当前 10.8.2 低于最低兼容版本 20.0.0 too_old pnpm dsh.plugins /opt/homebrew/bin/pnpm 实际版本: 11.1.3 最低版本: 8.0.0 可用
+				63 heading 关于, Value: 4
+					64 text 关于
+				65 text 应用 Skill MCP Studio 版本 v1.0.0 (build 248) 许可 MIT 本地多客户端 Skill / MCP 合规审计与修复工具。完整文档见仓库 README · CHANGELOG · SECURITY。
+	66 close button
+	67 full screen button Help: this button also has an action to zoom the window, Secondary Actions: zoom the window
+	68 minimize button
+	69 text Skill MCP Studio · 管理台
+70 menu bar
+	71 skill-mcp-studio
+	72 File
+	73 Edit
+	74 View
+	75 Window
+	76 Help
+
+The focused UI element is 2 HTML content Description: Skill MCP Studio 管理台, URL: tauri://localhost/dashboard.html

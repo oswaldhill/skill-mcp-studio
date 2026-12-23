@@ -1,0 +1,20 @@
+[linux-ui] isolated home: /tmp/sms-linux-ui-6aAgRA
+[linux-ui] accessibility bus ready
+
+** (skill-mcp-studio:8828): WARNING **: 21:21:20.809: WEBKIT_FORCE_SANDBOX no longer allows disabling the sandbox. Use WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 instead.
+[linux-ui] xdotool windows: 2097155
+[linux-ui] AT-SPI probe applications=1
+[linux-ui] AT-SPI probe application name={"signature":"s","value":"skill-mcp-studio"}
+[linux-ui] text verified via clipboard: v1.0.1 (build 249)
+[linux-ui] navigation clicked by coordinate: 概览 (60,87)
+[linux-ui] text verified via clipboard: 客户端、技能、MCP 健康总览
+[linux-ui] text verified via clipboard: v1.0.1 (build 249)
+[linux-ui] page OK: 概览 (客户端、技能、MCP 健康总览)
+[linux-ui] navigation clicked by coordinate: 客户端 (60,175)
+[linux-ui] text verified via clipboard: 安装状态、配置正确性、Skills 路径
+[linux-ui] page OK: 客户端 (安装状态、配置正确性、Skills 路径)
+[linux-ui] navigation clicked by coordinate: MCP (60,255)
+[linux-ui] page OK: MCP (端点库与活动端点)
+[linux-ui] navigation failure dialogs: []
+[linux-ui] navigation failure windows: ["543::WINDOW=543,X=0,Y=0,WIDTH=1280,HEIGHT=1024,SCREEN=0","2097155:Skill MCP Studio · 管理台:WINDOW=2097155,X=0,Y=0,WIDTH=1280,HEIGHT=860,SCREEN=0","2097156::WINDOW=2097156,X=-2,Y=-2,WIDTH=1,HEIGHT=1,SCREEN=0"]
+[linux-ui] navigation failure page text: "Skill / MCP\nSTUDIO\n\n概览\n\n管理\n\n客户端\n1\n\n技能\n1\n\nMCP\n0\n\nDSH 插件\n0\n\nAI 顾问\n\n系统\n\n数据与恢复\n\n设置\n实时读取，写入带备份回滚\nv1.0.1 (build 249)\n⌘K\n命令面板\nMCP\n端点库、客户端挂载、市场、凭据引用、活动端点与探测统一在此页管理\n服务市场\n探测全部端点\n添加端点\n刷新 MCP\n端点库与活动端点\n新增、编辑、删除、测试与设置活动端点\n活动端点\n\n端点库为空\n端点凭据引用\n只显示模式、来源与存在性，"

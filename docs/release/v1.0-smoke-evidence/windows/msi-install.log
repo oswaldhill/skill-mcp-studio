@@ -1,0 +1,622 @@
+=== Verbose logging started: 12/23/2026  14:53:47  Build type: SHIP UNICODE 5.00.10011.00  Calling process: C:\Windows\system32\msiexec.exe ===
+MSI (c) (90:E0) [14:53:47:905]: Resetting cached policy values
+MSI (c) (90:E0) [14:53:47:905]: Machine policy value 'Debug' is 0
+MSI (c) (90:E0) [14:53:47:905]: ******* RunEngine:
+           ******* Product: D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\skill-mcp-studio_1.0.1_x64_en-US.msi
+           ******* Action: 
+           ******* CommandLine: **********
+MSI (c) (90:E0) [14:53:47:909]: Client-side and UI is none or basic: Running entire install on the server.
+MSI (c) (90:E0) [14:53:47:909]: Grabbed execution mutex.
+MSI (c) (90:E0) [14:53:47:948]: Cloaking enabled.
+MSI (c) (90:E0) [14:53:47:948]: Attempting to enable all disabled privileges before calling Install on Server
+MSI (c) (90:E0) [14:53:47:950]: Incrementing counter to disable shutdown. Counter after increment: 0
+MSI (s) (60:E0) [14:53:47:964]: Running installation inside multi-package transaction D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\skill-mcp-studio_1.0.1_x64_en-US.msi
+MSI (s) (60:E0) [14:53:47:964]: Grabbed execution mutex.
+MSI (s) (60:30) [14:53:47:966]: Resetting cached policy values
+MSI (s) (60:30) [14:53:47:966]: Machine policy value 'Debug' is 0
+MSI (s) (60:30) [14:53:47:966]: ******* RunEngine:
+           ******* Product: D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\skill-mcp-studio_1.0.1_x64_en-US.msi
+           ******* Action: 
+           ******* CommandLine: **********
+MSI (s) (60:30) [14:53:47:982]: Machine policy value 'DisableUserInstalls' is 0
+MSI (s) (60:30) [14:53:48:012]: Note: 1: 2203 2: C:\Windows\Installer\inprogressinstallinfo.ipi 3: -2147287038 
+MSI (s) (60:30) [14:53:48:016]: SRSetRestorePoint skipped for this transaction.
+MSI (s) (60:30) [14:53:48:020]: Note: 1: 1402 2: HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer 3: 2 
+MSI (s) (60:30) [14:53:48:024]: File will have security applied from OpCode.
+MSI (s) (60:30) [14:53:48:040]: SOFTWARE RESTRICTION POLICY: Verifying package --> 'D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\skill-mcp-studio_1.0.1_x64_en-US.msi' against software restriction policy
+MSI (s) (60:30) [14:53:48:042]: SOFTWARE RESTRICTION POLICY: D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\skill-mcp-studio_1.0.1_x64_en-US.msi has a digital signature
+MSI (s) (60:30) [14:53:48:109]: SOFTWARE RESTRICTION POLICY: D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\skill-mcp-studio_1.0.1_x64_en-US.msi is permitted to run at the 'unrestricted' authorization level.
+MSI (s) (60:30) [14:53:48:109]: MSCOREE not loaded loading copy from system32
+MSI (s) (60:30) [14:53:48:143]: End dialog not enabled
+MSI (s) (60:30) [14:53:48:145]: Original package ==> D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\skill-mcp-studio_1.0.1_x64_en-US.msi
+MSI (s) (60:30) [14:53:48:145]: Package we're running from ==> C:\Windows\Installer\72b92.msi
+MSI (s) (60:30) [14:53:48:145]: APPCOMPAT: Compatibility mode property overrides found.
+MSI (s) (60:30) [14:53:48:165]: APPCOMPAT: looking for appcompat database entry with ProductCode '{2D21E817-AA0E-49D8-B959-F6DD8AF5D52F}'.
+MSI (s) (60:30) [14:53:48:176]: APPCOMPAT: no matching ProductCode found in database.
+MSI (s) (60:30) [14:53:48:497]: Machine policy value 'TransformsSecure' is 1
+MSI (s) (60:30) [14:53:48:497]: Machine policy value 'DisablePatch' is 0
+MSI (s) (60:30) [14:53:48:497]: Machine policy value 'AllowLockdownPatch' is 0
+MSI (s) (60:30) [14:53:48:497]: Machine policy value 'DisableLUAPatching' is 0
+MSI (s) (60:30) [14:53:48:497]: Machine policy value 'DisableFlyWeightPatching' is 0
+MSI (s) (60:30) [14:53:48:499]: APPCOMPAT: looking for appcompat database entry with ProductCode '{2D21E817-AA0E-49D8-B959-F6DD8AF5D52F}'.
+MSI (s) (60:30) [14:53:48:501]: APPCOMPAT: no matching ProductCode found in database.
+MSI (s) (60:30) [14:53:48:523]: Transforms are not secure.
+MSI (s) (60:30) [14:53:48:523]: PROPERTY CHANGE: Adding MsiLogFileLocation property. Its value is 'D:\a\skill-mcp-studio\skill-mcp-studio\smoke-evidence\msi-install.log'.
+MSI (s) (60:30) [14:53:48:523]: Command Line: REBOOT=ReallySuppress INSTALLDIR=D:\a\_temp\smoke-msi-install CURRENTDIRECTORY=D:\a\skill-mcp-studio\skill-mcp-studio CLIENTUILEVEL=3 CLIENTPROCESSID=5520 
+MSI (s) (60:30) [14:53:48:523]: PROPERTY CHANGE: Adding PackageCode property. Its value is '{94EAD4DA-3D18-4FB4-A8B9-2DDCF011CC84}'.
+MSI (s) (60:30) [14:53:48:523]: Product Code passed to Engine.Initialize:           ''
+MSI (s) (60:30) [14:53:48:523]: Product Code from property table before transforms: '{2D21E817-AA0E-49D8-B959-F6DD8AF5D52F}'
+MSI (s) (60:30) [14:53:48:523]: Product Code from property table after transforms:  '{2D21E817-AA0E-49D8-B959-F6DD8AF5D52F}'
+MSI (s) (60:30) [14:53:48:523]: Product not registered: beginning first-time install
+MSI (s) (60:30) [14:53:48:523]: Product {2D21E817-AA0E-49D8-B959-F6DD8AF5D52F} is not managed.
+MSI (s) (60:30) [14:53:48:523]: MSI_LUA: Credential prompt not required, user is an admin
+MSI (s) (60:30) [14:53:48:523]: PROPERTY CHANGE: Adding ProductState property. Its value is '-1'.
+MSI (s) (60:30) [14:53:48:525]: Entering CMsiConfigurationManager::SetLastUsedSource.
+MSI (s) (60:30) [14:53:48:525]: User policy value 'SearchOrder' is 'nmu'
+MSI (s) (60:30) [14:53:48:525]: Adding new sources is allowed.
+MSI (s) (60:30) [14:53:48:525]: PROPERTY CHANGE: Adding PackagecodeChanging property. Its value is '1'.
+MSI (s) (60:30) [14:53:48:525]: Package name extracted from package path: 'skill-mcp-studio_1.0.1_x64_en-US.msi'
+MSI (s) (60:30) [14:53:48:525]: Package to be registered: 'skill-mcp-studio_1.0.1_x64_en-US.msi'
+MSI (s) (60:30) [14:53:48:525]: Note: 1: 2205 2:  3: Error 
+MSI (s) (60:30) [14:53:48:525]: Note: 1: 2262 2: AdminProperties 3: -2147287038 
+MSI (s) (60:30) [14:53:48:527]: Machine policy value 'DisableMsi' is 1
+MSI (s) (60:30) [14:53:48:527]: Machine policy value 'AlwaysInstallElevated' is 0
+MSI (s) (60:30) [14:53:48:527]: User policy value 'AlwaysInstallElevated' is 0
+MSI (s) (60:30) [14:53:48:527]: Product installation will be elevated because user is admin and product is being installed per-machine.
+MSI (s) (60:30) [14:53:48:527]: Running product '{2D21E817-AA0E-49D8-B959-F6DD8AF5D52F}' with elevated privileges: Product is assigned.
+MSI (s) (60:30) [14:53:48:527]: PROPERTY CHANGE: Adding REBOOT property. Its value is 'ReallySuppress'.
+MSI (s) (60:30) [14:53:48:527]: PROPERTY CHANGE: Adding INSTALLDIR property. Its value is 'D:\a\_temp\smoke-msi-install'.
+MSI (s) (60:30) [14:53:48:527]: PROPERTY CHANGE: Adding CURRENTDIRECTORY property. Its value is 'D:\a\skill-mcp-studio\skill-mcp-studio'.
+MSI (s) (60:30) [14:53:48:527]: PROPERTY CHANGE: Adding CLIENTUILEVEL property. Its value is '3'.
+MSI (s) (60:30) [14:53:48:527]: PROPERTY CHANGE: Adding CLIENTPROCESSID property. Its value is '5520'.
+MSI (s) (60:30) [14:53:48:527]: Machine policy value 'DisableAutomaticApplicationShutdown' is 0
+MSI (s) (60:30) [14:53:48:533]: PROPERTY CHANGE: Adding MsiRestartManagerSessionKey property. Its value is 'e449460669991545b76b5766eb66b5b8'.
+MSI (s) (60:30) [14:53:48:533]: RESTART MANAGER: Session opened.
+MSI (s) (60:30) [14:53:48:533]: PROPERTY CHANGE: Adding MsiSystemRebootPending property. Its value is '1'.
+MSI (s) (60:30) [14:53:48:533]: TRANSFORMS property is now: 
+MSI (s) (60:30) [14:53:48:533]: PROPERTY CHANGE: Adding VersionDatabase property. Its value is '450'.
+MSI (s) (60:30) [14:53:48:537]: SHELL32::SHGetFolderPath returned: C:\Users\user\AppData\Roaming
+MSI (s) (60:30) [14:53:48:538]: SHELL32::SHGetFolderPath returned: C:\Users\user\Favorites
+MSI (s) (60:30) [14:53:48:540]: SHELL32::SHGetFolderPath returned: C:\Users\user\AppData\Roaming\Microsoft\Windows\Network Shortcuts
+MSI (s) (60:30) [14:53:48:542]: SHELL32::SHGetFolderPath returned: C:\Users\user\Documents
+MSI (s) (60:30) [14:53:48:543]: SHELL32::SHGetFolderPath returned: C:\Users\user\AppData\Roaming\Microsoft\Windows\Printer Shortcuts
+MSI (s) (60:30) [14:53:48:544]: SHELL32::SHGetFolderPath returned: C:\Users\user\AppData\Roaming\Microsoft\Windows\Recent
+MSI (s) (60:30) [14:53:48:545]: SHELL32::SHGetFolderPath returned: C:\Users\user\AppData\Roaming\Microsoft\Windows\SendTo
+MSI (s) (60:30) [14:53:48:547]: SHELL32::SHGetFolderPath returned: C:\Users\user\AppData\Roaming\Microsoft\Windows\Templates
+MSI (s) (60:30) [14:53:48:547]: SHELL32::SHGetFolderPath returned: C:\ProgramData
+MSI (s) (60:30) [14:53:48:547]: SHELL32::SHGetFolderPath returned: C:\Users\user\AppData\Local
+MSI (s) (60:30) [14:53:48:550]: SHELL32::SHGetFolderPath returned: C:\Users\user\Pictures
+MSI (s) (60:30) [14:53:48:552]: SHELL32::SHGetFolderPath returned: C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Administrative Tools
+MSI (s) (60:30) [14:53:48:554]: SHELL32::SHGetFolderPath returned: C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Startup
+MSI (s) (60:30) [14:53:48:554]: SHELL32::SHGetFolderPath returned: C:\ProgramData\Microsoft\Windows\Start Menu\Programs
+MSI (s) (60:30) [14:53:48:556]: SHELL32::SHGetFolderPath returned: C:\ProgramData\Microsoft\Windows\Start Menu
+MSI (s) (60:30) [14:53:48:557]: SHELL32::SHGetFolderPath returned: C:\Users\user\Desktop
+MSI (s) (60:30) [14:53:48:560]: SHELL32::SHGetFolderPath returned: C:\Users\user\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Administrative Tools
+MSI (s) (60:30) [14:53:48:561]: SHELL32::SHGetFolderPath returned: C:\Users\user\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup
+MSI (s) (60:30) [14:53:48:562]: SHELL32::SHGetFolderPath returned: C:\Users\user\AppData\Roaming\Microsoft\Windows\Start Menu\Programs
+MSI (s) (60:30) [14:53:48:563]: SHELL32::SHGetFolderPath returned: C:\Users\user\AppData\Roaming\Microsoft\Windows\Start Menu
+MSI (s) (60:30) [14:53:48:565]: SHELL32::SHGetFolderPath returned: C:\Users\user\Desktop
+MSI (s) (60:30) [14:53:48:567]: SHELL32::SHGetFolderPath returned: C:\ProgramData\Microsoft\Windows\Templates
+MSI (s) (60:30) [14:53:48:567]: SHELL32::SHGetFolderPath returned: C:\Windows\Fonts
+MSI (s) (60:30) [14:53:48:567]: Note: 1: 2898 2: MS Sans Serif 3: MS Sans Serif 4: 0 5: 16 
+MSI (s) (60:30) [14:53:48:575]: MSI_LUA: Setting MsiRunningElevated property to 1 because the install is already running elevated.
+MSI (s) (60:30) [14:53:48:575]: PROPERTY CHANGE: Adding MsiRunningElevated property. Its value is '1'.
+MSI (s) (60:30) [14:53:48:575]: PROPERTY CHANGE: Adding Privileged property. Its value is '1'.
+MSI (s) (60:30) [14:53:48:575]: Note: 1: 1402 2: HKEY_CURRENT_USER\Software\Microsoft\MS Setup (ACME)\User Info 3: 2 
+MSI (s) (60:30) [14:53:48:575]: Note: 1: 1402 2: HKEY_CURRENT_USER\Software\Microsoft\MS Setup (ACME)\User Info 3: 2 
+MSI (s) (60:30) [14:53:48:575]: PROPERTY CHANGE: Adding DATABASE property. Its value is 'C:\Windows\Installer\72b92.msi'.
+MSI (s) (60:30) [14:53:48:575]: PROPERTY CHANGE: Adding OriginalDatabase property. Its value is 'D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\skill-mcp-studio_1.0.1_x64_en-US.msi'.
+MSI (s) (60:30) [14:53:48:575]: Machine policy value 'MsiDisableEmbeddedUI' is 0
+MSI (s) (60:30) [14:53:48:575]: EEUI - Disabling MsiEmbeddedUI for service because it's not a quiet/basic install
+MSI (s) (60:30) [14:53:48:575]: Note: 1: 2205 2:  3: PatchPackage 
+MSI (s) (60:30) [14:53:48:575]: Machine policy value 'DisableRollback' is 0
+MSI (s) (60:30) [14:53:48:575]: User policy value 'DisableRollback' is 0
+MSI (s) (60:30) [14:53:48:575]: PROPERTY CHANGE: Adding UILevel property. Its value is '2'.
+=== Logging started: 12/23/2026  14:53:48 ===
+MSI (s) (60:30) [14:53:48:575]: Note: 1: 2203 2: C:\Windows\Installer\inprogressinstallinfo.ipi 3: -2147287038 
+MSI (s) (60:30) [14:53:48:575]: Note: 1: 2205 2:  3: LaunchCondition 
+MSI (s) (60:30) [14:53:48:575]: Note: 1: 2228 2:  3: LaunchCondition 4: SELECT `Condition` FROM `LaunchCondition` 
+MSI (s) (60:30) [14:53:48:577]: APPCOMPAT: [DetectVersionLaunchCondition] Failed to initialize pRecErr.
+MSI (s) (60:30) [14:53:48:577]: PROPERTY CHANGE: Adding ACTION property. Its value is 'INSTALL'.
+MSI (s) (60:30) [14:53:48:577]: Doing action: INSTALL
+MSI (s) (60:30) [14:53:48:577]: Note: 1: 2205 2:  3: ActionText 
+Action start 14:53:48: INSTALL.
+MSI (s) (60:30) [14:53:48:579]: Running ExecuteSequence
+MSI (s) (60:30) [14:53:48:579]: Doing action: FindRelatedProducts
+MSI (s) (60:30) [14:53:48:579]: Note: 1: 2205 2:  3: ActionText 
+Action start 14:53:48: FindRelatedProducts.
+MSI (s) (60:30) [14:53:48:581]: Doing action: AppSearch
+MSI (s) (60:30) [14:53:48:581]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: FindRelatedProducts. Return value 1.
+Action start 14:53:48: AppSearch.
+MSI (s) (60:30) [14:53:48:581]: Note: 1: 2262 2: Signature 3: -2147287038 
+MSI (s) (60:30) [14:53:48:581]: Note: 1: 1402 2: HKEY_CURRENT_USER\Software\skillmcp\skill-mcp-studio 3: 2 
+MSI (s) (60:30) [14:53:48:581]: Note: 1: 2262 2: Signature 3: -2147287038 
+MSI (s) (60:30) [14:53:48:581]: Note: 1: 1402 2: HKEY_CURRENT_USER\Software\skillmcp\skill-mcp-studio 3: 2 
+MSI (s) (60:30) [14:53:48:583]: Note: 1: 2262 2: Signature 3: -2147287038 
+MSI (s) (60:30) [14:53:48:583]: PROPERTY CHANGE: Adding INSTALLED_WEBVIEW2_VERSION property. Its value is '158.0.4370.61'.
+MSI (s) (60:30) [14:53:48:583]: Note: 1: 2262 2: Signature 3: -2147287038 
+MSI (s) (60:30) [14:53:48:583]: Note: 1: 1402 2: HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5} 3: 2 
+MSI (s) (60:30) [14:53:48:583]: Note: 1: 2262 2: Signature 3: -2147287038 
+MSI (s) (60:30) [14:53:48:583]: Note: 1: 1402 2: HKEY_CURRENT_USER\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5} 3: 2 
+MSI (s) (60:30) [14:53:48:583]: Doing action: ValidateProductID
+MSI (s) (60:30) [14:53:48:583]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: AppSearch. Return value 1.
+Action start 14:53:48: ValidateProductID.
+MSI (s) (60:30) [14:53:48:583]: Doing action: CostInitialize
+MSI (s) (60:30) [14:53:48:583]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: ValidateProductID. Return value 1.
+MSI (s) (60:30) [14:53:48:583]: Machine policy value 'MaxPatchCacheSize' is 10
+MSI (s) (60:30) [14:53:48:589]: PROPERTY CHANGE: Adding ROOTDRIVE property. Its value is 'D:\'.
+MSI (s) (60:30) [14:53:48:589]: PROPERTY CHANGE: Adding CostingComplete property. Its value is '0'.
+MSI (s) (60:30) [14:53:48:589]: Note: 1: 2205 2:  3: Patch 
+MSI (s) (60:30) [14:53:48:589]: Note: 1: 2205 2:  3: PatchPackage 
+MSI (s) (60:30) [14:53:48:589]: Note: 1: 2205 2:  3: MsiPatchHeaders 
+MSI (s) (60:30) [14:53:48:589]: Note: 1: 2205 2:  3: __MsiPatchFileList 
+MSI (s) (60:30) [14:53:48:589]: Note: 1: 2205 2:  3: PatchPackage 
+MSI (s) (60:30) [14:53:48:589]: Note: 1: 2228 2:  3: PatchPackage 4: SELECT `DiskId`, `PatchId`, `LastSequence` FROM `Media`, `PatchPackage` WHERE `Media`.`DiskId`=`PatchPackage`.`Media_` ORDER BY `DiskId`  
+MSI (s) (60:30) [14:53:48:589]: Note: 1: 2205 2:  3: Patch 
+Action start 14:53:48: CostInitialize.
+MSI (s) (60:30) [14:53:48:589]: Doing action: FileCost
+MSI (s) (60:30) [14:53:48:589]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: CostInitialize. Return value 1.
+MSI (s) (60:30) [14:53:48:591]: Note: 1: 2205 2:  3: MsiAssembly 
+MSI (s) (60:30) [14:53:48:591]: Note: 1: 2205 2:  3: Class 
+MSI (s) (60:30) [14:53:48:591]: Note: 1: 2205 2:  3: Extension 
+MSI (s) (60:30) [14:53:48:591]: Note: 1: 2205 2:  3: TypeLib 
+Action start 14:53:48: FileCost.
+MSI (s) (60:30) [14:53:48:591]: Doing action: CostFinalize
+MSI (s) (60:30) [14:53:48:591]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: FileCost. Return value 1.
+MSI (s) (60:30) [14:53:48:593]: PROPERTY CHANGE: Adding OutOfDiskSpace property. Its value is '0'.
+MSI (s) (60:30) [14:53:48:593]: PROPERTY CHANGE: Adding OutOfNoRbDiskSpace property. Its value is '0'.
+MSI (s) (60:30) [14:53:48:593]: PROPERTY CHANGE: Adding PrimaryVolumeSpaceAvailable property. Its value is '0'.
+MSI (s) (60:30) [14:53:48:593]: PROPERTY CHANGE: Adding PrimaryVolumeSpaceRequired property. Its value is '0'.
+MSI (s) (60:30) [14:53:48:593]: PROPERTY CHANGE: Adding PrimaryVolumeSpaceRemaining property. Its value is '0'.
+MSI (s) (60:30) [14:53:48:593]: Note: 1: 2205 2:  3: Patch 
+MSI (s) (60:30) [14:53:48:593]: Note: 1: 2205 2:  3: Condition 
+MSI (s) (60:30) [14:53:48:593]: PROPERTY CHANGE: Adding TARGETDIR property. Its value is 'D:\'.
+MSI (s) (60:30) [14:53:48:593]: PROPERTY CHANGE: Adding ApplicationProgramsFolder property. Its value is 'C:\ProgramData\Microsoft\Windows\Start Menu\Programs\skill-mcp-studio\'.
+MSI (s) (60:30) [14:53:48:593]: PROPERTY CHANGE: Modifying INSTALLDIR property. Its current value is 'D:\a\_temp\smoke-msi-install'. Its new value: 'D:\a\_temp\smoke-msi-install\'.
+MSI (s) (60:30) [14:53:48:593]: PROPERTY CHANGE: Adding I9f09089be40d485487c22c674ccaf9c4 property. Its value is 'D:\a\_temp\smoke-msi-install\binaries\'.
+MSI (s) (60:30) [14:53:48:593]: Target path resolution complete. Dumping Directory table...
+MSI (s) (60:30) [14:53:48:593]: Note: target paths subject to change (via custom actions or browsing)
+MSI (s) (60:30) [14:53:48:593]: Dir (target): Key: TARGETDIR	, Object: D:\
+MSI (s) (60:30) [14:53:48:593]: Dir (target): Key: WindowsFolder	, Object: C:\Windows\
+MSI (s) (60:30) [14:53:48:593]: Dir (target): Key: ProgramMenuFolder	, Object: C:\ProgramData\Microsoft\Windows\Start Menu\Programs\
+MSI (s) (60:30) [14:53:48:593]: Dir (target): Key: ApplicationProgramsFolder	, Object: C:\ProgramData\Microsoft\Windows\Start Menu\Programs\skill-mcp-studio\
+MSI (s) (60:30) [14:53:48:593]: Dir (target): Key: DesktopFolder	, Object: C:\Users\user\Desktop\
+MSI (s) (60:30) [14:53:48:593]: Dir (target): Key: ProgramFiles64Folder	, Object: C:\Program Files\
+MSI (s) (60:30) [14:53:48:593]: Dir (target): Key: INSTALLDIR	, Object: D:\a\_temp\smoke-msi-install\
+MSI (s) (60:30) [14:53:48:593]: Dir (target): Key: I9f09089be40d485487c22c674ccaf9c4	, Object: D:\a\_temp\smoke-msi-install\binaries\
+MSI (s) (60:30) [14:53:48:593]: PROPERTY CHANGE: Adding INSTALLLEVEL property. Its value is '1'.
+MSI (s) (60:30) [14:53:48:593]: Note: 1: 2205 2:  3: MsiAssembly 
+MSI (s) (60:30) [14:53:48:593]: Note: 1: 2228 2:  3: MsiAssembly 4:  SELECT `MsiAssembly`.`Attributes`, `MsiAssembly`.`File_Application`, `MsiAssembly`.`File_Manifest`,  `Component`.`KeyPath` FROM `MsiAssembly`, `Component` WHERE  `MsiAssembly`.`Component_` = `Component`.`Component` AND `MsiAssembly`.`Component_` = ? 
+Action start 14:53:48: CostFinalize.
+MSI (s) (60:30) [14:53:48:594]: Doing action: SetARPINSTALLLOCATION
+MSI (s) (60:30) [14:53:48:594]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: CostFinalize. Return value 1.
+MSI (s) (60:30) [14:53:48:594]: PROPERTY CHANGE: Adding ARPINSTALLLOCATION property. Its value is 'D:\a\_temp\smoke-msi-install\'.
+Action start 14:53:48: SetARPINSTALLLOCATION.
+MSI (s) (60:30) [14:53:48:594]: Doing action: MigrateFeatureStates
+MSI (s) (60:30) [14:53:48:594]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: SetARPINSTALLLOCATION. Return value 1.
+Action start 14:53:48: MigrateFeatureStates.
+MSI (s) (60:30) [14:53:48:594]: Doing action: InstallValidate
+MSI (s) (60:30) [14:53:48:594]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: MigrateFeatureStates. Return value 0.
+MSI (s) (60:30) [14:53:48:594]: PROPERTY CHANGE: Deleting MsiRestartManagerSessionKey property. Its current value is 'e449460669991545b76b5766eb66b5b8'.
+MSI (s) (60:30) [14:53:48:594]: Feature: ShortcutsFeature; Installed: Absent;   Request: Local;   Action: Local
+MSI (s) (60:30) [14:53:48:594]: Feature: MainProgram; Installed: Absent;   Request: Local;   Action: Local
+MSI (s) (60:30) [14:53:48:594]: Feature: Environment; Installed: Absent;   Request: Local;   Action: Local
+MSI (s) (60:30) [14:53:48:594]: Feature: External; Installed: Absent;   Request: Local;   Action: Local
+MSI (s) (60:30) [14:53:48:594]: Component: ApplicationShortcutDesktop; Installed: Absent;   Request: Local;   Action: Local
+MSI (s) (60:30) [14:53:48:594]: Component: RegistryEntries; Installed: Absent;   Request: Local;   Action: Local
+MSI (s) (60:30) [14:53:48:594]: Component: Path; Installed: Absent;   Request: Local;   Action: Local
+MSI (s) (60:30) [14:53:48:594]: Component: Ifb681b7db6884d878eff7129affa0036; Installed: Absent;   Request: Local;   Action: Local
+MSI (s) (60:30) [14:53:48:594]: Component: CMP_UninstallShortcut; Installed: Absent;   Request: Local;   Action: Local
+MSI (s) (60:30) [14:53:48:594]: Component: ApplicationShortcut; Installed: Absent;   Request: Local;   Action: Local
+MSI (s) (60:30) [14:53:48:594]: Component: __ApplicationShortcutDesktop65; Installed: Null;   Request: Local;   Action: Local
+MSI (s) (60:30) [14:53:48:594]: Component: __RegistryEntries65; Installed: Null;   Request: Local;   Action: Local
+MSI (s) (60:30) [14:53:48:594]: Component: __CMP_UninstallShortcut65; Installed: Null;   Request: Local;   Action: Local
+MSI (s) (60:30) [14:53:48:594]: Component: __ApplicationShortcut65; Installed: Null;   Request: Local;   Action: Local
+MSI (s) (60:30) [14:53:48:594]: Note: 1: 2205 2:  3: BindImage 
+MSI (s) (60:30) [14:53:48:594]: Note: 1: 2205 2:  3: ProgId 
+MSI (s) (60:30) [14:53:48:594]: Note: 1: 2205 2:  3: PublishComponent 
+MSI (s) (60:30) [14:53:48:594]: Note: 1: 2205 2:  3: SelfReg 
+MSI (s) (60:30) [14:53:48:594]: Note: 1: 2205 2:  3: Extension 
+MSI (s) (60:30) [14:53:48:594]: Note: 1: 2205 2:  3: Font 
+MSI (s) (60:30) [14:53:48:594]: Note: 1: 2205 2:  3: Class 
+MSI (s) (60:30) [14:53:48:594]: Note: 1: 2205 2:  3: TypeLib 
+Action start 14:53:48: InstallValidate.
+MSI (s) (60:30) [14:53:48:596]: Note: 1: 2205 2:  3: _RemoveFilePath 
+MSI (s) (60:30) [14:53:48:598]: PROPERTY CHANGE: Modifying CostingComplete property. Its current value is '0'. Its new value: '1'.
+MSI (s) (60:30) [14:53:48:598]: Note: 1: 2205 2:  3: BindImage 
+MSI (s) (60:30) [14:53:48:598]: Note: 1: 2205 2:  3: ProgId 
+MSI (s) (60:30) [14:53:48:598]: Note: 1: 2205 2:  3: PublishComponent 
+MSI (s) (60:30) [14:53:48:598]: Note: 1: 2205 2:  3: SelfReg 
+MSI (s) (60:30) [14:53:48:598]: Note: 1: 2205 2:  3: Extension 
+MSI (s) (60:30) [14:53:48:598]: Note: 1: 2205 2:  3: Font 
+MSI (s) (60:30) [14:53:48:598]: Note: 1: 2205 2:  3: Class 
+MSI (s) (60:30) [14:53:48:598]: Note: 1: 2205 2:  3: TypeLib 
+MSI (s) (60:30) [14:53:48:598]: Note: 1: 2727 2:  
+MSI (s) (60:30) [14:53:48:598]: Note: 1: 2205 2:  3: FilesInUse 
+MSI (s) (60:30) [14:53:48:616]: Note: 1: 2727 2:  
+MSI (s) (60:30) [14:53:48:618]: Doing action: SetARPNOMODIFY
+MSI (s) (60:30) [14:53:48:618]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: InstallValidate. Return value 1.
+Action start 14:53:48: SetARPNOMODIFY.
+MSI (s) (60:30) [14:53:48:618]: Doing action: InstallInitialize
+MSI (s) (60:30) [14:53:48:618]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: SetARPNOMODIFY. Return value 1.
+MSI (s) (60:30) [14:53:48:618]: Machine policy value 'AlwaysInstallElevated' is 0
+MSI (s) (60:30) [14:53:48:618]: User policy value 'AlwaysInstallElevated' is 0
+MSI (s) (60:30) [14:53:48:618]: BeginTransaction: Locking Server
+MSI (s) (60:30) [14:53:48:618]: Note: 1: 2203 2: C:\Windows\Installer\inprogressinstallinfo.ipi 3: -2147287038 
+MSI (s) (60:30) [14:53:48:618]: SRSetRestorePoint skipped for this transaction.
+MSI (s) (60:30) [14:53:48:618]: Note: 1: 2203 2: C:\Windows\Installer\inprogressinstallinfo.ipi 3: -2147287038 
+MSI (s) (60:30) [14:53:48:618]: Server not locked: locking for product {2D21E817-AA0E-49D8-B959-F6DD8AF5D52F}
+Action start 14:53:48: InstallInitialize.
+MSI (s) (60:30) [14:53:48:640]: Doing action: RemoveExistingProducts
+MSI (s) (60:30) [14:53:48:640]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: InstallInitialize. Return value 1.
+MSI (s) (60:30) [14:53:48:640]: Note: 1: 2205 2:  3: Error 
+MSI (s) (60:30) [14:53:48:640]: Note: 1: 2228 2:  3: Error 4: SELECT `Message` FROM `Error` WHERE `Error` = 22 
+Action start 14:53:48: RemoveExistingProducts.
+MSI (s) (60:30) [14:53:48:640]: Note: 1: 2205 2:  3: Error 
+MSI (s) (60:30) [14:53:48:640]: Note: 1: 2228 2:  3: Error 4: SELECT `Message` FROM `Error` WHERE `Error` = 23 
+MSI (s) (60:30) [14:53:48:640]: Note: 1: 2205 2:  3: Error 
+MSI (s) (60:30) [14:53:48:640]: Note: 1: 2228 2:  3: Error 4: SELECT `Message` FROM `Error` WHERE `Error` = 16 
+MSI (s) (60:30) [14:53:48:640]: Note: 1: 2205 2:  3: Error 
+MSI (s) (60:30) [14:53:48:640]: Note: 1: 2228 2:  3: Error 4: SELECT `Message` FROM `Error` WHERE `Error` = 21 
+MSI (s) (60:30) [14:53:48:640]: Doing action: ProcessComponents
+MSI (s) (60:30) [14:53:48:640]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: RemoveExistingProducts. Return value 1.
+MSI (s) (60:30) [14:53:48:642]: Note: 1: 2205 2:  3: MsiPatchCertificate 
+MSI (s) (60:30) [14:53:48:642]: LUA patching is disabled: missing MsiPatchCertificate table
+MSI (s) (60:30) [14:53:48:642]: Resolving source.
+MSI (s) (60:30) [14:53:48:642]: Resolving source to launched-from source.
+MSI (s) (60:30) [14:53:48:642]: Setting launched-from source as last-used.
+MSI (s) (60:30) [14:53:48:642]: PROPERTY CHANGE: Adding SourceDir property. Its value is 'D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\'.
+MSI (s) (60:30) [14:53:48:642]: PROPERTY CHANGE: Adding SOURCEDIR property. Its value is 'D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\'.
+MSI (s) (60:30) [14:53:48:642]: PROPERTY CHANGE: Adding SourcedirProduct property. Its value is '{2D21E817-AA0E-49D8-B959-F6DD8AF5D52F}'.
+MSI (s) (60:30) [14:53:48:642]: SOURCEDIR ==> D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\
+MSI (s) (60:30) [14:53:48:642]: SOURCEDIR product ==> {2D21E817-AA0E-49D8-B959-F6DD8AF5D52F}
+MSI (s) (60:30) [14:53:48:642]: Determining source type
+MSI (s) (60:30) [14:53:48:642]: Source type from package 'skill-mcp-studio_1.0.1_x64_en-US.msi': 2
+MSI (s) (60:30) [14:53:48:646]: SECREPAIR: Hash Database: C:\Windows\Installer\SourceHash{2D21E817-AA0E-49D8-B959-F6DD8AF5D52F}
+MSI (s) (60:30) [14:53:48:656]: Note: 1: 2262 2: SourceHash 3: -2147287038 
+MSI (s) (60:30) [14:53:48:662]: SECREPAIR: New Hash Database creation complete.
+MSI (s) (60:30) [14:53:48:691]: Source path resolution complete. Dumping Directory table...
+MSI (s) (60:30) [14:53:48:691]: Dir (source): Key: TARGETDIR	, Object: D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\	, LongSubPath: 	, ShortSubPath: 
+MSI (s) (60:30) [14:53:48:691]: Dir (source): Key: WindowsFolder	, Object: D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\	, LongSubPath: 	, ShortSubPath: 
+MSI (s) (60:30) [14:53:48:691]: Dir (source): Key: ProgramMenuFolder	, Object: D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\	, LongSubPath: 	, ShortSubPath: 
+MSI (s) (60:30) [14:53:48:691]: Dir (source): Key: ApplicationProgramsFolder	, Object: D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\	, LongSubPath: skill-mcp-studio\	, ShortSubPath: 8nnxa1zj\
+MSI (s) (60:30) [14:53:48:691]: Dir (source): Key: DesktopFolder	, Object: D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\	, LongSubPath: Desktop\	, ShortSubPath: 
+MSI (s) (60:30) [14:53:48:691]: Dir (source): Key: ProgramFiles64Folder	, Object: D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\	, LongSubPath: PFiles\	, ShortSubPath: 
+MSI (s) (60:30) [14:53:48:691]: Dir (source): Key: INSTALLDIR	, Object: D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\	, LongSubPath: PFiles\skill-mcp-studio\	, ShortSubPath: PFiles\zrk3eojx\
+MSI (s) (60:30) [14:53:48:691]: Dir (source): Key: I9f09089be40d485487c22c674ccaf9c4	, Object: D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\	, LongSubPath: PFiles\skill-mcp-studio\binaries\	, ShortSubPath: PFiles\zrk3eojx\binaries\
+MSI (s) (60:30) [14:53:48:691]: Note: 1: 2205 2:  3: ActionText 
+MSI (s) (60:30) [14:53:48:691]: Note: 1: 2205 2:  3: ActionText 
+MSI (s) (60:30) [14:53:48:691]: Note: 1: 2205 2:  3: ActionText 
+Action start 14:53:48: ProcessComponents.
+MSI (s) (60:30) [14:53:48:696]: Doing action: UnpublishFeatures
+MSI (s) (60:30) [14:53:48:696]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: ProcessComponents. Return value 1.
+Action start 14:53:48: UnpublishFeatures.
+MSI (s) (60:30) [14:53:48:696]: Doing action: RemoveRegistryValues
+MSI (s) (60:30) [14:53:48:696]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: UnpublishFeatures. Return value 1.
+Action start 14:53:48: RemoveRegistryValues.
+MSI (s) (60:30) [14:53:48:696]: Skipping action: RemoveShortcuts (condition is false)
+MSI (s) (60:30) [14:53:48:696]: Doing action: RemoveFiles
+MSI (s) (60:30) [14:53:48:696]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: RemoveRegistryValues. Return value 1.
+Action start 14:53:48: RemoveFiles.
+MSI (s) (60:30) [14:53:48:698]: Doing action: RemoveFolders
+MSI (s) (60:30) [14:53:48:698]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: RemoveFiles. Return value 1.
+Action start 14:53:48: RemoveFolders.
+MSI (s) (60:30) [14:53:48:698]: Doing action: CreateFolders
+MSI (s) (60:30) [14:53:48:698]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: RemoveFolders. Return value 1.
+Action start 14:53:48: CreateFolders.
+MSI (s) (60:30) [14:53:48:700]: Doing action: InstallFiles
+MSI (s) (60:30) [14:53:48:700]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: CreateFolders. Return value 1.
+Action start 14:53:48: InstallFiles.
+MSI (s) (60:30) [14:53:48:700]: Note: 1: 2205 2:  3: Patch 
+MSI (s) (60:30) [14:53:48:700]: Note: 1: 2228 2:  3: Patch 4: SELECT `Patch`.`File_`, `Patch`.`Header`, `Patch`.`Attributes`, `Patch`.`Sequence`, `Patch`.`StreamRef_` FROM `Patch` WHERE `Patch`.`File_` = ? AND `Patch`.`#_MsiActive`=? ORDER BY `Patch`.`Sequence` 
+MSI (s) (60:30) [14:53:48:700]: Note: 1: 2205 2:  3: Error 
+MSI (s) (60:30) [14:53:48:700]: Note: 1: 2228 2:  3: Error 4: SELECT `Message` FROM `Error` WHERE `Error` = 1302 
+MSI (s) (60:30) [14:53:48:700]: Note: 1: 2205 2:  3: MsiSFCBypass 
+MSI (s) (60:30) [14:53:48:700]: Note: 1: 2228 2:  3: MsiSFCBypass 4: SELECT `File_` FROM `MsiSFCBypass` WHERE `File_` = ? 
+MSI (s) (60:30) [14:53:48:700]: Note: 1: 2205 2:  3: MsiPatchHeaders 
+MSI (s) (60:30) [14:53:48:700]: Note: 1: 2228 2:  3: MsiPatchHeaders 4: SELECT `Header` FROM `MsiPatchHeaders` WHERE `StreamRef` = ? 
+MSI (s) (60:30) [14:53:48:702]: Note: 1: 2205 2:  3: PatchPackage 
+MSI (s) (60:30) [14:53:48:702]: Note: 1: 2205 2:  3: MsiPatchHeaders 
+MSI (s) (60:30) [14:53:48:702]: Note: 1: 2205 2:  3: PatchPackage 
+MSI (s) (60:30) [14:53:48:702]: Doing action: CreateShortcuts
+MSI (s) (60:30) [14:53:48:702]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: InstallFiles. Return value 1.
+Action start 14:53:48: CreateShortcuts.
+MSI (s) (60:30) [14:53:48:705]: Doing action: WriteRegistryValues
+MSI (s) (60:30) [14:53:48:705]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: CreateShortcuts. Return value 1.
+Action start 14:53:48: WriteRegistryValues.
+MSI (s) (60:30) [14:53:48:705]: Doing action: RegisterUser
+MSI (s) (60:30) [14:53:48:705]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: WriteRegistryValues. Return value 1.
+Action start 14:53:48: RegisterUser.
+MSI (s) (60:30) [14:53:48:707]: Doing action: RegisterProduct
+MSI (s) (60:30) [14:53:48:707]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: RegisterUser. Return value 1.
+MSI (s) (60:30) [14:53:48:707]: Note: 1: 2205 2:  3: Error 
+MSI (s) (60:30) [14:53:48:707]: Note: 1: 2228 2:  3: Error 4: SELECT `Message` FROM `Error` WHERE `Error` = 1302 
+Action start 14:53:48: RegisterProduct.
+MSI (s) (60:30) [14:53:48:709]: PROPERTY CHANGE: Adding ProductToBeRegistered property. Its value is '1'.
+MSI (s) (60:30) [14:53:48:709]: Doing action: PublishFeatures
+MSI (s) (60:30) [14:53:48:709]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: RegisterProduct. Return value 1.
+Action start 14:53:48: PublishFeatures.
+MSI (s) (60:30) [14:53:48:711]: Doing action: PublishProduct
+MSI (s) (60:30) [14:53:48:711]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: PublishFeatures. Return value 1.
+Action start 14:53:48: PublishProduct.
+MSI (s) (60:30) [14:53:48:713]: Skipping action: DownloadAndInvokeBootstrapper (condition is false)
+MSI (s) (60:30) [14:53:48:713]: Doing action: InstallFinalize
+MSI (s) (60:30) [14:53:48:713]: Note: 1: 2205 2:  3: ActionText 
+Action ended 14:53:48: PublishProduct. Return value 1.
+MSI (s) (60:30) [14:53:48:713]: Running Script: C:\Windows\Installer\MSI2E32.tmp
+MSI (s) (60:30) [14:53:48:713]: PROPERTY CHANGE: Adding UpdateStarted property. Its value is '1'.
+MSI (s) (60:30) [14:53:48:721]: Note: 1: 2265 2:  3: -2147287035 
+MSI (s) (60:30) [14:53:48:721]: Machine policy value 'DisableRollback' is 0
+MSI (s) (60:30) [14:53:48:721]: Note: 1: 2318 2:  
+MSI (s) (60:30) [14:53:48:723]: Note: 1: 2318 2:  
+MSI (s) (60:30) [14:53:48:723]: Note: 1: 1402 2: HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Installer\Rollback\Scripts 3: 2 
+MSI (s) (60:30) [14:53:48:725]: Executing op: Header(Signature=1397708873,Version=500,Timestamp=1570207417,LangId=0,Platform=589824,ScriptType=1,ScriptMajorVersion=21,ScriptMinorVersion=4,ScriptAttributes=1)
+Action start 14:53:48: InstallFinalize.
+MSI (s) (60:30) [14:53:48:725]: Executing op: ProductInfo(ProductKey={2D21E817-AA0E-49D8-B959-F6DD8AF5D52F},ProductName=skill-mcp-studio,PackageName=skill-mcp-studio_1.0.1_x64_en-US.msi,Language=0,Version=16777217,Assignment=1,ObsoleteArg=0,ProductIcon=ProductIcon,,PackageCode={94EAD4DA-3D18-4FB4-A8B9-2DDCF011CC84},,,InstanceType=0,LUASetting=0,RemoteURTInstalls=0,ProductDeploymentFlags=3)
+MSI (s) (60:30) [14:53:48:725]: Executing op: DialogInfo(Type=0,Argument=0)
+MSI (s) (60:30) [14:53:48:725]: Executing op: DialogInfo(Type=1,Argument=skill-mcp-studio)
+MSI (s) (60:30) [14:53:48:727]: Executing op: RollbackInfo(,RollbackAction=Rollback,RollbackDescription=Rolling back action: [1],,CleanupAction=RollbackCleanup,CleanupDescription=Removing backup files File: [1],)
+MSI (s) (60:30) [14:53:48:727]: Executing op: SetBaseline(Baseline=0,)
+MSI (s) (60:30) [14:53:48:727]: Executing op: SetBaseline(Baseline=1,)
+MSI (s) (60:30) [14:53:48:727]: Executing op: ActionStart(Name=ProcessComponents,Description=Updating component registration,)
+MSI (s) (60:30) [14:53:48:727]: Executing op: ProgressTotal(Total=6,Type=1,ByteEquivalent=24000)
+MSI (s) (60:30) [14:53:48:727]: Executing op: ComponentRegister(ComponentId={B360C030-7EDF-505A-9CE7-8D674ABA7E00},KeyPath=21:\Software\skillmcp\skill-mcp-studio\Desktop Shortcut,State=3,,Disk=1,SharedDllRefCount=0,BinaryType=1)
+MSI (s) (60:30) [14:53:48:727]: Executing op: ComponentRegister(ComponentId={3D05C3E9-971A-5E0A-8CC0-55EBD7B60FBA},KeyPath=21:\Software\skillmcp\skill-mcp-studio\InstallDir,State=3,,Disk=1,SharedDllRefCount=0,BinaryType=1)
+MSI (s) (60:30) [14:53:48:729]: Executing op: ComponentRegister(ComponentId={7F8CC5DE-69DC-5E99-A4D5-CB48F70D87BA},KeyPath=D:\a\_temp\smoke-msi-install\skill-mcp-studio.exe,State=3,,Disk=1,SharedDllRefCount=0,BinaryType=1)
+MSI (s) (60:30) [14:53:48:729]: Executing op: ComponentRegister(ComponentId={4F1908A2-3055-4EA9-9DDD-C72BDEFDDB45},KeyPath=D:\a\_temp\smoke-msi-install\binaries\,State=3,,Disk=1,SharedDllRefCount=0,BinaryType=1)
+MSI (s) (60:30) [14:53:48:731]: Executing op: ComponentRegister(ComponentId={75C154E8-E6DD-587C-98EE-945CD00F47F1},KeyPath=21:\Software\skillmcp\skill-mcp-studio\Uninstaller Shortcut,State=3,,Disk=1,SharedDllRefCount=0,BinaryType=1)
+MSI (s) (60:30) [14:53:48:731]: Executing op: ComponentRegister(ComponentId={3BCCCB10-7027-595C-A275-12558E70C72F},KeyPath=21:\Software\skillmcp\skill-mcp-studio\Start Menu Shortcut,State=3,,Disk=1,SharedDllRefCount=0,BinaryType=1)
+MSI (s) (60:30) [14:53:48:731]: Executing op: ActionStart(Name=CreateFolders,Description=Creating folders Folder: [1],)
+MSI (s) (60:30) [14:53:48:731]: Executing op: FolderCreate(Folder=D:\a\_temp\smoke-msi-install\binaries\,Foreign=0,,)
+MSI (s) (60:30) [14:53:48:733]: Executing op: ActionStart(Name=InstallFiles,Description=Copying new files File: [1],  Directory: [9],  Size: [6],)
+MSI (s) (60:30) [14:53:48:735]: Executing op: ProgressTotal(Total=56019216,Type=0,ByteEquivalent=1)
+MSI (s) (60:30) [14:53:48:735]: Executing op: SetTargetFolder(Folder=D:\a\_temp\smoke-msi-install\)
+MSI (s) (60:30) [14:53:48:735]: Executing op: SetSourceFolder(Folder=1\PFiles\zrk3eojx\|PFiles\skill-mcp-studio\)
+MSI (s) (60:30) [14:53:48:735]: Executing op: ChangeMedia(,MediaPrompt=Please insert the disk: ,MediaCabinet=app.cab,BytesPerTick=65536,CopierType=2,ModuleFileName=C:\Windows\Installer\72b92.msi,,,,,IsFirstPhysicalMedia=1)
+MSI (s) (60:30) [14:53:48:735]: Executing op: FileCopy(SourceName=ysqfa-sv.exe|skill-mcp-studio.exe,SourceCabKey=Path,DestName=skill-mcp-studio.exe,Attributes=1536,FileSize=36214920,PerTick=65536,,VerifyMedia=1,,,,,CheckCRC=0,Version=1.0.1.0,Language=0,InstallMode=62914560,,,,,,,)
+MSI (s) (60:30) [14:53:48:763]: File: D:\a\_temp\smoke-msi-install\skill-mcp-studio.exe;	To be installed;	Won't patch;	No existing file
+MSI (s) (60:30) [14:53:48:763]: Source for file 'Path' is compressed
+MSI (s) (60:30) [14:53:48:933]: Executing op: SetTargetFolder(Folder=D:\a\_temp\smoke-msi-install\binaries\)
+MSI (s) (60:30) [14:53:48:933]: Executing op: SetSourceFolder(Folder=1\PFiles\zrk3eojx\binaries\|PFiles\skill-mcp-studio\binaries\)
+MSI (s) (60:30) [14:53:48:933]: Executing op: FileCopy(SourceName=cnm4pe0i.exe|skill-mcp-studio-cli.exe,SourceCabKey=PathFile_Ifb681b7db6884d878eff7129affa0036,DestName=skill-mcp-studio-cli.exe,Attributes=512,FileSize=19804296,PerTick=65536,,VerifyMedia=1,,,,,CheckCRC=0,,,InstallMode=62914560,HashOptions=0,HashPart1=188480282,HashPart2=-41072766,HashPart3=-1123186148,HashPart4=65795263,,)
+MSI (s) (60:30) [14:53:48:933]: File: D:\a\_temp\smoke-msi-install\binaries\skill-mcp-studio-cli.exe;	To be installed;	Won't patch;	No existing file
+MSI (s) (60:30) [14:53:48:933]: Source for file 'PathFile_Ifb681b7db6884d878eff7129affa0036' is compressed
+MSI (s) (60:30) [14:53:49:036]: Executing op: CacheSizeFlush(,)
+MSI (s) (60:30) [14:53:49:036]: Executing op: ActionStart(Name=CreateShortcuts,Description=Creating shortcuts Shortcut: [1],)
+MSI (s) (60:30) [14:53:49:038]: Executing op: IconCreate(Icon=ProductIcon,Data=BinaryData)
+MSI (s) (60:30) [14:53:49:044]: Executing op: SetTargetFolder(Folder=23\skill-mcp-studio\)
+MSI (s) (60:30) [14:53:49:048]: SHELL32::SHGetFolderPath returned: C:\ProgramData\Microsoft\Windows\Start Menu\Programs
+MSI (s) (60:30) [14:53:49:048]: Executing op: ShortcutCreate(Name=_crbtr5h|skill-mcp-studio,,,FileName=D:\a\_temp\smoke-msi-install\skill-mcp-studio.exe,,WorkingDir=D:\a\_temp\smoke-msi-install\,Icon=ProductIcon,,,,Description=Runs skill-mcp-studio,,,,)
+MSI (s) (60:30) [14:53:49:214]: Executing op: ShortcutPropertyCreate(ShortcutName=_crbtr5h|skill-mcp-studio,PropertyKey=System.AppUserModel.ID,PropVariantValue=io.skillmcp.studio)
+MSI (s) (60:30) [14:53:49:231]: Executing op: SetTargetFolder(Folder=25)
+MSI (s) (60:30) [14:53:49:233]: SHELL32::SHGetFolderPath returned: C:\Users\user\Desktop
+MSI (s) (60:30) [14:53:49:233]: Executing op: ShortcutCreate(Name=kzvrvsm0|skill-mcp-studio,,,FileName=D:\a\_temp\smoke-msi-install\skill-mcp-studio.exe,,WorkingDir=D:\a\_temp\smoke-msi-install\,,,,,Description=Runs skill-mcp-studio,,,,)
+MSI (s) (60:30) [14:53:49:235]: Executing op: SetTargetFolder(Folder=D:\a\_temp\smoke-msi-install\)
+MSI (s) (60:30) [14:53:49:235]: Executing op: ShortcutCreate(Name=u1jxggjq|Uninstall skill-mcp-studio,,,FileName=C:\Windows\system32\msiexec.exe,Arguments=/x {2D21E817-AA0E-49D8-B959-F6DD8AF5D52F},,,,,,Description=Uninstalls skill-mcp-studio,,,,)
+MSI (s) (60:30) [14:53:49:237]: Executing op: ActionStart(Name=WriteRegistryValues,Description=Writing system registry values Key: [1], Name: [2], Value: [3],)
+MSI (s) (60:30) [14:53:49:237]: Executing op: ProgressTotal(Total=4,Type=1,ByteEquivalent=13200)
+MSI (s) (60:30) [14:53:49:237]: Executing op: RegOpenKey(Root=-2147483647,Key=Software\skillmcp\skill-mcp-studio,,BinaryType=1,,)
+MSI (s) (60:30) [14:53:49:237]: Executing op: RegAddValue(Name=Desktop Shortcut,Value=#1,)
+MSI (s) (60:30) [14:53:49:237]: Executing op: RegAddValue(Name=InstallDir,Value=D:\a\_temp\smoke-msi-install\,)
+MSI (s) (60:30) [14:53:49:238]: Executing op: RegAddValue(Name=Uninstaller Shortcut,Value=#1,)
+MSI (s) (60:30) [14:53:49:239]: Executing op: RegAddValue(Name=Start Menu Shortcut,Value=#1,)
+MSI (s) (60:30) [14:53:49:239]: Executing op: ActionStart(Name=RegisterProduct,Description=Registering product [1],)
+MSI (s) (60:30) [14:53:49:239]: Executing op: ChangeMedia(,MediaPrompt=Please insert the disk: ,MediaCabinet=app.cab,BytesPerTick=0,CopierType=2,ModuleFileName=C:\Windows\Installer\72b92.msi,,,,,IsFirstPhysicalMedia=1)
+MSI (s) (60:30) [14:53:49:239]: Executing op: DatabaseCopy(DatabasePath=C:\Windows\Installer\72b92.msi,ProductCode={2D21E817-AA0E-49D8-B959-F6DD8AF5D52F},,,)
+MSI (s) (60:30) [14:53:49:239]: Note: 1: 1402 2: UNKNOWN\Products\718E12D2E0AA8D949B956FDDA85F5DF2\InstallProperties 3: 2 
+MSI (s) (60:30) [14:53:49:239]: Note: 1: 2318 2: C:\Windows\Installer\72b96.msi 
+MSI (s) (60:30) [14:53:49:239]: File will have security applied from OpCode.
+MSI (s) (60:30) [14:53:49:251]: Executing op: ProductRegister(UpgradeCode={F4221686-8B57-5CCF-9D40-5807AF1DFB34},VersionString=1.0.1,,,InstallLocation=D:\a\_temp\smoke-msi-install\,InstallSource=D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\,Publisher=skillmcp,,,,NoModify=1,NoRepair=1,,,,,,,EstimatedSize=54708,,,,)
+MSI (s) (60:30) [14:53:49:254]: Executing op: ProductCPDisplayInfoRegister()
+MSI (s) (60:30) [14:53:49:255]: Executing op: ActionStart(Name=PublishFeatures,Description=Publishing Product Features Feature: [1],)
+MSI (s) (60:30) [14:53:49:255]: Executing op: FeaturePublish(Feature=ShortcutsFeature,Parent=MainProgram,Absent=2,Component=(YJ`b,E2oAL+~?IVST1!)HT~PgUEJFbWeI?pifydG(ypMm?IMDKb7iEA.MVvbsa67vv8fDRN)ECt&?F3)
+MSI (s) (60:30) [14:53:49:256]: Executing op: FeaturePublish(Feature=MainProgram,,Absent=2,Component=ni(]7B%,7Fbh*_t&=~ld7NrKAPxw?AAQ&)2}lPN=)
+MSI (s) (60:30) [14:53:49:257]: Executing op: FeaturePublish(Feature=Environment,Parent=MainProgram,Absent=2,Component=)HT~PgUEJFbWeI?pifyd)
+MSI (s) (60:30) [14:53:49:258]: Executing op: FeaturePublish(Feature=External,,Absent=2,)
+MSI (s) (60:30) [14:53:49:258]: Executing op: ActionStart(Name=PublishProduct,Description=Publishing product information,)
+MSI (s) (60:30) [14:53:49:259]: Executing op: CleanupConfigData()
+MSI (s) (60:30) [14:53:49:259]: Note: 1: 1402 2: HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Installer\UserData\S-1-5-18\Products\718E12D2E0AA8D949B956FDDA85F5DF2\Patches 3: 2 
+MSI (s) (60:30) [14:53:49:259]: Executing op: RegisterPatchOrder(Continue=0,SequenceType=1,Remove=0)
+MSI (s) (60:30) [14:53:49:259]: Note: 1: 1402 2: UNKNOWN\Products\718E12D2E0AA8D949B956FDDA85F5DF2\Patches 3: 2 
+MSI (s) (60:30) [14:53:49:259]: Executing op: ProductPublish(PackageKey={94EAD4DA-3D18-4FB4-A8B9-2DDCF011CC84})
+MSI (s) (60:30) [14:53:49:260]: Note: 1: 1402 2: UNKNOWN\Installer\Products\718E12D2E0AA8D949B956FDDA85F5DF2 3: 2 
+MSI (s) (60:30) [14:53:49:260]: Note: 1: 1402 2: UNKNOWN\Installer\Products\718E12D2E0AA8D949B956FDDA85F5DF2 3: 2 
+MSI (s) (60:30) [14:53:49:260]: Note: 1: 1402 2: UNKNOWN\Installer\Products\718E12D2E0AA8D949B956FDDA85F5DF2 3: 2 
+MSI (s) (60:30) [14:53:49:260]: Note: 1: 1402 2: UNKNOWN\Installer\Products\718E12D2E0AA8D949B956FDDA85F5DF2 3: 2 
+MSI (s) (60:30) [14:53:49:260]: Note: 1: 1402 2: UNKNOWN\Installer\Products\718E12D2E0AA8D949B956FDDA85F5DF2 3: 2 
+MSI (s) (60:30) [14:53:49:260]: Note: 1: 1402 2: UNKNOWN\Installer\Products\718E12D2E0AA8D949B956FDDA85F5DF2 3: 2 
+MSI (s) (60:30) [14:53:49:260]: Note: 1: 1402 2: UNKNOWN\Installer\Products\718E12D2E0AA8D949B956FDDA85F5DF2 3: 2 
+MSI (s) (60:30) [14:53:49:260]: Note: 1: 1402 2: UNKNOWN\Installer\Products\718E12D2E0AA8D949B956FDDA85F5DF2 3: 2 
+MSI (s) (60:30) [14:53:49:260]: Note: 1: 1402 2: UNKNOWN\Installer\Products\718E12D2E0AA8D949B956FDDA85F5DF2 3: 2 
+MSI (s) (60:30) [14:53:49:260]: Note: 1: 1402 2: UNKNOWN\Installer\Products\718E12D2E0AA8D949B956FDDA85F5DF2 3: 2 
+MSI (s) (60:30) [14:53:49:260]: Note: 1: 1402 2: UNKNOWN\Installer\Products\718E12D2E0AA8D949B956FDDA85F5DF2 3: 2 
+MSI (s) (60:30) [14:53:49:260]: Executing op: UpgradeCodePublish(UpgradeCode={F4221686-8B57-5CCF-9D40-5807AF1DFB34})
+MSI (s) (60:30) [14:53:49:260]: Executing op: SourceListPublish(,,,,NumberOfDisks=1)
+MSI (s) (60:30) [14:53:49:260]: Note: 1: 1402 2: UNKNOWN\Installer\Products\718E12D2E0AA8D949B956FDDA85F5DF2\SourceList 3: 2 
+MSI (s) (60:30) [14:53:49:260]: Executing op: ProductPublishClient(,,)
+MSI (s) (60:30) [14:53:49:262]: Executing op: SourceListRegisterLastUsed(SourceProduct={2D21E817-AA0E-49D8-B959-F6DD8AF5D52F},LastUsedSource=D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\)
+MSI (s) (60:30) [14:53:49:262]: Entering CMsiConfigurationManager::SetLastUsedSource.
+MSI (s) (60:30) [14:53:49:262]: Specifed source is already in a list.
+MSI (s) (60:30) [14:53:49:262]: User policy value 'SearchOrder' is 'nmu'
+MSI (s) (60:30) [14:53:49:262]: Adding new sources is allowed.
+MSI (s) (60:30) [14:53:49:262]: Set LastUsedSource to: D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\.
+MSI (s) (60:30) [14:53:49:262]: Set LastUsedType to: n.
+MSI (s) (60:30) [14:53:49:262]: Set LastUsedIndex to: 1.
+MSI (s) (60:30) [14:53:49:262]: Executing op: End(Checksum=0,ProgressTotalHDWord=0,ProgressTotalLDWord=76372432)
+MSI (s) (60:30) [14:53:49:270]: Note: 1: 2265 2:  3: -2147287035 
+MSI (s) (60:30) [14:53:49:272]: User policy value 'DisableRollback' is 0
+MSI (s) (60:30) [14:53:49:272]: Machine policy value 'DisableRollback' is 0
+MSI (s) (60:30) [14:53:49:274]: Note: 1: 2265 2:  3: -2147287035 
+MSI (s) (60:30) [14:53:49:276]: Note: 1: 2318 2:  
+MSI (s) (60:30) [14:53:49:278]: Note: 1: 2318 2:  
+MSI (s) (60:30) [14:53:49:280]: No System Restore sequence number for this installation.
+MSI (s) (60:30) [14:53:49:280]: Unlocking Server
+MSI (s) (60:30) [14:53:49:284]: PROPERTY CHANGE: Deleting UpdateStarted property. Its current value is '1'.
+MSI (s) (60:30) [14:53:49:284]: Skipping action: LaunchApplication (condition is false)
+Action ended 14:53:49: InstallFinalize. Return value 1.
+Action ended 14:53:49: INSTALL. Return value 1.
+Property(S): UpgradeCode = {F4221686-8B57-5CCF-9D40-5807AF1DFB34}
+Property(S): INSTALLDIR = D:\a\_temp\smoke-msi-install\
+Property(S): INSTALLED_WEBVIEW2_VERSION = 158.0.4370.61
+Property(S): WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1
+Property(S): DesktopFolder = C:\Users\user\Desktop\
+Property(S): I9f09089be40d485487c22c674ccaf9c4 = D:\a\_temp\smoke-msi-install\binaries\
+Property(S): ApplicationProgramsFolder = C:\ProgramData\Microsoft\Windows\Start Menu\Programs\skill-mcp-studio\
+Property(S): WIXUI_INSTALLDIR = INSTALLDIR
+Property(S): WixUIRMOption = UseRM
+Property(S): ALLUSERS = 1
+Property(S): ARPNOMODIFY = 1
+Property(S): ARPNOREPAIR = yes
+Property(S): ARPINSTALLLOCATION = D:\a\_temp\smoke-msi-install\
+Property(S): TARGETDIR = D:\
+Property(S): ProgramFiles64Folder = C:\Program Files\
+Property(S): ProgramMenuFolder = C:\ProgramData\Microsoft\Windows\Start Menu\Programs\
+Property(S): SourceDir = D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\
+Property(S): REINSTALLMODE = amus
+Property(S): ARPPRODUCTICON = ProductIcon
+Property(S): WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT = Launch skill-mcp-studio
+Property(S): Manufacturer = skillmcp
+Property(S): ProductCode = {2D21E817-AA0E-49D8-B959-F6DD8AF5D52F}
+Property(S): ProductLanguage = 1033
+Property(S): ProductName = skill-mcp-studio
+Property(S): ProductVersion = 1.0.1
+Property(S): DefaultUIFont = WixUI_Font_Normal
+Property(S): WixUI_Mode = InstallDir
+Property(S): ErrorDialog = ErrorDlg
+Property(S): SecureCustomProperties = ARPNOREPAIR;AUTOLAUNCHAPP;LAUNCHAPPARGS;WIX_UPGRADE_DETECTED
+Property(S): MsiLogFileLocation = D:\a\skill-mcp-studio\skill-mcp-studio\smoke-evidence\msi-install.log
+Property(S): PackageCode = {94EAD4DA-3D18-4FB4-A8B9-2DDCF011CC84}
+Property(S): ProductState = -1
+Property(S): PackagecodeChanging = 1
+Property(S): REBOOT = ReallySuppress
+Property(S): CURRENTDIRECTORY = D:\a\skill-mcp-studio\skill-mcp-studio
+Property(S): CLIENTUILEVEL = 3
+Property(S): CLIENTPROCESSID = 5520
+Property(S): VersionDatabase = 450
+Property(S): MsiSystemRebootPending = 1
+Property(S): VersionMsi = 5.00
+Property(S): VersionNT = 603
+Property(S): VersionNT64 = 603
+Property(S): WindowsBuild = 9600
+Property(S): ServicePackLevel = 0
+Property(S): ServicePackLevelMinor = 0
+Property(S): MsiNTProductType = 3
+Property(S): MsiNTSuiteDataCenter = 1
+Property(S): WindowsFolder = C:\Windows\
+Property(S): WindowsVolume = C:\
+Property(S): System64Folder = C:\Windows\system32\
+Property(S): SystemFolder = C:\Windows\SysWOW64\
+Property(S): RemoteAdminTS = 1
+Property(S): TempFolder = C:\Users\user\AppData\Local\Temp\
+Property(S): ProgramFilesFolder = C:\Program Files (x86)\
+Property(S): CommonFilesFolder = C:\Program Files (x86)\Common Files\
+Property(S): CommonFiles64Folder = C:\Program Files\Common Files\
+Property(S): AppDataFolder = C:\Users\user\AppData\Roaming\
+Property(S): FavoritesFolder = C:\Users\user\Favorites\
+Property(S): NetHoodFolder = C:\Users\user\AppData\Roaming\Microsoft\Windows\Network Shortcuts\
+Property(S): PersonalFolder = C:\Users\user\Documents\
+Property(S): PrintHoodFolder = C:\Users\user\AppData\Roaming\Microsoft\Windows\Printer Shortcuts\
+Property(S): RecentFolder = C:\Users\user\AppData\Roaming\Microsoft\Windows\Recent\
+Property(S): SendToFolder = C:\Users\user\AppData\Roaming\Microsoft\Windows\SendTo\
+Property(S): TemplateFolder = C:\ProgramData\Microsoft\Windows\Templates\
+Property(S): CommonAppDataFolder = C:\ProgramData\
+Property(S): LocalAppDataFolder = C:\Users\user\AppData\Local\
+Property(S): MyPicturesFolder = C:\Users\user\Pictures\
+Property(S): AdminToolsFolder = C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Administrative Tools\
+Property(S): StartupFolder = C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Startup\
+Property(S): StartMenuFolder = C:\ProgramData\Microsoft\Windows\Start Menu\
+Property(S): FontsFolder = C:\Windows\Fonts\
+Property(S): GPTSupport = 1
+Property(S): OLEAdvtSupport = 1
+Property(S): ShellAdvtSupport = 1
+Property(S): MsiAMD64 = 25
+Property(S): Msix64 = 25
+Property(S): Intel = 25
+Property(S): PhysicalMemory = 16379
+Property(S): VirtualMemory = 16539
+Property(S): AdminUser = 1
+Property(S): MsiTrueAdminUser = 1
+Property(S): LogonUser = runner
+Property(S): UserSID = S-1-5-21-1326781838-1725453237-3268527573-500
+Property(S): UserLanguageID = 1033
+Property(S): ComputerName = runnervm8z2it
+Property(S): SystemLanguageID = 1033
+Property(S): ScreenX = 1024
+Property(S): ScreenY = 768
+Property(S): CaptionHeight = 23
+Property(S): BorderTop = 1
+Property(S): BorderSide = 1
+Property(S): TextHeight = 16
+Property(S): TextInternalLeading = 3
+Property(S): ColorBits = 32
+Property(S): TTCSupport = 1
+Property(S): Time = 14:53:49
+Property(S): Date = 12/23/2026
+Property(S): MsiNetAssemblySupport = 4.8.9221.0
+Property(S): MsiWin32AssemblySupport = 6.3.26100.33648
+Property(S): RedirectedDllSupport = 2
+Property(S): MsiRunningElevated = 1
+Property(S): Privileged = 1
+Property(S): DATABASE = C:\Windows\Installer\72b92.msi
+Property(S): OriginalDatabase = D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\skill-mcp-studio_1.0.1_x64_en-US.msi
+Property(S): UILevel = 2
+Property(S): ACTION = INSTALL
+Property(S): ROOTDRIVE = D:\
+Property(S): CostingComplete = 1
+Property(S): OutOfDiskSpace = 0
+Property(S): OutOfNoRbDiskSpace = 0
+Property(S): PrimaryVolumeSpaceAvailable = 0
+Property(S): PrimaryVolumeSpaceRequired = 0
+Property(S): PrimaryVolumeSpaceRemaining = 0
+Property(S): INSTALLLEVEL = 1
+Property(S): SOURCEDIR = D:\a\skill-mcp-studio\skill-mcp-studio\release\windows-x64\
+Property(S): SourcedirProduct = {2D21E817-AA0E-49D8-B959-F6DD8AF5D52F}
+Property(S): ProductToBeRegistered = 1
+MSI (s) (60:30) [14:53:49:309]: Note: 1: 1707 
+MSI (s) (60:30) [14:53:49:309]: Note: 1: 2205 2:  3: Error 
+MSI (s) (60:30) [14:53:49:309]: Note: 1: 2228 2:  3: Error 4: SELECT `Message` FROM `Error` WHERE `Error` = 1707 
+MSI (s) (60:30) [14:53:49:309]: Note: 1: 2205 2:  3: Error 
+MSI (s) (60:30) [14:53:49:309]: Note: 1: 2228 2:  3: Error 4: SELECT `Message` FROM `Error` WHERE `Error` = 1709 
+MSI (s) (60:30) [14:53:49:309]: Product: skill-mcp-studio -- Installation completed successfully.
+
+MSI (s) (60:30) [14:53:49:309]: Windows Installer installed the product. Product Name: skill-mcp-studio. Product Version: 1.0.1. Product Language: 1033. Manufacturer: skillmcp. Installation success or error status: 0.
+
+MSI (s) (60:30) [14:53:49:317]: Deferring clean up of packages/files, if any exist
+MSI (s) (60:30) [14:53:49:317]: MainEngineThread is returning 0
+MSI (s) (60:E0) [14:53:49:319]: RESTART MANAGER: Session closed.
+MSI (s) (60:E0) [14:53:49:319]: No System Restore sequence number for this installation.
+=== Logging stopped: 12/23/2026  14:53:49 ===
+MSI (s) (60:E0) [14:53:49:327]: User policy value 'DisableRollback' is 0
+MSI (s) (60:E0) [14:53:49:327]: Machine policy value 'DisableRollback' is 0
+MSI (s) (60:E0) [14:53:49:327]: Incrementing counter to disable shutdown. Counter after increment: 0
+MSI (s) (60:E0) [14:53:49:327]: Note: 1: 1402 2: HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Installer\Rollback\Scripts 3: 2 
+MSI (s) (60:E0) [14:53:49:337]: Note: 1: 2265 2:  3: -2147287035 
+MSI (s) (60:E0) [14:53:49:337]: Note: 1: 1402 2: HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Installer\Rollback\Scripts 3: 2 
+MSI (s) (60:E0) [14:53:49:337]: Decrementing counter to disable shutdown. If counter >= 0, shutdown will be denied.  Counter after decrement: -1
+MSI (c) (90:E0) [14:53:49:339]: Decrementing counter to disable shutdown. If counter >= 0, shutdown will be denied.  Counter after decrement: -1
+MSI (c) (90:E0) [14:53:49:339]: MainEngineThread is returning 0
+=== Verbose logging stopped: 12/23/2026  14:53:49 ===

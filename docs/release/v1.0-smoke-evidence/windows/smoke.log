@@ -1,0 +1,17 @@
+2026-12-23T14:53:01.7416092+00:00 Windows smoke test start (tag=master version=1.0.1 build=249)
+2026-12-23T14:53:01.7884818+00:00 release-status.json OK (commit=f6ec209533b5412ea60170f7330231354b82bd42, tag=master, version=1.0.1)
+2026-12-23T14:53:01.8730105+00:00 SHA256SUMS.windows-x64 OK (3 files)
+2026-12-23T14:53:02.8743053+00:00 Authenticode signatures OK (3 files)
+2026-12-23T14:53:02.9329466+00:00 CLI smoke OK (standalone): v1.0.1 (build 249)
+2026-12-23T14:53:05.3799485+00:00 NSIS installed at: D:\a\_temp\smoke-nsis-install
+2026-12-23T14:53:05.8939386+00:00 nsis installed files and signatures OK: D:\a\_temp\smoke-nsis-install
+2026-12-23T14:53:05.9289955+00:00 CLI smoke OK (nsis-builtin): v1.0.1 (build 249)
+2026-12-23T14:53:47.4102292+00:00 GUI UI smoke OK (nsis)
+2026-12-23T14:53:47.6948356+00:00 NSIS uninstall exit code: 0
+2026-12-23T14:53:47.7050861+00:00 NSIS uninstall OK
+2026-12-23T14:53:49.3480484+00:00 MSI installed at: D:\a\_temp\smoke-msi-install
+2026-12-23T14:53:49.7251458+00:00 msi installed files and signatures OK: D:\a\_temp\smoke-msi-install
+2026-12-23T14:53:49.8524842+00:00 CLI smoke OK (msi-builtin): v1.0.1 (build 249)
+2026-12-23T14:54:18.7339091+00:00 GUI UI smoke OK (msi)
+2026-12-23T14:54:19.5687887+00:00 MSI uninstall OK
+2026-12-23T14:54:19.5820985+00:00 ALL WINDOWS SMOKE CHECKS PASSED
