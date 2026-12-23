@@ -561,6 +561,7 @@ async function clickNav(nav, marker = "") {
     invalidateItems();
     await sleep(500);
     const manageMcp = await findButton("管理 MCP 端点", { visibleOnly: true });
+    log(`overview MCP quick action found=${Boolean(manageMcp)}`);
     if (manageMcp) {
       await clickItem(manageMcp);
       await sleep(800);
@@ -568,6 +569,16 @@ async function clickNav(nav, marker = "") {
         log("navigation activated by overview quick action: MCP");
         return;
       }
+    }
+    run("xdotool", ["key", "--clearmodifiers", "ctrl+k"]);
+    await sleep(300);
+    run("xdotool", ["type", "--clearmodifiers", "--delay", "30", "MCP"]);
+    await sleep(400);
+    run("xdotool", ["key", "--clearmodifiers", "Return"]);
+    await sleep(800);
+    if (!marker || copyPageText().includes(marker)) {
+      log("navigation activated by command palette from overview: MCP");
+      return;
     }
   }
   const baseY = NAV_COORDINATES[nav];
