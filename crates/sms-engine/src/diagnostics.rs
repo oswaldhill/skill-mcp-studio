@@ -20,6 +20,7 @@ use crate::version;
 const TOOL_VERSIONS_JSON: &str = include_str!("../../../parity/tool_versions.json");
 const VERSION_PROBE_TIMEOUT: Duration = Duration::from_secs(3);
 const EXTERNAL_MINIMUM_GIT: &str = "2.30.0";
+const EXTERNAL_MINIMUM_NPX: &str = "9.0.0";
 const EXTERNAL_MINIMUM_PNPM: &str = "8.0.0";
 const NODE_MINIMUM: &str = "20.0.0";
 const SKILLS_SPEC: &str = "skills@1.12.1";
@@ -123,7 +124,7 @@ fn candidates(inputs: &ExternalToolInputs) -> Vec<ToolCandidate> {
             id: "npx",
             label: "npx",
             feature: "skills.market",
-            minimum_version: Some(NODE_MINIMUM.to_string()),
+            minimum_version: Some(EXTERNAL_MINIMUM_NPX.to_string()),
             expected_package: Some(SKILLS_SPEC),
             path: inputs.npx.clone(),
             program: inputs
@@ -338,6 +339,9 @@ pub fn verify_embedded_tool_policy() -> Result<(), String> {
     if value["external_runtime"]["pnpm"]["minimum_version"].as_str() != Some(EXTERNAL_MINIMUM_PNPM)
     {
         return Err("pnpm minimum version drifted from parity/tool_versions.json".to_string());
+    }
+    if value["external_runtime"]["npx"]["minimum_version"].as_str() != Some(EXTERNAL_MINIMUM_NPX) {
+        return Err("npx minimum version drifted from parity/tool_versions.json".to_string());
     }
     if value["npm"]["skills"]["spec"].as_str() != Some(SKILLS_SPEC) {
         return Err("skills package spec drifted from parity/tool_versions.json".to_string());

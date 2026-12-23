@@ -56,7 +56,7 @@ async fn missing_and_old_tools_are_reported_without_blocking() {
         replies: Mutex::new(VecDeque::from([
             Ok((0, r#"{"version":"1.0.1","build":249}"#.into())),
             Ok((0, "git version 2.25.0".into())),
-            Ok((0, "20.9.0".into())),
+            Ok((0, "10.9.9".into())),
             Ok((0, "7.1.0".into())),
         ])),
         seen: Mutex::new(Vec::new()),
@@ -74,6 +74,8 @@ async fn missing_and_old_tools_are_reported_without_blocking() {
     assert_eq!(by_id("git").state, ExternalToolState::TooOld);
     assert_eq!(by_id("node").state, ExternalToolState::Missing);
     assert_eq!(by_id("npx").state, ExternalToolState::Available);
+    assert_eq!(by_id("npx").version.as_deref(), Some("10.9.9"));
+    assert_eq!(by_id("npx").minimum_version.as_deref(), Some("9.0.0"));
     assert_eq!(
         by_id("npx").expected_package.as_deref(),
         Some("skills@1.12.1")

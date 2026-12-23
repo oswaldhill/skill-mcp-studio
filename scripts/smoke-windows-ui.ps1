@@ -446,6 +446,9 @@ try {
   Assert-True ($null -eq $missingPath) "external tool path is missing in Settings"
   $missingVersion = Find-UiText -Container $window -Needle "实际版本: -"
   Assert-True ($null -eq $missingVersion) "external tool actual version is missing in Settings"
+  $tooOld = Find-UiText -Container $window -Needle "too_old"
+  if ($null -eq $tooOld) { $tooOld = Find-UiText -Container $window -Needle "版本过旧" }
+  Assert-True ($null -eq $tooOld) "external tool is reported as too old in Settings"
   $consoleError = Find-UiText -Container $window -Needle "2147942632"
   if ($null -eq $consoleError) { $consoleError = Find-UiText -Container $window -Needle "0x800700e8" }
   Assert-True ($null -eq $consoleError) "Windows console spawn error text is visible"

@@ -42,6 +42,10 @@
     "pnpm": {
       "minimum_version": "8.0.0",
       "policy": "feature-level minimum compatibility, asserted at runtime; always invoke with --ignore-scripts"
+    },
+    "npx": {
+      "minimum_version": "9.0.0",
+      "policy": "npx --version reports the bundled npm version; compare with the npx floor, not the Node.js minimum"
     }
   },
   "linux": {
