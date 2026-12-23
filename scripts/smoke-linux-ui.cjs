@@ -531,11 +531,6 @@ const NAV_COORDINATES = {
 async function clickNav(nav, marker = "") {
   run("xdotool", ["key", "--clearmodifiers", "Escape"]);
   await sleep(150);
-  const button = await findButton(nav, { navigation: true, visibleOnly: true });
-  if (button) {
-    await clickItem(button);
-    return;
-  }
   const baseY = NAV_COORDINATES[nav];
   assert(baseY, `navigation item not found: ${nav}`);
   try {
