@@ -749,12 +749,12 @@ async function runFullFlow(evidenceDir, home) {
     }
     run("xdotool", ["key", "--clearmodifiers", "Return"]);
     await waitText("允许删除");
-    run("xdotool", ["key", "--clearmodifiers", "Tab"]);
+    run("xdotool", ["mousemove", "640", "367"]);
+    run("xdotool", ["click", "1"]);
     await sleep(150);
     run("xdotool", ["type", "--clearmodifiers", "--delay", "30", "smoke-empty"]);
-    run("xdotool", ["key", "--clearmodifiers", "Tab"]);
-    await sleep(150);
-    run("xdotool", ["key", "--clearmodifiers", "Return"]);
+    run("xdotool", ["mousemove", "951", "416"]);
+    run("xdotool", ["click", "1"]);
   } else {
     const previewButtons = (await refreshItems())
       .filter((item) => item.name.includes("检查删除条件"))
