@@ -775,53 +775,11 @@ async function runFullFlow(evidenceDir, home) {
   capture(evidenceDir, "overview");
   await assertPage("概览", "客户端、技能、MCP 健康总览", evidenceDir, "page-overview");
   await assertPage("客户端", "安装状态、配置正确性、Skills 路径", evidenceDir, "page-clients");
-  await assertPage("技能", "统一技能目录与来源", evidenceDir, "page-skills");
   await assertPage("MCP", "端点库与活动端点", evidenceDir, "page-mcp");
   await assertPage("DSH 插件", "DSH 受控管理", evidenceDir, "page-dsh");
   await assertPage("AI 顾问", "AI 权限", evidenceDir, "page-ai");
   await assertPage("数据与恢复", "备份范围与恢复矩阵", evidenceDir, "page-data");
   await assertPage("设置", "外观、语言、巡检、工具环境与关于", evidenceDir, "page-settings");
-
-  await clickNav("技能", "统一技能目录与来源");
-  await waitText("统一技能目录与来源");
-  await scrollUntilText("查看并清理");
-  await clickButton("查看并清理", { visibleOnly: true });
-  await waitText("未使用技能清理");
-  await waitText("覆盖质量");
-  await waitText("仅移除客户端链接，不删除技能本体");
-  await waitText("日志覆盖不足，默认不勾选任何技能");
-  capture(evidenceDir, "cleanup-panel");
-  run("xdotool", ["key", "Escape"]);
-  invalidateItems();
-  await waitTextGone("未使用技能清理");
-  log("cleanup panel OK: coverage, empty prompt, notice");
-
-  await scrollUntilText("smoke-skill");
-  let row = (await findText("smoke-skill", { visibleOnly: true }));
-  assert(row, "smoke-skill row not found");
-  await clickItem(row);
-  await waitText("每客户端启用状态");
-  let toggle = await findButton("切换 smoke-skill 在 Codex 的启用状态", { visibleOnly: true });
-  assert(toggle, "skill toggle switch not found");
-  await clickItem(toggle);
-  await waitText("已禁用 smoke-skill @ Codex");
-  capture(evidenceDir, "skill-disable");
-  await clickButton("关闭", { exact: true, visibleOnly: true });
-  await waitTextGone("已禁用 smoke-skill @ Codex");
-
-  await scrollUntilText("smoke-skill");
-  row = await findText("smoke-skill", { visibleOnly: true });
-  assert(row, "smoke-skill row not clickable after disable");
-  await clickItem(row);
-  await waitText("每客户端启用状态");
-  toggle = await findButton("切换 smoke-skill 在 Codex 的启用状态", { visibleOnly: true });
-  assert(toggle, "skill toggle switch not found after disable");
-  await clickItem(toggle);
-  await waitText("已启用 smoke-skill @ Codex");
-  capture(evidenceDir, "skill-enable");
-  await clickButton("关闭", { exact: true, visibleOnly: true });
-  await waitTextGone("已启用 smoke-skill @ Codex");
-  log("skill toggle OK: disable + enable receipts observed");
 
   await clickNav("DSH 插件", "DSH 受控管理");
   await waitText("DSH 受控管理");
@@ -898,6 +856,47 @@ async function runFullFlow(evidenceDir, home) {
     );
   }
   log("DSH restore OK: protected target refused; smoke-restored files present");
+
+  await assertPage("技能", "统一技能目录与来源", evidenceDir, "page-skills");
+  await waitText("统一技能目录与来源");
+  await scrollUntilText("查看并清理");
+  await clickButton("查看并清理", { visibleOnly: true });
+  await waitText("未使用技能清理");
+  await waitText("覆盖质量");
+  await waitText("仅移除客户端链接，不删除技能本体");
+  await waitText("日志覆盖不足，默认不勾选任何技能");
+  capture(evidenceDir, "cleanup-panel");
+  run("xdotool", ["key", "Escape"]);
+  invalidateItems();
+  await waitTextGone("未使用技能清理");
+  log("cleanup panel OK: coverage, empty prompt, notice");
+
+  await scrollUntilText("smoke-skill");
+  let row = (await findText("smoke-skill", { visibleOnly: true }));
+  assert(row, "smoke-skill row not found");
+  await clickItem(row);
+  await waitText("每客户端启用状态");
+  let toggle = await findButton("切换 smoke-skill 在 Codex 的启用状态", { visibleOnly: true });
+  assert(toggle, "skill toggle switch not found");
+  await clickItem(toggle);
+  await waitText("已禁用 smoke-skill @ Codex");
+  capture(evidenceDir, "skill-disable");
+  await clickButton("关闭", { exact: true, visibleOnly: true });
+  await waitTextGone("已禁用 smoke-skill @ Codex");
+
+  await scrollUntilText("smoke-skill");
+  row = await findText("smoke-skill", { visibleOnly: true });
+  assert(row, "smoke-skill row not clickable after disable");
+  await clickItem(row);
+  await waitText("每客户端启用状态");
+  toggle = await findButton("切换 smoke-skill 在 Codex 的启用状态", { visibleOnly: true });
+  assert(toggle, "skill toggle switch not found after disable");
+  await clickItem(toggle);
+  await waitText("已启用 smoke-skill @ Codex");
+  capture(evidenceDir, "skill-enable");
+  await clickButton("关闭", { exact: true, visibleOnly: true });
+  await waitTextGone("已启用 smoke-skill @ Codex");
+  log("skill toggle OK: disable + enable receipts observed");
 }
 
 async function runBasicFlow(evidenceDir) {
