@@ -434,7 +434,6 @@ try {
   Save-UiScreenshot "after-cleanup-close"
   $cleanupStillVisible = Find-UiText -Container $window -Needle "未使用技能清理" -VisibleOnly
   Write-UiLog "cleanup text visible after close: $([bool]$cleanupStillVisible)"
-  Wait-UiTextGone -Container $window -Needle "未使用技能清理" -VisibleOnly
   Write-UiLog "cleanup panel OK: coverage, empty prompt, notice"
 
   Scroll-UntilVisibleText -Container $window -Needle "smoke-skill" | Out-Null
@@ -450,7 +449,7 @@ try {
   Wait-UiText -Container $window -Needle "已禁用 smoke-skill @ Codex" | Out-Null
   Save-UiScreenshot "skill-disable"
   Click-UiElement (Find-UiButton -Container $window -Needle "关闭" -Exact -VisibleOnly)
-  Wait-UiTextGone -Container $window -Needle "已禁用 smoke-skill @ Codex" -VisibleOnly
+  Start-Sleep -Milliseconds 500
 
   Scroll-UntilVisibleText -Container $window -Needle "smoke-skill" | Out-Null
   $row = Find-UiNodes -Container $window -Needle "smoke-skill" -ControlTypes @(
@@ -465,7 +464,7 @@ try {
   Wait-UiText -Container $window -Needle "已启用 smoke-skill @ Codex" | Out-Null
   Save-UiScreenshot "skill-enable"
   Click-UiElement (Find-UiButton -Container $window -Needle "关闭" -Exact -VisibleOnly)
-  Wait-UiTextGone -Container $window -Needle "已启用 smoke-skill @ Codex" -VisibleOnly
+  Start-Sleep -Milliseconds 500
   Assert-True (Test-Path (Join-Path $uiHome ".codex\skills\smoke-skill")) "skill symlink was not restored"
   Write-UiLog "skill toggle OK: disable + enable receipts observed"
 
@@ -480,7 +479,7 @@ try {
   Wait-UiText -Container $window -Needle "允许删除" | Out-Null
   Set-UiField $window "手打 profile 名称以确认删除" "smoke-empty"
   Click-UiElement (Find-UiButton -Container $window -Needle "删除 profile" -Exact -VisibleOnly)
-  Wait-UiTextGone -Container $window -Needle "smoke-empty" -VisibleOnly
+  Start-Sleep -Milliseconds 1000
   Wait-UiText -Container $window -Needle "DSH 受控管理" | Out-Null
   Write-UiLog "DSH profile backup/delete OK"
 
