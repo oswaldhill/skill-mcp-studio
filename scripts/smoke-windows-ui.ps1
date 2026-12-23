@@ -228,6 +228,16 @@ function Scroll-Down([int]$clicks = 2) {
   }
 }
 
+function Scroll-Top([int]$clicks = 24) {
+  $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  [SmsMouse]::SetCursorPos([int]($bounds.Width / 2), [int]($bounds.Height / 2))
+  for ($i = 0; $i -lt $clicks; $i++) {
+    [SmsMouse]::Wheel(120)
+    Start-Sleep -Milliseconds 50
+  }
+  Start-Sleep -Milliseconds 250
+}
+
 function Scroll-UntilVisibleText {
   param($Container, [string]$Needle, [int]$MaxScrolls = 20)
   for ($i = 0; $i -le $MaxScrolls; $i++) {
@@ -470,6 +480,7 @@ try {
 
   Click-Nav $window "DSH 插件"
   Wait-UiText -Container $window -Needle "DSH 受控管理" | Out-Null
+  Scroll-Top
   Click-UiElement (Find-UiButton -Container $window -Needle "管理 profile" -VisibleOnly)
   Wait-UiText -Container $window -Needle "管理 DSH profile" | Out-Null
   $previewButtons = @(Find-UiNodes -Container $window -Needle "检查删除条件" `
@@ -485,6 +496,7 @@ try {
 
   Click-Nav $window "数据与恢复"
   Wait-UiText -Container $window -Needle "备份范围与恢复矩阵" | Out-Null
+  Scroll-Top
   foreach ($source in @(
     "Client configuration backups",
     "Redacted configuration export",
