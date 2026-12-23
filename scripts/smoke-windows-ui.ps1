@@ -250,8 +250,9 @@ function Click-ModalClose($Window) {
     Write-UiLog "modal close candidate: '$($button.Current.Name)' at $($r.Left),$($r.Top),$($r.Width)x$($r.Height)"
   }
   if ($buttons.Count -gt 0) {
-    Click-UiElement $buttons[0]
-    Start-Sleep -Milliseconds 300
+    $r = $buttons[0].Current.BoundingRectangle
+    [SmsMouse]::LeftClick([int]($r.Left + $r.Width / 2), [int]($r.Top + $r.Height / 2))
+    Start-Sleep -Milliseconds 500
     return
   }
   $dialogWidth = [Math]::Min(980, [Math]::Max(320, $rect.Width - 40))
