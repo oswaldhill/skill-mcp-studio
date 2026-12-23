@@ -40,8 +40,8 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates curl dbus dbus-x11 at-spi2-core \
-            xvfb xauth xdotool imagemagick gnome-keyring libsecret-tools \
+            ca-certificates curl dbus dbus-x11 at-spi2-core libatk-adaptor \
+            xvfb xauth xdotool xclip imagemagick gnome-keyring libsecret-tools \
             rpm cpio file libwebkit2gtk-4.1-0 libgtk-3-0 \
             libayatana-appindicator3-1 fonts-noto-cjk libgl1-mesa-dri
 

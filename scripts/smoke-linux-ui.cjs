@@ -425,6 +425,30 @@ async function waitTextGone(needle, timeoutMs = 30000, options = {}) {
   );
 }
 
+function copyPageText() {
+  run("xdotool", ["key", "--clearmodifiers", "ctrl+a"]);
+  run("xdotool", ["key", "--clearmodifiers", "ctrl+c"]);
+  return run("xclip", ["-o", "-selection", "clipboard"]);
+}
+
+async function waitVersionText(timeoutMs = 45000) {
+  try {
+    return await waitText(VERSION_TEXT, Math.min(timeoutMs, 8000));
+  } catch (error) {
+    try {
+      const pageText = copyPageText();
+      if (pageText.includes(VERSION_TEXT)) {
+        log(`version footer verified via clipboard: ${VERSION_TEXT}`);
+        return { name: VERSION_TEXT, description: "" };
+      }
+      log(`clipboard version check failed: ${JSON.stringify(pageText.slice(0, 240))}`);
+    } catch (clipboardError) {
+      log(`clipboard version check error: ${clipboardError.message}`);
+    }
+    throw error;
+  }
+}
+
 async function scrollUntilText(needle, maxScrolls = 24) {
   for (let index = 0; index <= maxScrolls; index += 1) {
     const item = await findText(needle, { visibleOnly: true, force: true });
@@ -492,7 +516,7 @@ async function assertPage(nav, marker, evidenceDir, screenshot) {
   assert(button, `navigation button not found: ${nav}`);
   await clickItem(button);
   await waitText(marker, 30000);
-  await waitText(VERSION_TEXT);
+  await waitVersionText();
   capture(evidenceDir, screenshot);
   log(`page OK: ${nav} (${marker})`);
 }
@@ -551,7 +575,7 @@ tools:
 }
 
 async function runFullFlow(evidenceDir, home) {
-  await waitText(VERSION_TEXT);
+  await waitVersionText();
   capture(evidenceDir, "overview");
   await assertPage("概览", "客户端、技能、MCP 健康总览", evidenceDir, "page-overview");
   await assertPage("客户端", "安装状态、配置正确性、Skills 路径", evidenceDir, "page-clients");
@@ -681,7 +705,7 @@ async function runFullFlow(evidenceDir, home) {
 }
 
 async function runBasicFlow(evidenceDir) {
-  await waitText(VERSION_TEXT);
+  await waitVersionText();
   capture(evidenceDir, "appimage-overview");
   log("basic app launch OK: version footer rendered");
 }
