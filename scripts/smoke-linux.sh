@@ -146,6 +146,8 @@ assert_file "$DEB"
 assert_file "$RPM"
 assert_file "$APPIMAGE"
 assert_file "$STANDALONE"
+APPIMAGE="$(realpath "$APPIMAGE")"
+STANDALONE="$(realpath "$STANDALONE")"
 chmod +x "$APPIMAGE" "$STANDALONE"
 
 dpkg-deb -I "$DEB" | tee "$EVIDENCE_DIR/logs/deb-info.log" >> "$LOG"

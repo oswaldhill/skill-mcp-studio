@@ -284,20 +284,20 @@ function Find-ProcessMainWindow($Process, [int]$TimeoutSeconds = 60) {
 
 function New-UiSmokeHome {
   $tempRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
-  $home = Join-Path $tempRoot ("sms-ui-" + $Label + "-" + [guid]::NewGuid().ToString("N"))
+  $smokeHome = Join-Path $tempRoot ("sms-ui-" + $Label + "-" + [guid]::NewGuid().ToString("N"))
   foreach ($dir in @(
-    $home,
-    (Join-Path $home "AppData\Roaming"),
-    (Join-Path $home "AppData\Local\skill-mcp-studio"),
-    (Join-Path $home ".skills\smoke-skill"),
-    (Join-Path $home ".codex\skills"),
-    (Join-Path $home ".dsh\profiles\desktop"),
-    (Join-Path $home ".dsh\profiles\keep"),
-    (Join-Path $home ".dsh\profiles\smoke-empty")
+    $smokeHome,
+    (Join-Path $smokeHome "AppData\Roaming"),
+    (Join-Path $smokeHome "AppData\Local\skill-mcp-studio"),
+    (Join-Path $smokeHome ".skills\smoke-skill"),
+    (Join-Path $smokeHome ".codex\skills"),
+    (Join-Path $smokeHome ".dsh\profiles\desktop"),
+    (Join-Path $smokeHome ".dsh\profiles\keep"),
+    (Join-Path $smokeHome ".dsh\profiles\smoke-empty")
   )) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
 
-  $skills = (Join-Path $home ".skills").Replace("\", "/")
-  $codexSkills = (Join-Path $home ".codex\skills").Replace("\", "/")
+  $skills = (Join-Path $smokeHome ".skills").Replace("\", "/")
+  $codexSkills = (Join-Path $smokeHome ".codex\skills").Replace("\", "/")
   $config = @"
 schema_version: 1
 auto_discover:
@@ -311,27 +311,27 @@ tools:
   skills_paths:
   - '$codexSkills'
 "@
-  Set-Content -Path (Join-Path $home "AppData\Local\skill-mcp-studio\config.yaml") -Value $config -Encoding utf8
-  Set-Content -Path (Join-Path $home ".skills\smoke-skill\SKILL.md") -Value @"
+  Set-Content -Path (Join-Path $smokeHome "AppData\Local\skill-mcp-studio\config.yaml") -Value $config -Encoding utf8
+  Set-Content -Path (Join-Path $smokeHome ".skills\smoke-skill\SKILL.md") -Value @"
 ---
 name: smoke-skill
 description: Isolated Windows smoke test skill
 ---
 # Smoke Skill
 "@ -Encoding utf8
-  $linkPath = Join-Path $home ".codex\skills\smoke-skill"
-  $targetPath = Join-Path $home ".skills\smoke-skill"
+  $linkPath = Join-Path $smokeHome ".codex\skills\smoke-skill"
+  $targetPath = Join-Path $smokeHome ".skills\smoke-skill"
   New-Item -ItemType SymbolicLink -Path $linkPath -Target $targetPath | Out-Null
 
   foreach ($name in @("desktop", "keep", "smoke-empty")) {
-    Set-Content -Path (Join-Path $home ".dsh\profiles\$name\package.json") \
+    Set-Content -Path (Join-Path $smokeHome ".dsh\profiles\$name\package.json") \
       -Value (('{"name":"' + $name + '-smoke","private":true}') + "`n") -Encoding utf8
   }
-  Set-Content -Path (Join-Path $home ".dsh\profiles\smoke-empty\cordis.patch.yml") \
+  Set-Content -Path (Join-Path $smokeHome ".dsh\profiles\smoke-empty\cordis.patch.yml") \
     -Value "hermes:`n  api_key: SMOKE_SECRET_DO_NOT_USE`n  note: profile backup smoke`n" -Encoding utf8
-  Set-Content -Path (Join-Path $home ".dsh\profiles\smoke-empty\smoke-marker.txt") \
+  Set-Content -Path (Join-Path $smokeHome ".dsh\profiles\smoke-empty\smoke-marker.txt") \
     -Value "marker: profile-restore-ok`n" -Encoding utf8
-  return $home
+  return $smokeHome
 }
 
 $uiHome = $null
