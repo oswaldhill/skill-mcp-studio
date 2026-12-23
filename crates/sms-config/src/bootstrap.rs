@@ -220,10 +220,13 @@ fn executable_suffixes() -> &'static [&'static str] {
     }
 }
 
+#[cfg(windows)]
 fn is_executable(path: &Path) -> bool {
-    if cfg!(windows) {
-        return path.is_file();
-    }
+    path.is_file()
+}
+
+#[cfg(not(windows))]
+fn is_executable(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     fs::metadata(path)
         .map(|metadata| metadata.permissions().mode() & 0o111 != 0)
