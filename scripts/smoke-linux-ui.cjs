@@ -476,6 +476,7 @@ function copyPageText() {
   run("xdotool", ["key", "--clearmodifiers", "ctrl+a"]);
   run("xdotool", ["key", "--clearmodifiers", "ctrl+c"]);
   const text = run("xclip", ["-o", "-selection", "clipboard"]);
+  run("xdotool", ["key", "--clearmodifiers", "Right"]);
   run("xdotool", ["mousemove", "20", "20", "click", "1"]);
   return text;
 }
@@ -536,7 +537,10 @@ async function clickNav(nav) {
   const y = NAV_COORDINATES[nav];
   assert(y, `navigation item not found: ${nav}`);
   const { width } = displaySize();
-  run("xdotool", ["mousemove", String(Math.floor(width * 0.1)), String(y), "click", "1"]);
+  run("xdotool", ["mousemove", String(Math.floor(width * 0.1)), String(y)]);
+  run("xdotool", ["click", "1"]);
+  await sleep(120);
+  run("xdotool", ["click", "1"]);
   invalidateItems();
   await sleep(300);
   log(`navigation clicked by coordinate: ${nav}`);
