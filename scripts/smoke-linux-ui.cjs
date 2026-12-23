@@ -11,6 +11,16 @@ const EXPECTED_VERSION = process.env.EXPECTED_VERSION || "1.0.1";
 const EXPECTED_BUILD = process.env.EXPECTED_BUILD || "249";
 const VERSION_TEXT = `v${EXPECTED_VERSION} (build ${EXPECTED_BUILD})`;
 const SHOWING_STATE = 25;
+const ROLE_NAMES = {
+  7: "check box",
+  43: "button",
+  44: "radio button",
+  62: "toggle button",
+  79: "entry",
+  83: "heading",
+  88: "link",
+  130: "switch",
+};
 
 let accessibilityBus = null;
 let logFd = null;
@@ -190,7 +200,7 @@ async function loadNode(ref, depth, seen, items) {
   seen.set(key, node);
   items.push(node);
 
-  const [nameResult, descriptionResult, roleResult, stateResult, childrenResult] =
+  const [nameResult, descriptionResult, roleResult, roleNumberResult, stateResult, childrenResult] =
     await Promise.allSettled([
     dbusCall(ref, "org.freedesktop.DBus.Properties", "Get", "ss", [
       "org.a11y.atspi.Accessible",
@@ -201,6 +211,7 @@ async function loadNode(ref, depth, seen, items) {
       "Description",
     ]),
     dbusCall(ref, "org.a11y.atspi.Accessible", "GetRoleName"),
+    dbusCall(ref, "org.a11y.atspi.Accessible", "GetRole"),
     dbusCall(ref, "org.a11y.atspi.Accessible", "GetState"),
     dbusCall(ref, "org.a11y.atspi.Accessible", "GetChildren"),
   ]);
@@ -224,6 +235,9 @@ async function loadNode(ref, depth, seen, items) {
   }
   if (roleResult.status === "fulfilled" && typeof roleResult.value[0] === "string") {
     node.roleNameCache = roleResult.value[0];
+  }
+  if (!node.roleNameCache && roleNumberResult.status === "fulfilled") {
+    node.roleNameCache = ROLE_NAMES[roleNumberResult.value[0]] || "";
   }
   if (stateResult.status === "fulfilled" && Array.isArray(stateResult.value[0])) {
     node.states = stateResult.value[0];
