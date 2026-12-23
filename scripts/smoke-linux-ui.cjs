@@ -588,6 +588,7 @@ function capture(evidenceDir, name) {
 
 async function assertPage(nav, marker, evidenceDir, screenshot) {
   await clickNav(nav);
+  capture(evidenceDir, `debug-${screenshot}`);
   await waitText(marker, 30000);
   await waitVersionText();
   capture(evidenceDir, screenshot);
