@@ -297,6 +297,16 @@ async function roleName(item) {
   return item.roleNameCache;
 }
 
+async function hasAction(item) {
+  try {
+    const actionsBody = await dbusCall(item.ref, "org.a11y.atspi.Action", "GetActions");
+    const actions = Array.isArray(actionsBody[0]) ? actionsBody[0] : [];
+    return actions.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 async function getExtents(item) {
   const body = await dbusCall(item.ref, "org.a11y.atspi.Component", "GetExtents", "u", [0]);
   const [x, y, width, height] = body[0];
@@ -364,7 +374,11 @@ async function findButton(needle, options = {}) {
   const valid = [];
   for (const candidate of candidates) {
     const role = await roleName(candidate);
-    if (!["push button", "button", "toggle button", "check box", "radio button", "switch"].includes(role)) {
+    if (role) {
+      if (!["push button", "button", "toggle button", "check box", "radio button", "switch"].includes(role)) {
+        continue;
+      }
+    } else if (!(await hasAction(candidate))) {
       continue;
     }
     if (navigation) {
@@ -735,6 +749,7 @@ async function main() {
     GTK_MODULES: "atk-bridge",
     GNOME_ACCESSIBILITY: "1",
     GTK_A11Y: "atspi",
+    WEBKIT_A11Y: "1",
     ACCESSIBILITY_ENABLED: "1",
   };
   for (const key of ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"]) {
