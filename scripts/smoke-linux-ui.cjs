@@ -643,6 +643,14 @@ async function clickNav(nav, marker = "") {
       return;
     }
   }
+  if (process.env.EVIDENCE_DIR) {
+    capture(process.env.EVIDENCE_DIR, `debug-nav-failed-${nav}`);
+  }
+  try {
+    log(`navigation failure page text: ${JSON.stringify(copyPageText().slice(0, 240))}`);
+  } catch (error) {
+    log(`navigation failure page text unavailable: ${error.message}`);
+  }
   throw new Error(`navigation did not reach marker '${marker}' for ${nav}`);
 }
 
