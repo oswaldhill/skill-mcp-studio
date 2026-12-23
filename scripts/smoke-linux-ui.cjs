@@ -583,6 +583,23 @@ async function clickNav(nav, marker = "") {
       // Try the next point.
     }
   }
+  const navOrder = ["概览", "客户端", "技能", "MCP", "DSH 插件", "AI 顾问", "数据与恢复", "设置"];
+  const navIndex = navOrder.indexOf(nav);
+  if (navIndex >= 0) {
+    run("xdotool", ["mousemove", "60", "95"]);
+    run("xdotool", ["click", "1"]);
+    await sleep(400);
+    for (let index = 0; index < navIndex; index += 1) {
+      run("xdotool", ["key", "--clearmodifiers", "Tab"]);
+      await sleep(120);
+    }
+    run("xdotool", ["key", "--clearmodifiers", "Return"]);
+    await sleep(700);
+    if (!marker || copyPageText().includes(marker)) {
+      log(`navigation activated by keyboard: ${nav}`);
+      return;
+    }
+  }
   throw new Error(`navigation did not reach marker '${marker}' for ${nav}`);
 }
 
