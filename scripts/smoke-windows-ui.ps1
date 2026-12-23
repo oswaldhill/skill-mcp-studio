@@ -234,6 +234,22 @@ function Click-Nav($Window, [string]$Text) {
   Click-UiElement $button
 }
 
+function Click-ModalClose($Window) {
+  $windowTop = $Window.Current.BoundingRectangle.Top
+  $buttons = @(Find-UiNodes -Container $Window -Needle "关闭" `
+    -ControlTypes @("ControlType.Button") -VisibleOnly | Where-Object {
+      ([string]$_.Current.Name).Trim() -eq "关闭" -and
+      $_.Current.BoundingRectangle.Top -gt ($windowTop + 60)
+    } | Sort-Object { $_.Current.BoundingRectangle.Top } -Descending)
+  if ($buttons.Count -gt 0) {
+    Click-UiElement $buttons[0]
+    return
+  }
+  $rect = $Window.Current.BoundingRectangle
+  [SmsMouse]::LeftClick([int]($rect.Right - 56), [int]($rect.Top + 115))
+  Start-Sleep -Milliseconds 300
+}
+
 function Assert-Page($Window, [string]$Nav, [string]$Marker, [string]$Screenshot) {
   Click-Nav $Window $Nav
   Wait-UiText -Container $Window -Needle $Marker | Out-Null
@@ -378,8 +394,7 @@ try {
   Wait-UiText -Container $window -Needle "仅移除客户端链接，不删除技能本体" | Out-Null
   Wait-UiText -Container $window -Needle "日志覆盖不足，默认不勾选任何技能" | Out-Null
   Save-UiScreenshot "cleanup-panel"
-  [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
-  Start-Sleep -Milliseconds 500
+  Click-ModalClose $window
   Wait-UiTextGone -Container $window -Needle "未使用技能清理"
   Write-UiLog "cleanup panel OK: coverage, empty prompt, notice"
 

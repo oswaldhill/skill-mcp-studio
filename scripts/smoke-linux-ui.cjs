@@ -623,7 +623,7 @@ async function main() {
         if (child.exitCode !== null) {
           throw new Error(`app exited before accessibility registration (${child.exitCode})`);
         }
-        const items = await refreshItems();
+        const items = await refreshItems(true);
         return items.some((item) =>
           item.name.includes("Skill MCP Studio") ||
           item.name.toLowerCase().includes("skill-mcp-studio"),
