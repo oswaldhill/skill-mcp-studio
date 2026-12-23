@@ -147,6 +147,23 @@ async function getApplicationRefs() {
     .filter((ref) => ref.bus && ref.path && ref.path !== "/org/a11y/atspi/null");
 }
 
+async function debugAccessibility() {
+  try {
+    const refs = await getApplicationRefs();
+    log(`AT-SPI probe applications=${refs.length}`);
+    for (const ref of refs.slice(0, 5)) {
+      try {
+        const name = await dbusCall(ref, "org.a11y.atspi.Accessible", "GetName");
+        log(`AT-SPI probe application name=${JSON.stringify(name[0])}`);
+      } catch (error) {
+        log(`AT-SPI probe application read failed: ${error.message}`);
+      }
+    }
+  } catch (error) {
+    log(`AT-SPI probe failed: ${error.message}`);
+  }
+}
+
 let cachedItems = null;
 
 function invalidateItems() {
@@ -669,6 +686,7 @@ async function main() {
     } catch (error) {
       log(`xdotool window probe failed: ${error.message}`);
     }
+    await debugAccessibility();
     await waitUntil(
       async () => {
         if (child.exitCode !== null) {
