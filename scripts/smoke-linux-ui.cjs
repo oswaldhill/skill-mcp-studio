@@ -740,6 +740,9 @@ async function runFullFlow(evidenceDir, home) {
   await clickButton("管理 profile", { visibleOnly: true });
   await waitText("管理 DSH profile");
   if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    capture(evidenceDir, "debug-dsh-modal");
+  }
+  if (process.env.SMOKE_DISABLE_ATSPI === "1") {
     for (let index = 0; index < 3; index += 1) {
       run("xdotool", ["key", "--clearmodifiers", "Tab"]);
       await sleep(120);
