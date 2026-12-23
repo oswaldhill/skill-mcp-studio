@@ -45,6 +45,8 @@ jobs:
           $ErrorActionPreference = "Stop"
           cargo test -p sms-foundation --lib windows_tests -- --nocapture
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test -p sms-dsh --test sensitive_backup -- --nocapture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Download Windows artifacts
         shell: pwsh

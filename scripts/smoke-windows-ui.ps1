@@ -526,6 +526,26 @@ try {
   Start-Sleep -Milliseconds 1000
   Wait-UiText -Container $window -Needle "DSH 受控管理" | Out-Null
   Write-UiLog "DSH profile backup/delete OK"
+  $backupDir = Join-Path $uiHome "AppData\Local\skill-mcp-studio\dsh_profile_backups"
+  $backups = @(Get-ChildItem -LiteralPath $backupDir -Filter "dsh_smoke-empty_*.tar.gz" -File |
+    Sort-Object LastWriteTime -Descending)
+  Assert-True ($backups.Count -ge 1) "DSH profile backup archive not found"
+  $archivePath = $backups[0].FullName
+  $digestPath = [IO.Path]::ChangeExtension($archivePath, ".sha256")
+  Assert-True (Test-Path -LiteralPath $digestPath) "DSH profile backup digest not found"
+  $actualDigest = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+  $expectedDigest = (Get-Content -LiteralPath $digestPath -Raw).Trim()
+  Assert-True ($actualDigest -eq $expectedDigest) "DSH profile backup digest mismatch"
+  $currentSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+  foreach ($protectedPath in @($archivePath, $digestPath)) {
+    $acl = Get-Acl -LiteralPath $protectedPath
+    Assert-True $acl.AreAccessRulesProtected "DSH backup ACL inheritance is not disabled: $protectedPath"
+    $rules = @($acl.Access)
+    Assert-True ($rules.Count -eq 1) "DSH backup ACL is not current-user-only: $protectedPath"
+    $ruleSid = $rules[0].IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value
+    Assert-True ($ruleSid -eq $currentSid) "DSH backup ACL rule is not current user: $protectedPath"
+  }
+  Write-UiLog "DSH backup DACL OK: protected current-user-only ACL and digest verified"
 
   Click-Nav $window "数据与恢复"
   Wait-UiText -Container $window -Needle "备份范围与恢复矩阵" | Out-Null
