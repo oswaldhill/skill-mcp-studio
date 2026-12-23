@@ -88,6 +88,17 @@ jobs:
           npm install --global pnpm@10.28.2
           pnpm --version | grep -Fx '10.28.2'
 
+      - name: Repair self-hosted Chrome cache wrapper
+        if: runner.environment == 'self-hosted'
+        run: |
+          set -euo pipefail
+          CACHE_ROOT="${RUNNER_TOOL_CACHE:-$HOME/actions-runner/_work/_tool}/setup-chrome/chromium/131.0.6778.204/arm64"
+          if [ -d "$CACHE_ROOT" ] && [ ! -x "$CACHE_ROOT/chrome" ] && [ -f "$CACHE_ROOT/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing" ]; then
+            printf '%s\n' '#!/bin/sh' 'exec "$(dirname "$0")/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing" "$@"' > "$CACHE_ROOT/chrome"
+            chmod +x "$CACHE_ROOT/chrome"
+            echo "Created Chrome wrapper for self-hosted tool cache"
+          fi
+
       - name: Setup Chrome for Testing 131.0.6778.204
         id: setup-chrome
         uses: browser-actions/setup-chrome@v1
