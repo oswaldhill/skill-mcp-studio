@@ -522,6 +522,15 @@ async function waitVersionText(timeoutMs = 45000) {
 }
 
 async function scrollUntilText(needle, maxScrolls = 24) {
+  if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    run("xdotool", ["key", "--clearmodifiers", "ctrl+f"]);
+    await sleep(200);
+    run("xdotool", ["type", "--clearmodifiers", "--delay", "20", needle]);
+    await sleep(300);
+    run("xdotool", ["key", "--clearmodifiers", "Escape"]);
+    await sleep(350);
+    return null;
+  }
   for (let index = 0; index <= maxScrolls; index += 1) {
     const item = await findText(needle, { visibleOnly: true, force: true });
     if (item) {
@@ -821,6 +830,9 @@ async function runFullFlow(evidenceDir, home) {
   await scrollUntilText("DSH profile (smoke-empty)");
   await waitText("敏感备份");
   await waitText("凭据与隐私");
+  if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    capture(evidenceDir, "debug-data-dsh-entry");
+  }
   capture(evidenceDir, "data-recovery");
   log("data recovery matrix OK: 9 sources + credential metadata");
 
