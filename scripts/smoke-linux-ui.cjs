@@ -139,6 +139,9 @@ async function getApplicationRefs() {
   const root = { bus: "org.a11y.atspi.Registry", path: "/org/a11y/atspi/accessible/root" };
   const body = await dbusCall(root, "org.a11y.atspi.Accessible", "GetChildren");
   const children = Array.isArray(body[0]) ? body[0] : [];
+  if (children.length === 0) {
+    log(`AT-SPI registry returned no applications (body=${JSON.stringify(body).slice(0, 200)})`);
+  }
   return children
     .map(refFrom)
     .filter((ref) => ref.bus && ref.path && ref.path !== "/org/a11y/atspi/null");
@@ -660,6 +663,12 @@ async function main() {
   try {
     await sleep(3000);
     capture(args.evidence, "startup");
+    try {
+      const windows = run("xdotool", ["search", "--name", "Skill MCP Studio"]).trim();
+      log(`xdotool windows: ${windows || "(none)"}`);
+    } catch (error) {
+      log(`xdotool window probe failed: ${error.message}`);
+    }
     await waitUntil(
       async () => {
         if (child.exitCode !== null) {
