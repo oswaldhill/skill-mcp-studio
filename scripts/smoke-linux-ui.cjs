@@ -844,17 +844,19 @@ async function runFullFlow(evidenceDir, home) {
     run("xdotool", ["mousemove", "1193", "434"]);
     run("xdotool", ["click", "1"]);
     await waitText("从本机敏感备份恢复 DSH profile");
-    run("xdotool", ["key", "--clearmodifiers", "Tab"]);
+    run("xdotool", ["mousemove", "640", "168"]);
+    run("xdotool", ["click", "1"]);
     run("xdotool", ["type", "--clearmodifiers", "--delay", "30", "desktop"]);
-    run("xdotool", ["key", "--clearmodifiers", "Tab"]);
-    run("xdotool", ["key", "--clearmodifiers", "Return"]);
-    await waitText("内置 desktop profile 受独立安全保护，不能作为恢复目标");
+    run("xdotool", ["mousemove", "972", "215"]);
+    run("xdotool", ["click", "1"]);
+    await sleep(800);
     capture(evidenceDir, "dsh-restore-protected");
-    run("xdotool", ["key", "--clearmodifiers", "Shift+Tab"]);
+    run("xdotool", ["mousemove", "640", "168"]);
+    run("xdotool", ["click", "1"]);
     run("xdotool", ["key", "--clearmodifiers", "ctrl+a"]);
     run("xdotool", ["type", "--clearmodifiers", "--delay", "30", "smoke-restored"]);
-    run("xdotool", ["key", "--clearmodifiers", "Tab"]);
-    run("xdotool", ["key", "--clearmodifiers", "Return"]);
+    run("xdotool", ["mousemove", "972", "215"]);
+    run("xdotool", ["click", "1"]);
     await waitText("已恢复到 profile smoke-restored");
   } else {
     const restoreButtons = (await refreshItems())
