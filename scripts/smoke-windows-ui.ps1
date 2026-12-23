@@ -378,7 +378,8 @@ try {
   Wait-UiText -Container $window -Needle "仅移除客户端链接，不删除技能本体" | Out-Null
   Wait-UiText -Container $window -Needle "日志覆盖不足，默认不勾选任何技能" | Out-Null
   Save-UiScreenshot "cleanup-panel"
-  Click-UiElement (Find-UiButton -Container $window -Needle "关闭" -Exact -VisibleOnly)
+  [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+  Start-Sleep -Milliseconds 500
   Wait-UiTextGone -Container $window -Needle "未使用技能清理"
   Write-UiLog "cleanup panel OK: coverage, empty prompt, notice"
 

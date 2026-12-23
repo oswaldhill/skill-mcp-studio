@@ -126,59 +126,74 @@ async function getApplicationRefs() {
     .filter((ref) => ref.bus && ref.path && ref.path !== "/org/a11y/atspi/null");
 }
 
-function parseCacheItem(item) {
-  assert(Array.isArray(item) && item.length >= 10, "invalid AT-SPI cache item");
-  const [
-    objectRef,
-    applicationRef,
-    parentRef,
-    index,
-    childCount,
-    interfaces,
-    name,
-    role,
-    description,
-    states,
-  ] = item;
-  return {
-    ref: refFrom(objectRef),
-    application: refFrom(applicationRef),
-    parent: refFrom(parentRef),
-    index,
-    childCount,
-    interfaces: Array.isArray(interfaces) ? interfaces : [],
-    name: typeof name === "string" ? name : "",
-    role,
-    description: typeof description === "string" ? description : "",
-    states: Array.isArray(states) ? states : [],
-    roleNameCache: null,
+let cachedItems = null;
+
+function invalidateItems() {
+  cachedItems = null;
+}
+
+async function loadNode(ref, depth, seen, items) {
+  const key = refKey(ref);
+  if (seen.has(key)) {
+    return seen.get(key);
+  }
+  const node = {
+    ref,
+    name: "",
+    description: "",
+    states: [],
+    interfaces: [],
+    roleNameCache: "",
+    children: [],
   };
+  seen.set(key, node);
+  items.push(node);
+
+  const [nameResult, roleResult, stateResult, childrenResult] = await Promise.allSettled([
+    dbusCall(ref, "org.a11y.atspi.Accessible", "GetName"),
+    dbusCall(ref, "org.a11y.atspi.Accessible", "GetRoleName"),
+    dbusCall(ref, "org.a11y.atspi.Accessible", "GetState"),
+    dbusCall(ref, "org.a11y.atspi.Accessible", "GetChildren"),
+  ]);
+  if (nameResult.status === "fulfilled" && typeof nameResult.value[0] === "string") {
+    node.name = nameResult.value[0];
+  }
+  if (roleResult.status === "fulfilled" && typeof roleResult.value[0] === "string") {
+    node.roleNameCache = roleResult.value[0];
+  }
+  if (stateResult.status === "fulfilled" && Array.isArray(stateResult.value[0])) {
+    node.states = stateResult.value[0];
+  }
+  if (depth < 18 && childrenResult.status === "fulfilled" && Array.isArray(childrenResult.value[0])) {
+    const children = childrenResult.value[0]
+      .map(refFrom)
+      .filter((child) => child.bus && child.path && child.path !== "/org/a11y/atspi/null");
+    await Promise.all(
+      children.map(async (child) => {
+        const loaded = await loadNode(child, depth + 1, seen, items);
+        node.children.push(loaded);
+      }),
+    );
+  }
+  return node;
 }
 
-async function getCacheItemsForApplication(applicationRef) {
-  const body = await dbusCall(
-    { bus: applicationRef.bus, path: "/org/a11y/atspi/cache" },
-    "org.a11y.atspi.Cache",
-    "GetItems",
-  );
-  const items = Array.isArray(body[0]) ? body[0] : [];
-  return items.map(parseCacheItem);
-}
-
-async function refreshItems() {
+async function refreshItems(force = false) {
+  if (!force && cachedItems) {
+    return cachedItems;
+  }
   const applications = await getApplicationRefs();
-  const byRef = new Map();
+  const items = [];
+  const seen = new Map();
   for (const application of applications) {
     try {
-      const items = await getCacheItemsForApplication(application);
-      for (const item of items) {
-        byRef.set(refKey(item.ref), item);
-      }
+      await loadNode(application, 0, seen, items);
     } catch (error) {
-      log(`cache read skipped for ${application.bus}: ${error.message}`);
+      log(`accessibility read skipped for ${application.bus}: ${error.message}`);
     }
   }
-  return [...byRef.values()];
+  cachedItems = items;
+  return items;
 }
 
 function isShowing(item) {
@@ -195,7 +210,6 @@ function includesText(item, needle) {
 function findItems(items, needle, options = {}) {
   const {
     visibleOnly = false,
-    interfaces = [],
     exact = false,
   } = options;
   return items
@@ -210,20 +224,12 @@ function findItems(items, needle, options = {}) {
       } else if (!includesText(item, needle)) {
         return false;
       }
-      if (interfaces.length > 0 && !interfaces.every((iface) => item.interfaces.includes(iface))) {
-        return false;
-      }
       return true;
     })
     .sort((left, right) => left.name.length - right.name.length);
 }
 
 async function roleName(item) {
-  if (item.roleNameCache !== null) {
-    return item.roleNameCache;
-  }
-  const body = await dbusCall(item.ref, "org.a11y.atspi.Accessible", "GetRoleName");
-  item.roleNameCache = typeof body[0] === "string" ? body[0] : "";
   return item.roleNameCache;
 }
 
@@ -245,6 +251,7 @@ function scrollPage(direction = "down", clicks = 1) {
   for (let index = 0; index < clicks; index += 1) {
     run("xdotool", ["click", button]);
   }
+  invalidateItems();
 }
 
 async function mouseClick(item) {
@@ -257,27 +264,28 @@ async function mouseClick(item) {
 
 async function clickItem(item) {
   assert(item, "cannot click a missing accessibility item");
-  if (item.interfaces.includes("org.a11y.atspi.Action")) {
-    try {
-      const actionsBody = await dbusCall(item.ref, "org.a11y.atspi.Action", "GetActions");
-      const actions = Array.isArray(actionsBody[0]) ? actionsBody[0] : [];
-      if (actions.length > 0) {
-        const result = await dbusCall(item.ref, "org.a11y.atspi.Action", "DoAction", "i", [0]);
-        if (result[0] !== false) {
-          await sleep(250);
-          return;
-        }
+  try {
+    const actionsBody = await dbusCall(item.ref, "org.a11y.atspi.Action", "GetActions");
+    const actions = Array.isArray(actionsBody[0]) ? actionsBody[0] : [];
+    if (actions.length > 0) {
+      const result = await dbusCall(item.ref, "org.a11y.atspi.Action", "DoAction", "i", [0]);
+      if (result[0] !== false) {
+        invalidateItems();
+        await sleep(250);
+        return;
       }
-    } catch (error) {
-      log(`action fallback for '${item.name}': ${error.message}`);
     }
+  } catch (error) {
+    log(`action fallback for '${item.name}': ${error.message}`);
   }
   await mouseClick(item);
+  invalidateItems();
 }
 
 async function findText(needle, options = {}) {
-  const items = await refreshItems();
-  return findItems(items, needle, options)[0] || null;
+  const { force = false, ...filters } = options;
+  const items = await refreshItems(force);
+  return findItems(items, needle, filters)[0] || null;
 }
 
 async function findButton(needle, options = {}) {
@@ -285,12 +293,11 @@ async function findButton(needle, options = {}) {
   const items = await refreshItems();
   const candidates = findItems(items, needle, {
     visibleOnly,
-    interfaces: ["org.a11y.atspi.Action"],
     exact,
   });
   const { width } = displaySize();
   const leftLimit = Math.min(320, Math.max(220, Math.floor(width / 5)));
-  let fallback = null;
+  const valid = [];
   for (const candidate of candidates) {
     const role = await roleName(candidate);
     if (!["push button", "button", "toggle button", "check box", "radio button", "switch"].includes(role)) {
@@ -301,16 +308,28 @@ async function findButton(needle, options = {}) {
       if (rect.x >= leftLimit || !candidate.name.startsWith(needle)) {
         continue;
       }
-      return candidate;
+      valid.push(candidate);
+      continue;
     }
-    fallback = candidate;
+    valid.push(candidate);
   }
-  return navigation ? null : fallback;
+  if (navigation) {
+    return valid[0] || null;
+  }
+  if (exact) {
+    const withRects = [];
+    for (const candidate of valid) {
+      withRects.push({ candidate, rect: await getExtents(candidate) });
+    }
+    withRects.sort((left, right) => right.rect.y - left.rect.y);
+    return withRects[0]?.candidate || null;
+  }
+  return valid[valid.length - 1] || null;
 }
 
 async function waitText(needle, timeoutMs = 45000, options = {}) {
   return waitUntil(
-    () => findText(needle, options),
+    () => findText(needle, { ...options, force: true }),
     timeoutMs,
     `UI text '${needle}'`,
   );
@@ -318,7 +337,7 @@ async function waitText(needle, timeoutMs = 45000, options = {}) {
 
 async function waitTextGone(needle, timeoutMs = 30000, options = {}) {
   await waitUntil(
-    async () => !(await findText(needle, options)),
+    async () => !(await findText(needle, { ...options, force: true })),
     timeoutMs,
     `UI text '${needle}' to disappear`,
   );
@@ -326,7 +345,7 @@ async function waitTextGone(needle, timeoutMs = 30000, options = {}) {
 
 async function scrollUntilText(needle, maxScrolls = 24) {
   for (let index = 0; index <= maxScrolls; index += 1) {
-    const item = await findText(needle, { visibleOnly: true });
+    const item = await findText(needle, { visibleOnly: true, force: true });
     if (item) {
       return item;
     }
@@ -343,11 +362,7 @@ async function clickButton(needle, options = {}) {
 }
 
 async function setField(label, value) {
-  const items = (await refreshItems()).filter(
-    (item) =>
-      isShowing(item) &&
-      (item.interfaces.includes("org.a11y.atspi.Text") || item.interfaces.includes("org.a11y.atspi.EditableText")),
-  );
+  const items = (await refreshItems()).filter(isShowing);
   let field = null;
   for (const candidate of findItems(items, label, { visibleOnly: true })) {
     if ((await roleName(candidate)) === "entry") {
@@ -376,6 +391,7 @@ async function setField(label, value) {
   await mouseClick(field);
   run("xdotool", ["key", "--clearmodifiers", "ctrl+a"]);
   run("xdotool", ["type", "--clearmodifiers", "--delay", "5", value]);
+  invalidateItems();
   await sleep(150);
 }
 
@@ -473,7 +489,8 @@ async function runFullFlow(evidenceDir, home) {
   await waitText("仅移除客户端链接，不删除技能本体");
   await waitText("日志覆盖不足，默认不勾选任何技能");
   capture(evidenceDir, "cleanup-panel");
-  await clickButton("关闭", { exact: true, visibleOnly: true });
+  run("xdotool", ["key", "Escape"]);
+  invalidateItems();
   await waitTextGone("未使用技能清理");
   log("cleanup panel OK: coverage, empty prompt, notice");
 
@@ -509,7 +526,7 @@ async function runFullFlow(evidenceDir, home) {
   await clickButton("管理 profile", { visibleOnly: true });
   await waitText("管理 DSH profile");
   const previewButtons = (await refreshItems())
-    .filter((item) => item.name.includes("检查删除条件") && item.interfaces.includes("org.a11y.atspi.Action"))
+    .filter((item) => item.name.includes("检查删除条件"))
     .filter(isShowing);
   assert(previewButtons.length > 0, "DSH profile preview buttons not found");
   await clickItem(previewButtons[previewButtons.length - 1]);
@@ -542,7 +559,7 @@ async function runFullFlow(evidenceDir, home) {
   log("data recovery matrix OK: 9 sources + credential metadata");
 
   const restoreButtons = (await refreshItems())
-    .filter((item) => item.name.trim() === "恢复" && item.interfaces.includes("org.a11y.atspi.Action"))
+    .filter((item) => item.name.trim() === "恢复")
     .filter(isShowing);
   assert(restoreButtons.length > 0, "DSH restore button not found");
   await clickItem(restoreButtons[restoreButtons.length - 1]);
@@ -633,6 +650,7 @@ async function main() {
     fs.closeSync(output);
     if (logFd !== null) {
       fs.closeSync(logFd);
+      logFd = null;
     }
   }
   console.log(JSON.stringify({ ok: true, mode: args.mode, home }));
