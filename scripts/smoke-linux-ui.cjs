@@ -555,6 +555,20 @@ async function clickNav(nav, marker = "") {
   } catch (error) {
     log(`navigation candidate probe failed: ${error.message}`);
   }
+  if (nav === "MCP") {
+    run("xdotool", ["mousemove", "60", "95"]);
+    run("xdotool", ["click", "1"]);
+    await sleep(500);
+    const manageMcp = await findButton("管理 MCP 端点", { visibleOnly: true });
+    if (manageMcp) {
+      await clickItem(manageMcp);
+      await sleep(800);
+      if (!marker || copyPageText().includes(marker)) {
+        log("navigation activated by overview quick action: MCP");
+        return;
+      }
+    }
+  }
   const baseY = NAV_COORDINATES[nav];
   assert(baseY, `navigation item not found: ${nav}`);
   const points = [];
