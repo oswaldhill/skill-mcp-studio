@@ -1571,7 +1571,8 @@ fn version_tuple(value: &str) -> Option<(u64, u64, u64)> {
     while index < bytes.len() && (bytes[index].is_ascii_digit() || bytes[index] == b'.') {
         index += 1;
     }
-    let parts: Vec<&str> = trimmed[start..index].split('.').collect();
+    let version = trimmed[start..index].trim_end_matches('.');
+    let parts: Vec<&str> = version.split('.').collect();
     if parts.is_empty() || parts.len() > 4 || parts.iter().any(|part| part.is_empty()) {
         return None;
     }
@@ -1789,7 +1790,7 @@ fn probe_tool_version(
     program: &str,
     args: &[&str],
 ) -> Result<String, String> {
-    let spec = CommandSpec::new(program).args(args.iter().copied());
+    let spec = CommandSpec::new(probe_program(program)).args(args.iter().copied());
     let output = executor.run(&spec)?;
     if !output.success {
         let combined = output.combined_text();
@@ -1815,6 +1816,26 @@ fn probe_tool_version(
         return Err(format!("{program} 未输出版本信息"));
     }
     Ok(trimmed.lines().next().unwrap_or(trimmed).to_string())
+}
+
+fn probe_program(program: &str) -> String {
+    #[cfg(windows)]
+    {
+        if program.eq_ignore_ascii_case("pnpm") {
+            if let Some(paths) = std::env::var_os("PATH") {
+                for candidate_name in ["pnpm.cmd", "pnpm.exe", "pnpm.bat"] {
+                    if let Some(found) = std::env::split_paths(&paths)
+                        .map(|directory| directory.join(candidate_name))
+                        .find(|candidate| candidate.is_file())
+                    {
+                        return found.to_string_lossy().into_owned();
+                    }
+                }
+            }
+            return "pnpm.cmd".to_string();
+        }
+    }
+    program.to_string()
 }
 
 // ---------------------------------------------------------------------------
