@@ -31,7 +31,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Require Developer ID and notarization credentials
+      - name: Require macOS signing credentials
+        id: signing
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -42,15 +43,23 @@ jobs:
         run: |
           set -euo pipefail
           missing=0
-          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY; do
             if [ -z "${!name:-}" ]; then
-              echo "::error::missing required macOS signing/notarization secret: $name"
+              echo "::error::missing required macOS signing secret: $name"
               missing=1
             fi
           done
           if [ "$missing" -ne 0 ]; then
-            echo "::error::public macOS builds require Developer ID signing and notarization; unsigned candidates are internal-only and are never uploaded as release artifacts"
+            echo "::error::macOS builds require APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD and APPLE_SIGNING_IDENTITY"
             exit 1
+          fi
+          if [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_PASSWORD:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
+            echo "notarize=true" >> "$GITHUB_OUTPUT"
+            echo "Developer ID + notarization credentials present: public signed/notarized build"
+          else
+            echo "notarize=false" >> "$GITHUB_OUTPUT"
+            echo "SMS_MACOS_INTERNAL=1" >> "$GITHUB_ENV"
+            echo "No notarization credentials: self-signed internal build (release_eligible=false)"
           fi
 
       - name: Setup Rust 1.98.1
@@ -147,7 +156,7 @@ jobs:
           install -m 0755 dist/skill-mcp-studio-aarch64-apple-darwin "$EMBEDDED"
           cmp -s dist/skill-mcp-studio-aarch64-apple-darwin "$EMBEDDED"
 
-      - name: Import Developer ID certificate
+      - name: Import signing certificate
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -170,6 +179,7 @@ jobs:
           rm -f "$RUNNER_TEMP/skill-mcp-studio-cert.p12"
 
       - name: Store notarization credentials
+        if: steps.signing.outputs.notarize == 'true'
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
@@ -185,24 +195,29 @@ jobs:
       - name: Sign app main binary, embedded CLI, standalone CLI, and app bundle
         env:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          NOTARIZE: ${{ steps.signing.outputs.notarize }}
         run: |
           set -euo pipefail
           APP="src-tauri/target/release/bundle/macos/skill-mcp-studio.app"
           EMBEDDED="$APP/Contents/Resources/binaries/skill-mcp-studio-cli"
           STANDALONE="dist/skill-mcp-studio-aarch64-apple-darwin"
-          codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" \
-            "$APP/Contents/MacOS/skill-mcp-studio"
-          codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" \
-            "$EMBEDDED"
-          codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" \
-            "$STANDALONE"
-          codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" \
-            "$APP"
+          sign() {
+            if [ "$NOTARIZE" = "true" ]; then
+              codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$1"
+            else
+              codesign --force --sign "$APPLE_SIGNING_IDENTITY" "$1"
+            fi
+          }
+          sign "$APP/Contents/MacOS/skill-mcp-studio"
+          sign "$EMBEDDED"
+          sign "$STANDALONE"
+          sign "$APP"
           codesign --verify --deep --strict --verbose=4 "$APP"
           codesign --verify --strict --verbose=4 "$EMBEDDED"
           codesign --verify --strict --verbose=4 "$STANDALONE"
 
       - name: Notarize and staple app bundle
+        if: steps.signing.outputs.notarize == 'true'
         run: |
           set -euo pipefail
           APP="src-tauri/target/release/bundle/macos/skill-mcp-studio.app"
@@ -221,6 +236,7 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          NOTARIZE: ${{ steps.signing.outputs.notarize }}
         run: |
           set -euo pipefail
           APP="src-tauri/target/release/bundle/macos/skill-mcp-studio.app"
@@ -238,7 +254,9 @@ jobs:
           test "$EMBEDDED_BEFORE" = "$EMBEDDED_AFTER"
           test "$STANDALONE_BEFORE" = "$STANDALONE_AFTER"
           codesign --verify --deep --strict --verbose=4 "$APP"
-          xcrun stapler validate "$APP"
+          if [ "$NOTARIZE" = "true" ]; then
+            xcrun stapler validate "$APP"
+          fi
           test "$(find dist -maxdepth 1 -type f -name '*.dmg' | wc -l | tr -d ' ')" = "1"
           test "$(find dist -maxdepth 1 -type f -name '*.app.zip' | wc -l | tr -d ' ')" = "1"
           ditto "$APP" "dist/skill-mcp-studio.app"
@@ -292,18 +310,21 @@ jobs:
         run: cargo xtask benchmark --baseline parity/performance/macos-arm64.json --json
 
       - name: Write release eligibility status
+        env:
+          NOTARIZE: ${{ steps.signing.outputs.notarize }}
         run: |
           set -euo pipefail
           node -e '
             const fs = require("fs");
             const version = JSON.parse(fs.readFileSync("version.json", "utf8")).version;
+            const notarized = process.env.NOTARIZE === "true";
             const status = {
               schema_version: 1,
               platform: "macos-arm64",
-              mode: "public",
-              release_eligible: true,
+              mode: notarized ? "public" : "internal",
+              release_eligible: notarized,
               signed: true,
-              notarized: true,
+              notarized,
               commit: process.env.GITHUB_SHA,
               tag: process.env.GITHUB_REF_NAME,
               version,

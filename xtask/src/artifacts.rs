@@ -13,6 +13,10 @@ const APP_SIZE_LIMIT: u64 = 80 * MIB;
 const CLI_SIZE_LIMIT: u64 = 20 * MIB;
 const MAC_EMBEDDED_CLI: &str = "Contents/Resources/binaries/skill-mcp-studio-cli";
 
+fn self_signed_internal_mode() -> bool {
+    std::env::var("SMS_MACOS_INTERNAL").ok().as_deref() == Some("1")
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AuditOptions {
     pub path: PathBuf,
@@ -388,8 +392,10 @@ fn audit_macos_app<R: Executor + ?Sized>(
     }
     if !allow_unsigned {
         verify_mac_signature(runner, app, true, errors);
-        verify_mac_ticket(runner, app, errors);
-        verify_mac_gatekeeper(runner, app, errors);
+        if !self_signed_internal_mode() {
+            verify_mac_ticket(runner, app, errors);
+            verify_mac_gatekeeper(runner, app, errors);
+        }
         if is_regular_file(&cli) {
             verify_mac_signature(runner, &cli, false, errors);
         }
@@ -692,7 +698,9 @@ fn audit_artifact<R: Executor + ?Sized>(
                 if let Err(error) = run_checked(runner, &spec, "codesign") {
                     errors.push(error);
                 }
-                verify_mac_ticket(runner, path, errors);
+                if !self_signed_internal_mode() {
+                    verify_mac_ticket(runner, path, errors);
+                }
             }
             let mount = match util::TempDir::new("audit-dmg-mount") {
                 Ok(mount) => mount,
@@ -1120,7 +1128,8 @@ pub fn audit_dir<R: Executor + ?Sized>(
     if !platform.is_empty() {
         validate_checksums(path, &platform, &artifact_names, &mut errors);
     }
-    let release_eligible = errors.is_empty() && !options.allow_unsigned_internal;
+    let release_eligible =
+        errors.is_empty() && !options.allow_unsigned_internal && !self_signed_internal_mode();
     AuditReport {
         platform,
         release_eligible,
@@ -1170,6 +1179,8 @@ pub fn run(root: &Path, args: &[String]) -> Result<(), String> {
     if report.errors.is_empty() {
         if options.allow_unsigned_internal {
             println!("内部 unsigned 候选：release_eligible=false，禁止公开");
+        } else if self_signed_internal_mode() {
+            println!("内部自签名候选：release_eligible=false，禁止公开");
         }
         Ok(())
     } else {

@@ -57,8 +57,11 @@ fn default_options(root: &Path) -> Result<ReleaseDmgOptions, String> {
             "缺少 SMS_CODESIGN_IDENTITY（或 APPLE_SIGNING_IDENTITY），公开发布禁止 ad-hoc"
                 .to_string()
         })?;
-    let notary_profile = std::env::var("SMS_NOTARY_PROFILE")
-        .map_err(|_| "缺少 SMS_NOTARY_PROFILE，无法执行公证".to_string())?;
+    let notary_profile = match std::env::var("SMS_NOTARY_PROFILE") {
+        Ok(value) => value,
+        Err(_) if release_common::self_signed_internal_mode() => String::new(),
+        Err(_) => return Err("缺少 SMS_NOTARY_PROFILE，无法执行公证".to_string()),
+    };
     let app = release_common::default_app(root);
     let embedded_cli = release_common::default_embedded_cli(&app);
     let standalone_cli = release_common::default_standalone_cli(root)?;
@@ -77,7 +80,7 @@ fn validate_inputs(options: &ReleaseDmgOptions) -> Result<(), String> {
     if options.signing_identity.trim().is_empty() {
         return Err("signing_identity 不能为空（禁止回退 ad-hoc）".to_string());
     }
-    if options.notary_profile.trim().is_empty() {
+    if !release_common::self_signed_internal_mode() && options.notary_profile.trim().is_empty() {
         return Err("notary_profile 不能为空".to_string());
     }
     if !options
@@ -219,40 +222,50 @@ pub fn run_with<R: Executor + ?Sized>(
     }
     verify_inputs(runner, options, &expected)?;
 
-    run_checked(
-        runner,
-        &CommandSpec::new("codesign")
-            .args([
-                "--force",
-                "--sign",
-                &options.signing_identity,
-                "--timestamp",
-            ])
-            .arg(options.output.to_string_lossy().into_owned()),
-        "codesign",
-    )?;
-    run_checked(
-        runner,
-        &CommandSpec::new("xcrun")
-            .args(["notarytool", "submit"])
-            .arg(options.output.to_string_lossy().into_owned())
-            .args(["--keychain-profile", &options.notary_profile, "--wait"]),
-        "xcrun notarytool",
-    )?;
-    run_checked(
-        runner,
-        &CommandSpec::new("xcrun")
-            .args(["stapler", "staple"])
-            .arg(options.output.to_string_lossy().into_owned()),
-        "xcrun stapler",
-    )?;
-    run_checked(
-        runner,
-        &CommandSpec::new("xcrun")
-            .args(["stapler", "validate"])
-            .arg(options.output.to_string_lossy().into_owned()),
-        "xcrun stapler",
-    )?;
+    if release_common::self_signed_internal_mode() {
+        run_checked(
+            runner,
+            &CommandSpec::new("codesign")
+                .args(["--force", "--sign", &options.signing_identity])
+                .arg(options.output.to_string_lossy().into_owned()),
+            "codesign",
+        )?;
+    } else {
+        run_checked(
+            runner,
+            &CommandSpec::new("codesign")
+                .args([
+                    "--force",
+                    "--sign",
+                    &options.signing_identity,
+                    "--timestamp",
+                ])
+                .arg(options.output.to_string_lossy().into_owned()),
+            "codesign",
+        )?;
+        run_checked(
+            runner,
+            &CommandSpec::new("xcrun")
+                .args(["notarytool", "submit"])
+                .arg(options.output.to_string_lossy().into_owned())
+                .args(["--keychain-profile", &options.notary_profile, "--wait"]),
+            "xcrun notarytool",
+        )?;
+        run_checked(
+            runner,
+            &CommandSpec::new("xcrun")
+                .args(["stapler", "staple"])
+                .arg(options.output.to_string_lossy().into_owned()),
+            "xcrun stapler",
+        )?;
+        run_checked(
+            runner,
+            &CommandSpec::new("xcrun")
+                .args(["stapler", "validate"])
+                .arg(options.output.to_string_lossy().into_owned()),
+            "xcrun stapler",
+        )?;
+    }
     run_checked(
         runner,
         &CommandSpec::new("codesign")

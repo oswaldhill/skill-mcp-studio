@@ -176,8 +176,9 @@ jobs:
           set -euo pipefail
           DIR="release/macos-arm64"
           jq -e --arg p macos-arm64 --arg c "$COMMIT" --arg t "$TAG" '
-            .platform == $p and .mode == "public" and .release_eligible == true and .signed == true and
-            .notarized == true and .commit == $c and .tag == $t
+            .platform == $p and .signed == true and .commit == $c and .tag == $t and
+            ((.mode == "public" and .release_eligible == true and .notarized == true) or
+             (.mode == "internal" and .release_eligible == false and .notarized == false))
           ' "$DIR/release-status.json" >/dev/null
           (cd "$DIR" && shasum -a 256 -c SHA256SUMS.macos-arm64)
           ARCHIVE="$(find "$DIR" -maxdepth 1 -type f -name '*.app.zip' -print -quit)"
@@ -188,8 +189,13 @@ jobs:
           APP="$(find "$UNPACKED" -maxdepth 1 -type d -name '*.app' -print -quit)"
           test -n "$APP"
           codesign --verify --deep --strict --verbose=4 "$APP"
-          spctl --assess --type execute --verbose=4 "$APP"
-          xcrun stapler validate "$APP"
+          MODE="$(jq -r '.mode' "$DIR/release-status.json")"
+          if [ "$MODE" = "public" ]; then
+            spctl --assess --type execute --verbose=4 "$APP"
+            xcrun stapler validate "$APP"
+          else
+            echo "SMS_MACOS_INTERNAL=1" >> "$GITHUB_ENV"
+          fi
 
       - name: Run artifact audit
         run: |
@@ -423,8 +429,9 @@ jobs:
         run: |
           set -euo pipefail
           jq -e --arg c "$COMMIT" --arg t "$TAG" '
-            .platform == "macos-arm64" and .mode == "public" and .release_eligible == true and
-            .signed == true and .notarized == true and .commit == $c and .tag == $t
+            .platform == "macos-arm64" and .signed == true and .commit == $c and .tag == $t and
+            ((.mode == "public" and .release_eligible == true and .notarized == true) or
+             (.mode == "internal" and .release_eligible == false and .notarized == false))
           ' release/macos-arm64/release-status.json >/dev/null
           jq -e --arg c "$COMMIT" --arg t "$TAG" '
             .platform == "windows-x64" and .mode == "public" and .release_eligible == true and

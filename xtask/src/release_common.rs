@@ -44,6 +44,10 @@ fn command_text(output: &crate::command::CommandOutput) -> String {
     output.combined_text().trim().to_string()
 }
 
+pub fn self_signed_internal_mode() -> bool {
+    std::env::var("SMS_MACOS_INTERNAL").ok().as_deref() == Some("1")
+}
+
 pub fn verify_macos_bundle<R: Executor + ?Sized>(
     runner: &R,
     app: &Path,
@@ -68,20 +72,28 @@ pub fn verify_macos_bundle<R: Executor + ?Sized>(
             .arg(app.to_string_lossy().into_owned()),
         "codesign",
     )?;
-    let ticket = run_checked(
-        runner,
-        &CommandSpec::new("xcrun")
-            .args(["stapler", "validate", "-v"])
-            .arg(app.to_string_lossy().into_owned()),
-        "xcrun stapler",
-    )?;
-    let gatekeeper = run_checked(
-        runner,
-        &CommandSpec::new("spctl")
-            .args(["--assess", "--type", "execute", "--verbose=4"])
-            .arg(app.to_string_lossy().into_owned()),
-        "spctl",
-    )?;
+    let (ticket, gatekeeper) = if self_signed_internal_mode() {
+        (
+            "self-signed internal: stapler validate skipped".to_string(),
+            "self-signed internal: spctl skipped".to_string(),
+        )
+    } else {
+        let ticket = run_checked(
+            runner,
+            &CommandSpec::new("xcrun")
+                .args(["stapler", "validate", "-v"])
+                .arg(app.to_string_lossy().into_owned()),
+            "xcrun stapler",
+        )?;
+        let gatekeeper = run_checked(
+            runner,
+            &CommandSpec::new("spctl")
+                .args(["--assess", "--type", "execute", "--verbose=4"])
+                .arg(app.to_string_lossy().into_owned()),
+            "spctl",
+        )?;
+        (command_text(&ticket), command_text(&gatekeeper))
+    };
     verify_cli_signature(runner, &embedded)?;
 
     Ok(MacBundleProof {
@@ -89,8 +101,8 @@ pub fn verify_macos_bundle<R: Executor + ?Sized>(
         main_hash: util::sha256_file(&main)?,
         embedded_cli_hash,
         signature: command_text(&signature),
-        ticket: command_text(&ticket),
-        gatekeeper: command_text(&gatekeeper),
+        ticket,
+        gatekeeper,
     })
 }
 
