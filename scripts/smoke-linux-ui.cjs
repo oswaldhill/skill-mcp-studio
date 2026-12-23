@@ -518,14 +518,14 @@ async function clickButton(needle, options = {}) {
 }
 
 const NAV_COORDINATES = {
-  "概览": 100,
-  "客户端": 164,
-  "技能": 204,
-  "MCP": 244,
-  "DSH 插件": 284,
-  "AI 顾问": 324,
-  "数据与恢复": 704,
-  "设置": 744,
+  "概览": 95,
+  "客户端": 175,
+  "技能": 215,
+  "MCP": 255,
+  "DSH 插件": 295,
+  "AI 顾问": 335,
+  "数据与恢复": 700,
+  "设置": 740,
 };
 
 async function clickNav(nav) {
