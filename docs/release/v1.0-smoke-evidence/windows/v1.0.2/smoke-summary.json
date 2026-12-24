@@ -1,8 +1,14 @@
 {
   "ok": true,
-  "tag": "master",
+  "commit": "953ee64aa843a725ee54b7568285fcc9803e6787",
+  "tag": "v1.0.2",
   "version": "1.0.2",
   "build": 250,
+  "mode": "internal",
+  "distribution": "internal",
+  "signing": "self-signed",
+  "release_eligible": false,
+  "signer_thumbprint": "96430C3C8BD09BC1F15DFBCB3D49F3862BB732A9",
   "checks": [
     "artifact-metadata",
     "sha256",

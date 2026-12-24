@@ -26,7 +26,7 @@
   "default_filter": "14",
   "default_selection_allowed": false,
   "filter": "14",
-  "generated_at": "2026-12-24T08:10:16.333943547Z",
+  "generated_at": "2026-12-24T10:20:21.931254420Z",
   "items": [
     {
       "actionable_clients": [
@@ -53,9 +53,9 @@
     }
   ],
   "kind": "skill-cleanup-preview",
-  "now": "2026-12-24T08:10:16.333943547Z",
+  "now": "2026-12-24T10:20:21.931254420Z",
   "ok": true,
-  "preview_revision": "87ad457d88f2c9e338274ead689b94dad9a31b79df1f92bda33224c0894f70d9",
+  "preview_revision": "54b94c8f94cc6c5833419c564e7b199b13525633c668fbf163db368768243557",
   "snoozed": false,
   "source": "codex",
   "summary": {

@@ -1,7 +1,7 @@
-[linux-ui] isolated home: /tmp/sms-linux-ui-kMR1Gy
+[linux-ui] isolated home: /tmp/sms-linux-ui-hgiFG5
 [linux-ui] AT-SPI disabled; using clipboard and coordinate UI automation
 
-** (skill-mcp-studio:9881): WARNING **: 08:11:56.951: WEBKIT_FORCE_SANDBOX no longer allows disabling the sandbox. Use WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 instead.
+** (skill-mcp-studio:10095): WARNING **: 10:22:13.030: WEBKIT_FORCE_SANDBOX no longer allows disabling the sandbox. Use WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 instead.
 [linux-ui] xdotool windows: 2097155
 [linux-ui] text verified via clipboard: 概览
 [linux-ui] text verified via clipboard: v1.0.2 (build 250)
@@ -21,7 +21,7 @@
 [linux-ui] navigation clicked by coordinate: AI 顾问 (60,327)
 [linux-ui] text verified via clipboard: AI 权限
 [linux-ui] page OK: AI 顾问 (AI 权限)
-[linux-ui] navigation clicked by coordinate: 数据与恢复 (60,708)
+[linux-ui] navigation clicked by coordinate: 数据与恢复 (120,692)
 [linux-ui] text verified via clipboard: 备份范围与恢复矩阵
 [linux-ui] page OK: 数据与恢复 (备份范围与恢复矩阵)
 [linux-ui] navigation clicked by coordinate: 设置 (60,732)
@@ -35,7 +35,7 @@
 [linux-ui] text verified via clipboard: DSH 受控管理
 [linux-ui] DSH profile backup/delete OK
 [linux-ui] DSH backup permissions OK: 0600 archive/digest and digest verified
-[linux-ui] navigation clicked by coordinate: 数据与恢复 (60,708)
+[linux-ui] navigation clicked by coordinate: 数据与恢复 (120,692)
 [linux-ui] text verified via clipboard: 备份范围与恢复矩阵
 [linux-ui] text verified via clipboard: Client configuration backups
 [linux-ui] text verified via clipboard: Redacted configuration export

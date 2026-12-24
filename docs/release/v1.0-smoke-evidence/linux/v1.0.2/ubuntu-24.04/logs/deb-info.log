@@ -1,5 +1,5 @@
  new Debian package, version 2.0.
- size 20847410 bytes: control archive=553 bytes.
+ size 20847428 bytes: control archive=556 bytes.
      315 bytes,     9 lines      control
      506 bytes,     6 lines      md5sums
  Package: skill-mcp-studio

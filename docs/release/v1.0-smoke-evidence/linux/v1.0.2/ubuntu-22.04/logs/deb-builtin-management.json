@@ -10,9 +10,9 @@
   },
   "discovered_candidates": [],
   "dsh": {
-    "dsh_home": "/tmp/tmp.jLuawUUNrx/.dsh",
+    "dsh_home": "/tmp/tmp.nAVIdzYtCl/.dsh",
     "profiles": [],
-    "profiles_dir": "/tmp/tmp.jLuawUUNrx/.dsh/profiles",
+    "profiles_dir": "/tmp/tmp.nAVIdzYtCl/.dsh/profiles",
     "reason": "未找到 DSH profile 目录",
     "secrets_redacted": true,
     "summary": {
@@ -23,7 +23,7 @@
       "profiles": 0
     }
   },
-  "generated_at": "2026-12-24T08:10:43.332286539Z",
+  "generated_at": "2026-12-24T10:22:44.115991013Z",
   "mcp": {
     "clients": [],
     "endpoint_keys": [],
@@ -48,12 +48,12 @@
     "patrol_interval_minutes": 15,
     "skill_usage_auto_refresh": false,
     "tool_paths": {},
-    "unified_skills_dir": "/tmp/tmp.jLuawUUNrx/.skills"
+    "unified_skills_dir": "/tmp/tmp.nAVIdzYtCl/.skills"
   },
   "skills": {
     "clients_states": [],
     "skill_count": 0,
     "skills": [],
-    "unified_dir": "/tmp/tmp.jLuawUUNrx/.skills"
+    "unified_dir": "/tmp/tmp.nAVIdzYtCl/.skills"
   }
 }

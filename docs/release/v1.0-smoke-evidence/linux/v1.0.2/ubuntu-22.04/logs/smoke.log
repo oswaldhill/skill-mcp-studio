@@ -1,6 +1,6 @@
-2026-12-24T08:10:38Z Linux smoke start tag=v1.0.2 version=1.0.2 build=250
-2026-12-24T08:10:38Z host: Linux runnervmqxpcs 6.8.0-1077-azure #86~22.04.1-Ubuntu SMP Thu Dec  3 01:05:53 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
-2026-12-24T08:10:38Z os-release: Ubuntu 22.04.5 LTS
+2026-12-24T10:22:40Z Linux smoke start tag=v1.0.2 version=1.0.2 build=250
+2026-12-24T10:22:40Z host: Linux runnervmqxpcs 6.8.0-1077-azure #86~22.04.1-Ubuntu SMP Thu Dec  3 01:05:53 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+2026-12-24T10:22:40Z os-release: Ubuntu 22.04.5 LTS
 skill-mcp-studio-1.0.2-1.x86_64.rpm: OK
 skill-mcp-studio-x86_64-unknown-linux-gnu: OK
 skill-mcp-studio_1.0.2_amd64.AppImage: OK
@@ -13,15 +13,15 @@ skill-mcp-studio_1.0.2_amd64.deb: OK
   "signed": false,
   "notarized": false,
   "signature_policy": "linux-packages-unsigned-or-configured-key",
-  "commit": "554b54b4b91a2861a20f4a2426b6664ee73b9969",
-  "tag": "master",
+  "commit": "953ee64aa843a725ee54b7568285fcc9803e6787",
+  "tag": "v1.0.2",
   "version": "1.0.2",
   "checksum_file": "SHA256SUMS.linux-x64"
 }
  new Debian package, version 2.0.
- size 20847410 bytes: control archive=553 bytes.
-     315 bytes,     9 lines      control              
-     506 bytes,     6 lines      md5sums              
+ size 20847428 bytes: control archive=556 bytes.
+     315 bytes,     9 lines      control
+     506 bytes,     6 lines      md5sums
  Package: skill-mcp-studio
  Version: 1.0.2
  Architecture: amd64
@@ -44,21 +44,21 @@ rpmlib(PayloadFilesHavePrefix) = 4.0-1
 /usr/share/icons/hicolor/128x128/apps/skill-mcp-studio.png
 /usr/share/icons/hicolor/256x256@2/apps/skill-mcp-studio.png
 /usr/share/icons/hicolor/32x32/apps/skill-mcp-studio.png
-2026-12-24T08:10:39Z appimage_bundled_system_libs=false
-2026-12-24T08:10:39Z CLI OK (standalone): v1.0.2 (build 250)
-2026-12-24T08:10:39Z CLI OK (appimage-builtin): v1.0.2 (build 250)
-2026-12-24T08:10:39Z cleanup preview revision OK: 534ae91088cadecb61196694a635ffa6659fab44eebc3e4f41d9c727f6fda715
-2026-12-24T08:10:39Z Secret Service unavailable path OK: no plaintext fallback
-2026-12-24T08:10:39Z Secret Service present path OK
-2026-12-24T08:10:39Z installing deb
-2026-12-24T08:10:43Z CLI OK (deb-builtin): v1.0.2 (build 250)
-2026-12-24T08:10:43Z UI deb-ui runs without LD_PRELOAD
-[linux-ui] isolated home: /tmp/sms-linux-ui-elyLsY
+2026-12-24T10:22:41Z appimage_bundled_system_libs=false
+2026-12-24T10:22:41Z CLI OK (standalone): v1.0.2 (build 250)
+2026-12-24T10:22:41Z CLI OK (appimage-builtin): v1.0.2 (build 250)
+2026-12-24T10:22:41Z cleanup preview revision OK: 6b2f0217c56123de71fc53e1d79b55faa9533e017862821ef67aa1f2382035dc
+2026-12-24T10:22:41Z Secret Service unavailable path OK: no plaintext fallback
+2026-12-24T10:22:41Z Secret Service present path OK
+2026-12-24T10:22:41Z installing deb
+2026-12-24T10:22:44Z CLI OK (deb-builtin): v1.0.2 (build 250)
+2026-12-24T10:22:44Z UI deb-ui runs without LD_PRELOAD
+[linux-ui] isolated home: /tmp/sms-linux-ui-UW7q30
 [linux-ui] AT-SPI disabled; using clipboard and coordinate UI automation
 dbus-daemon[3530]: [session uid=1001 pid=3530] Activating service name='org.a11y.Bus' requested by ':1.0' (uid=1001 pid=3541 comm="/usr/bin/skill-mcp-studio " label="unconfined")
 dbus-daemon[3530]: [session uid=1001 pid=3530] Successfully activated service 'org.a11y.Bus'
-dbus-daemon[3560]: Activating service name='org.a11y.atspi.Registry' requested by ':1.1' (uid=1001 pid=3566 comm="/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWeb" label="unconfined")
-dbus-daemon[3560]: Successfully activated service 'org.a11y.atspi.Registry'
+dbus-daemon[3564]: Activating service name='org.a11y.atspi.Registry' requested by ':1.0' (uid=1001 pid=3566 comm="/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWeb" label="unconfined")
+dbus-daemon[3564]: Successfully activated service 'org.a11y.atspi.Registry'
 SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
 [linux-ui] xdotool windows: 2097155
 [linux-ui] text verified via clipboard: 概览
@@ -133,18 +133,18 @@ dbus-daemon[3530]: [session uid=1001 pid=3530] Activating service name='org.free
 [linux-ui] skill toggle re-enabled at 1241,260
 [linux-ui] text verified via clipboard: 已启用 smoke-skill @ Codex
 [linux-ui] skill toggle OK: disable + enable receipts observed
-{"ok":true,"mode":"full","home":"/tmp/sms-linux-ui-elyLsY"}
-2026-12-24T08:12:13Z deb full UI smoke OK
-2026-12-24T08:12:16Z installing rpm
-2026-12-24T08:12:16Z CLI OK (rpm-builtin): v1.0.2 (build 250)
-2026-12-24T08:12:16Z running AppImage full UI smoke without LD_PRELOAD
-2026-12-24T08:12:16Z UI appimage-ui runs without LD_PRELOAD
-[linux-ui] isolated home: /tmp/sms-linux-ui-uLkkug
+{"ok":true,"mode":"full","home":"/tmp/sms-linux-ui-UW7q30"}
+2026-12-24T10:24:12Z deb full UI smoke OK
+2026-12-24T10:24:14Z installing rpm
+2026-12-24T10:24:15Z CLI OK (rpm-builtin): v1.0.2 (build 250)
+2026-12-24T10:24:15Z running AppImage full UI smoke without LD_PRELOAD
+2026-12-24T10:24:15Z UI appimage-ui runs without LD_PRELOAD
+[linux-ui] isolated home: /tmp/sms-linux-ui-Jqmi13
 [linux-ui] AT-SPI disabled; using clipboard and coordinate UI automation
-dbus-daemon[4738]: [session uid=1001 pid=4738] Activating service name='org.a11y.Bus' requested by ':1.0' (uid=1001 pid=4750 comm="/tmp/appimage_extracted_22c469bd7bbce6acaad791dcbd" label="unconfined")
-dbus-daemon[4738]: [session uid=1001 pid=4738] Successfully activated service 'org.a11y.Bus'
-dbus-daemon[4769]: Activating service name='org.a11y.atspi.Registry' requested by ':1.1' (uid=1001 pid=4775 comm="/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWeb" label="unconfined")
-dbus-daemon[4769]: Successfully activated service 'org.a11y.atspi.Registry'
+dbus-daemon[4733]: [session uid=1001 pid=4733] Activating service name='org.a11y.Bus' requested by ':1.0' (uid=1001 pid=4745 comm="/tmp/appimage_extracted_fa7d53e35ac9369e865d242ec2" label="unconfined")
+dbus-daemon[4733]: [session uid=1001 pid=4733] Successfully activated service 'org.a11y.Bus'
+dbus-daemon[4764]: Activating service name='org.a11y.atspi.Registry' requested by ':1.0' (uid=1001 pid=4767 comm="/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWeb" label="unconfined")
+dbus-daemon[4764]: Successfully activated service 'org.a11y.atspi.Registry'
 SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
 [linux-ui] xdotool windows: 2097155
 [linux-ui] text verified via clipboard: 概览
@@ -165,7 +165,7 @@ SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
 [linux-ui] navigation clicked by coordinate: AI 顾问 (60,327)
 [linux-ui] text verified via clipboard: AI 权限
 [linux-ui] page OK: AI 顾问 (AI 权限)
-dbus-daemon[4738]: [session uid=1001 pid=4738] Activating service name='org.freedesktop.secrets' requested by ':1.6' (uid=1001 pid=4750 comm="/tmp/appimage_extracted_22c469bd7bbce6acaad791dcbd" label="unconfined")
+dbus-daemon[4733]: [session uid=1001 pid=4733] Activating service name='org.freedesktop.secrets' requested by ':1.6' (uid=1001 pid=4745 comm="/tmp/appimage_extracted_fa7d53e35ac9369e865d242ec2" label="unconfined")
 [linux-ui] navigation clicked by coordinate: 数据与恢复 (60,708)
 [linux-ui] text verified via clipboard: 备份范围与恢复矩阵
 [linux-ui] page OK: 数据与恢复 (备份范围与恢复矩阵)
@@ -219,7 +219,7 @@ dbus-daemon[4738]: [session uid=1001 pid=4738] Activating service name='org.free
 [linux-ui] skill toggle re-enabled at 1241,260
 [linux-ui] text verified via clipboard: 已启用 smoke-skill @ Codex
 [linux-ui] skill toggle OK: disable + enable receipts observed
-{"ok":true,"mode":"full","home":"/tmp/sms-linux-ui-uLkkug"}
-2026-12-24T08:13:46Z AppImage full UI smoke OK
-2026-12-24T08:13:46Z real user data unchanged by isolated HOME runs
-2026-12-24T08:13:46Z ALL LINUX SMOKE CHECKS PASSED
+{"ok":true,"mode":"full","home":"/tmp/sms-linux-ui-Jqmi13"}
+2026-12-24T10:25:43Z AppImage full UI smoke OK
+2026-12-24T10:25:43Z real user data unchanged by isolated HOME runs
+2026-12-24T10:25:43Z ALL LINUX SMOKE CHECKS PASSED

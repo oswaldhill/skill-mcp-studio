@@ -1,7 +1,7 @@
-[linux-ui] isolated home: /tmp/sms-linux-ui-uLkkug
+[linux-ui] isolated home: /tmp/sms-linux-ui-Jqmi13
 [linux-ui] AT-SPI disabled; using clipboard and coordinate UI automation
 
-** (skill-mcp-studio:4750): WARNING **: 08:12:17.228: WEBKIT_FORCE_SANDBOX no longer allows disabling the sandbox. Use WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 instead.
+** (skill-mcp-studio:4745): WARNING **: 10:24:15.706: WEBKIT_FORCE_SANDBOX no longer allows disabling the sandbox. Use WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 instead.
 [linux-ui] xdotool windows: 2097155
 [linux-ui] text verified via clipboard: 概览
 [linux-ui] text verified via clipboard: v1.0.2 (build 250)

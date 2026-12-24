@@ -1,492 +1,492 @@
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	﻿2026-12-24T00:03:48.9054784Z ##[group]Run $ErrorActionPreference = "Stop"
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:48.9055236Z ^[[36;1m$ErrorActionPreference = "Stop"^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:48.9055552Z ^[[36;1mcargo test -p sms-foundation --lib windows_tests -- --nocapture^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:48.9055897Z ^[[36;1mif ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:48.9056206Z ^[[36;1mcargo test -p sms-dsh --test sensitive_backup -- --nocapture^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:48.9056508Z ^[[36;1mif ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:49.6689105Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:49.6689460Z env:
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:49.6689661Z   CARGO_HOME: C:\Users\user\.cargo
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:49.6689915Z   CARGO_INCREMENTAL: 0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:49.6690103Z   CARGO_TERM_COLOR: always
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:49.6690284Z ##[endgroup]
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:51.0000140Z info: syncing channel updates for 1.98.1-x86_64-pc-windows-msvc
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:51.6986221Z info: latest update on 2026-09-03 for version 1.98.1 (48a229cea 2026-09-01)
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:51.7295616Z info: downloading 2 components
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:52.9145649Z ^[[1m^[[92m    Updating^[[0m crates.io index
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:57.3029815Z ^[[1m^[[92m Downloading^[[0m crates ...
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:57.4281141Z ^[[1m^[[92m  Downloaded^[[0m aho-corasick v1.1.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:57.4697679Z ^[[1m^[[92m  Downloaded^[[0m byteorder v1.5.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:57.4920542Z ^[[1m^[[92m  Downloaded^[[0m chacha20 v0.10.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:57.5368276Z ^[[1m^[[92m  Downloaded^[[0m synstructure v0.14.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:57.5494538Z ^[[1m^[[92m  Downloaded^[[0m aws-lc-rs v1.20.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:57.7979485Z ^[[1m^[[92m  Downloaded^[[0m mio v1.2.6
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:57.8644482Z ^[[1m^[[92m  Downloaded^[[0m async-trait v0.1.92
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:57.9112800Z ^[[1m^[[92m  Downloaded^[[0m icu_provider v2.4.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:57.9502858Z ^[[1m^[[92m  Downloaded^[[0m cmake v0.1.58
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.0178811Z ^[[1m^[[92m  Downloaded^[[0m httpdate v1.0.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.1310393Z ^[[1m^[[92m  Downloaded^[[0m cfg-if v1.0.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.1582851Z ^[[1m^[[92m  Downloaded^[[0m chrono v0.4.46
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.2393521Z ^[[1m^[[92m  Downloaded^[[0m bitflags v2.13.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.3276620Z ^[[1m^[[92m  Downloaded^[[0m bytes v1.12.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.4199712Z ^[[1m^[[92m  Downloaded^[[0m atomic-waker v1.1.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.5011939Z ^[[1m^[[92m  Downloaded^[[0m fnv v1.0.7
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.5115024Z ^[[1m^[[92m  Downloaded^[[0m assert-json-diff v2.0.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.5274679Z ^[[1m^[[92m  Downloaded^[[0m futures-io v0.3.34
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.5340279Z ^[[1m^[[92m  Downloaded^[[0m futures-task v0.3.34
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.5503229Z ^[[1m^[[92m  Downloaded^[[0m num_cpus v1.17.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.5887640Z ^[[1m^[[92m  Downloaded^[[0m potential_utf v0.1.6
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.6031817Z ^[[1m^[[92m  Downloaded^[[0m crypto-common v0.1.7
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.6116459Z ^[[1m^[[92m  Downloaded^[[0m fastrand v2.5.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.6213818Z ^[[1m^[[92m  Downloaded^[[0m num-traits v0.2.19
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.6573352Z ^[[1m^[[92m  Downloaded^[[0m base64 v0.22.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.6827311Z ^[[1m^[[92m  Downloaded^[[0m cfg_aliases v0.2.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.6941710Z ^[[1m^[[92m  Downloaded^[[0m digest v0.10.7
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.7265912Z ^[[1m^[[92m  Downloaded^[[0m dunce v1.0.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.7633657Z ^[[1m^[[92m  Downloaded^[[0m cpufeatures v0.2.17
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.7872800Z ^[[1m^[[92m  Downloaded^[[0m block-buffer v0.10.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.7952466Z ^[[1m^[[92m  Downloaded^[[0m cpufeatures v0.3.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.8220528Z ^[[1m^[[92m  Downloaded^[[0m lru-slab v0.1.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.8324542Z ^[[1m^[[92m  Downloaded^[[0m serde_core v1.0.230
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.8565793Z ^[[1m^[[92m  Downloaded^[[0m autocfg v1.5.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.8831155Z ^[[1m^[[92m  Downloaded^[[0m rand_core v0.6.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:58.9012021Z ^[[1m^[[92m  Downloaded^[[0m deadpool v0.12.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.0497883Z ^[[1m^[[92m  Downloaded^[[0m lazy_static v1.5.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.0683660Z ^[[1m^[[92m  Downloaded^[[0m indexmap v2.15.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.1070418Z ^[[1m^[[92m  Downloaded^[[0m itoa v1.0.19
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.1182314Z ^[[1m^[[92m  Downloaded^[[0m icu_collections v2.4.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.2004688Z ^[[1m^[[92m  Downloaded^[[0m memchr v2.8.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.2673617Z ^[[1m^[[92m  Downloaded^[[0m serde v1.0.230
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.2979959Z ^[[1m^[[92m  Downloaded^[[0m yoke v0.8.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.3190775Z ^[[1m^[[92m  Downloaded^[[0m hyper-util v0.1.22
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.4027170Z ^[[1m^[[92m  Downloaded^[[0m icu_properties v2.4.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.4433209Z ^[[1m^[[92m  Downloaded^[[0m shlex v2.0.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.4531051Z ^[[1m^[[92m  Downloaded^[[0m quinn-proto v0.11.19
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.5010127Z ^[[1m^[[92m  Downloaded^[[0m cc v1.15.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.5265667Z ^[[1m^[[92m  Downloaded^[[0m schannel v0.1.31
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.5468134Z ^[[1m^[[92m  Downloaded^[[0m rand_core v0.10.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.5597157Z ^[[1m^[[92m  Downloaded^[[0m rustls-native-certs v0.8.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.5686463Z ^[[1m^[[92m  Downloaded^[[0m icu_locale_core v2.4.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.6543476Z ^[[1m^[[92m  Downloaded^[[0m percent-encoding v2.3.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.6648532Z ^[[1m^[[92m  Downloaded^[[0m http-body-util v0.1.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.6871782Z ^[[1m^[[92m  Downloaded^[[0m rustls-pki-types v1.16.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.7195966Z ^[[1m^[[92m  Downloaded^[[0m ryu v1.0.23
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.7554492Z ^[[1m^[[92m  Downloaded^[[0m try-lock v0.2.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.7627864Z ^[[1m^[[92m  Downloaded^[[0m untrusted v0.9.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.7807447Z ^[[1m^[[92m  Downloaded^[[0m futures-core v0.3.34
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.7953221Z ^[[1m^[[92m  Downloaded^[[0m rand_pcg v0.10.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.8356790Z ^[[1m^[[92m  Downloaded^[[0m rustls v0.23.49
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.9344864Z ^[[1m^[[92m  Downloaded^[[0m zerofrom-derive v0.1.8
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.9419780Z ^[[1m^[[92m  Downloaded^[[0m foldhash v0.2.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:03:59.9569043Z ^[[1m^[[92m  Downloaded^[[0m getrandom v0.4.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.1397990Z ^[[1m^[[92m  Downloaded^[[0m quinn-udp v0.5.16
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.1561807Z ^[[1m^[[92m  Downloaded^[[0m generic-array v0.14.7
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.1793380Z ^[[1m^[[92m  Downloaded^[[0m ipnet v2.12.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.2128397Z ^[[1m^[[92m  Downloaded^[[0m futures-macro v0.3.34
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.2219275Z ^[[1m^[[92m  Downloaded^[[0m serde_urlencoded v0.7.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.2446509Z ^[[1m^[[92m  Downloaded^[[0m displaydoc v0.2.7
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.2722502Z ^[[1m^[[92m  Downloaded^[[0m hyper-rustls v0.27.11
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.2903774Z ^[[1m^[[92m  Downloaded^[[0m log v0.4.35
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.3452917Z ^[[1m^[[92m  Downloaded^[[0m form_urlencoded v1.2.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.3601698Z ^[[1m^[[92m  Downloaded^[[0m hex v0.4.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.3715727Z ^[[1m^[[92m  Downloaded^[[0m rand_chacha v0.3.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.3794626Z ^[[1m^[[92m  Downloaded^[[0m deadpool-runtime v0.1.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.3967420Z ^[[1m^[[92m  Downloaded^[[0m socket2 v0.6.7
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.4392994Z ^[[1m^[[92m  Downloaded^[[0m proc-macro2 v1.0.107
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.4900588Z ^[[1m^[[92m  Downloaded^[[0m regex-syntax v0.8.12
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.5268067Z ^[[1m^[[92m  Downloaded^[[0m windows-result v0.101.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.5442424Z ^[[1m^[[92m  Downloaded^[[0m windows-strings v0.101.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.5582760Z ^[[1m^[[92m  Downloaded^[[0m httparse v1.10.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.5823588Z ^[[1m^[[92m  Downloaded^[[0m idna_adapter v1.2.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.5894809Z ^[[1m^[[92m  Downloaded^[[0m jobserver v0.1.36
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.6051569Z ^[[1m^[[92m  Downloaded^[[0m once_cell v1.21.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.6286253Z ^[[1m^[[92m  Downloaded^[[0m zerofrom v0.1.8
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.6353632Z ^[[1m^[[92m  Downloaded^[[0m tracing-core v0.1.37
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.6868468Z ^[[1m^[[92m  Downloaded^[[0m writeable v0.6.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.7034648Z ^[[1m^[[92m  Downloaded^[[0m litemap v0.8.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.7276867Z ^[[1m^[[92m  Downloaded^[[0m quote v1.0.47
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.7501325Z ^[[1m^[[92m  Downloaded^[[0m tracing-attributes v0.1.32
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.7742457Z ^[[1m^[[92m  Downloaded^[[0m uuid v1.29.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.8146218Z ^[[1m^[[92m  Downloaded^[[0m futures-sink v0.3.34
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:00.8218234Z ^[[1m^[[92m  Downloaded^[[0m pin-project-lite v0.2.19
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.0646453Z ^[[1m^[[92m  Downloaded^[[0m subtle v2.6.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.0938842Z ^[[1m^[[92m  Downloaded^[[0m tokio-test v0.4.6
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.1089504Z ^[[1m^[[92m  Downloaded^[[0m windows-targets v0.53.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.1246529Z ^[[1m^[[92m  Downloaded^[[0m yoke-derive v0.8.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.1418435Z ^[[1m^[[92m  Downloaded^[[0m zeroize v1.9.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.1611210Z ^[[1m^[[92m  Downloaded^[[0m find-msvc-tools v0.1.18
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.1936709Z ^[[1m^[[92m  Downloaded^[[0m quinn v0.11.12
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.2254040Z ^[[1m^[[92m  Downloaded^[[0m rustc-hash v2.1.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.2446076Z ^[[1m^[[92m  Downloaded^[[0m serde_json v1.0.157
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.3198289Z ^[[1m^[[92m  Downloaded^[[0m windows-link v0.101.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.3293664Z ^[[1m^[[92m  Downloaded^[[0m zerovec-derive v0.11.7
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.3475718Z ^[[1m^[[92m  Downloaded^[[0m http-body v1.1.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.3551067Z ^[[1m^[[92m  Downloaded^[[0m ppv-lite86 v0.2.21
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.3640720Z ^[[1m^[[92m  Downloaded^[[0m sha2 v0.10.9
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.3917570Z ^[[1m^[[92m  Downloaded^[[0m syn v2.0.119
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.4655264Z ^[[1m^[[92m  Downloaded^[[0m thiserror v2.0.21
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.5529979Z ^[[1m^[[92m  Downloaded^[[0m tokio-macros v2.7.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.5657527Z ^[[1m^[[92m  Downloaded^[[0m url v2.5.9
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.5808218Z ^[[1m^[[92m  Downloaded^[[0m base64 v0.23.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.6119050Z ^[[1m^[[92m  Downloaded^[[0m getrandom v0.2.17
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.6347473Z ^[[1m^[[92m  Downloaded^[[0m icu_normalizer_data v2.4.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.6558096Z ^[[1m^[[92m  Downloaded^[[0m reqwest v0.12.28
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.6955456Z ^[[1m^[[92m  Downloaded^[[0m slab v0.4.12
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.7044403Z ^[[1m^[[92m  Downloaded^[[0m fs2 v0.4.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.7118861Z ^[[1m^[[92m  Downloaded^[[0m idna v1.1.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.7415222Z ^[[1m^[[92m  Downloaded^[[0m utf_types v1.0.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:02.7630299Z ^[[1m^[[92m  Downloaded^[[0m zerocopy v0.8.66
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.0304768Z ^[[1m^[[92m  Downloaded^[[0m zeroize_derive v1.5.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.0378366Z ^[[1m^[[92m  Downloaded^[[0m futures-util v0.3.34
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.1570325Z ^[[1m^[[92m  Downloaded^[[0m hashbrown v0.17.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.1865406Z ^[[1m^[[92m  Downloaded^[[0m http v1.6.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.2112336Z ^[[1m^[[92m  Downloaded^[[0m hyper v1.13.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.2582555Z ^[[1m^[[92m  Downloaded^[[0m icu_properties_data v2.4.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.3392341Z ^[[1m^[[92m  Downloaded^[[0m rand v0.8.8
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.3600521Z ^[[1m^[[92m  Downloaded^[[0m rand v0.10.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.3844794Z ^[[1m^[[92m  Downloaded^[[0m regex v1.13.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.4195149Z ^[[1m^[[92m  Downloaded^[[0m tempfile v3.27.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.4336837Z ^[[1m^[[92m  Downloaded^[[0m tinystr v0.8.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.4469921Z ^[[1m^[[92m  Downloaded^[[0m tokio-stream v0.1.19
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.5173813Z ^[[1m^[[92m  Downloaded^[[0m tower-layer v0.3.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.5263773Z ^[[1m^[[92m  Downloaded^[[0m futures v0.3.34
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.5617997Z ^[[1m^[[92m  Downloaded^[[0m futures-executor v0.3.34
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.5712646Z ^[[1m^[[92m  Downloaded^[[0m icu_normalizer v2.4.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.6716426Z ^[[1m^[[92m  Downloaded^[[0m tower v0.5.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.7389549Z ^[[1m^[[92m  Downloaded^[[0m typenum v1.20.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.7546748Z ^[[1m^[[92m  Downloaded^[[0m h2 v0.4.21
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.7951426Z ^[[1m^[[92m  Downloaded^[[0m unicode-ident v1.0.27
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.8140504Z ^[[1m^[[92m  Downloaded^[[0m keyring v3.6.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:03.8313274Z ^[[1m^[[92m  Downloaded^[[0m tokio v1.55.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:04.2618135Z ^[[1m^[[92m  Downloaded^[[0m equivalent v1.0.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:04.2685728Z ^[[1m^[[92m  Downloaded^[[0m libc v0.2.192
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:04.5846893Z ^[[1m^[[92m  Downloaded^[[0m regex-automata v0.4.19
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:04.6467512Z ^[[1m^[[92m  Downloaded^[[0m utf8_iter v1.1.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:04.6566839Z ^[[1m^[[92m  Downloaded^[[0m version_check v0.9.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:04.6672828Z ^[[1m^[[92m  Downloaded^[[0m want v0.3.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:04.6733866Z ^[[1m^[[92m  Downloaded^[[0m windows-registry v0.101.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:04.6840301Z ^[[1m^[[92m  Downloaded^[[0m syn v3.0.10
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:04.7539097Z ^[[1m^[[92m  Downloaded^[[0m sync_wrapper v1.0.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:04.7596645Z ^[[1m^[[92m  Downloaded^[[0m rustls-webpki v0.103.17
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:04.7849703Z ^[[1m^[[92m  Downloaded^[[0m zerotrie v0.2.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:04.8099262Z ^[[1m^[[92m  Downloaded^[[0m tracing v0.1.45
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:04.8365781Z ^[[1m^[[92m  Downloaded^[[0m tower-http v0.6.11
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:04.8988919Z ^[[1m^[[92m  Downloaded^[[0m windows-sys v0.61.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:05.1339996Z ^[[1m^[[92m  Downloaded^[[0m tinyvec v1.13.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:05.1555097Z ^[[1m^[[92m  Downloaded^[[0m futures-channel v0.3.34
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:05.1692742Z ^[[1m^[[92m  Downloaded^[[0m tower-service v0.3.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:05.1748039Z ^[[1m^[[92m  Downloaded^[[0m stable_deref_trait v1.2.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:05.1810294Z ^[[1m^[[92m  Downloaded^[[0m tokio-rustls v0.26.6
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:05.1904597Z ^[[1m^[[92m  Downloaded^[[0m thiserror-impl v2.0.21
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:05.2009555Z ^[[1m^[[92m  Downloaded^[[0m wiremock v0.6.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:05.2214233Z ^[[1m^[[92m  Downloaded^[[0m serde_derive v1.0.230
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:05.2434782Z ^[[1m^[[92m  Downloaded^[[0m smallvec v1.16.7
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:05.2505267Z ^[[1m^[[92m  Downloaded^[[0m windows-link v0.2.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:05.2570507Z ^[[1m^[[92m  Downloaded^[[0m zmij v1.0.23
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:05.2664121Z ^[[1m^[[92m  Downloaded^[[0m zerovec v0.11.9
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:05.3043689Z ^[[1m^[[92m  Downloaded^[[0m tokio-util v0.7.20
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:05.3562906Z ^[[1m^[[92m  Downloaded^[[0m ring v0.17.14
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:05.5822283Z ^[[1m^[[92m  Downloaded^[[0m winapi v0.3.9
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:05.7842182Z ^[[1m^[[92m  Downloaded^[[0m windows_x86_64_msvc v0.53.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:05.8015427Z ^[[1m^[[92m  Downloaded^[[0m aws-lc-sys v0.48.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:07.6440494Z ^[[1m^[[92m  Downloaded^[[0m windows-sys v0.60.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:08.6781614Z ^[[1m^[[92m   Compiling^[[0m proc-macro2 v1.0.107
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:08.6782232Z ^[[1m^[[92m   Compiling^[[0m quote v1.0.47
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:08.6782677Z ^[[1m^[[92m   Compiling^[[0m unicode-ident v1.0.27
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:08.6783107Z ^[[1m^[[92m   Compiling^[[0m cfg-if v1.0.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:08.7591981Z ^[[1m^[[92m   Compiling^[[0m windows-link v0.2.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:08.7948882Z ^[[1m^[[92m   Compiling^[[0m getrandom v0.4.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:08.8106462Z ^[[1m^[[92m   Compiling^[[0m pin-project-lite v0.2.19
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:08.8754280Z ^[[1m^[[92m   Compiling^[[0m windows-sys v0.61.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:10.7699058Z ^[[1m^[[92m   Compiling^[[0m windows-link v0.101.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:10.8226465Z ^[[1m^[[92m   Compiling^[[0m futures-core v0.3.34
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:10.9103410Z ^[[1m^[[92m   Compiling^[[0m bytes v1.12.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:10.9689601Z ^[[1m^[[92m   Compiling^[[0m jobserver v0.1.36
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:11.3211298Z ^[[1m^[[92m   Compiling^[[0m stable_deref_trait v1.2.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:11.3960163Z ^[[1m^[[92m   Compiling^[[0m shlex v2.0.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:11.6754888Z ^[[1m^[[92m   Compiling^[[0m find-msvc-tools v0.1.18
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:11.8249767Z ^[[1m^[[92m   Compiling^[[0m syn v3.0.10
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:11.9254567Z ^[[1m^[[92m   Compiling^[[0m memchr v2.8.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:11.9402311Z ^[[1m^[[92m   Compiling^[[0m socket2 v0.6.7
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:12.7173424Z ^[[1m^[[92m   Compiling^[[0m cc v1.15.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:12.8436309Z ^[[1m^[[92m   Compiling^[[0m mio v1.2.6
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:13.0956019Z ^[[1m^[[92m   Compiling^[[0m itoa v1.0.19
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:13.3144161Z ^[[1m^[[92m   Compiling^[[0m futures-sink v0.3.34
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:13.3987859Z ^[[1m^[[92m   Compiling^[[0m slab v0.4.12
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:13.5764555Z ^[[1m^[[92m   Compiling^[[0m dunce v1.0.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:13.8108660Z ^[[1m^[[92m   Compiling^[[0m serde_core v1.0.230
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:14.1678404Z ^[[1m^[[92m   Compiling^[[0m futures-channel v0.3.34
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:14.2841838Z ^[[1m^[[92m   Compiling^[[0m cmake v0.1.58
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:14.4445427Z ^[[1m^[[92m   Compiling^[[0m smallvec v1.16.7
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:14.6820248Z ^[[1m^[[92m   Compiling^[[0m equivalent v1.0.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:14.7424685Z ^[[1m^[[92m   Compiling^[[0m hashbrown v0.17.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:14.7730245Z ^[[1m^[[92m   Compiling^[[0m writeable v0.6.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:15.0839418Z ^[[1m^[[92m   Compiling^[[0m utf_types v1.0.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:15.4041561Z ^[[1m^[[92m   Compiling^[[0m litemap v0.8.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:15.5446598Z ^[[1m^[[92m   Compiling^[[0m indexmap v2.15.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:15.6202203Z ^[[1m^[[92m   Compiling^[[0m utf8_iter v1.1.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:15.7003610Z ^[[1m^[[92m   Compiling^[[0m aws-lc-sys v0.48.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:16.4788855Z ^[[1m^[[92m   Compiling^[[0m http v1.6.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:18.0972215Z ^[[1m^[[92m   Compiling^[[0m synstructure v0.14.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:18.7544475Z ^[[1m^[[92m   Compiling^[[0m getrandom v0.2.17
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:18.8797360Z ^[[1m^[[92m   Compiling^[[0m futures-io v0.3.34
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:18.9115968Z ^[[1m^[[92m   Compiling^[[0m icu_normalizer_data v2.4.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:19.0269001Z ^[[1m^[[92m   Compiling^[[0m zeroize v1.9.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:19.0993072Z ^[[1m^[[92m   Compiling^[[0m futures-task v0.3.34
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:19.1733363Z ^[[1m^[[92m   Compiling^[[0m zerofrom-derive v0.1.8
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:19.2080485Z ^[[1m^[[92m   Compiling^[[0m yoke-derive v0.8.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:19.2775760Z ^[[1m^[[92m   Compiling^[[0m zerovec-derive v0.11.7
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:20.6885474Z ^[[1m^[[92m   Compiling^[[0m tokio-macros v2.7.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:20.6886494Z ^[[1m^[[92m   Compiling^[[0m displaydoc v0.2.7
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:20.7606288Z ^[[1m^[[92m   Compiling^[[0m zerofrom v0.1.8
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:20.8758616Z ^[[1m^[[92m   Compiling^[[0m yoke v0.8.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:21.0669481Z ^[[1m^[[92m   Compiling^[[0m zerovec v0.11.9
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:21.5532573Z ^[[1m^[[92m   Compiling^[[0m tokio v1.55.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:21.7608185Z ^[[1m^[[92m   Compiling^[[0m tinystr v0.8.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:21.7904076Z ^[[1m^[[92m   Compiling^[[0m zerotrie v0.2.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:21.9670090Z ^[[1m^[[92m   Compiling^[[0m icu_locale_core v2.4.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:22.0973440Z ^[[1m^[[92m   Compiling^[[0m potential_utf v0.1.6
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:22.2370875Z ^[[1m^[[92m   Compiling^[[0m futures-macro v0.3.34
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:23.1897701Z ^[[1m^[[92m   Compiling^[[0m icu_properties_data v2.4.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:23.4074293Z ^[[1m^[[92m   Compiling^[[0m futures-util v0.3.34
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:23.8208355Z ^[[1m^[[92m   Compiling^[[0m icu_provider v2.4.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:24.2634771Z ^[[1m^[[92m   Compiling^[[0m icu_collections v2.4.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:25.1365400Z ^[[1m^[[92m   Compiling^[[0m ring v0.17.14
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:25.8384532Z ^[[1m^[[92m   Compiling^[[0m percent-encoding v2.3.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:26.0767479Z ^[[1m^[[92m   Compiling^[[0m serde v1.0.230
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:26.3754955Z ^[[1m^[[92m   Compiling^[[0m aws-lc-rs v1.20.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:27.2297739Z ^[[1m^[[92m   Compiling^[[0m serde_derive v1.0.230
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:30.4123216Z ^[[1m^[[92m   Compiling^[[0m http-body v1.1.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:30.5680523Z ^[[1m^[[92m   Compiling^[[0m httparse v1.10.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:30.8752205Z ^[[1m^[[92m   Compiling^[[0m zmij v1.0.23
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:31.0337735Z ^[[1m^[[92m   Compiling^[[0m tracing-core v0.1.37
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:31.1483561Z ^[[1m^[[92m   Compiling^[[0m version_check v0.9.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:31.5194635Z ^[[1m^[[92m   Compiling^[[0m generic-array v0.14.7
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:31.7132700Z ^[[1m^[[92m   Compiling^[[0m tracing v0.1.45
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:31.9869952Z ^[[1m^[[92m   Compiling^[[0m icu_properties v2.4.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:31.9906490Z ^[[1m^[[92m   Compiling^[[0m icu_normalizer v2.4.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:32.2676957Z ^[[1m^[[92m   Compiling^[[0m tokio-util v0.7.20
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:32.9575937Z ^[[1m^[[92m   Compiling^[[0m rustls-pki-types v1.16.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:33.3065842Z ^[[1m^[[92m   Compiling^[[0m sync_wrapper v1.0.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:33.3861618Z ^[[1m^[[92m   Compiling^[[0m once_cell v1.21.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:33.6268502Z ^[[1m^[[92m   Compiling^[[0m untrusted v0.9.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:33.7256315Z ^[[1m^[[92m   Compiling^[[0m try-lock v0.2.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:33.7503767Z ^[[1m^[[92m   Compiling^[[0m libc v0.2.192
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:33.8047810Z ^[[1m^[[92m   Compiling^[[0m serde_json v1.0.157
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:34.0826259Z ^[[1m^[[92m   Compiling^[[0m fnv v1.0.7
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:34.1577504Z ^[[1m^[[92m   Compiling^[[0m tower-service v0.3.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:34.2429679Z ^[[1m^[[92m   Compiling^[[0m log v0.4.35
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:34.2687528Z ^[[1m^[[92m   Compiling^[[0m atomic-waker v1.1.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:34.3245679Z ^[[1m^[[92m   Compiling^[[0m h2 v0.4.21
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:34.3724516Z ^[[1m^[[92m   Compiling^[[0m want v0.3.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:34.5381277Z ^[[1m^[[92m   Compiling^[[0m idna_adapter v1.2.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:35.5479978Z ^[[1m^[[92m   Compiling^[[0m form_urlencoded v1.2.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:35.7640732Z ^[[1m^[[92m   Compiling^[[0m windows-strings v0.101.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:36.2627612Z ^[[1m^[[92m   Compiling^[[0m windows-result v0.101.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:36.6483608Z ^[[1m^[[92m   Compiling^[[0m zerocopy v0.8.66
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:37.0835590Z ^[[1m^[[92m   Compiling^[[0m windows_x86_64_msvc v0.53.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:37.2934089Z ^[[1m^[[92m   Compiling^[[0m rustls v0.23.49
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:37.4926788Z ^[[1m^[[92m   Compiling^[[0m typenum v1.20.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:38.2080529Z ^[[1m^[[92m   Compiling^[[0m httpdate v1.0.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:38.5331550Z ^[[1m^[[92m   Compiling^[[0m foldhash v0.2.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:38.5824299Z ^[[1m^[[92m   Compiling^[[0m autocfg v1.5.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:39.0784260Z ^[[1m^[[92m   Compiling^[[0m num-traits v0.2.19
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:40.0343150Z ^[[1m^[[92m   Compiling^[[0m hyper v1.13.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:40.4677093Z ^[[1m^[[92m   Compiling^[[0m windows-registry v0.101.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:40.9231798Z ^[[1m^[[92m   Compiling^[[0m idna v1.1.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:41.2032237Z ^[[1m^[[92m   Compiling^[[0m subtle v2.6.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:41.6035436Z ^[[1m^[[92m   Compiling^[[0m base64 v0.23.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:42.2510812Z ^[[1m^[[92m   Compiling^[[0m ipnet v2.12.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:42.3828680Z ^[[1m^[[92m   Compiling^[[0m url v2.5.9
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:43.1031606Z ^[[1m^[[92m   Compiling^[[0m hyper-util v0.1.22
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:43.9916396Z ^[[1m^[[92m   Compiling^[[0m aho-corasick v1.1.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:46.1201290Z ^[[1m^[[92m   Compiling^[[0m winapi v0.3.9
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:46.6799185Z ^[[1m^[[92m   Compiling^[[0m regex-syntax v0.8.12
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:48.0894135Z ^[[1m^[[92m   Compiling^[[0m schannel v0.1.31
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:48.3705035Z ^[[1m^[[92m   Compiling^[[0m tower-layer v0.3.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:48.5330592Z ^[[1m^[[92m   Compiling^[[0m tower v0.5.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:49.0746201Z ^[[1m^[[92m   Compiling^[[0m regex-automata v0.4.19
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:49.1831863Z ^[[1m^[[92m   Compiling^[[0m rustls-native-certs v0.8.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:49.7405153Z ^[[1m^[[92m   Compiling^[[0m ppv-lite86 v0.2.21
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:51.1733817Z ^[[1m^[[92m   Compiling^[[0m windows-targets v0.53.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:51.3486314Z ^[[1m^[[92m   Compiling^[[0m crypto-common v0.1.7
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:51.4471795Z ^[[1m^[[92m   Compiling^[[0m block-buffer v0.10.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:51.6092026Z ^[[1m^[[92m   Compiling^[[0m http-body-util v0.1.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:51.8266152Z ^[[1m^[[92m   Compiling^[[0m futures-executor v0.3.34
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:52.0226632Z ^[[1m^[[92m   Compiling^[[0m rand_core v0.6.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:52.2251430Z ^[[1m^[[92m   Compiling^[[0m bitflags v2.13.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:52.2927888Z ^[[1m^[[92m   Compiling^[[0m lazy_static v1.5.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:52.3648628Z ^[[1m^[[92m   Compiling^[[0m base64 v0.22.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:52.4841290Z ^[[1m^[[92m   Compiling^[[0m ryu v1.0.23
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:52.7029493Z ^[[1m^[[92m   Compiling^[[0m thiserror v2.0.21
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:52.8432448Z ^[[1m^[[92m   Compiling^[[0m num_cpus v1.17.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:52.9648441Z ^[[1m^[[92m   Compiling^[[0m deadpool-runtime v0.1.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:53.0668895Z ^[[1m^[[92m   Compiling^[[0m deadpool v0.12.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:53.1911829Z ^[[1m^[[92m   Compiling^[[0m serde_urlencoded v0.7.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:53.4639115Z ^[[1m^[[92m   Compiling^[[0m tower-http v0.6.11
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:53.4892834Z ^[[1m^[[92m   Compiling^[[0m rand_chacha v0.3.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:54.0659336Z ^[[1m^[[92m   Compiling^[[0m futures v0.3.34
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:54.1249207Z ^[[1m^[[92m   Compiling^[[0m regex v1.13.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:54.2518787Z ^[[1m^[[92m   Compiling^[[0m digest v0.10.7
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:54.4620875Z ^[[1m^[[92m   Compiling^[[0m windows-sys v0.60.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:54.7975605Z ^[[1m^[[92m   Compiling^[[0m chrono v0.4.46
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:56.8171737Z ^[[1m^[[92m   Compiling^[[0m assert-json-diff v2.0.2
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:57.2311698Z ^[[1m^[[92m   Compiling^[[0m tokio-stream v0.1.19
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:57.4986266Z ^[[1m^[[92m   Compiling^[[0m thiserror-impl v2.0.21
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:57.8737691Z ^[[1m^[[92m   Compiling^[[0m fastrand v2.5.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:58.0172038Z ^[[1m^[[92m   Compiling^[[0m byteorder v1.5.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:58.1456113Z ^[[1m^[[92m   Compiling^[[0m cpufeatures v0.2.17
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:58.2026296Z ^[[1m^[[92m   Compiling^[[0m sha2 v0.10.9
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:58.2871211Z ^[[1m^[[92m   Compiling^[[0m keyring v3.6.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:58.8342787Z ^[[1m^[[92m   Compiling^[[0m tempfile v3.27.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:59.1557645Z ^[[1m^[[92m   Compiling^[[0m fs2 v0.4.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:59.3968566Z ^[[1m^[[92m   Compiling^[[0m tokio-test v0.4.6
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:59.4190794Z ^[[1m^[[92m   Compiling^[[0m wiremock v0.6.5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:04:59.5450849Z ^[[1m^[[92m   Compiling^[[0m sms-contracts v1.0.2 (D:\a\skill-mcp-studio\skill-mcp-studio\crates\sms-contracts)
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:00.0308926Z ^[[1m^[[92m   Compiling^[[0m rand v0.8.8
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:00.9911256Z ^[[1m^[[92m   Compiling^[[0m uuid v1.29.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:01.2291620Z ^[[1m^[[92m   Compiling^[[0m async-trait v0.1.92
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:01.6752495Z ^[[1m^[[92m   Compiling^[[0m hex v0.4.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:23.8358456Z ^[[1m^[[92m   Compiling^[[0m rustls-webpki v0.103.17
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:27.8133000Z ^[[1m^[[92m   Compiling^[[0m tokio-rustls v0.26.6
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:28.1153205Z ^[[1m^[[92m   Compiling^[[0m hyper-rustls v0.27.11
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:28.3974107Z ^[[1m^[[92m   Compiling^[[0m reqwest v0.12.28
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:32.8633709Z ^[[1m^[[92m   Compiling^[[0m sms-foundation v1.0.2 (D:\a\skill-mcp-studio\skill-mcp-studio\crates\sms-foundation)
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.0454100Z ^[[1m^[[93mwarning^[[0m^[[1m^[[97m: unused import: `OpenOptions`^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.0454865Z  ^[[1m^[[96m--> ^[[0mcrates\sms-foundation\src\permissions.rs:1:37
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.0455255Z   ^[[1m^[[96m|^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.0462072Z ^[[1m^[[96m1^[[0m ^[[1m^[[96m|^[[0m use std::fs::{self, File, Metadata, OpenOptions};
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.0462768Z   ^[[1m^[[96m|^[[0m                                     ^[[1m^[[93m^^^^^^^^^^^^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.0463202Z   ^[[1m^[[96m|^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.0463775Z   ^[[1m^[[96m= ^[[0m^[[1m^[[97mnote^[[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.0464225Z 
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.0464478Z ^[[1m^[[93mwarning^[[0m^[[1m^[[97m: unused import: `null_mut`^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.0465255Z    ^[[1m^[[96m--> ^[[0mcrates\sms-foundation\src\process.rs:907:30
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.0465738Z     ^[[1m^[[96m|^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.0466257Z ^[[1m^[[96m907^[[0m ^[[1m^[[96m|^[[0m         use std::ptr::{null, null_mut};
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.0466792Z     ^[[1m^[[96m|^[[0m                              ^[[1m^[[93m^^^^^^^^^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.0467068Z 
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3354465Z ^[[1m^[[93mwarning^[[0m^[[1m^[[97m: unreachable expression^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3355135Z    ^[[1m^[[96m--> ^[[0mcrates\sms-foundation\src\permissions.rs:140:5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3355607Z     ^[[1m^[[96m|^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3356245Z ^[[1m^[[96m103^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m/^[[0m         return Err(AppError::new(
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3356914Z ^[[1m^[[96m104^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m             ErrorCode::ExecutionError,
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3357509Z ^[[1m^[[96m105^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m             format!(
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3358158Z ^[[1m^[[96m106^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m                 "cannot allocate unique temporary file in {}",
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3359111Z ^[[1m^[[96m107^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m                 parent.display()
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3359640Z ^[[1m^[[96m108^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m             ),
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3360112Z ^[[1m^[[96m109^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m         ));
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3360723Z     ^[[1m^[[96m|^[[0m ^[[1m^[[96m|__________-^[[0m ^[[1m^[[96many code following this expression is unreachable^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3361267Z ^[[1m^[[96m...^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3361995Z ^[[1m^[[96m140^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m/^[[0m     Err(AppError::new(
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3362607Z ^[[1m^[[96m141^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m         ErrorCode::ExecutionError,
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3363179Z ^[[1m^[[96m142^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m         format!(
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3363842Z ^[[1m^[[96m143^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m             "cannot allocate unique temporary file in {}",
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3364516Z ^[[1m^[[96m144^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m             parent.display()
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3365050Z ^[[1m^[[96m145^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m         ),
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3365487Z ^[[1m^[[96m146^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m     ))
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3365974Z     ^[[1m^[[96m|^[[0m ^[[1m^[[93m|______^^[[0m ^[[1m^[[93munreachable expression^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3366384Z     ^[[1m^[[96m|^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3366887Z     ^[[1m^[[96m= ^[[0m^[[1m^[[97mnote^[[0m: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:33.3367300Z 
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:36.0617494Z ^[[1m^[[93mwarning^[[0m: `sms-foundation` (lib test) generated 3 warnings (run `cargo fix --lib -p sms-foundation --tests` to apply 2 suggestions)
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:36.0618242Z ^[[1m^[[92m    Finished^[[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 43s
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:36.1758544Z ^[[1m^[[92m     Running^[[0m unittests src\lib.rs (src-tauri/target\debug\deps\sms_foundation-e8343f65ae1b5a8d.exe)
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:36.1861303Z 
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:36.1861962Z running 4 tests
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:36.1894222Z test process::windows_tests::windows_uses_pathext_from_child_environment_policy ... ok
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:36.1903976Z test process::windows_tests::windows_prefers_cmd_shim_and_preserves_sibling_node_path ... ok
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:05:36.1905237Z test process::windows_tests::windows_finds_git_from_program_files_fallback ... ok
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:08.3836342Z test process::windows_tests::windows_child_processes_do_not_create_console_windows ... ok
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:08.3836956Z 
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:08.3837239Z test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 32.20s
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:08.3837692Z 
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:08.6432572Z ^[[1m^[[92m Downloading^[[0m crates ...
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:08.7407735Z ^[[1m^[[92m  Downloaded^[[0m adler2 v2.0.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:08.7508538Z ^[[1m^[[92m  Downloaded^[[0m filetime v0.2.30
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:08.7629683Z ^[[1m^[[92m  Downloaded^[[0m simd-adler32 v0.3.10
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:08.7776404Z ^[[1m^[[92m  Downloaded^[[0m tar v0.4.47
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:08.7986034Z ^[[1m^[[92m  Downloaded^[[0m crc32fast v1.5.6
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:08.8132357Z ^[[1m^[[92m  Downloaded^[[0m miniz_oxide v0.9.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:08.8261984Z ^[[1m^[[92m  Downloaded^[[0m flate2 v1.1.11
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:08.8618812Z ^[[1m^[[92m  Downloaded^[[0m zlib-rs v0.6.10
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:09.0788626Z ^[[1m^[[92m   Compiling^[[0m tokio v1.55.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:09.0818602Z ^[[1m^[[92m   Compiling^[[0m slab v0.4.12
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:09.0829813Z ^[[1m^[[92m   Compiling^[[0m once_cell v1.21.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:09.0872638Z ^[[1m^[[92m   Compiling^[[0m indexmap v2.15.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:09.2410526Z ^[[1m^[[92m   Compiling^[[0m futures-util v0.3.34
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:09.2944833Z ^[[1m^[[92m   Compiling^[[0m rustls v0.23.49
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:09.8982509Z ^[[1m^[[92m   Compiling^[[0m futures-channel v0.3.34
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:10.1585090Z ^[[1m^[[92m   Compiling^[[0m memchr v2.8.4
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:11.3260384Z ^[[1m^[[92m   Compiling^[[0m serde_json v1.0.157
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:11.8193597Z ^[[1m^[[92m   Compiling^[[0m filetime v0.2.30
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:12.1199994Z ^[[1m^[[92m   Compiling^[[0m crc32fast v1.5.6
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:12.4719698Z ^[[1m^[[92m   Compiling^[[0m adler2 v2.0.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:12.5917158Z ^[[1m^[[92m   Compiling^[[0m simd-adler32 v0.3.10
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:12.8725572Z ^[[1m^[[92m   Compiling^[[0m tempfile v3.27.0
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:13.4536362Z ^[[1m^[[92m   Compiling^[[0m miniz_oxide v0.9.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:13.5927958Z ^[[1m^[[92m   Compiling^[[0m sms-contracts v1.0.2 (D:\a\skill-mcp-studio\skill-mcp-studio\crates\sms-contracts)
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:14.6477696Z ^[[1m^[[92m   Compiling^[[0m hyper v1.13.1
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:16.7550992Z ^[[1m^[[92m   Compiling^[[0m hyper-util v0.1.22
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:19.3430481Z ^[[1m^[[92m   Compiling^[[0m tokio-rustls v0.26.6
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:19.4632701Z ^[[1m^[[92m   Compiling^[[0m tower v0.5.3
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:19.6522992Z ^[[1m^[[92m   Compiling^[[0m hyper-rustls v0.27.11
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:20.0709018Z ^[[1m^[[92m   Compiling^[[0m tower-http v0.6.11
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:20.1481478Z ^[[1m^[[92m   Compiling^[[0m tokio-util v0.7.20
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:20.6169078Z ^[[1m^[[92m   Compiling^[[0m reqwest v0.12.28
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:21.2903189Z ^[[1m^[[92m   Compiling^[[0m flate2 v1.1.11
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:21.8894451Z ^[[1m^[[92m   Compiling^[[0m tar v0.4.47
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:24.9820663Z ^[[1m^[[92m   Compiling^[[0m sms-foundation v1.0.2 (D:\a\skill-mcp-studio\skill-mcp-studio\crates\sms-foundation)
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.2254702Z ^[[1m^[[93mwarning^[[0m^[[1m^[[97m: unused import: `OpenOptions`^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.2255457Z  ^[[1m^[[96m--> ^[[0mcrates\sms-foundation\src\permissions.rs:1:37
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.2256008Z   ^[[1m^[[96m|^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.2256525Z ^[[1m^[[96m1^[[0m ^[[1m^[[96m|^[[0m use std::fs::{self, File, Metadata, OpenOptions};
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.2256987Z   ^[[1m^[[96m|^[[0m                                     ^[[1m^[[93m^^^^^^^^^^^^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.2257294Z   ^[[1m^[[96m|^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.2257725Z   ^[[1m^[[96m= ^[[0m^[[1m^[[97mnote^[[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.2257999Z 
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.2264189Z ^[[1m^[[93mwarning^[[0m^[[1m^[[97m: unused import: `null_mut`^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.2264835Z    ^[[1m^[[96m--> ^[[0mcrates\sms-foundation\src\process.rs:907:30
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.2265258Z     ^[[1m^[[96m|^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.2265637Z ^[[1m^[[96m907^[[0m ^[[1m^[[96m|^[[0m         use std::ptr::{null, null_mut};
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.2266031Z     ^[[1m^[[96m|^[[0m                              ^[[1m^[[93m^^^^^^^^^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.2266223Z 
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5702078Z ^[[1m^[[93mwarning^[[0m^[[1m^[[97m: unreachable expression^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5702951Z    ^[[1m^[[96m--> ^[[0mcrates\sms-foundation\src\permissions.rs:140:5
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5703472Z     ^[[1m^[[96m|^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5704177Z ^[[1m^[[96m103^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m/^[[0m         return Err(AppError::new(
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5704901Z ^[[1m^[[96m104^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m             ErrorCode::ExecutionError,
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5705484Z ^[[1m^[[96m105^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m             format!(
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5706118Z ^[[1m^[[96m106^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m                 "cannot allocate unique temporary file in {}",
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5706759Z ^[[1m^[[96m107^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m                 parent.display()
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5707334Z ^[[1m^[[96m108^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m             ),
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5707805Z ^[[1m^[[96m109^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m         ));
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5708453Z     ^[[1m^[[96m|^[[0m ^[[1m^[[96m|__________-^[[0m ^[[1m^[[96many code following this expression is unreachable^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5709071Z ^[[1m^[[96m...^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5709620Z ^[[1m^[[96m140^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m/^[[0m     Err(AppError::new(
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5710306Z ^[[1m^[[96m141^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m         ErrorCode::ExecutionError,
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5710932Z ^[[1m^[[96m142^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m         format!(
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5712079Z ^[[1m^[[96m143^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m             "cannot allocate unique temporary file in {}",
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5713229Z ^[[1m^[[96m144^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m             parent.display()
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5713808Z ^[[1m^[[96m145^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m         ),
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5714330Z ^[[1m^[[96m146^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m     ))
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5714932Z     ^[[1m^[[96m|^[[0m ^[[1m^[[93m|______^^[[0m ^[[1m^[[93munreachable expression^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5715409Z     ^[[1m^[[96m|^[[0m
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5717173Z     ^[[1m^[[96m= ^[[0m^[[1m^[[97mnote^[[0m: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:25.5717590Z 
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:26.7952037Z ^[[1m^[[92m   Compiling^[[0m sms-dsh v1.0.2 (D:\a\skill-mcp-studio\skill-mcp-studio\crates\sms-dsh)
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:29.2840626Z ^[[1m^[[93mwarning^[[0m: `sms-foundation` (lib) generated 3 warnings (run `cargo fix --lib -p sms-foundation` to apply 2 suggestions)
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:30.9143582Z ^[[1m^[[92m    Finished^[[0m `test` profile [unoptimized + debuginfo] target(s) in 22.44s
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:30.9326517Z ^[[1m^[[92m     Running^[[0m tests\sensitive_backup.rs (src-tauri/target\debug\deps\sensitive_backup-6c2a98d833170b71.exe)
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:30.9431067Z 
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:30.9431826Z running 7 tests
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:31.0044420Z test failed_local_restore_preserves_existing_profile_and_cleans_staging ... ok
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:31.0631933Z test plugin_three_states_and_sensitive_profile_report_redaction ... ok
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:31.1927353Z test desktop_restore_guard_is_independent_from_delete_and_last_profile_guards ... ok
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:31.2589204Z test local_profile_restore_succeeds_with_verified_sensitive_files ... ok
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:31.2686204Z test profile_delete_guards_cover_last_desktop_and_empty_profiles ... ok
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:31.3198185Z test sensitive_backup_is_private_and_blocked_from_cloud_sync_and_export ... ok
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:31.3536048Z test uninstall_changes_only_selected_profile_and_never_deletes_profiles ... ok
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:31.3536419Z 
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:31.3536657Z test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
-Install and smoke test signed Windows artifacts	Run Windows process regression tests	2026-12-24T00:06:31.3536985Z 
+2026-12-24T10:20:06.4197376Z ##[group]Run $ErrorActionPreference = "Stop"
+2026-12-24T10:20:06.4197737Z ^[[36;1m$ErrorActionPreference = "Stop"^[[0m
+2026-12-24T10:20:06.4198041Z ^[[36;1mcargo test -p sms-foundation --lib windows_tests -- --nocapture^[[0m
+2026-12-24T10:20:06.4198366Z ^[[36;1mif ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }^[[0m
+2026-12-24T10:20:06.4198705Z ^[[36;1mcargo test -p sms-dsh --test sensitive_backup -- --nocapture^[[0m
+2026-12-24T10:20:06.4199001Z ^[[36;1mif ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }^[[0m
+2026-12-24T10:20:06.4671425Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-24T10:20:06.4671721Z env:
+2026-12-24T10:20:06.4671886Z   CARGO_HOME: C:\Users\user\.cargo
+2026-12-24T10:20:06.4672112Z   CARGO_INCREMENTAL: 0
+2026-12-24T10:20:06.4672281Z   CARGO_TERM_COLOR: always
+2026-12-24T10:20:06.4672446Z ##[endgroup]
+2026-12-24T10:20:07.4794189Z info: syncing channel updates for 1.98.1-x86_64-pc-windows-msvc
+2026-12-24T10:20:07.9729014Z info: latest update on 2026-09-03 for version 1.98.1 (48a229cea 2026-09-01)
+2026-12-24T10:20:08.0007952Z info: downloading 2 components
+2026-12-24T10:20:08.8745849Z ^[[1m^[[92m    Updating^[[0m crates.io index
+2026-12-24T10:20:10.4113619Z ^[[1m^[[92m Downloading^[[0m crates ...
+2026-12-24T10:20:10.5384060Z ^[[1m^[[92m  Downloaded^[[0m atomic-waker v1.1.2
+2026-12-24T10:20:10.5531424Z ^[[1m^[[92m  Downloaded^[[0m assert-json-diff v2.0.2
+2026-12-24T10:20:10.5644835Z ^[[1m^[[92m  Downloaded^[[0m autocfg v1.5.2
+2026-12-24T10:20:10.5855449Z ^[[1m^[[92m  Downloaded^[[0m async-trait v0.1.92
+2026-12-24T10:20:10.6404661Z ^[[1m^[[92m  Downloaded^[[0m num-traits v0.2.19
+2026-12-24T10:20:10.6649857Z ^[[1m^[[92m  Downloaded^[[0m keyring v3.6.3
+2026-12-24T10:20:10.6874479Z ^[[1m^[[92m  Downloaded^[[0m base64 v0.23.1
+2026-12-24T10:20:10.7262329Z ^[[1m^[[92m  Downloaded^[[0m futures-channel v0.3.34
+2026-12-24T10:20:10.7445332Z ^[[1m^[[92m  Downloaded^[[0m fs2 v0.4.3
+2026-12-24T10:20:10.7554750Z ^[[1m^[[92m  Downloaded^[[0m futures-core v0.3.34
+2026-12-24T10:20:10.7661198Z ^[[1m^[[92m  Downloaded^[[0m lru-slab v0.1.3
+2026-12-24T10:20:10.7725698Z ^[[1m^[[92m  Downloaded^[[0m rand_pcg v0.10.3
+2026-12-24T10:20:10.7907460Z ^[[1m^[[92m  Downloaded^[[0m deadpool-runtime v0.1.4
+2026-12-24T10:20:10.7976138Z ^[[1m^[[92m  Downloaded^[[0m foldhash v0.2.0
+2026-12-24T10:20:10.8109912Z ^[[1m^[[92m  Downloaded^[[0m form_urlencoded v1.2.3
+2026-12-24T10:20:10.8182185Z ^[[1m^[[92m  Downloaded^[[0m once_cell v1.21.4
+2026-12-24T10:20:10.8488365Z ^[[1m^[[92m  Downloaded^[[0m base64 v0.22.1
+2026-12-24T10:20:10.8841073Z ^[[1m^[[92m  Downloaded^[[0m futures-task v0.3.34
+2026-12-24T10:20:10.8974651Z ^[[1m^[[92m  Downloaded^[[0m cpufeatures v0.2.17
+2026-12-24T10:20:10.9098710Z ^[[1m^[[92m  Downloaded^[[0m fnv v1.0.7
+2026-12-24T10:20:10.9196478Z ^[[1m^[[92m  Downloaded^[[0m futures-io v0.3.34
+2026-12-24T10:20:10.9258299Z ^[[1m^[[92m  Downloaded^[[0m futures-sink v0.3.34
+2026-12-24T10:20:10.9320349Z ^[[1m^[[92m  Downloaded^[[0m http-body v1.1.0
+2026-12-24T10:20:10.9434547Z ^[[1m^[[92m  Downloaded^[[0m idna_adapter v1.2.2
+2026-12-24T10:20:10.9502609Z ^[[1m^[[92m  Downloaded^[[0m cfg-if v1.0.5
+2026-12-24T10:20:10.9599376Z ^[[1m^[[92m  Downloaded^[[0m httpdate v1.0.4
+2026-12-24T10:20:10.9724818Z ^[[1m^[[92m  Downloaded^[[0m num_cpus v1.17.0
+2026-12-24T10:20:11.0081386Z ^[[1m^[[92m  Downloaded^[[0m hex v0.4.3
+2026-12-24T10:20:11.0255397Z ^[[1m^[[92m  Downloaded^[[0m block-buffer v0.10.4
+2026-12-24T10:20:11.0337602Z ^[[1m^[[92m  Downloaded^[[0m cfg_aliases v0.2.2
+2026-12-24T10:20:11.0448556Z ^[[1m^[[92m  Downloaded^[[0m percent-encoding v2.3.2
+2026-12-24T10:20:11.0563026Z ^[[1m^[[92m  Downloaded^[[0m equivalent v1.0.3
+2026-12-24T10:20:11.0652250Z ^[[1m^[[92m  Downloaded^[[0m rand_chacha v0.3.1
+2026-12-24T10:20:11.0774103Z ^[[1m^[[92m  Downloaded^[[0m dunce v1.0.5
+2026-12-24T10:20:11.0843425Z ^[[1m^[[92m  Downloaded^[[0m itoa v1.0.19
+2026-12-24T10:20:11.0999850Z ^[[1m^[[92m  Downloaded^[[0m lazy_static v1.5.1
+2026-12-24T10:20:11.1135834Z ^[[1m^[[92m  Downloaded^[[0m generic-array v0.14.7
+2026-12-24T10:20:11.1280752Z ^[[1m^[[92m  Downloaded^[[0m potential_utf v0.1.6
+2026-12-24T10:20:11.1348591Z ^[[1m^[[92m  Downloaded^[[0m serde_urlencoded v0.7.1
+2026-12-24T10:20:11.1463208Z ^[[1m^[[92m  Downloaded^[[0m byteorder v1.5.1
+2026-12-24T10:20:11.1591244Z ^[[1m^[[92m  Downloaded^[[0m crypto-common v0.1.7
+2026-12-24T10:20:11.1692813Z ^[[1m^[[92m  Downloaded^[[0m digest v0.10.7
+2026-12-24T10:20:11.1868037Z ^[[1m^[[92m  Downloaded^[[0m hyper-rustls v0.27.11
+2026-12-24T10:20:11.2003048Z ^[[1m^[[92m  Downloaded^[[0m jobserver v0.1.36
+2026-12-24T10:20:11.2145012Z ^[[1m^[[92m  Downloaded^[[0m rustc-hash v2.1.5
+2026-12-24T10:20:11.2240329Z ^[[1m^[[92m  Downloaded^[[0m cmake v0.1.58
+2026-12-24T10:20:11.2363663Z ^[[1m^[[92m  Downloaded^[[0m cpufeatures v0.3.2
+2026-12-24T10:20:11.2464979Z ^[[1m^[[92m  Downloaded^[[0m fastrand v2.5.0
+2026-12-24T10:20:11.2589938Z ^[[1m^[[92m  Downloaded^[[0m futures-macro v0.3.34
+2026-12-24T10:20:11.2666592Z ^[[1m^[[92m  Downloaded^[[0m ipnet v2.12.3
+2026-12-24T10:20:11.2863120Z ^[[1m^[[92m  Downloaded^[[0m pin-project-lite v0.2.19
+2026-12-24T10:20:11.3602805Z ^[[1m^[[92m  Downloaded^[[0m ppv-lite86 v0.2.21
+2026-12-24T10:20:11.4094401Z ^[[1m^[[92m  Downloaded^[[0m aho-corasick v1.1.5
+2026-12-24T10:20:11.4482212Z ^[[1m^[[92m  Downloaded^[[0m http-body-util v0.1.5
+2026-12-24T10:20:11.4705656Z ^[[1m^[[92m  Downloaded^[[0m quote v1.0.47
+2026-12-24T10:20:11.5017109Z ^[[1m^[[92m  Downloaded^[[0m rand_core v0.10.1
+2026-12-24T10:20:11.5237670Z ^[[1m^[[92m  Downloaded^[[0m find-msvc-tools v0.1.18
+2026-12-24T10:20:11.5400626Z ^[[1m^[[92m  Downloaded^[[0m futures-executor v0.3.34
+2026-12-24T10:20:11.5512778Z ^[[1m^[[92m  Downloaded^[[0m getrandom v0.2.17
+2026-12-24T10:20:11.5875628Z ^[[1m^[[92m  Downloaded^[[0m icu_properties v2.4.0
+2026-12-24T10:20:11.6079473Z ^[[1m^[[92m  Downloaded^[[0m idna v1.1.0
+2026-12-24T10:20:11.6277518Z ^[[1m^[[92m  Downloaded^[[0m log v0.4.35
+2026-12-24T10:20:11.6480320Z ^[[1m^[[92m  Downloaded^[[0m quinn-udp v0.5.16
+2026-12-24T10:20:11.6637341Z ^[[1m^[[92m  Downloaded^[[0m rand_core v0.6.4
+2026-12-24T10:20:11.6732319Z ^[[1m^[[92m  Downloaded^[[0m chacha20 v0.10.2
+2026-12-24T10:20:11.6945143Z ^[[1m^[[92m  Downloaded^[[0m deadpool v0.12.3
+2026-12-24T10:20:11.7673677Z ^[[1m^[[92m  Downloaded^[[0m getrandom v0.4.4
+2026-12-24T10:20:11.7985121Z ^[[1m^[[92m  Downloaded^[[0m httparse v1.10.1
+2026-12-24T10:20:11.8150938Z ^[[1m^[[92m  Downloaded^[[0m icu_provider v2.4.0
+2026-12-24T10:20:11.8357639Z ^[[1m^[[92m  Downloaded^[[0m litemap v0.8.3
+2026-12-24T10:20:11.8521112Z ^[[1m^[[92m  Downloaded^[[0m serde_core v1.0.230
+2026-12-24T10:20:11.8760733Z ^[[1m^[[92m  Downloaded^[[0m socket2 v0.6.7
+2026-12-24T10:20:11.8851718Z ^[[1m^[[92m  Downloaded^[[0m bitflags v2.13.2
+2026-12-24T10:20:11.9247584Z ^[[1m^[[92m  Downloaded^[[0m displaydoc v0.2.7
+2026-12-24T10:20:11.9516989Z ^[[1m^[[92m  Downloaded^[[0m futures v0.3.34
+2026-12-24T10:20:12.0049316Z ^[[1m^[[92m  Downloaded^[[0m rand v0.8.8
+2026-12-24T10:20:12.0361472Z ^[[1m^[[92m  Downloaded^[[0m tokio-test v0.4.6
+2026-12-24T10:20:12.0516961Z ^[[1m^[[92m  Downloaded^[[0m icu_locale_core v2.4.0
+2026-12-24T10:20:12.1199844Z ^[[1m^[[92m  Downloaded^[[0m rustls-pki-types v1.16.0
+2026-12-24T10:20:12.1457358Z ^[[1m^[[92m  Downloaded^[[0m proc-macro2 v1.0.107
+2026-12-24T10:20:12.1741203Z ^[[1m^[[92m  Downloaded^[[0m tempfile v3.27.0
+2026-12-24T10:20:12.2110257Z ^[[1m^[[92m  Downloaded^[[0m thiserror v2.0.21
+2026-12-24T10:20:12.3678556Z ^[[1m^[[92m  Downloaded^[[0m version_check v0.9.5
+2026-12-24T10:20:12.3767447Z ^[[1m^[[92m  Downloaded^[[0m bytes v1.12.2
+2026-12-24T10:20:12.4056880Z ^[[1m^[[92m  Downloaded^[[0m icu_normalizer_data v2.4.0
+2026-12-24T10:20:12.4321072Z ^[[1m^[[92m  Downloaded^[[0m indexmap v2.15.0
+2026-12-24T10:20:12.4693114Z ^[[1m^[[92m  Downloaded^[[0m memchr v2.8.4
+2026-12-24T10:20:12.5524284Z ^[[1m^[[92m  Downloaded^[[0m mio v1.2.6
+2026-12-24T10:20:12.6288955Z ^[[1m^[[92m  Downloaded^[[0m quinn v0.11.12
+2026-12-24T10:20:12.6493844Z ^[[1m^[[92m  Downloaded^[[0m rand v0.10.5
+2026-12-24T10:20:12.6784580Z ^[[1m^[[92m  Downloaded^[[0m want v0.3.2
+2026-12-24T10:20:12.6853406Z ^[[1m^[[92m  Downloaded^[[0m http v1.6.0
+2026-12-24T10:20:12.7131680Z ^[[1m^[[92m  Downloaded^[[0m icu_collections v2.4.0
+2026-12-24T10:20:12.7667576Z ^[[1m^[[92m  Downloaded^[[0m hyper-util v0.1.22
+2026-12-24T10:20:12.9334964Z ^[[1m^[[92m  Downloaded^[[0m uuid v1.29.3
+2026-12-24T10:20:12.9541432Z ^[[1m^[[92m  Downloaded^[[0m hashbrown v0.17.2
+2026-12-24T10:20:12.9887425Z ^[[1m^[[92m  Downloaded^[[0m regex v1.13.2
+2026-12-24T10:20:13.0365171Z ^[[1m^[[92m  Downloaded^[[0m reqwest v0.12.28
+2026-12-24T10:20:13.0996423Z ^[[1m^[[92m  Downloaded^[[0m cc v1.15.0
+2026-12-24T10:20:13.1367502Z ^[[1m^[[92m  Downloaded^[[0m hyper v1.13.1
+2026-12-24T10:20:14.9437699Z ^[[1m^[[92m  Downloaded^[[0m aws-lc-rs v1.20.0
+2026-12-24T10:20:15.0345053Z ^[[1m^[[92m  Downloaded^[[0m futures-util v0.3.34
+2026-12-24T10:20:15.1628036Z ^[[1m^[[92m  Downloaded^[[0m icu_properties_data v2.4.0
+2026-12-24T10:20:15.2728712Z ^[[1m^[[92m  Downloaded^[[0m tokio-util v0.7.20
+2026-12-24T10:20:15.3328356Z ^[[1m^[[92m  Downloaded^[[0m tower v0.5.3
+2026-12-24T10:20:15.4290531Z ^[[1m^[[92m  Downloaded^[[0m tower-http v0.6.11
+2026-12-24T10:20:15.4962531Z ^[[1m^[[92m  Downloaded^[[0m h2 v0.4.21
+2026-12-24T10:20:15.5403196Z ^[[1m^[[92m  Downloaded^[[0m tower-layer v0.3.3
+2026-12-24T10:20:15.5470094Z ^[[1m^[[92m  Downloaded^[[0m chrono v0.4.46
+2026-12-24T10:20:15.5813579Z ^[[1m^[[92m  Downloaded^[[0m quinn-proto v0.11.19
+2026-12-24T10:20:15.7074224Z ^[[1m^[[92m  Downloaded^[[0m regex-syntax v0.8.12
+2026-12-24T10:20:15.7360795Z ^[[1m^[[92m  Downloaded^[[0m syn v3.0.10
+2026-12-24T10:20:15.8014385Z ^[[1m^[[92m  Downloaded^[[0m icu_normalizer v2.4.0
+2026-12-24T10:20:15.8307431Z ^[[1m^[[92m  Downloaded^[[0m try-lock v0.2.5
+2026-12-24T10:20:15.8384373Z ^[[1m^[[92m  Downloaded^[[0m zeroize_derive v1.5.0
+2026-12-24T10:20:15.8445555Z ^[[1m^[[92m  Downloaded^[[0m regex-automata v0.4.19
+2026-12-24T10:20:15.9129515Z ^[[1m^[[92m  Downloaded^[[0m thiserror-impl v2.0.21
+2026-12-24T10:20:15.9257498Z ^[[1m^[[92m  Downloaded^[[0m libc v0.2.192
+2026-12-24T10:20:16.1990250Z ^[[1m^[[92m  Downloaded^[[0m windows_x86_64_msvc v0.53.1
+2026-12-24T10:20:16.2192766Z ^[[1m^[[92m  Downloaded^[[0m zeroize v1.9.2
+2026-12-24T10:20:16.2292063Z ^[[1m^[[92m  Downloaded^[[0m serde_json v1.0.157
+2026-12-24T10:20:16.2819040Z ^[[1m^[[92m  Downloaded^[[0m unicode-ident v1.0.27
+2026-12-24T10:20:16.3028982Z ^[[1m^[[92m  Downloaded^[[0m stable_deref_trait v1.2.1
+2026-12-24T10:20:16.3097563Z ^[[1m^[[92m  Downloaded^[[0m rustls-native-certs v0.8.5
+2026-12-24T10:20:16.3185929Z ^[[1m^[[92m  Downloaded^[[0m utf8_iter v1.1.0
+2026-12-24T10:20:16.3316828Z ^[[1m^[[92m  Downloaded^[[0m yoke-derive v0.8.4
+2026-12-24T10:20:16.3383804Z ^[[1m^[[92m  Downloaded^[[0m zmij v1.0.23
+2026-12-24T10:20:16.3520601Z ^[[1m^[[92m  Downloaded^[[0m slab v0.4.12
+2026-12-24T10:20:16.3599095Z ^[[1m^[[92m  Downloaded^[[0m windows-registry v0.101.0
+2026-12-24T10:20:16.3712015Z ^[[1m^[[92m  Downloaded^[[0m winapi v0.3.9
+2026-12-24T10:20:16.5739642Z ^[[1m^[[92m  Downloaded^[[0m tokio-rustls v0.26.6
+2026-12-24T10:20:16.5832353Z ^[[1m^[[92m  Downloaded^[[0m zerotrie v0.2.5
+2026-12-24T10:20:16.6110438Z ^[[1m^[[92m  Downloaded^[[0m tower-service v0.3.3
+2026-12-24T10:20:16.6201078Z ^[[1m^[[92m  Downloaded^[[0m sync_wrapper v1.0.3
+2026-12-24T10:20:16.6257653Z ^[[1m^[[92m  Downloaded^[[0m windows-result v0.101.0
+2026-12-24T10:20:16.6366614Z ^[[1m^[[92m  Downloaded^[[0m windows-targets v0.53.5
+2026-12-24T10:20:16.6427781Z ^[[1m^[[92m  Downloaded^[[0m zerofrom v0.1.8
+2026-12-24T10:20:16.6488452Z ^[[1m^[[92m  Downloaded^[[0m zerofrom-derive v0.1.8
+2026-12-24T10:20:16.6550821Z ^[[1m^[[92m  Downloaded^[[0m untrusted v0.9.0
+2026-12-24T10:20:16.6655662Z ^[[1m^[[92m  Downloaded^[[0m shlex v2.0.1
+2026-12-24T10:20:16.6735515Z ^[[1m^[[92m  Downloaded^[[0m windows-strings v0.101.0
+2026-12-24T10:20:16.6862973Z ^[[1m^[[92m  Downloaded^[[0m writeable v0.6.4
+2026-12-24T10:20:16.6991536Z ^[[1m^[[92m  Downloaded^[[0m zerovec-derive v0.11.7
+2026-12-24T10:20:16.7131028Z ^[[1m^[[92m  Downloaded^[[0m tokio-stream v0.1.19
+2026-12-24T10:20:16.7541395Z ^[[1m^[[92m  Downloaded^[[0m tracing-attributes v0.1.32
+2026-12-24T10:20:16.7729856Z ^[[1m^[[92m  Downloaded^[[0m utf_types v1.0.0
+2026-12-24T10:20:16.7814745Z ^[[1m^[[92m  Downloaded^[[0m windows-link v0.101.0
+2026-12-24T10:20:16.7872268Z ^[[1m^[[92m  Downloaded^[[0m serde_derive v1.0.230
+2026-12-24T10:20:16.8083591Z ^[[1m^[[92m  Downloaded^[[0m tokio-macros v2.7.2
+2026-12-24T10:20:16.8150948Z ^[[1m^[[92m  Downloaded^[[0m windows-link v0.2.1
+2026-12-24T10:20:16.8207934Z ^[[1m^[[92m  Downloaded^[[0m sha2 v0.10.9
+2026-12-24T10:20:16.8420377Z ^[[1m^[[92m  Downloaded^[[0m tinystr v0.8.5
+2026-12-24T10:20:16.8585694Z ^[[1m^[[92m  Downloaded^[[0m schannel v0.1.31
+2026-12-24T10:20:16.8723461Z ^[[1m^[[92m  Downloaded^[[0m subtle v2.6.1
+2026-12-24T10:20:16.8802842Z ^[[1m^[[92m  Downloaded^[[0m synstructure v0.14.0
+2026-12-24T10:20:16.8864957Z ^[[1m^[[92m  Downloaded^[[0m smallvec v1.16.7
+2026-12-24T10:20:16.8961179Z ^[[1m^[[92m  Downloaded^[[0m tinyvec v1.13.3
+2026-12-24T10:20:16.9177741Z ^[[1m^[[92m  Downloaded^[[0m yoke v0.8.4
+2026-12-24T10:20:16.9290250Z ^[[1m^[[92m  Downloaded^[[0m wiremock v0.6.5
+2026-12-24T10:20:16.9503128Z ^[[1m^[[92m  Downloaded^[[0m ryu v1.0.23
+2026-12-24T10:20:17.0278817Z ^[[1m^[[92m  Downloaded^[[0m url v2.5.9
+2026-12-24T10:20:17.0450958Z ^[[1m^[[92m  Downloaded^[[0m tracing-core v0.1.37
+2026-12-24T10:20:17.0627036Z ^[[1m^[[92m  Downloaded^[[0m zerovec v0.11.9
+2026-12-24T10:20:17.1046561Z ^[[1m^[[92m  Downloaded^[[0m serde v1.0.230
+2026-12-24T10:20:17.1259032Z ^[[1m^[[92m  Downloaded^[[0m tracing v0.1.45
+2026-12-24T10:20:17.1504124Z ^[[1m^[[92m  Downloaded^[[0m rustls-webpki v0.103.17
+2026-12-24T10:20:17.1755843Z ^[[1m^[[92m  Downloaded^[[0m typenum v1.20.1
+2026-12-24T10:20:17.1919206Z ^[[1m^[[92m  Downloaded^[[0m syn v2.0.119
+2026-12-24T10:20:17.2486686Z ^[[1m^[[92m  Downloaded^[[0m zerocopy v0.8.66
+2026-12-24T10:20:17.4517628Z ^[[1m^[[92m  Downloaded^[[0m rustls v0.23.49
+2026-12-24T10:20:17.5310737Z ^[[1m^[[92m  Downloaded^[[0m tokio v1.55.0
+2026-12-24T10:20:17.8572000Z ^[[1m^[[92m  Downloaded^[[0m ring v0.17.14
+2026-12-24T10:20:18.0999267Z ^[[1m^[[92m  Downloaded^[[0m windows-sys v0.60.2
+2026-12-24T10:20:18.3262789Z ^[[1m^[[92m  Downloaded^[[0m windows-sys v0.61.2
+2026-12-24T10:20:19.0884269Z ^[[1m^[[92m  Downloaded^[[0m aws-lc-sys v0.48.0
+2026-12-24T10:20:22.7883762Z ^[[1m^[[92m   Compiling^[[0m proc-macro2 v1.0.107
+2026-12-24T10:20:22.7884807Z ^[[1m^[[92m   Compiling^[[0m quote v1.0.47
+2026-12-24T10:20:22.7885389Z ^[[1m^[[92m   Compiling^[[0m unicode-ident v1.0.27
+2026-12-24T10:20:22.7885931Z ^[[1m^[[92m   Compiling^[[0m cfg-if v1.0.5
+2026-12-24T10:20:22.8395721Z ^[[1m^[[92m   Compiling^[[0m windows-link v0.2.1
+2026-12-24T10:20:22.8834656Z ^[[1m^[[92m   Compiling^[[0m pin-project-lite v0.2.19
+2026-12-24T10:20:22.8865325Z ^[[1m^[[92m   Compiling^[[0m getrandom v0.4.4
+2026-12-24T10:20:22.9599378Z ^[[1m^[[92m   Compiling^[[0m windows-sys v0.61.2
+2026-12-24T10:20:25.0077888Z ^[[1m^[[92m   Compiling^[[0m futures-core v0.3.34
+2026-12-24T10:20:25.1356057Z ^[[1m^[[92m   Compiling^[[0m bytes v1.12.2
+2026-12-24T10:20:25.1469084Z ^[[1m^[[92m   Compiling^[[0m windows-link v0.101.0
+2026-12-24T10:20:25.1904575Z ^[[1m^[[92m   Compiling^[[0m jobserver v0.1.36
+2026-12-24T10:20:25.3511034Z ^[[1m^[[92m   Compiling^[[0m find-msvc-tools v0.1.18
+2026-12-24T10:20:25.5549929Z ^[[1m^[[92m   Compiling^[[0m shlex v2.0.1
+2026-12-24T10:20:26.0070213Z ^[[1m^[[92m   Compiling^[[0m syn v3.0.10
+2026-12-24T10:20:26.0567340Z ^[[1m^[[92m   Compiling^[[0m stable_deref_trait v1.2.1
+2026-12-24T10:20:26.0840582Z ^[[1m^[[92m   Compiling^[[0m cc v1.15.0
+2026-12-24T10:20:26.1061622Z ^[[1m^[[92m   Compiling^[[0m memchr v2.8.4
+2026-12-24T10:20:26.4079507Z ^[[1m^[[92m   Compiling^[[0m socket2 v0.6.7
+2026-12-24T10:20:27.0951481Z ^[[1m^[[92m   Compiling^[[0m mio v1.2.6
+2026-12-24T10:20:27.2142262Z ^[[1m^[[92m   Compiling^[[0m itoa v1.0.19
+2026-12-24T10:20:27.4361217Z ^[[1m^[[92m   Compiling^[[0m futures-sink v0.3.34
+2026-12-24T10:20:27.5140236Z ^[[1m^[[92m   Compiling^[[0m cmake v0.1.58
+2026-12-24T10:20:27.9713827Z ^[[1m^[[92m   Compiling^[[0m dunce v1.0.5
+2026-12-24T10:20:28.1652477Z ^[[1m^[[92m   Compiling^[[0m slab v0.4.12
+2026-12-24T10:20:28.3242729Z ^[[1m^[[92m   Compiling^[[0m serde_core v1.0.230
+2026-12-24T10:20:28.4050815Z ^[[1m^[[92m   Compiling^[[0m futures-channel v0.3.34
+2026-12-24T10:20:28.6597220Z ^[[1m^[[92m   Compiling^[[0m writeable v0.6.4
+2026-12-24T10:20:28.6644235Z ^[[1m^[[92m   Compiling^[[0m hashbrown v0.17.2
+2026-12-24T10:20:28.8017569Z ^[[1m^[[92m   Compiling^[[0m aws-lc-sys v0.48.0
+2026-12-24T10:20:28.9318628Z ^[[1m^[[92m   Compiling^[[0m utf_types v1.0.0
+2026-12-24T10:20:29.2022125Z ^[[1m^[[92m   Compiling^[[0m litemap v0.8.3
+2026-12-24T10:20:29.3944355Z ^[[1m^[[92m   Compiling^[[0m smallvec v1.16.7
+2026-12-24T10:20:29.4034189Z ^[[1m^[[92m   Compiling^[[0m equivalent v1.0.3
+2026-12-24T10:20:29.4598941Z ^[[1m^[[92m   Compiling^[[0m indexmap v2.15.0
+2026-12-24T10:20:29.6222383Z ^[[1m^[[92m   Compiling^[[0m utf8_iter v1.1.0
+2026-12-24T10:20:30.2356941Z ^[[1m^[[92m   Compiling^[[0m http v1.6.0
+2026-12-24T10:20:30.5932040Z ^[[1m^[[92m   Compiling^[[0m synstructure v0.14.0
+2026-12-24T10:20:31.7565094Z ^[[1m^[[92m   Compiling^[[0m getrandom v0.2.17
+2026-12-24T10:20:31.9080778Z ^[[1m^[[92m   Compiling^[[0m zeroize v1.9.2
+2026-12-24T10:20:32.0573684Z ^[[1m^[[92m   Compiling^[[0m futures-io v0.3.34
+2026-12-24T10:20:32.2165698Z ^[[1m^[[92m   Compiling^[[0m futures-task v0.3.34
+2026-12-24T10:20:32.3716197Z ^[[1m^[[92m   Compiling^[[0m icu_properties_data v2.4.0
+2026-12-24T10:20:32.5452992Z ^[[1m^[[92m   Compiling^[[0m icu_normalizer_data v2.4.0
+2026-12-24T10:20:32.5822732Z ^[[1m^[[92m   Compiling^[[0m ring v0.17.14
+2026-12-24T10:20:32.7211253Z ^[[1m^[[92m   Compiling^[[0m serde v1.0.230
+2026-12-24T10:20:32.8490623Z ^[[1m^[[92m   Compiling^[[0m zerofrom-derive v0.1.8
+2026-12-24T10:20:32.9664024Z ^[[1m^[[92m   Compiling^[[0m yoke-derive v0.8.4
+2026-12-24T10:20:33.0902635Z ^[[1m^[[92m   Compiling^[[0m tokio-macros v2.7.2
+2026-12-24T10:20:33.8871593Z ^[[1m^[[92m   Compiling^[[0m zerovec-derive v0.11.7
+2026-12-24T10:20:34.2125676Z ^[[1m^[[92m   Compiling^[[0m tokio v1.55.0
+2026-12-24T10:20:34.3844474Z ^[[1m^[[92m   Compiling^[[0m zerofrom v0.1.8
+2026-12-24T10:20:34.4751223Z ^[[1m^[[92m   Compiling^[[0m yoke v0.8.4
+2026-12-24T10:20:34.6417129Z ^[[1m^[[92m   Compiling^[[0m displaydoc v0.2.7
+2026-12-24T10:20:35.1050107Z ^[[1m^[[92m   Compiling^[[0m zerovec v0.11.9
+2026-12-24T10:20:35.3794162Z ^[[1m^[[92m   Compiling^[[0m zerotrie v0.2.5
+2026-12-24T10:20:35.7355800Z ^[[1m^[[92m   Compiling^[[0m tinystr v0.8.5
+2026-12-24T10:20:35.7646900Z ^[[1m^[[92m   Compiling^[[0m potential_utf v0.1.6
+2026-12-24T10:20:35.9119873Z ^[[1m^[[92m   Compiling^[[0m icu_locale_core v2.4.0
+2026-12-24T10:20:35.9627410Z ^[[1m^[[92m   Compiling^[[0m futures-macro v0.3.34
+2026-12-24T10:20:36.8802172Z ^[[1m^[[92m   Compiling^[[0m futures-util v0.3.34
+2026-12-24T10:20:37.6455150Z ^[[1m^[[92m   Compiling^[[0m icu_provider v2.4.0
+2026-12-24T10:20:38.0202496Z ^[[1m^[[92m   Compiling^[[0m icu_collections v2.4.0
+2026-12-24T10:20:38.7947370Z ^[[1m^[[92m   Compiling^[[0m aws-lc-rs v1.20.0
+2026-12-24T10:20:39.0982874Z ^[[1m^[[92m   Compiling^[[0m percent-encoding v2.3.2
+2026-12-24T10:20:40.1865227Z ^[[1m^[[92m   Compiling^[[0m serde_derive v1.0.230
+2026-12-24T10:20:41.3192924Z ^[[1m^[[92m   Compiling^[[0m http-body v1.1.0
+2026-12-24T10:20:41.4866425Z ^[[1m^[[92m   Compiling^[[0m httparse v1.10.1
+2026-12-24T10:20:41.8777433Z ^[[1m^[[92m   Compiling^[[0m zmij v1.0.23
+2026-12-24T10:20:42.1566479Z ^[[1m^[[92m   Compiling^[[0m version_check v0.9.5
+2026-12-24T10:20:42.4774440Z ^[[1m^[[92m   Compiling^[[0m tracing-core v0.1.37
+2026-12-24T10:20:43.3486793Z ^[[1m^[[92m   Compiling^[[0m tracing v0.1.45
+2026-12-24T10:20:43.6173499Z ^[[1m^[[92m   Compiling^[[0m generic-array v0.14.7
+2026-12-24T10:20:43.7851437Z ^[[1m^[[92m   Compiling^[[0m icu_properties v2.4.0
+2026-12-24T10:20:43.8152192Z ^[[1m^[[92m   Compiling^[[0m icu_normalizer v2.4.0
+2026-12-24T10:20:44.7404589Z ^[[1m^[[92m   Compiling^[[0m tokio-util v0.7.20
+2026-12-24T10:20:44.9142524Z ^[[1m^[[92m   Compiling^[[0m rustls-pki-types v1.16.0
+2026-12-24T10:20:45.6540437Z ^[[1m^[[92m   Compiling^[[0m sync_wrapper v1.0.3
+2026-12-24T10:20:45.6605912Z ^[[1m^[[92m   Compiling^[[0m untrusted v0.9.0
+2026-12-24T10:20:45.7344198Z ^[[1m^[[92m   Compiling^[[0m fnv v1.0.7
+2026-12-24T10:20:45.7604501Z ^[[1m^[[92m   Compiling^[[0m log v0.4.35
+2026-12-24T10:20:45.8067810Z ^[[1m^[[92m   Compiling^[[0m tower-service v0.3.3
+2026-12-24T10:20:45.8723297Z ^[[1m^[[92m   Compiling^[[0m libc v0.2.192
+2026-12-24T10:20:45.9096714Z ^[[1m^[[92m   Compiling^[[0m once_cell v1.21.4
+2026-12-24T10:20:45.9709968Z ^[[1m^[[92m   Compiling^[[0m try-lock v0.2.5
+2026-12-24T10:20:46.0529627Z ^[[1m^[[92m   Compiling^[[0m serde_json v1.0.157
+2026-12-24T10:20:46.1410849Z ^[[1m^[[92m   Compiling^[[0m atomic-waker v1.1.2
+2026-12-24T10:20:46.2502973Z ^[[1m^[[92m   Compiling^[[0m h2 v0.4.21
+2026-12-24T10:20:46.8657176Z ^[[1m^[[92m   Compiling^[[0m want v0.3.2
+2026-12-24T10:20:47.4032077Z ^[[1m^[[92m   Compiling^[[0m idna_adapter v1.2.2
+2026-12-24T10:20:48.3202382Z ^[[1m^[[92m   Compiling^[[0m form_urlencoded v1.2.3
+2026-12-24T10:20:48.4990630Z ^[[1m^[[92m   Compiling^[[0m windows-strings v0.101.0
+2026-12-24T10:20:48.9202605Z ^[[1m^[[92m   Compiling^[[0m windows-result v0.101.0
+2026-12-24T10:20:49.2558666Z ^[[1m^[[92m   Compiling^[[0m rustls v0.23.49
+2026-12-24T10:20:49.4436918Z ^[[1m^[[92m   Compiling^[[0m zerocopy v0.8.66
+2026-12-24T10:20:49.9059797Z ^[[1m^[[92m   Compiling^[[0m httpdate v1.0.4
+2026-12-24T10:20:50.1923054Z ^[[1m^[[92m   Compiling^[[0m typenum v1.20.1
+2026-12-24T10:20:50.4024712Z ^[[1m^[[92m   Compiling^[[0m autocfg v1.5.2
+2026-12-24T10:20:50.8612224Z ^[[1m^[[92m   Compiling^[[0m windows_x86_64_msvc v0.53.1
+2026-12-24T10:20:51.0760659Z ^[[1m^[[92m   Compiling^[[0m foldhash v0.2.0
+2026-12-24T10:20:51.4150833Z ^[[1m^[[92m   Compiling^[[0m num-traits v0.2.19
+2026-12-24T10:20:51.6543166Z ^[[1m^[[92m   Compiling^[[0m hyper v1.13.1
+2026-12-24T10:20:51.9116690Z ^[[1m^[[92m   Compiling^[[0m windows-registry v0.101.0
+2026-12-24T10:20:52.2921543Z ^[[1m^[[92m   Compiling^[[0m idna v1.1.0
+2026-12-24T10:20:53.3706914Z ^[[1m^[[92m   Compiling^[[0m ipnet v2.12.3
+2026-12-24T10:20:53.8822709Z ^[[1m^[[92m   Compiling^[[0m base64 v0.23.1
+2026-12-24T10:20:54.1674458Z ^[[1m^[[92m   Compiling^[[0m subtle v2.6.1
+2026-12-24T10:20:54.3295291Z ^[[1m^[[92m   Compiling^[[0m hyper-util v0.1.22
+2026-12-24T10:20:54.5015976Z ^[[1m^[[92m   Compiling^[[0m url v2.5.9
+2026-12-24T10:20:55.9286464Z ^[[1m^[[92m   Compiling^[[0m aho-corasick v1.1.5
+2026-12-24T10:20:56.9612105Z ^[[1m^[[92m   Compiling^[[0m winapi v0.3.9
+2026-12-24T10:20:57.4208509Z ^[[1m^[[92m   Compiling^[[0m schannel v0.1.31
+2026-12-24T10:20:58.3882223Z ^[[1m^[[92m   Compiling^[[0m regex-syntax v0.8.12
+2026-12-24T10:20:59.1138089Z ^[[1m^[[92m   Compiling^[[0m tower-layer v0.3.3
+2026-12-24T10:20:59.2834352Z ^[[1m^[[92m   Compiling^[[0m tower v0.5.3
+2026-12-24T10:20:59.6068817Z ^[[1m^[[92m   Compiling^[[0m ppv-lite86 v0.2.21
+2026-12-24T10:20:59.8783530Z ^[[1m^[[92m   Compiling^[[0m rustls-native-certs v0.8.5
+2026-12-24T10:21:00.0287392Z ^[[1m^[[92m   Compiling^[[0m windows-targets v0.53.5
+2026-12-24T10:21:00.4861598Z ^[[1m^[[92m   Compiling^[[0m regex-automata v0.4.19
+2026-12-24T10:21:00.9386562Z ^[[1m^[[92m   Compiling^[[0m crypto-common v0.1.7
+2026-12-24T10:21:01.0282537Z ^[[1m^[[92m   Compiling^[[0m block-buffer v0.10.4
+2026-12-24T10:21:01.1349466Z ^[[1m^[[92m   Compiling^[[0m http-body-util v0.1.5
+2026-12-24T10:21:01.4095538Z ^[[1m^[[92m   Compiling^[[0m futures-executor v0.3.34
+2026-12-24T10:21:01.7773959Z ^[[1m^[[92m   Compiling^[[0m rand_core v0.6.4
+2026-12-24T10:21:02.0258396Z ^[[1m^[[92m   Compiling^[[0m thiserror v2.0.21
+2026-12-24T10:21:02.3658919Z ^[[1m^[[92m   Compiling^[[0m lazy_static v1.5.1
+2026-12-24T10:21:02.4342265Z ^[[1m^[[92m   Compiling^[[0m ryu v1.0.23
+2026-12-24T10:21:02.6529439Z ^[[1m^[[92m   Compiling^[[0m deadpool-runtime v0.1.4
+2026-12-24T10:21:02.7483675Z ^[[1m^[[92m   Compiling^[[0m num_cpus v1.17.0
+2026-12-24T10:21:02.8638360Z ^[[1m^[[92m   Compiling^[[0m base64 v0.22.1
+2026-12-24T10:21:03.0120383Z ^[[1m^[[92m   Compiling^[[0m bitflags v2.13.2
+2026-12-24T10:21:03.2516275Z ^[[1m^[[92m   Compiling^[[0m tower-http v0.6.11
+2026-12-24T10:21:03.2987001Z ^[[1m^[[92m   Compiling^[[0m regex v1.13.2
+2026-12-24T10:21:03.7815086Z ^[[1m^[[92m   Compiling^[[0m deadpool v0.12.3
+2026-12-24T10:21:03.9478119Z ^[[1m^[[92m   Compiling^[[0m serde_urlencoded v0.7.1
+2026-12-24T10:21:04.2038483Z ^[[1m^[[92m   Compiling^[[0m rand_chacha v0.3.1
+2026-12-24T10:21:04.2117338Z ^[[1m^[[92m   Compiling^[[0m futures v0.3.34
+2026-12-24T10:21:04.2789342Z ^[[1m^[[92m   Compiling^[[0m digest v0.10.7
+2026-12-24T10:21:04.4637558Z ^[[1m^[[92m   Compiling^[[0m chrono v0.4.46
+2026-12-24T10:21:04.8994486Z ^[[1m^[[92m   Compiling^[[0m windows-sys v0.60.2
+2026-12-24T10:21:06.7925882Z ^[[1m^[[92m   Compiling^[[0m assert-json-diff v2.0.2
+2026-12-24T10:21:07.3760214Z ^[[1m^[[92m   Compiling^[[0m tokio-stream v0.1.19
+2026-12-24T10:21:07.5197078Z ^[[1m^[[92m   Compiling^[[0m thiserror-impl v2.0.21
+2026-12-24T10:21:07.9158782Z ^[[1m^[[92m   Compiling^[[0m byteorder v1.5.1
+2026-12-24T10:21:08.0248023Z ^[[1m^[[92m   Compiling^[[0m cpufeatures v0.2.17
+2026-12-24T10:21:08.1052502Z ^[[1m^[[92m   Compiling^[[0m fastrand v2.5.0
+2026-12-24T10:21:08.1463341Z ^[[1m^[[92m   Compiling^[[0m keyring v3.6.3
+2026-12-24T10:21:08.3419663Z ^[[1m^[[92m   Compiling^[[0m tempfile v3.27.0
+2026-12-24T10:21:08.9006090Z ^[[1m^[[92m   Compiling^[[0m sha2 v0.10.9
+2026-12-24T10:21:08.9947724Z ^[[1m^[[92m   Compiling^[[0m fs2 v0.4.3
+2026-12-24T10:21:09.2611642Z ^[[1m^[[92m   Compiling^[[0m tokio-test v0.4.6
+2026-12-24T10:21:09.2756233Z ^[[1m^[[92m   Compiling^[[0m wiremock v0.6.5
+2026-12-24T10:21:09.3983919Z ^[[1m^[[92m   Compiling^[[0m sms-contracts v1.0.2 (D:\a\skill-mcp-studio\skill-mcp-studio\crates\sms-contracts)
+2026-12-24T10:21:09.8075570Z ^[[1m^[[92m   Compiling^[[0m rand v0.8.8
+2026-12-24T10:21:10.6666127Z ^[[1m^[[92m   Compiling^[[0m uuid v1.29.3
+2026-12-24T10:21:10.8351254Z ^[[1m^[[92m   Compiling^[[0m async-trait v0.1.92
+2026-12-24T10:21:11.2615860Z ^[[1m^[[92m   Compiling^[[0m hex v0.4.3
+2026-12-24T10:21:32.1963928Z ^[[1m^[[92m   Compiling^[[0m rustls-webpki v0.103.17
+2026-12-24T10:21:35.7272894Z ^[[1m^[[92m   Compiling^[[0m tokio-rustls v0.26.6
+2026-12-24T10:21:35.9659042Z ^[[1m^[[92m   Compiling^[[0m hyper-rustls v0.27.11
+2026-12-24T10:21:36.2923319Z ^[[1m^[[92m   Compiling^[[0m reqwest v0.12.28
+2026-12-24T10:21:40.3635359Z ^[[1m^[[92m   Compiling^[[0m sms-foundation v1.0.2 (D:\a\skill-mcp-studio\skill-mcp-studio\crates\sms-foundation)
+2026-12-24T10:21:40.5333037Z ^[[1m^[[93mwarning^[[0m^[[1m^[[97m: unused import: `OpenOptions`^[[0m
+2026-12-24T10:21:40.5333761Z  ^[[1m^[[96m--> ^[[0mcrates\sms-foundation\src\permissions.rs:1:37
+2026-12-24T10:21:40.5334195Z   ^[[1m^[[96m|^[[0m
+2026-12-24T10:21:40.5341537Z ^[[1m^[[96m1^[[0m ^[[1m^[[96m|^[[0m use std::fs::{self, File, Metadata, OpenOptions};
+2026-12-24T10:21:40.5342192Z   ^[[1m^[[96m|^[[0m                                     ^[[1m^[[93m^^^^^^^^^^^^[[0m
+2026-12-24T10:21:40.5342605Z   ^[[1m^[[96m|^[[0m
+2026-12-24T10:21:40.5343122Z   ^[[1m^[[96m= ^[[0m^[[1m^[[97mnote^[[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+2026-12-24T10:21:40.5343537Z
+2026-12-24T10:21:40.5343803Z ^[[1m^[[93mwarning^[[0m^[[1m^[[97m: unused import: `null_mut`^[[0m
+2026-12-24T10:21:40.5344345Z    ^[[1m^[[96m--> ^[[0mcrates\sms-foundation\src\process.rs:907:30
+2026-12-24T10:21:40.5344768Z     ^[[1m^[[96m|^[[0m
+2026-12-24T10:21:40.5345252Z ^[[1m^[[96m907^[[0m ^[[1m^[[96m|^[[0m         use std::ptr::{null, null_mut};
+2026-12-24T10:21:40.5345786Z     ^[[1m^[[96m|^[[0m                              ^[[1m^[[93m^^^^^^^^^[[0m
+2026-12-24T10:21:40.5346055Z
+2026-12-24T10:21:40.8061380Z ^[[1m^[[93mwarning^[[0m^[[1m^[[97m: unreachable expression^[[0m
+2026-12-24T10:21:40.8062234Z    ^[[1m^[[96m--> ^[[0mcrates\sms-foundation\src\permissions.rs:140:5
+2026-12-24T10:21:40.8062562Z     ^[[1m^[[96m|^[[0m
+2026-12-24T10:21:40.8063001Z ^[[1m^[[96m103^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m/^[[0m         return Err(AppError::new(
+2026-12-24T10:21:40.8063430Z ^[[1m^[[96m104^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m             ErrorCode::ExecutionError,
+2026-12-24T10:21:40.8063833Z ^[[1m^[[96m105^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m             format!(
+2026-12-24T10:21:40.8064256Z ^[[1m^[[96m106^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m                 "cannot allocate unique temporary file in {}",
+2026-12-24T10:21:40.8064949Z ^[[1m^[[96m107^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m                 parent.display()
+2026-12-24T10:21:40.8065314Z ^[[1m^[[96m108^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m             ),
+2026-12-24T10:21:40.8065625Z ^[[1m^[[96m109^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m         ));
+2026-12-24T10:21:40.8066024Z     ^[[1m^[[96m|^[[0m ^[[1m^[[96m|__________-^[[0m ^[[1m^[[96many code following this expression is unreachable^[[0m
+2026-12-24T10:21:40.8066356Z ^[[1m^[[96m...^[[0m
+2026-12-24T10:21:40.8066793Z ^[[1m^[[96m140^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m/^[[0m     Err(AppError::new(
+2026-12-24T10:21:40.8067191Z ^[[1m^[[96m141^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m         ErrorCode::ExecutionError,
+2026-12-24T10:21:40.8067522Z ^[[1m^[[96m142^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m         format!(
+2026-12-24T10:21:40.8067904Z ^[[1m^[[96m143^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m             "cannot allocate unique temporary file in {}",
+2026-12-24T10:21:40.8068298Z ^[[1m^[[96m144^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m             parent.display()
+2026-12-24T10:21:40.8068606Z ^[[1m^[[96m145^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m         ),
+2026-12-24T10:21:40.8068879Z ^[[1m^[[96m146^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m     ))
+2026-12-24T10:21:40.8069187Z     ^[[1m^[[96m|^[[0m ^[[1m^[[93m|______^^[[0m ^[[1m^[[93munreachable expression^[[0m
+2026-12-24T10:21:40.8069461Z     ^[[1m^[[96m|^[[0m
+2026-12-24T10:21:40.8069796Z     ^[[1m^[[96m= ^[[0m^[[1m^[[97mnote^[[0m: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+2026-12-24T10:21:40.8070071Z
+2026-12-24T10:21:43.2291227Z ^[[1m^[[93mwarning^[[0m: `sms-foundation` (lib test) generated 3 warnings (run `cargo fix --lib -p sms-foundation --tests` to apply 2 suggestions)
+2026-12-24T10:21:43.2292044Z ^[[1m^[[92m    Finished^[[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 34s
+2026-12-24T10:21:43.3336877Z ^[[1m^[[92m     Running^[[0m unittests src\lib.rs (src-tauri/target\debug\deps\sms_foundation-e8343f65ae1b5a8d.exe)
+2026-12-24T10:21:43.3429642Z
+2026-12-24T10:21:43.3429989Z running 4 tests
+2026-12-24T10:21:43.3462921Z test process::windows_tests::windows_uses_pathext_from_child_environment_policy ... ok
+2026-12-24T10:21:43.3465369Z test process::windows_tests::windows_prefers_cmd_shim_and_preserves_sibling_node_path ... ok
+2026-12-24T10:21:43.3471805Z test process::windows_tests::windows_finds_git_from_program_files_fallback ... ok
+2026-12-24T10:22:08.5770339Z test process::windows_tests::windows_child_processes_do_not_create_console_windows ... ok
+2026-12-24T10:22:08.5770728Z
+2026-12-24T10:22:08.5770924Z test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 25.23s
+2026-12-24T10:22:08.5771193Z
+2026-12-24T10:22:08.7866387Z ^[[1m^[[92m Downloading^[[0m crates ...
+2026-12-24T10:22:08.9151798Z ^[[1m^[[92m  Downloaded^[[0m adler2 v2.0.1
+2026-12-24T10:22:08.9256222Z ^[[1m^[[92m  Downloaded^[[0m crc32fast v1.5.6
+2026-12-24T10:22:08.9381173Z ^[[1m^[[92m  Downloaded^[[0m filetime v0.2.30
+2026-12-24T10:22:08.9511751Z ^[[1m^[[92m  Downloaded^[[0m simd-adler32 v0.3.10
+2026-12-24T10:22:08.9659316Z ^[[1m^[[92m  Downloaded^[[0m miniz_oxide v0.9.1
+2026-12-24T10:22:08.9797125Z ^[[1m^[[92m  Downloaded^[[0m tar v0.4.47
+2026-12-24T10:22:09.0033716Z ^[[1m^[[92m  Downloaded^[[0m flate2 v1.1.11
+2026-12-24T10:22:09.0411966Z ^[[1m^[[92m  Downloaded^[[0m zlib-rs v0.6.10
+2026-12-24T10:22:09.1775280Z ^[[1m^[[92m   Compiling^[[0m tokio v1.55.0
+2026-12-24T10:22:09.1793553Z ^[[1m^[[92m   Compiling^[[0m slab v0.4.12
+2026-12-24T10:22:09.1815889Z ^[[1m^[[92m   Compiling^[[0m once_cell v1.21.4
+2026-12-24T10:22:09.1841688Z ^[[1m^[[92m   Compiling^[[0m indexmap v2.15.0
+2026-12-24T10:22:09.3378318Z ^[[1m^[[92m   Compiling^[[0m futures-util v0.3.34
+2026-12-24T10:22:09.3895679Z ^[[1m^[[92m   Compiling^[[0m rustls v0.23.49
+2026-12-24T10:22:09.9618455Z ^[[1m^[[92m   Compiling^[[0m futures-channel v0.3.34
+2026-12-24T10:22:10.2098997Z ^[[1m^[[92m   Compiling^[[0m memchr v2.8.4
+2026-12-24T10:22:11.2678500Z ^[[1m^[[92m   Compiling^[[0m serde_json v1.0.157
+2026-12-24T10:22:11.7224250Z ^[[1m^[[92m   Compiling^[[0m filetime v0.2.30
+2026-12-24T10:22:12.0461751Z ^[[1m^[[92m   Compiling^[[0m crc32fast v1.5.6
+2026-12-24T10:22:12.3970792Z ^[[1m^[[92m   Compiling^[[0m simd-adler32 v0.3.10
+2026-12-24T10:22:12.6413408Z ^[[1m^[[92m   Compiling^[[0m adler2 v2.0.1
+2026-12-24T10:22:12.7507053Z ^[[1m^[[92m   Compiling^[[0m miniz_oxide v0.9.1
+2026-12-24T10:22:13.2820698Z ^[[1m^[[92m   Compiling^[[0m tempfile v3.27.0
+2026-12-24T10:22:13.8335893Z ^[[1m^[[92m   Compiling^[[0m sms-contracts v1.0.2 (D:\a\skill-mcp-studio\skill-mcp-studio\crates\sms-contracts)
+2026-12-24T10:22:13.9529258Z ^[[1m^[[92m   Compiling^[[0m hyper v1.13.1
+2026-12-24T10:22:15.7574702Z ^[[1m^[[92m   Compiling^[[0m hyper-util v0.1.22
+2026-12-24T10:22:18.0594657Z ^[[1m^[[92m   Compiling^[[0m tower v0.5.3
+2026-12-24T10:22:18.5652181Z ^[[1m^[[92m   Compiling^[[0m tokio-rustls v0.26.6
+2026-12-24T10:22:18.6613279Z ^[[1m^[[92m   Compiling^[[0m tower-http v0.6.11
+2026-12-24T10:22:18.8528889Z ^[[1m^[[92m   Compiling^[[0m hyper-rustls v0.27.11
+2026-12-24T10:22:19.1967718Z ^[[1m^[[92m   Compiling^[[0m tokio-util v0.7.20
+2026-12-24T10:22:19.6133289Z ^[[1m^[[92m   Compiling^[[0m reqwest v0.12.28
+2026-12-24T10:22:19.8515494Z ^[[1m^[[92m   Compiling^[[0m flate2 v1.1.11
+2026-12-24T10:22:20.4011327Z ^[[1m^[[92m   Compiling^[[0m tar v0.4.47
+2026-12-24T10:22:23.5932270Z ^[[1m^[[92m   Compiling^[[0m sms-foundation v1.0.2 (D:\a\skill-mcp-studio\skill-mcp-studio\crates\sms-foundation)
+2026-12-24T10:22:23.8164524Z ^[[1m^[[93mwarning^[[0m^[[1m^[[97m: unused import: `OpenOptions`^[[0m
+2026-12-24T10:22:23.8167771Z  ^[[1m^[[96m--> ^[[0mcrates\sms-foundation\src\permissions.rs:1:37
+2026-12-24T10:22:23.8168524Z   ^[[1m^[[96m|^[[0m
+2026-12-24T10:22:23.8169501Z ^[[1m^[[96m1^[[0m ^[[1m^[[96m|^[[0m use std::fs::{self, File, Metadata, OpenOptions};
+2026-12-24T10:22:23.8170446Z   ^[[1m^[[96m|^[[0m                                     ^[[1m^[[93m^^^^^^^^^^^^[[0m
+2026-12-24T10:22:23.8170898Z   ^[[1m^[[96m|^[[0m
+2026-12-24T10:22:23.8171444Z   ^[[1m^[[96m= ^[[0m^[[1m^[[97mnote^[[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+2026-12-24T10:22:23.8171915Z
+2026-12-24T10:22:23.8173867Z ^[[1m^[[93mwarning^[[0m^[[1m^[[97m: unused import: `null_mut`^[[0m
+2026-12-24T10:22:23.8174509Z    ^[[1m^[[96m--> ^[[0mcrates\sms-foundation\src\process.rs:907:30
+2026-12-24T10:22:23.8174999Z     ^[[1m^[[96m|^[[0m
+2026-12-24T10:22:23.8175608Z ^[[1m^[[96m907^[[0m ^[[1m^[[96m|^[[0m         use std::ptr::{null, null_mut};
+2026-12-24T10:22:23.8176183Z     ^[[1m^[[96m|^[[0m                              ^[[1m^[[93m^^^^^^^^^[[0m
+2026-12-24T10:22:23.8176503Z
+2026-12-24T10:22:24.1142409Z ^[[1m^[[93mwarning^[[0m^[[1m^[[97m: unreachable expression^[[0m
+2026-12-24T10:22:24.1142919Z    ^[[1m^[[96m--> ^[[0mcrates\sms-foundation\src\permissions.rs:140:5
+2026-12-24T10:22:24.1143240Z     ^[[1m^[[96m|^[[0m
+2026-12-24T10:22:24.1143750Z ^[[1m^[[96m103^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m/^[[0m         return Err(AppError::new(
+2026-12-24T10:22:24.1144212Z ^[[1m^[[96m104^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m             ErrorCode::ExecutionError,
+2026-12-24T10:22:24.1144648Z ^[[1m^[[96m105^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m             format!(
+2026-12-24T10:22:24.1145130Z ^[[1m^[[96m106^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m                 "cannot allocate unique temporary file in {}",
+2026-12-24T10:22:24.1145602Z ^[[1m^[[96m107^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m                 parent.display()
+2026-12-24T10:22:24.1145985Z ^[[1m^[[96m108^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m             ),
+2026-12-24T10:22:24.1146371Z ^[[1m^[[96m109^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[96m|^[[0m         ));
+2026-12-24T10:22:24.1146822Z     ^[[1m^[[96m|^[[0m ^[[1m^[[96m|__________-^[[0m ^[[1m^[[96many code following this expression is unreachable^[[0m
+2026-12-24T10:22:24.1147211Z ^[[1m^[[96m...^[[0m
+2026-12-24T10:22:24.1147589Z ^[[1m^[[96m140^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m/^[[0m     Err(AppError::new(
+2026-12-24T10:22:24.1148033Z ^[[1m^[[96m141^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m         ErrorCode::ExecutionError,
+2026-12-24T10:22:24.1148417Z ^[[1m^[[96m142^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m         format!(
+2026-12-24T10:22:24.1148792Z ^[[1m^[[96m143^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m             "cannot allocate unique temporary file in {}",
+2026-12-24T10:22:24.1149454Z ^[[1m^[[96m144^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m             parent.display()
+2026-12-24T10:22:24.1149791Z ^[[1m^[[96m145^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m         ),
+2026-12-24T10:22:24.1150114Z ^[[1m^[[96m146^[[0m ^[[1m^[[96m|^[[0m ^[[1m^[[93m|^[[0m     ))
+2026-12-24T10:22:24.1150490Z     ^[[1m^[[96m|^[[0m ^[[1m^[[93m|______^^[[0m ^[[1m^[[93munreachable expression^[[0m
+2026-12-24T10:22:24.1150799Z     ^[[1m^[[96m|^[[0m
+2026-12-24T10:22:24.1151917Z     ^[[1m^[[96m= ^[[0m^[[1m^[[97mnote^[[0m: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+2026-12-24T10:22:24.1152227Z
+2026-12-24T10:22:25.1708502Z ^[[1m^[[92m   Compiling^[[0m sms-dsh v1.0.2 (D:\a\skill-mcp-studio\skill-mcp-studio\crates\sms-dsh)
+2026-12-24T10:22:27.4448192Z ^[[1m^[[93mwarning^[[0m: `sms-foundation` (lib) generated 3 warnings (run `cargo fix --lib -p sms-foundation` to apply 2 suggestions)
+2026-12-24T10:22:28.8832895Z ^[[1m^[[92m    Finished^[[0m `test` profile [unoptimized + debuginfo] target(s) in 20.23s
+2026-12-24T10:22:28.8997351Z ^[[1m^[[92m     Running^[[0m tests\sensitive_backup.rs (src-tauri/target\debug\deps\sensitive_backup-6c2a98d833170b71.exe)
+2026-12-24T10:22:28.9091871Z
+2026-12-24T10:22:28.9092110Z running 7 tests
+2026-12-24T10:22:29.0077327Z test local_profile_restore_succeeds_with_verified_sensitive_files ... ok
+2026-12-24T10:22:29.0880178Z test failed_local_restore_preserves_existing_profile_and_cleans_staging ... ok
+2026-12-24T10:22:29.1479076Z test desktop_restore_guard_is_independent_from_delete_and_last_profile_guards ... ok
+2026-12-24T10:22:29.1574719Z test plugin_three_states_and_sensitive_profile_report_redaction ... ok
+2026-12-24T10:22:29.1683438Z test profile_delete_guards_cover_last_desktop_and_empty_profiles ... ok
+2026-12-24T10:22:29.2267929Z test sensitive_backup_is_private_and_blocked_from_cloud_sync_and_export ... ok
+2026-12-24T10:22:29.2681445Z test uninstall_changes_only_selected_profile_and_never_deletes_profiles ... ok
+2026-12-24T10:22:29.2681862Z
+2026-12-24T10:22:29.2682193Z test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+2026-12-24T10:22:29.2682564Z
