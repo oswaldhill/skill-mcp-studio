@@ -560,7 +560,7 @@ function readScreenshotRgb() {
   if (rgb.status !== 0 || !rgb.stdout) {
     return null;
   }
-  const [width, height] = displaySize();
+  const { width, height } = displaySize();
   if (rgb.stdout.length < width * height * 3) {
     return null;
   }
