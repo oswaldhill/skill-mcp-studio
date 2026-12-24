@@ -12,6 +12,9 @@ use xtask::util;
 
 const THUMBPRINT: &str = "0123456789abcdef0123456789abcdef01234567";
 
+type CapturedCommands = Rc<RefCell<Vec<CommandSpec>>>;
+type FakeRunner = Box<dyn Fn(&CommandSpec) -> Result<CommandOutput, String>>;
+
 struct InternalWindowsEnv {
     previous_mode: Option<String>,
     previous_thumbprint: Option<String>,
@@ -76,13 +79,10 @@ fn windows_fixture(temp: &TempDir) -> PathBuf {
     dist
 }
 
-fn fake_runner() -> (
-    Rc<RefCell<Vec<CommandSpec>>>,
-    impl Fn(&CommandSpec) -> Result<CommandOutput, String>,
-) {
+fn fake_runner() -> (CapturedCommands, FakeRunner) {
     let captured = Rc::new(RefCell::new(Vec::new()));
     let sink = Rc::clone(&captured);
-    let runner = move |spec: &CommandSpec| {
+    let runner: FakeRunner = Box::new(move |spec: &CommandSpec| {
         sink.borrow_mut().push(spec.clone());
         match spec.program.as_str() {
             "msiexec" => {
@@ -125,7 +125,7 @@ fn fake_runner() -> (
                 format!("unexpected tool {other}"),
             )),
         }
-    };
+    });
     (captured, runner)
 }
 
