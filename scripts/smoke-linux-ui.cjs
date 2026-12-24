@@ -532,6 +532,8 @@ async function waitVersionText(timeoutMs = 45000) {
 
 async function scrollUntilText(needle, maxScrolls = 24) {
   if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    run("xdotool", ["mousemove", "640", "60", "click", "1"]);
+    await sleep(200);
     run("xdotool", ["key", "--clearmodifiers", "ctrl+f"]);
     await sleep(200);
     run("xdotool", ["type", "--clearmodifiers", "--delay", "20", needle]);
