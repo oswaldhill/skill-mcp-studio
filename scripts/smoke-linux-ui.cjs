@@ -1198,14 +1198,17 @@ async function runFullFlow(evidenceDir, home) {
       await sleep(1000);
       rowY -= clicks * 32;
     }
-    rowPoint = { x: 420, y: Math.round(rowY) };
+    rowPoint = { x: 340, y: Math.round(rowY) };
     capture(evidenceDir, "debug-skills-row");
     focusWindow();
+    await sleep(150);
     run("xdotool", ["mousemove", String(rowPoint.x), String(rowPoint.y)]);
     run("xdotool", ["click", "1"]);
     await sleep(120);
     run("xdotool", ["click", "1"]);
     await sleep(450);
+    capture(evidenceDir, "debug-after-row-click");
+    log(`skill sheet open after row click: ${isSkillSheetOpen()}`);
     log(`skill row clicked at ${rowPoint.x},${rowPoint.y}`);
   } else {
     await scrollUntilText("smoke-skill");
@@ -1249,6 +1252,7 @@ async function runFullFlow(evidenceDir, home) {
   if (process.env.SMOKE_DISABLE_ATSPI === "1") {
     assert(rowPoint, "skill row coordinates were not captured");
     focusWindow();
+    await sleep(150);
     run("xdotool", ["mousemove", String(rowPoint.x), String(rowPoint.y)]);
     run("xdotool", ["click", "1"]);
     await sleep(120);
