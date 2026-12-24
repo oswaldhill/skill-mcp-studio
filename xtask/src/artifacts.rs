@@ -13,8 +13,16 @@ const APP_SIZE_LIMIT: u64 = 80 * MIB;
 const CLI_SIZE_LIMIT: u64 = 20 * MIB;
 const MAC_EMBEDDED_CLI: &str = "Contents/Resources/binaries/skill-mcp-studio-cli";
 
-fn self_signed_internal_mode() -> bool {
+fn macos_internal_mode() -> bool {
     std::env::var("SMS_MACOS_INTERNAL").ok().as_deref() == Some("1")
+}
+
+fn windows_internal_mode() -> bool {
+    std::env::var("SMS_WINDOWS_INTERNAL").ok().as_deref() == Some("1")
+}
+
+fn self_signed_internal_mode() -> bool {
+    macos_internal_mode() || windows_internal_mode()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -264,6 +272,30 @@ fn verify_windows_signature<R: Executor + ?Sized>(
     all: bool,
     errors: &mut Vec<String>,
 ) {
+    if windows_internal_mode() {
+        let thumbprint = std::env::var("SMS_WINDOWS_SIGNER_THUMBPRINT").unwrap_or_default();
+        if thumbprint.len() != 40 || !thumbprint.chars().all(|ch| ch.is_ascii_hexdigit()) {
+            errors.push(
+                "内部 Windows 审计缺少有效的 SMS_WINDOWS_SIGNER_THUMBPRINT（40 位十六进制）"
+                    .to_string(),
+            );
+            return;
+        }
+        let spec = CommandSpec::new("powershell")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-File",
+                "scripts/verify-windows-authenticode.ps1",
+                "-Path",
+            ])
+            .arg(target.to_string_lossy().into_owned())
+            .args(["-ExpectedThumbprint", &thumbprint, "-Mode", "internal"]);
+        if let Err(error) = run_checked(runner, &spec, "PowerShell Authenticode 审计") {
+            errors.push(error);
+        }
+        return;
+    }
     let mut args = vec!["verify".to_string(), "/pa".to_string()];
     if all {
         args.push("/all".to_string());
@@ -392,7 +424,7 @@ fn audit_macos_app<R: Executor + ?Sized>(
     }
     if !allow_unsigned {
         verify_mac_signature(runner, app, true, errors);
-        if !self_signed_internal_mode() {
+        if !macos_internal_mode() {
             verify_mac_ticket(runner, app, errors);
             verify_mac_gatekeeper(runner, app, errors);
         }
@@ -699,7 +731,7 @@ fn audit_artifact<R: Executor + ?Sized>(
                 if let Err(error) = run_checked(runner, &spec, "codesign") {
                     errors.push(error);
                 }
-                if !self_signed_internal_mode() {
+                if !macos_internal_mode() {
                     verify_mac_ticket(runner, path, errors);
                 }
             }

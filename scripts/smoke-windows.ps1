@@ -1,6 +1,7 @@
 param(
   [string]$ArtifactDir = "release\windows-x64",
   [string]$EvidenceDir = "smoke-evidence",
+  [string]$ExpectedCommit = "",
   [string]$ExpectedTag = "v1.0.2",
   [string]$ExpectedVersion = "1.0.2",
   [int]$ExpectedBuild = 250
@@ -45,12 +46,24 @@ function Test-ArtifactMetadata {
   Assert-True (Test-Path $statusPath) "missing release-status.json or release-status.windows-x64.json"
   $status = Get-Content $statusPath -Raw | ConvertFrom-Json
   Assert-True ($status.platform -eq "windows-x64") "release-status platform mismatch: $($status.platform)"
-  Assert-True ($status.mode -eq "public") "release-status mode mismatch: $($status.mode)"
-  Assert-True ($status.release_eligible -eq $true) "release-status release_eligible is not true"
-  Assert-True ($status.signed -eq $true) "release-status signed is not true"
+  if ($status.mode -eq "internal") {
+    Assert-True ($status.distribution -eq "internal") "release-status distribution mismatch: $($status.distribution)"
+    Assert-True ($status.signing -eq "self-signed") "release-status signing mismatch: $($status.signing)"
+    Assert-True ($status.signed -eq $true) "release-status signed is not true"
+    Assert-True ($status.notarized -eq $false) "internal Windows release must not be notarized"
+    Assert-True ($status.release_eligible -eq $false) "internal Windows release must not be release_eligible"
+    Assert-True ($status.signing_thumbprint -match '^[0-9A-Fa-f]{40}$') "release-status signing_thumbprint is invalid"
+  } else {
+    Assert-True ($status.mode -eq "public") "release-status mode mismatch: $($status.mode)"
+    Assert-True ($status.release_eligible -eq $true) "release-status release_eligible is not true"
+    Assert-True ($status.signed -eq $true) "release-status signed is not true"
+  }
+  Assert-True ($ExpectedCommit -match '^[0-9a-f]{40}$') "ExpectedCommit must be a full lowercase 40-character commit SHA"
+  Assert-True ($status.commit -eq $ExpectedCommit) "release-status commit mismatch: $($status.commit)"
   Assert-True ($status.version -eq $ExpectedVersion) "release-status version mismatch: $($status.version)"
   Assert-True ($status.tag -eq $ExpectedTag) "release-status tag mismatch: $($status.tag)"
   Write-Log "release-status.json OK (commit=$($status.commit), tag=$($status.tag), version=$($status.version))"
+  $script:ReleaseStatus = $status
 
   $sumPath = Join-Path $ArtifactDir "SHA256SUMS.windows-x64"
   Assert-True (Test-Path $sumPath) "missing SHA256SUMS.windows-x64"
@@ -70,10 +83,19 @@ function Test-ArtifactMetadata {
   Write-Log "SHA256SUMS.windows-x64 OK ($count files)"
 }
 
-function Test-ArtifactSignatures {
-  $signtool = Get-Signtool
+function Test-ArtifactSignatures([object]$Status) {
   $files = @(Get-ChildItem -Path $ArtifactDir -File | Where-Object { $_.Extension -in ".exe", ".msi" })
   Assert-True ($files.Count -ge 3) "expected at least 3 signed artifacts, got $($files.Count)"
+  if ($Status.mode -eq "internal") {
+    $helper = Join-Path $PSScriptRoot "verify-windows-authenticode.ps1"
+    Assert-True (Test-Path $helper) "missing Windows Authenticode helper: $helper"
+    foreach ($file in $files) {
+      & $helper -Path $file.FullName -ExpectedThumbprint $Status.signing_thumbprint -Mode internal | Out-Null
+    }
+    Write-Log "internal self-signed Authenticode signatures OK ($($files.Count) files)"
+    return
+  }
+  $signtool = Get-Signtool
   foreach ($file in $files) {
     & $signtool verify /pa /v $file.FullName | Out-Null
     Assert-True ($LASTEXITCODE -eq 0) "signtool verify failed: $($file.Name)"
@@ -165,9 +187,14 @@ function Test-InstalledFiles([string]$installDir, [string]$label) {
   $builtin = Join-Path $installDir "binaries\skill-mcp-studio-cli.exe"
   Assert-True (Test-Path $app) "$label missing skill-mcp-studio.exe"
   Assert-True (Test-Path $builtin) "$label missing binaries\skill-mcp-studio-cli.exe"
+  $helper = Join-Path $PSScriptRoot "verify-windows-authenticode.ps1"
   foreach ($file in @($app, $builtin)) {
-    $sig = Get-AuthenticodeSignature -FilePath $file
-    Assert-True ($sig.SignerCertificate -and $sig.Status -eq "Valid") "$label signature not valid for $file ($($sig.Status))"
+    if ($script:ReleaseStatus.mode -eq "internal") {
+      & $helper -Path $file -ExpectedThumbprint $script:ReleaseStatus.signing_thumbprint -Mode internal | Out-Null
+    } else {
+      $sig = Get-AuthenticodeSignature -FilePath $file
+      Assert-True ($sig.SignerCertificate -and $sig.Status -eq "Valid") "$label signature not valid for $file ($($sig.Status))"
+    }
   }
   Write-Log "$label installed files and signatures OK: $installDir"
   return @{ App = $app; BuiltinCli = $builtin }
@@ -275,17 +302,21 @@ function Test-MsiInstall {
   Write-Log "MSI uninstall OK"
 }
 
-Write-Log "Windows smoke test start (tag=$ExpectedTag version=$ExpectedVersion build=$ExpectedBuild)"
+Write-Log "Windows smoke test start (commit=$ExpectedCommit tag=$ExpectedTag version=$ExpectedVersion build=$ExpectedBuild)"
 Test-ArtifactMetadata
-Test-ArtifactSignatures
+Test-ArtifactSignatures $script:ReleaseStatus
 Invoke-CliSmoke (Join-Path $ArtifactDir "skill-mcp-studio-x86_64-pc-windows-msvc.exe") "standalone"
 Test-NsisInstall
 Test-MsiInstall
 $summary = [ordered]@{
   ok = $true
+  commit = $ExpectedCommit
   tag = $ExpectedTag
   version = $ExpectedVersion
   build = $ExpectedBuild
+  mode = $script:ReleaseStatus.mode
+  signing = $script:ReleaseStatus.signing
+  release_eligible = $script:ReleaseStatus.release_eligible
   checks = @(
     "artifact-metadata",
     "sha256",

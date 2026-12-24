@@ -11,6 +11,10 @@ on:
         description: "Expected release tag"
         required: true
         default: "v1.0.2"
+      expected_commit:
+        description: "Expected artifact source commit SHA (full 40-character SHA)"
+        required: true
+        default: ""
       expected_version:
         description: "Expected application version"
         required: true
@@ -26,7 +30,7 @@ permissions:
 
 jobs:
   smoke-windows:
-    name: Install and smoke test signed Windows artifacts
+    name: Install and smoke test internal self-signed Windows artifacts
     runs-on: windows-latest
     timeout-minutes: 60
 
@@ -70,25 +74,36 @@ jobs:
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Trust Windows signing certificate
+      - name: Verify artifact source commit
         shell: pwsh
         env:
-          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
-          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          TAG: ${{ inputs.tag }}
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
         run: |
           $ErrorActionPreference = "Stop"
-          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE) -or
-              [string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) {
-            throw "WINDOWS_CERTIFICATE and WINDOWS_CERTIFICATE_PASSWORD are required to verify Windows signatures"
+          if ($env:EXPECTED_COMMIT -notmatch '^[0-9a-f]{40}$') {
+            throw "expected_commit must be a full lowercase 40-character commit SHA"
           }
-          $pfx = Join-Path $env:RUNNER_TEMP "skill-mcp-studio-codesign.pfx"
-          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
-          $cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($pfx, $env:WINDOWS_CERTIFICATE_PASSWORD)
-          $store = [System.Security.Cryptography.X509Certificates.X509Store]::new("Root", "LocalMachine")
-          $store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
-          try { $store.Add($cert) } finally { $store.Close() }
-          Remove-Item -Force $pfx
-          Write-Host "Trusted Windows signing certificate thumbprint: $($cert.Thumbprint)"
+          if (-not [string]::IsNullOrWhiteSpace($env:RUN_ID)) {
+            $sourceCommit = (& gh run view $env:RUN_ID --repo $env:GITHUB_REPOSITORY --json headSha --jq .headSha | Out-String).Trim()
+          } else {
+            $sourceCommit = (& gh api "repos/$env:GITHUB_REPOSITORY/commits/$env:TAG" --jq .sha | Out-String).Trim()
+          }
+          if ($LASTEXITCODE -ne 0 -or $sourceCommit -ne $env:EXPECTED_COMMIT) {
+            throw "artifact source commit $sourceCommit does not match expected_commit $($env:EXPECTED_COMMIT)"
+          }
+          $statusPath = @(
+            "release\windows-x64\release-status.windows-x64.json",
+            "release\windows-x64\release-status.json"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $statusPath) { throw "missing downloaded release status JSON" }
+          $status = Get-Content $statusPath -Raw | ConvertFrom-Json
+          if ($status.commit -ne $env:EXPECTED_COMMIT) {
+            throw "release-status commit $($status.commit) does not match expected_commit $($env:EXPECTED_COMMIT)"
+          }
+          Write-Host "Artifact source commit verified: $($env:EXPECTED_COMMIT)"
 
       - name: Install pnpm for external tool checks
         shell: pwsh
@@ -106,11 +121,12 @@ jobs:
         shell: pwsh
         env:
           EXPECTED_TAG: ${{ inputs.tag }}
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
           EXPECTED_VERSION: ${{ inputs.expected_version }}
           EXPECTED_BUILD: ${{ inputs.expected_build }}
         run: |
           $ErrorActionPreference = "Stop"
-          & ./scripts/smoke-windows.ps1 -ArtifactDir "release\windows-x64" -EvidenceDir "smoke-evidence" -ExpectedTag $env:EXPECTED_TAG -ExpectedVersion $env:EXPECTED_VERSION -ExpectedBuild ([int]$env:EXPECTED_BUILD)
+          & ./scripts/smoke-windows.ps1 -ArtifactDir "release\windows-x64" -EvidenceDir "smoke-evidence" -ExpectedCommit $env:EXPECTED_COMMIT -ExpectedTag $env:EXPECTED_TAG -ExpectedVersion $env:EXPECTED_VERSION -ExpectedBuild ([int]$env:EXPECTED_BUILD)
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload smoke evidence

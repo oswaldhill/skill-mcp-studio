@@ -21,6 +21,14 @@
   兼容预载；产物审计同时拒绝 AppImage 内嵌第三方 `usr/lib` 系统库并恢复 80 MiB
   容器预算。
 
+### 发布口径
+
+- Windows 与 macOS 产物采用 internal/self-signed 口径，`release_eligible=false`：
+  Windows 的 EXE/MSI/CLI 使用自签名 Authenticode 证书，未受 Windows 默认信任链信任；
+  macOS 使用自签名且未公证。使用前需信任对应根证书，或仅在内部环境使用，不可作为
+  公开可分发产物；Linux 产物保持公开口径。Windows 验证不向系统 Root 注入证书，
+  改为校验签名者证书指纹与签名完整性。
+
 ## [v1.0.1] - 2026-12
 
 历史发布版本（build 249）。

@@ -30,6 +30,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Require Authenticode signing credentials
+        id: windows_identity
         shell: pwsh
         env:
           WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
@@ -38,16 +39,19 @@ jobs:
           $ErrorActionPreference = "Stop"
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE) -or
               [string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) {
-            Write-Error "::error::public Windows builds require WINDOWS_CERTIFICATE and WINDOWS_CERTIFICATE_PASSWORD; unsigned candidates are internal-only and never uploaded as release artifacts"
+            Write-Error "::error::internal Windows builds require WINDOWS_CERTIFICATE and WINDOWS_CERTIFICATE_PASSWORD"
             exit 1
           }
           $pfx = Join-Path $env:RUNNER_TEMP "skill-mcp-studio-codesign.pfx"
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
           $cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($pfx, $env:WINDOWS_CERTIFICATE_PASSWORD)
-          $store = [System.Security.Cryptography.X509Certificates.X509Store]::new("Root", "LocalMachine")
-          $store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
-          try { $store.Add($cert) } finally { $store.Close() }
-          Write-Host "Trusted Windows signing certificate thumbprint: $($cert.Thumbprint)"
+          if ($cert.Subject -ne $cert.Issuer) {
+            throw "internal Windows builds require a self-signed certificate"
+          }
+          Write-Host "Loaded internal Windows signing certificate subject=$($cert.Subject) issuer=$($cert.Issuer) thumbprint=$($cert.Thumbprint)"
+          "SMS_WINDOWS_INTERNAL=1" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "SMS_WINDOWS_SIGNER_THUMBPRINT=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "thumbprint=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
       - name: Setup Rust 1.98.1
         uses: dtolnay/rust-toolchain@1.98.1
@@ -287,8 +291,10 @@ jobs:
             & $signtool sign /fd SHA256 /f $pfx /p $env:WINDOWS_CERTIFICATE_PASSWORD `
               /tr $env:WINDOWS_TIMESTAMP_URL /td SHA256 $path
             if ($LASTEXITCODE -ne 0) { throw "signtool sign failed: $path" }
-            & $signtool verify /pa /v $path
-            if ($LASTEXITCODE -ne 0) { throw "signtool verify failed: $path" }
+            & ./scripts/verify-windows-authenticode.ps1 `
+              -Path $path `
+              -ExpectedThumbprint $env:SMS_WINDOWS_SIGNER_THUMBPRINT `
+              -Mode internal
           }
 
       - name: Snapshot hashes and Authenticode before bundling
@@ -302,6 +308,10 @@ jobs:
           }
           $snapshot = @{}
           foreach ($key in $paths.Keys) {
+            & ./scripts/verify-windows-authenticode.ps1 `
+              -Path $paths[$key] `
+              -ExpectedThumbprint $env:SMS_WINDOWS_SIGNER_THUMBPRINT `
+              -Mode internal
             $signature = Get-AuthenticodeSignature -FilePath $paths[$key]
             if (-not $signature.SignerCertificate) { throw "missing Authenticode signer: $($paths[$key])" }
             $snapshot[$key] = @{
@@ -335,7 +345,6 @@ jobs:
             standalone = "dist\skill-mcp-studio-x86_64-pc-windows-msvc.exe"
           }
           $before = Get-Content (Join-Path $env:RUNNER_TEMP "prebundle-windows.json") -Raw | ConvertFrom-Json
-          $signtool = (Get-Command signtool.exe -ErrorAction Stop).Source
           foreach ($key in $paths.Keys) {
             $hashAfter = (Get-FileHash -Path $paths[$key] -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($hashAfter -ne $before.$key.hash) { throw "binary changed while bundling: $key" }
@@ -344,8 +353,10 @@ jobs:
                 $signature.SignerCertificate.Thumbprint -ne $before.$key.signer) {
               throw "Authenticode signer changed while bundling: $key"
             }
-            & $signtool verify /pa /v $paths[$key]
-            if ($LASTEXITCODE -ne 0) { throw "signtool verify failed after bundling: $($paths[$key])" }
+            & ./scripts/verify-windows-authenticode.ps1 `
+              -Path $paths[$key] `
+              -ExpectedThumbprint $env:SMS_WINDOWS_SIGNER_THUMBPRINT `
+              -Mode internal
           }
 
       - name: Verify embedded binaries inside NSIS and MSI are unchanged
@@ -353,7 +364,6 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $before = Get-Content (Join-Path $env:RUNNER_TEMP "prebundle-windows.json") -Raw | ConvertFrom-Json
-          $signtool = (Get-Command signtool.exe -ErrorAction Stop).Source
           $nsis = @(Get-ChildItem -Path "src-tauri\target\x86_64-pc-windows-msvc\release\bundle\nsis" -Filter *.exe -File)
           $msi = @(Get-ChildItem -Path "src-tauri\target\x86_64-pc-windows-msvc\release\bundle\msi" -Filter *.msi -File)
           if ($nsis.Count -ne 1 -or $msi.Count -ne 1) {
@@ -414,10 +424,10 @@ jobs:
                     $signature.SignerCertificate.Thumbprint -ne $expected.signer) {
                   throw "Authenticode signer changed for $name inside $($installer.Name): $relative"
                 }
-                & $signtool verify /pa /v $file.FullName
-                if ($LASTEXITCODE -ne 0) {
-                  throw "signtool verify failed for $name inside $($installer.Name): $relative"
-                }
+                & ./scripts/verify-windows-authenticode.ps1 `
+                  -Path $file.FullName `
+                  -ExpectedThumbprint $env:SMS_WINDOWS_SIGNER_THUMBPRINT `
+                  -Mode internal
               }
             }
           }
@@ -442,8 +452,10 @@ jobs:
             & $signtool sign /fd SHA256 /f $pfx /p $env:WINDOWS_CERTIFICATE_PASSWORD `
               /tr $env:WINDOWS_TIMESTAMP_URL /td SHA256 $file.FullName
             if ($LASTEXITCODE -ne 0) { throw "signtool sign failed: $($file.Name)" }
-            & $signtool verify /pa /v $file.FullName
-            if ($LASTEXITCODE -ne 0) { throw "signtool verify failed: $($file.Name)" }
+            & ./scripts/verify-windows-authenticode.ps1 `
+              -Path $file.FullName `
+              -ExpectedThumbprint $env:SMS_WINDOWS_SIGNER_THUMBPRINT `
+              -Mode internal
             Copy-Item -Force $file.FullName dist
           }
 
@@ -508,6 +520,9 @@ jobs:
           }
 
       - name: Audit signed Windows artifacts
+        env:
+          SMS_WINDOWS_INTERNAL: "1"
+          SMS_WINDOWS_SIGNER_THUMBPRINT: ${{ steps.windows_identity.outputs.thumbprint }}
         run: cargo xtask audit-artifacts --path dist --platform windows-x64
 
       - name: Run Windows performance benchmark
@@ -523,13 +538,19 @@ jobs:
           $ErrorActionPreference = "Stop"
           $dist = (Resolve-Path dist).Path
           $version = (Get-Content version.json -Raw | ConvertFrom-Json).version
+          if ($env:SMS_WINDOWS_SIGNER_THUMBPRINT -notmatch '^[0-9A-Fa-f]{40}$') {
+            throw "missing internal Windows signing certificate thumbprint"
+          }
           $status = [ordered]@{
             schema_version = 1
             platform = "windows-x64"
-            mode = "public"
-            release_eligible = $true
+            mode = "internal"
+            distribution = "internal"
+            signing = "self-signed"
             signed = $true
             notarized = $false
+            release_eligible = $false
+            signing_thumbprint = $env:SMS_WINDOWS_SIGNER_THUMBPRINT
             commit = $env:GITHUB_SHA
             tag = $env:GITHUB_REF_NAME
             version = $version
