@@ -273,22 +273,27 @@ fn verify_windows_signature<R: Executor + ?Sized>(
     errors: &mut Vec<String>,
 ) {
     if windows_internal_mode() {
-        let thumbprint = std::env::var("SMS_WINDOWS_SIGNER_THUMBPRINT").unwrap_or_default();
+        let thumbprint = std::env::var("WINDOWS_SIGNER_THUMBPRINT").unwrap_or_default();
+        let thumbprint = thumbprint.trim().to_string();
         if thumbprint.len() != 40 || !thumbprint.chars().all(|ch| ch.is_ascii_hexdigit()) {
             errors.push(
-                "内部 Windows 审计缺少有效的 SMS_WINDOWS_SIGNER_THUMBPRINT（40 位十六进制）"
+                "内部 Windows 审计缺少有效的 WINDOWS_SIGNER_THUMBPRINT（40 位十六进制）"
                     .to_string(),
             );
             return;
         }
-        let spec = CommandSpec::new("powershell")
+        let script =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../scripts/verify-windows-signature.ps1");
+        let spec = CommandSpec::new("powershell.exe")
             .args([
                 "-NoProfile",
                 "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
                 "-File",
-                "scripts/verify-windows-authenticode.ps1",
-                "-Path",
             ])
+            .arg(script.to_string_lossy().into_owned())
+            .arg("-ArtifactPath")
             .arg(target.to_string_lossy().into_owned())
             .args(["-ExpectedThumbprint", &thumbprint, "-Mode", "internal"]);
         if let Err(error) = run_checked(runner, &spec, "PowerShell Authenticode 审计") {

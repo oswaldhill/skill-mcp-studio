@@ -58,7 +58,7 @@ fn draft_release_accepts_internal_macos_without_publishing() {
         ".mode == \"internal\" and .distribution == \"internal\" and .signing == \"self-signed\"",
         ".release_eligible == false and .notarized == false",
         "Internal self-signed macOS artifact: not notarized and not publicly distributable",
-        "Add internal distribution notice",
+        "Add internal distribution notices",
         "内部 macOS 构建说明",
         "--draft",
         "--draft=true",
@@ -77,14 +77,18 @@ fn windows_internal_self_signed_release_never_mutates_the_trust_store() {
     let build = workflow("build-windows.yml");
     for required in [
         "signtool sign",
-        "scripts/verify-windows-authenticode.ps1",
-        "SMS_WINDOWS_INTERNAL=1",
-        "SMS_WINDOWS_SIGNER_THUMBPRINT=$($cert.Thumbprint)",
+        "Require internal self-signed Authenticode signing credentials",
+        "SubjectName.RawData",
+        "WINDOWS_SIGNER_THUMBPRINT",
+        "./scripts/verify-windows-signature.ps1",
         "mode = \"internal\"",
         "distribution = \"internal\"",
         "signing = \"self-signed\"",
         "release_eligible = $false",
-        "signing_thumbprint = $env:SMS_WINDOWS_SIGNER_THUMBPRINT",
+        "signed = $true",
+        "notarized = $false",
+        "signer_thumbprint = $env:WINDOWS_SIGNER_THUMBPRINT",
+        "SMS_WINDOWS_INTERNAL",
         "Smoke test built-in and standalone CLI with isolated profile",
         "Upload verified Windows artifacts",
     ] {
@@ -102,17 +106,20 @@ fn windows_internal_self_signed_release_never_mutates_the_trust_store() {
 
     let release = workflow("release.yml");
     for required in [
-        "Load Windows signing certificate identity",
-        "scripts/verify-windows-authenticode.ps1",
+        "Verify status, checksums, and Authenticode",
+        "./scripts/verify-windows-signature.ps1",
         "SMS_WINDOWS_INTERNAL: \"1\"",
-        ".mode == \"internal\" and",
-        ".distribution == \"internal\" and .signing == \"self-signed\" and",
-        ".release_eligible == false and",
-        "(.signing_thumbprint | test(\"^[0-9A-Fa-f]{40}$\"))",
-        "Add internal distribution notice",
+        "$status.mode -ne \"internal\"",
+        "$status.distribution -ne \"internal\"",
+        "$status.signing -ne \"self-signed\"",
+        "$status.release_eligible -ne $false",
+        "$status.notarized -ne $false",
+        "$status.signer_thumbprint -notmatch",
+        "Add internal distribution notices",
         "内部 Windows 构建说明",
+        "受信任的根证书颁发机构",
+        "signer_thumbprint",
         "release_eligible=false",
-        "使用前需信任对应根证书",
     ] {
         assert!(
             release.contains(required),
@@ -137,6 +144,9 @@ fn windows_internal_self_signed_release_never_mutates_the_trust_store() {
         "expected_commit",
         "Verify artifact source commit",
         "-ExpectedCommit $env:EXPECTED_COMMIT",
+        "-ExpectedThumbprint $expectedThumbprint",
+        "WINDOWS_CERTIFICATE",
+        "WINDOWS_CERTIFICATE_PASSWORD",
         "Run Windows install and smoke tests",
         "Upload smoke evidence",
     ] {
@@ -145,26 +155,25 @@ fn windows_internal_self_signed_release_never_mutates_the_trust_store() {
             "smoke-windows.yml missing {required:?}"
         );
     }
-    for forbidden in ["WINDOWS_CERTIFICATE", "X509Store", "store.Add($cert)"] {
+    for forbidden in ["X509Store", "store.Add($cert)", "signtool verify /pa"] {
         assert!(
             !smoke.contains(forbidden),
             "smoke-windows.yml must not contain {forbidden:?}"
         );
     }
 
-    let helper =
-        fs::read_to_string(workspace_root().join("scripts/verify-windows-authenticode.ps1"))
-            .expect("read scripts/verify-windows-authenticode.ps1");
+    let helper = fs::read_to_string(workspace_root().join("scripts/verify-windows-signature.ps1"))
+        .expect("read scripts/verify-windows-signature.ps1");
     for required in [
         "Get-AuthenticodeSignature",
-        "$signature.SignerCertificate.Thumbprint -ne $ExpectedThumbprint",
-        "$signature.SignerCertificate.Subject -ne $signature.SignerCertificate.Issuer",
-        "@(\"Valid\", \"UnknownError\", \"NotTrusted\")",
-        "internal Authenticode signature integrity failed",
+        "$allowedStatuses = @(\"Valid\", \"UnknownError\", \"NotTrusted\")",
+        "$subjectBytes -eq $issuerBytes",
+        "Authenticode signer thumbprint mismatch",
+        "$ExpectedThumbprint",
     ] {
         assert!(
             helper.contains(required),
-            "verify-windows-authenticode.ps1 missing {required:?}"
+            "verify-windows-signature.ps1 missing {required:?}"
         );
     }
     assert!(
@@ -176,16 +185,25 @@ fn windows_internal_self_signed_release_never_mutates_the_trust_store() {
         .expect("read scripts/smoke-windows.ps1");
     for required in [
         "[string]$ExpectedCommit",
+        "[string]$ExpectedThumbprint",
         "($status.commit -eq $ExpectedCommit)",
         "$status.mode -eq \"internal\"",
+        "$status.distribution -eq \"internal\"",
+        "$status.signing -eq \"self-signed\"",
         "$status.release_eligible -eq $false",
-        "$status.signing_thumbprint -match '^[0-9A-Fa-f]{40}$'",
-        "verify-windows-authenticode.ps1",
+        "$status.notarized -eq $false",
+        "$status.signer_thumbprint",
+        "verify-windows-signature.ps1",
         "commit = $ExpectedCommit",
+        "signer_thumbprint = $script:ExpectedSignerThumbprint",
     ] {
         assert!(
             smoke_script.contains(required),
             "scripts/smoke-windows.ps1 missing {required:?}"
         );
     }
+    assert!(
+        !smoke_script.contains("Get-Signtool"),
+        "smoke script must not fall back to signtool default-trust verification"
+    );
 }

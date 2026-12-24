@@ -124,9 +124,28 @@ jobs:
           EXPECTED_COMMIT: ${{ inputs.expected_commit }}
           EXPECTED_VERSION: ${{ inputs.expected_version }}
           EXPECTED_BUILD: ${{ inputs.expected_build }}
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: |
           $ErrorActionPreference = "Stop"
-          & ./scripts/smoke-windows.ps1 -ArtifactDir "release\windows-x64" -EvidenceDir "smoke-evidence" -ExpectedCommit $env:EXPECTED_COMMIT -ExpectedTag $env:EXPECTED_TAG -ExpectedVersion $env:EXPECTED_VERSION -ExpectedBuild ([int]$env:EXPECTED_BUILD)
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE) -or
+              [string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) {
+            throw "WINDOWS_CERTIFICATE and WINDOWS_CERTIFICATE_PASSWORD are required to compare the build signer thumbprint"
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP ("skill-mcp-studio-smoke-signer-" + [guid]::NewGuid().ToString("N") + ".pfx")
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          try {
+            $cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($pfx, $env:WINDOWS_CERTIFICATE_PASSWORD)
+            $subjectBytes = [Convert]::ToBase64String($cert.SubjectName.RawData)
+            $issuerBytes = [Convert]::ToBase64String($cert.IssuerName.RawData)
+            if ($subjectBytes -ne $issuerBytes) {
+              throw "Windows internal smoke verification requires a self-signed build certificate"
+            }
+            $expectedThumbprint = $cert.Thumbprint
+          } finally {
+            Remove-Item -Force -ErrorAction SilentlyContinue $pfx
+          }
+          & ./scripts/smoke-windows.ps1 -ArtifactDir "release\windows-x64" -EvidenceDir "smoke-evidence" -ExpectedCommit $env:EXPECTED_COMMIT -ExpectedThumbprint $expectedThumbprint -ExpectedTag $env:EXPECTED_TAG -ExpectedVersion $env:EXPECTED_VERSION -ExpectedBuild ([int]$env:EXPECTED_BUILD)
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload smoke evidence

@@ -318,7 +318,7 @@ jobs:
       - name: Setup Rust 1.98.1
         uses: dtolnay/rust-toolchain@1.98.1
 
-      - name: Install pinned 7-Zip and locate signtool
+      - name: Install pinned 7-Zip
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -342,17 +342,6 @@ jobs:
             throw "7-Zip 24.09 verification failed: $sevenZipVersion"
           }
           (Split-Path $sevenZip) | Out-File -FilePath $env:GITHUB_PATH -Encoding ascii -Append
-          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" `
-            -Filter signtool.exe -Recurse -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
-            Sort-Object FullName -Descending |
-            Select-Object -First 1
-          if (-not $signtool) {
-            $command = Get-Command signtool.exe -ErrorAction SilentlyContinue
-            if ($command) { $signtool = Get-Item $command.Source }
-          }
-          if (-not $signtool) { throw "signtool.exe not found" }
-          (Split-Path $signtool.FullName) | Out-File -FilePath $env:GITHUB_PATH -Encoding ascii -Append
 
       - name: Download Windows artifacts
         uses: actions/download-artifact@v4
@@ -363,44 +352,21 @@ jobs:
           repository: ${{ github.repository }}
           github-token: ${{ github.token }}
 
-      - name: Load Windows signing certificate identity
-        id: windows_identity
-        shell: pwsh
-        env:
-          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
-          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE) -or
-              [string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) {
-            throw "WINDOWS_CERTIFICATE and WINDOWS_CERTIFICATE_PASSWORD are required to verify Windows signatures"
-          }
-          $pfx = Join-Path $env:RUNNER_TEMP "skill-mcp-studio-codesign.pfx"
-          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
-          $cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($pfx, $env:WINDOWS_CERTIFICATE_PASSWORD)
-          if ($cert.Subject -ne $cert.Issuer) {
-            throw "internal Windows verification requires a self-signed certificate"
-          }
-          Write-Host "Loaded internal Windows signing certificate subject=$($cert.Subject) issuer=$($cert.Issuer) thumbprint=$($cert.Thumbprint)"
-          "SMS_WINDOWS_SIGNER_THUMBPRINT=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "thumbprint=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-          Remove-Item -Force $pfx
-
       - name: Verify status, checksums, and Authenticode
         shell: pwsh
         env:
           TAG: ${{ needs.resolve.outputs.tag }}
           COMMIT: ${{ needs.resolve.outputs.commit }}
-          SMS_WINDOWS_SIGNER_THUMBPRINT: ${{ steps.windows_identity.outputs.thumbprint }}
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: |
           $ErrorActionPreference = "Stop"
           $dir = "release\windows-x64"
           $status = Get-Content (Join-Path $dir "release-status.json") -Raw | ConvertFrom-Json
           if ($status.platform -ne "windows-x64" -or $status.mode -ne "internal" -or
               $status.distribution -ne "internal" -or $status.signing -ne "self-signed" -or
-              $status.release_eligible -ne $false -or $status.signed -ne $true -or
-              $status.notarized -ne $false -or
-              $status.signing_thumbprint -ne $env:SMS_WINDOWS_SIGNER_THUMBPRINT -or
+              $status.release_eligible -ne $false -or
+              $status.signed -ne $true -or $status.notarized -ne $false -or
               $status.commit -ne $env:COMMIT -or
               $status.tag -ne $env:TAG) {
             throw "release-status.json verification failed"
@@ -413,19 +379,41 @@ jobs:
             $actual = (Get-FileHash -Path $target -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($actual -ne $Matches[1]) { throw "checksum mismatch: $($Matches[2])" }
           }
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE) -or
+              [string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) {
+            throw "WINDOWS_CERTIFICATE and WINDOWS_CERTIFICATE_PASSWORD are required to compare the build signer thumbprint"
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP ("skill-mcp-studio-verify-signer-" + [guid]::NewGuid().ToString("N") + ".pfx")
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          try {
+            $cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($pfx, $env:WINDOWS_CERTIFICATE_PASSWORD)
+            $subjectBytes = [Convert]::ToBase64String($cert.SubjectName.RawData)
+            $issuerBytes = [Convert]::ToBase64String($cert.IssuerName.RawData)
+            if ($subjectBytes -ne $issuerBytes) {
+              throw "Windows internal verification requires a self-signed build certificate"
+            }
+            $expectedThumbprint = $cert.Thumbprint
+          } finally {
+            Remove-Item -Force -ErrorAction SilentlyContinue $pfx
+          }
+          if ($status.signer_thumbprint -notmatch '^[0-9A-Fa-f]{40}$') {
+            throw "release-status signer_thumbprint is missing or invalid"
+          }
+          if ($status.signer_thumbprint.ToUpperInvariant() -ne $expectedThumbprint.ToUpperInvariant()) {
+            throw "release-status signer_thumbprint does not match the build certificate"
+          }
           foreach ($file in Get-ChildItem -Path $dir -File |
             Where-Object { $_.Extension -in ".exe", ".msi" }) {
-            & ./scripts/verify-windows-authenticode.ps1 `
-              -Path $file.FullName `
-              -ExpectedThumbprint $env:SMS_WINDOWS_SIGNER_THUMBPRINT `
-              -Mode internal
+            $signature = & ./scripts/verify-windows-signature.ps1 -ArtifactPath $file.FullName `
+              -Mode internal -ExpectedThumbprint $expectedThumbprint
+            Write-Host "Internal Authenticode OK: $($file.Name) status=$($signature.status) signer=$($signature.thumbprint)"
           }
+          Add-Content -Path $env:GITHUB_ENV -Value "WINDOWS_SIGNER_THUMBPRINT=$expectedThumbprint"
 
       - name: Run artifact audit
         shell: pwsh
         env:
           SMS_WINDOWS_INTERNAL: "1"
-          SMS_WINDOWS_SIGNER_THUMBPRINT: ${{ steps.windows_identity.outputs.thumbprint }}
         run: |
           cargo xtask audit-artifacts --path release\windows-x64 --platform windows-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -553,7 +541,7 @@ jobs:
             .platform == "windows-x64" and .mode == "internal" and
             .distribution == "internal" and .signing == "self-signed" and
             .signed == true and .notarized == false and .release_eligible == false and
-            (.signing_thumbprint | test("^[0-9A-Fa-f]{40}$")) and
+            (.signer_thumbprint | test("^[0-9A-Fa-f]{40}$")) and
             .commit == $c and .tag == $t
           ' release/windows-x64/release-status.json >/dev/null
           jq -e --arg c "$COMMIT" --arg t "$TAG" '
@@ -586,23 +574,25 @@ jobs:
           cargo xtask release-notes --tag "$TAG" > "$RUNNER_TEMP/release-notes.md"
           test -s "$RUNNER_TEMP/release-notes.md"
 
-      - name: Add internal distribution notice
+      - name: Add internal distribution notices
         run: |
           set -euo pipefail
           MACOS_MODE="$(jq -r '.mode' release/macos-arm64/release-status.json)"
           WINDOWS_MODE="$(jq -r '.mode' release/windows-x64/release-status.json)"
-          : > "$RUNNER_TEMP/release-notices.md"
-          if [ "$MACOS_MODE" = "internal" ]; then
-            printf '%s\n\n' '> **内部 macOS 构建说明：** macOS 产物使用自签名证书，未经过 Apple 公证，`release_eligible=false`；使用前需信任对应根证书，或仅在内部环境使用，不可作为公开可分发产物。' >> "$RUNNER_TEMP/release-notices.md"
-          fi
-          if [ "$WINDOWS_MODE" = "internal" ]; then
-            printf '%s\n\n' '> **内部 Windows 构建说明：** Windows 产物使用自签名 Authenticode 证书，未受 Windows 默认信任链信任，`release_eligible=false`；使用前需信任对应根证书，或仅在内部环境使用，不可作为公开可分发产物。' >> "$RUNNER_TEMP/release-notices.md"
-          fi
-          if [ -s "$RUNNER_TEMP/release-notices.md" ]; then
-            {
-              cat "$RUNNER_TEMP/release-notices.md"
-              cat "$RUNNER_TEMP/release-notes.md"
-            } > "$RUNNER_TEMP/release-notes.with-notice.md"
+          if [ "$MACOS_MODE" = "internal" ] || [ "$WINDOWS_MODE" = "internal" ]; then
+            : > "$RUNNER_TEMP/release-notes.with-notice.md"
+            if [ "$MACOS_MODE" = "internal" ]; then
+              printf '%s\n\n' '> **内部 macOS 构建说明：** macOS 产物使用自签名证书，未经过 Apple 公证，`release_eligible=false`；使用前需信任对应根证书，或仅在内部环境使用，不可作为公开可分发产物。' >> "$RUNNER_TEMP/release-notes.with-notice.md"
+            fi
+            if [ "$WINDOWS_MODE" = "internal" ]; then
+              WINDOWS_THUMBPRINT="$(jq -r '.signer_thumbprint // ""' release/windows-x64/release-status.json)"
+              if [ -n "$WINDOWS_THUMBPRINT" ]; then
+                printf '%s\n\n' "> **内部 Windows 构建说明：** Windows 产物使用内部自签名 Authenticode 证书（SHA-1 thumbprint \`$WINDOWS_THUMBPRINT\`），未链接到 Windows 默认受信任的公共 CA，\`release_eligible=false\`。仅限内部使用，禁止作为公开可用产物分发；安装前必须核对证书指纹并手动将对应根证书导入“受信任的根证书颁发机构”，否则 Windows 默认信任链会报告证书不受信任。" >> "$RUNNER_TEMP/release-notes.with-notice.md"
+              else
+                printf '%s\n\n' '> **内部 Windows 构建说明：** Windows 产物使用内部自签名 Authenticode 证书，未链接到 Windows 默认受信任的公共 CA，`release_eligible=false`。仅限内部使用，禁止作为公开可用产物分发；安装前必须核对证书指纹并手动将对应根证书导入“受信任的根证书颁发机构”，否则 Windows 默认信任链会报告证书不受信任。' >> "$RUNNER_TEMP/release-notes.with-notice.md"
+              fi
+            fi
+            cat "$RUNNER_TEMP/release-notes.md" >> "$RUNNER_TEMP/release-notes.with-notice.md"
             mv "$RUNNER_TEMP/release-notes.with-notice.md" "$RUNNER_TEMP/release-notes.md"
           fi
 

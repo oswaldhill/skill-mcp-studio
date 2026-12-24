@@ -12,20 +12,34 @@ use xtask::util;
 
 const THUMBPRINT: &str = "0123456789abcdef0123456789abcdef01234567";
 
-struct InternalWindowsMode;
+struct InternalWindowsEnv {
+    previous_mode: Option<String>,
+    previous_thumbprint: Option<String>,
+}
 
-impl InternalWindowsMode {
+impl InternalWindowsEnv {
     fn enter() -> Self {
+        let previous_mode = std::env::var("SMS_WINDOWS_INTERNAL").ok();
+        let previous_thumbprint = std::env::var("WINDOWS_SIGNER_THUMBPRINT").ok();
         std::env::set_var("SMS_WINDOWS_INTERNAL", "1");
-        std::env::set_var("SMS_WINDOWS_SIGNER_THUMBPRINT", THUMBPRINT);
-        Self
+        std::env::set_var("WINDOWS_SIGNER_THUMBPRINT", THUMBPRINT);
+        Self {
+            previous_mode,
+            previous_thumbprint,
+        }
     }
 }
 
-impl Drop for InternalWindowsMode {
+impl Drop for InternalWindowsEnv {
     fn drop(&mut self) {
-        std::env::remove_var("SMS_WINDOWS_INTERNAL");
-        std::env::remove_var("SMS_WINDOWS_SIGNER_THUMBPRINT");
+        match &self.previous_mode {
+            Some(value) => std::env::set_var("SMS_WINDOWS_INTERNAL", value),
+            None => std::env::remove_var("SMS_WINDOWS_INTERNAL"),
+        }
+        match &self.previous_thumbprint {
+            Some(value) => std::env::set_var("WINDOWS_SIGNER_THUMBPRINT", value),
+            None => std::env::remove_var("WINDOWS_SIGNER_THUMBPRINT"),
+        }
     }
 }
 
@@ -105,7 +119,7 @@ fn fake_runner() -> (
                 );
                 Ok(CommandOutput::success())
             }
-            "powershell" => Ok(CommandOutput::success_with_stdout("signature-ok")),
+            "powershell.exe" => Ok(CommandOutput::success_with_stdout("signature-ok")),
             other => Ok(CommandOutput::failure(
                 127,
                 format!("unexpected tool {other}"),
@@ -117,7 +131,7 @@ fn fake_runner() -> (
 
 #[test]
 fn windows_internal_audit_uses_certificate_identity_without_trust_store_mutation() {
-    let _internal = InternalWindowsMode::enter();
+    let _internal = InternalWindowsEnv::enter();
     let temp = TempDir::new("audit-windows-internal");
     let dist = windows_fixture(&temp);
     let (captured, runner) = fake_runner();
@@ -139,24 +153,39 @@ fn windows_internal_audit_uses_certificate_identity_without_trust_store_mutation
         commands.iter().all(|spec| spec.program != "signtool"),
         "internal Windows audit must not require an OS-trusted signtool verification"
     );
-    assert!(
-        commands
-            .iter()
-            .filter(|spec| spec.program == "powershell")
-            .all(|spec| {
-                spec.args
-                    .windows(2)
-                    .any(|pair| pair[0] == "-ExpectedThumbprint" && pair[1] == THUMBPRINT)
-                    && spec
-                        .args
-                        .windows(2)
-                        .any(|pair| pair[0] == "-Mode" && pair[1] == "internal")
+    let internal_checks: Vec<_> = commands
+        .iter()
+        .filter(|spec| spec.program == "powershell.exe")
+        .collect();
+    assert!(!internal_checks.is_empty());
+    for spec in internal_checks {
+        assert!(
+            spec.args.iter().any(|arg| arg == "-ArtifactPath"),
+            "internal Windows audit must pass -ArtifactPath: {spec:?}"
+        );
+        assert!(
+            spec.args.iter().any(|arg| {
+                arg.ends_with("scripts/verify-windows-signature.ps1")
+                    || arg.ends_with("scripts\\verify-windows-signature.ps1")
             }),
-        "internal Windows audit must pass the expected thumbprint and internal mode"
-    );
+            "internal Windows audit must use the Windows signature helper: {spec:?}"
+        );
+        assert!(
+            spec.args
+                .windows(2)
+                .any(|pair| pair[0] == "-ExpectedThumbprint" && pair[1] == THUMBPRINT),
+            "internal Windows audit must pass the expected thumbprint: {spec:?}"
+        );
+        assert!(
+            spec.args
+                .windows(2)
+                .any(|pair| pair[0] == "-Mode" && pair[1] == "internal"),
+            "internal Windows audit must pass internal mode: {spec:?}"
+        );
+    }
     drop(commands);
 
-    std::env::remove_var("SMS_WINDOWS_SIGNER_THUMBPRINT");
+    std::env::remove_var("WINDOWS_SIGNER_THUMBPRINT");
     let (_, runner) = fake_runner();
     let report = artifacts::audit_dir(
         &dist,
@@ -171,7 +200,7 @@ fn windows_internal_audit_uses_certificate_identity_without_trust_store_mutation
         report
             .errors
             .iter()
-            .any(|error| error.contains("SMS_WINDOWS_SIGNER_THUMBPRINT")),
+            .any(|error| error.contains("WINDOWS_SIGNER_THUMBPRINT")),
         "{:?}",
         report.errors
     );
