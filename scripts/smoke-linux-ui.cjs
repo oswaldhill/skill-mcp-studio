@@ -491,7 +491,6 @@ function copyPageText() {
         const text = run("xclip", ["-o", "-selection", "clipboard"]);
         if (text.trim()) {
           run("xdotool", ["key", "--clearmodifiers", "Right"]);
-          run("xdotool", ["mousemove", "20", "20", "click", "1"]);
           return text;
         }
       } catch (error) {
