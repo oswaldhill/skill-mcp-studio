@@ -24,6 +24,8 @@ const ROLE_NAMES = {
 
 let accessibilityBus = null;
 let logFd = null;
+let copyWithoutClick = false;
+let copyClickPoints = null;
 
 function log(message) {
   const line = `[linux-ui] ${message}`;
@@ -476,12 +478,17 @@ async function waitTextGone(needle, timeoutMs = 30000, options = {}) {
 function copyPageText() {
   const { width } = displaySize();
   let lastError = null;
-  for (const [x, y] of [
-    [Math.floor(width * 0.4), 60],
-    [Math.floor(width * 0.5), 120],
-  ]) {
-    run("xdotool", ["mousemove", String(x), String(y), "click", "1"]);
-    run("sleep", ["0.12"]);
+  const points = copyWithoutClick
+    ? [null]
+    : (copyClickPoints || [
+      [Math.floor(width * 0.4), 60],
+      [Math.floor(width * 0.5), 120],
+    ]);
+  for (const point of points) {
+    if (point) {
+      run("xdotool", ["mousemove", String(point[0]), String(point[1]), "click", "1"]);
+      run("sleep", ["0.12"]);
+    }
     run("xdotool", ["key", "--clearmodifiers", "ctrl+a"]);
     run("sleep", ["0.15"]);
     run("xdotool", ["key", "--clearmodifiers", "ctrl+c"]);
@@ -490,7 +497,9 @@ function copyPageText() {
       try {
         const text = run("xclip", ["-o", "-selection", "clipboard"]);
         if (text.trim()) {
-          run("xdotool", ["mousemove", "640", "60", "click", "1"]);
+          if (!copyWithoutClick) {
+            run("xdotool", ["mousemove", "640", "60", "click", "1"]);
+          }
           return text;
         }
       } catch (error) {
@@ -538,7 +547,11 @@ async function scrollUntilText(needle, maxScrolls = 24) {
         const clicks = Math.min(8, Math.max(1, Math.round(Math.abs(delta) / 53)));
         scrollPage(direction, clicks);
         await sleep(200);
-        box = findFindHighlight() || box;
+        const nextBox = findFindHighlight();
+        if (!nextBox) {
+          break;
+        }
+        box = nextBox;
       }
     }
     run("xdotool", ["key", "--clearmodifiers", "Escape"]);
@@ -1123,6 +1136,9 @@ async function runFullFlow(evidenceDir, home) {
     assert(row, "smoke-skill row not found");
     await clickItem(row);
   }
+  if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    copyClickPoints = [[1000, 60], [900, 60]];
+  }
   await waitText("每客户端启用状态");
   if (process.env.SMOKE_DISABLE_ATSPI === "1") {
     const toggle = findBlueComponents()
@@ -1132,6 +1148,7 @@ async function runFullFlow(evidenceDir, home) {
     assert(toggle, "enabled skill toggle switch not located");
     togglePoint = { x: toggle.centerX, y: toggle.centerY };
     log(`skill toggle located at ${togglePoint.x},${togglePoint.y}`);
+    copyWithoutClick = true;
     run("xdotool", ["mousemove", String(togglePoint.x), String(togglePoint.y)]);
     run("xdotool", ["click", "1"]);
   } else {
@@ -1144,6 +1161,8 @@ async function runFullFlow(evidenceDir, home) {
   if (process.env.SMOKE_DISABLE_ATSPI === "1") {
     run("xdotool", ["key", "--clearmodifiers", "Escape"]);
     await sleep(400);
+    copyWithoutClick = false;
+    copyClickPoints = null;
   } else {
     await clickButton("关闭", { exact: true, visibleOnly: true });
   }
@@ -1163,9 +1182,13 @@ async function runFullFlow(evidenceDir, home) {
     assert(row, "smoke-skill row not clickable after disable");
     await clickItem(row);
   }
+  if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    copyClickPoints = [[1000, 60], [900, 60]];
+  }
   await waitText("每客户端启用状态");
   if (process.env.SMOKE_DISABLE_ATSPI === "1") {
     assert(togglePoint, "skill toggle coordinates were not captured before disable");
+    copyWithoutClick = true;
     run("xdotool", ["mousemove", String(togglePoint.x), String(togglePoint.y)]);
     run("xdotool", ["click", "1"]);
     log(`skill toggle re-enabled at ${togglePoint.x},${togglePoint.y}`);
@@ -1179,6 +1202,8 @@ async function runFullFlow(evidenceDir, home) {
   if (process.env.SMOKE_DISABLE_ATSPI === "1") {
     run("xdotool", ["key", "--clearmodifiers", "Escape"]);
     await sleep(400);
+    copyWithoutClick = false;
+    copyClickPoints = null;
   } else {
     await clickButton("关闭", { exact: true, visibleOnly: true });
   }
