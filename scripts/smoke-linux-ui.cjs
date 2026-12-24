@@ -343,6 +343,7 @@ function scrollPage(direction = "down", clicks = 1) {
   run("xdotool", ["mousemove", String(Math.floor(width / 2)), String(Math.floor(height / 2))]);
   for (let index = 0; index < clicks; index += 1) {
     run("xdotool", ["click", button]);
+    run("sleep", ["0.06"]);
   }
   invalidateItems();
 }
@@ -538,15 +539,15 @@ async function scrollUntilText(needle, maxScrolls = 24) {
     let box = findFindHighlight();
     if (box) {
       const targetY = 390;
-      for (let attempt = 0; attempt < 20; attempt += 1) {
+      for (let attempt = 0; attempt < 30; attempt += 1) {
         const delta = box.centerY - targetY;
         if (Math.abs(delta) < 25) {
           break;
         }
         const direction = delta > 0 ? "down" : "up";
-        const clicks = Math.min(8, Math.max(1, Math.round(Math.abs(delta) / 53)));
+        const clicks = Math.min(3, Math.max(1, Math.round(Math.abs(delta) / 80)));
         scrollPage(direction, clicks);
-        await sleep(200);
+        await sleep(300);
         const nextBox = findFindHighlight();
         if (!nextBox) {
           break;
