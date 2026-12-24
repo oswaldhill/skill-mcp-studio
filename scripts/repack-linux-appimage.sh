@@ -2,10 +2,10 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: $0 <tauri-appimage> <output-appimage>" >&2
+  echo "usage: $0 <tauri-seed-appimage> <output-appimage> <main-binary> <cli-binary>" >&2
 }
 
-if [ "$#" -ne 2 ]; then
+if [ "$#" -ne 4 ]; then
   usage
   exit 2
 fi
@@ -15,6 +15,18 @@ input="$(realpath "$1")"
 output_dir="$(dirname "$2")"
 mkdir -p "$output_dir"
 output="$(cd "$output_dir" && pwd)/$(basename "$2")"
+main_binary="$(realpath "$3")"
+cli_binary="$(realpath "$4")"
+if [ ! -x "$main_binary" ]; then
+  echo "main binary is not executable: $main_binary" >&2
+  exit 1
+fi
+if [ ! -x "$cli_binary" ]; then
+  echo "CLI binary is not executable: $cli_binary" >&2
+  exit 1
+fi
+main_sha256="$(sha256sum "$main_binary" | awk '{print $1}')"
+cli_sha256="$(sha256sum "$cli_binary" | awk '{print $1}')"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -40,7 +52,6 @@ mkdir -p "$work/extract"
 source_root="$work/extract/squashfs-root"
 for path in \
   "$source_root/usr/bin/skill-mcp-studio" \
-  "$source_root/usr/lib/skill-mcp-studio/binaries/skill-mcp-studio-cli" \
   "$source_root/usr/share/applications/skill-mcp-studio.desktop" \
   "$source_root/skill-mcp-studio.desktop" \
   "$source_root/skill-mcp-studio.png"; do
@@ -56,13 +67,13 @@ done
 appdir="$work/AppDir"
 mkdir -p \
   "$appdir/usr/bin" \
-  "$appdir/usr/lib/skill-mcp-studio" \
+  "$appdir/usr/lib/skill-mcp-studio/binaries" \
   "$appdir/usr/share/applications" \
   "$appdir/usr/share/icons"
+install -m 0755 "$main_binary" "$appdir/usr/bin/skill-mcp-studio"
 install -m 0755 \
-  "$source_root/usr/bin/skill-mcp-studio" \
-  "$appdir/usr/bin/skill-mcp-studio"
-cp -a "$source_root/usr/lib/skill-mcp-studio/." "$appdir/usr/lib/skill-mcp-studio/"
+  "$cli_binary" \
+  "$appdir/usr/lib/skill-mcp-studio/binaries/skill-mcp-studio-cli"
 cp -a \
   "$source_root/usr/share/applications/skill-mcp-studio.desktop" \
   "$appdir/usr/share/applications/"
@@ -113,6 +124,8 @@ mkdir -p "$work/verify"
 verify_root="$work/verify/squashfs-root"
 test -x "$verify_root/usr/bin/skill-mcp-studio"
 test -x "$verify_root/usr/lib/skill-mcp-studio/binaries/skill-mcp-studio-cli"
+test "$(sha256sum "$verify_root/usr/bin/skill-mcp-studio" | awk '{print $1}')" = "$main_sha256"
+test "$(sha256sum "$verify_root/usr/lib/skill-mcp-studio/binaries/skill-mcp-studio-cli" | awk '{print $1}')" = "$cli_sha256"
 unexpected="$(find "$verify_root/usr/lib" -mindepth 1 -maxdepth 1 ! -name skill-mcp-studio -print -quit)"
 if [ -n "$unexpected" ]; then
   echo "repacked AppImage still bundles system library: $unexpected" >&2
