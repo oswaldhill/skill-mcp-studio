@@ -571,8 +571,14 @@ async function scrollUntilText(needle, maxScrolls = 24) {
         box = nextBox;
       }
     }
+    if (process.env.EVIDENCE_DIR) {
+      capture(process.env.EVIDENCE_DIR, "debug-find-before-escape");
+    }
     run("xdotool", ["key", "--clearmodifiers", "Escape"]);
     await sleep(500);
+    if (process.env.EVIDENCE_DIR) {
+      capture(process.env.EVIDENCE_DIR, "debug-find-after-escape");
+    }
     if (box) {
       log(`find highlight for '${needle}': ${JSON.stringify(box)}`);
     }
@@ -1039,10 +1045,11 @@ async function runFullFlow(evidenceDir, home) {
   }
   await waitText("敏感备份");
   await waitText("凭据与隐私");
-  const dshMatch = await scrollUntilText("DSH profile (smoke-empty)");
-  if (process.env.SMOKE_DISABLE_ATSPI === "1" && !dshMatch) {
+  if (process.env.SMOKE_DISABLE_ATSPI === "1") {
     scrollPage("down", 14);
-    await sleep(400);
+    await sleep(800);
+  } else {
+    await scrollUntilText("DSH profile (smoke-empty)");
   }
   if (process.env.SMOKE_DISABLE_ATSPI === "1") {
     capture(evidenceDir, "debug-data-dsh-entry");
@@ -1051,8 +1058,7 @@ async function runFullFlow(evidenceDir, home) {
   log("data recovery matrix OK: 9 sources + credential metadata");
 
   if (process.env.SMOKE_DISABLE_ATSPI === "1") {
-    const restoreY = dshMatch && dshMatch.centerY ? Math.round(dshMatch.centerY + 43) : 434;
-    run("xdotool", ["mousemove", "1193", String(restoreY)]);
+    run("xdotool", ["mousemove", "1193", "434"]);
     run("xdotool", ["click", "1"]);
     await waitText("从本机敏感备份恢复 DSH profile");
     run("xdotool", ["mousemove", "640", "168"]);
