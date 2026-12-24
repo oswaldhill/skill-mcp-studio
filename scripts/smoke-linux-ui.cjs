@@ -1200,7 +1200,10 @@ async function runFullFlow(evidenceDir, home) {
     }
     rowPoint = { x: 420, y: Math.round(rowY) };
     capture(evidenceDir, "debug-skills-row");
+    focusWindow();
     run("xdotool", ["mousemove", String(rowPoint.x), String(rowPoint.y)]);
+    run("xdotool", ["click", "1"]);
+    await sleep(120);
     run("xdotool", ["click", "1"]);
     await sleep(450);
     log(`skill row clicked at ${rowPoint.x},${rowPoint.y}`);
@@ -1245,7 +1248,10 @@ async function runFullFlow(evidenceDir, home) {
 
   if (process.env.SMOKE_DISABLE_ATSPI === "1") {
     assert(rowPoint, "skill row coordinates were not captured");
+    focusWindow();
     run("xdotool", ["mousemove", String(rowPoint.x), String(rowPoint.y)]);
+    run("xdotool", ["click", "1"]);
+    await sleep(120);
     run("xdotool", ["click", "1"]);
     await sleep(450);
     log(`skill row clicked after disable at ${rowPoint.x},${rowPoint.y}`);
