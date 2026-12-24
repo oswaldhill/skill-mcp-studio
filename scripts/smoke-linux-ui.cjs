@@ -526,7 +526,21 @@ async function scrollUntilText(needle, maxScrolls = 24) {
     await sleep(200);
     run("xdotool", ["type", "--clearmodifiers", "--delay", "20", needle]);
     await sleep(300);
-    const box = findFindHighlight();
+    let box = findFindHighlight();
+    if (box) {
+      const targetY = 390;
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        const delta = box.centerY - targetY;
+        if (Math.abs(delta) < 25) {
+          break;
+        }
+        const direction = delta > 0 ? "down" : "up";
+        const clicks = Math.min(8, Math.max(1, Math.round(Math.abs(delta) / 53)));
+        scrollPage(direction, clicks);
+        await sleep(200);
+        box = findFindHighlight() || box;
+      }
+    }
     run("xdotool", ["key", "--clearmodifiers", "Escape"]);
     await sleep(350);
     if (box) {
@@ -993,8 +1007,8 @@ async function runFullFlow(evidenceDir, home) {
   ]) {
     await waitText(source);
   }
-  await scrollUntilText("DSH profile (smoke-empty)");
-  if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+  const dshMatch = await scrollUntilText("DSH profile (smoke-empty)");
+  if (process.env.SMOKE_DISABLE_ATSPI === "1" && !dshMatch) {
     scrollPage("down", 14);
     await sleep(400);
   }
