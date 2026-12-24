@@ -1,0 +1,6 @@
+rpm: RPM should not be used directly install RPM packages, use Alien instead!
+rpm: However assuming you know what you are doing...
+Verifying...                          ########################################
+Preparing...                          ########################################
+Updating / installing...
+skill-mcp-studio-0:1.0.2-1            ########################################

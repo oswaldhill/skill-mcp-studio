@@ -1,0 +1,13 @@
+ new Debian package, version 2.0.
+ size 20847410 bytes: control archive=553 bytes.
+     315 bytes,     9 lines      control              
+     506 bytes,     6 lines      md5sums              
+ Package: skill-mcp-studio
+ Version: 1.0.2
+ Architecture: amd64
+ Installed-Size: 50429
+ Maintainer: skill-mcp-studio
+ Priority: optional
+ Depends: libwebkit2gtk-4.1-0, libgtk-3-0, libayatana-appindicator3-1, libwebkit2gtk-4.1-0, libgtk-3-0
+ Description: Skill MCP Studio — read-only audit dashboard (Tauri shell)
+  (none)

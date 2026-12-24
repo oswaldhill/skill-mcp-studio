@@ -1,0 +1,22 @@
+{
+  "ok": true,
+  "tag": "v1.0.2",
+  "version": "1.0.2",
+  "build": 250,
+  "checks": [
+    "sha256",
+    "deb-dependency",
+    "rpm-dependency",
+    "deb-install-cli-ui-uninstall",
+    "rpm-install-cli-uninstall",
+    "appimage-extract-cli-ui",
+    "appimage-no-bundled-system-libs",
+    "appimage-default-launch-without-preload",
+    "standalone-cli",
+    "cleanup-preview-revision",
+    "secret-service-unavailable-no-plaintext",
+    "secret-service-present",
+    "isolated-home-real-data-unchanged"
+  ],
+  "findings": []
+}

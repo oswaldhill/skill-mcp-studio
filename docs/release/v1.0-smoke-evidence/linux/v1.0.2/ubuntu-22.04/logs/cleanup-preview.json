@@ -1,0 +1,115 @@
+{
+  "clients": [
+    {
+      "actionable": true,
+      "fix_supported": true,
+      "manual_steps": [],
+      "migrate_command": null,
+      "name": "Codex",
+      "skill_link_form": "per_skill"
+    }
+  ],
+  "coverage": {
+    "dirs": [],
+    "earliest": null,
+    "invalid_line_ratio": 0.0,
+    "invalid_lines": 0,
+    "latest": null,
+    "missing_timestamp_records": 0,
+    "parsed_files": 0,
+    "quality": "insufficient",
+    "scan_errors": 0,
+    "scanned_files": 0,
+    "total_records": 0,
+    "valid_timestamp_records": 0
+  },
+  "default_filter": "14",
+  "default_selection_allowed": false,
+  "filter": "14",
+  "generated_at": "2026-12-24T08:10:39.412537360Z",
+  "items": [
+    {
+      "actionable_clients": [
+        "Codex"
+      ],
+      "actionable_links": 1,
+      "blocked_clients": [],
+      "eligible_filters": [
+        "never",
+        "7",
+        "14",
+        "30",
+        "90"
+      ],
+      "enabled_clients": [
+        "Codex"
+      ],
+      "enabled_count": 1,
+      "idle_days": null,
+      "last_used": null,
+      "name": "smoke-skill",
+      "reason": "never_used",
+      "total_clients": 1
+    }
+  ],
+  "kind": "skill-cleanup-preview",
+  "now": "2026-12-24T08:10:39.412537360Z",
+  "ok": true,
+  "preview_revision": "534ae91088cadecb61196694a635ffa6659fab44eebc3e4f41d9c727f6fda715",
+  "snoozed": false,
+  "source": "codex",
+  "summary": {
+    "actionable_links": 1,
+    "actionable_skills": 1,
+    "blocked_skills": 0,
+    "never": 1,
+    "stale": 0,
+    "total": 1
+  },
+  "summary_by_filter": {
+    "14": {
+      "actionable_links": 1,
+      "actionable_skills": 1,
+      "blocked_skills": 0,
+      "never": 1,
+      "stale": 0,
+      "total": 1
+    },
+    "30": {
+      "actionable_links": 1,
+      "actionable_skills": 1,
+      "blocked_skills": 0,
+      "never": 1,
+      "stale": 0,
+      "total": 1
+    },
+    "7": {
+      "actionable_links": 1,
+      "actionable_skills": 1,
+      "blocked_skills": 0,
+      "never": 1,
+      "stale": 0,
+      "total": 1
+    },
+    "90": {
+      "actionable_links": 1,
+      "actionable_skills": 1,
+      "blocked_skills": 0,
+      "never": 1,
+      "stale": 0,
+      "total": 1
+    },
+    "never": {
+      "actionable_links": 1,
+      "actionable_skills": 1,
+      "blocked_skills": 0,
+      "never": 1,
+      "stale": 0,
+      "total": 1
+    }
+  },
+  "used_unknown_time": [],
+  "warnings": [
+    "no_session_logs"
+  ]
+}
