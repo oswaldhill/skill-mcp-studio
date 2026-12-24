@@ -194,6 +194,9 @@ fn windows_internal_self_signed_release_never_mutates_the_trust_store() {
         "$status.notarized -eq $false",
         "$status.signer_thumbprint",
         "verify-windows-signature.ps1",
+        "function Assert-WindowsArtifactSignature",
+        "Assert-WindowsArtifactSignature $file.FullName $file.Name",
+        "Assert-WindowsArtifactSignature $file (",
         "commit = $ExpectedCommit",
         "signer_thumbprint = $script:ExpectedSignerThumbprint",
     ] {
@@ -205,5 +208,9 @@ fn windows_internal_self_signed_release_never_mutates_the_trust_store() {
     assert!(
         !smoke_script.contains("Get-Signtool"),
         "smoke script must not fall back to signtool default-trust verification"
+    );
+    assert!(
+        !smoke_script.contains("Get-AuthenticodeSignature"),
+        "smoke script must validate signatures through the shared helper"
     );
 }
