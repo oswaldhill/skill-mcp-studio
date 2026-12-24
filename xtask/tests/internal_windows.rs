@@ -160,6 +160,10 @@ fn windows_internal_audit_uses_certificate_identity_without_trust_store_mutation
     assert!(!internal_checks.is_empty());
     for spec in internal_checks {
         assert!(
+            spec.env_remove.contains("PSModulePath"),
+            "internal Windows audit must not leak PowerShell 7's module path into Windows PowerShell: {spec:?}"
+        );
+        assert!(
             spec.args.iter().any(|arg| arg == "-ArtifactPath"),
             "internal Windows audit must pass -ArtifactPath: {spec:?}"
         );
