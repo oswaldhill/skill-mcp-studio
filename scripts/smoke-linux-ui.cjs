@@ -1129,9 +1129,10 @@ async function runFullFlow(evidenceDir, home) {
   await assertPage("技能", "统一技能目录与来源", evidenceDir, "page-skills");
   await waitText("统一技能目录与来源");
   const cleanupMatch = await scrollUntilText("查看并清理");
+  let cleanupPoint = null;
   if (process.env.SMOKE_DISABLE_ATSPI === "1") {
     capture(evidenceDir, "debug-skills-cleanup-banner");
-    let cleanupPoint = cleanupMatch && cleanupMatch.centerX
+    cleanupPoint = cleanupMatch && cleanupMatch.centerX
       ? { x: cleanupMatch.centerX, y: cleanupMatch.centerY }
       : null;
     if (!cleanupPoint) {
@@ -1171,18 +1172,24 @@ async function runFullFlow(evidenceDir, home) {
   await waitTextGone("未使用技能清理");
   log("cleanup panel OK: coverage, empty prompt, notice");
 
-  const firstRowMatch = await scrollUntilText("smoke-skill");
   let togglePoint = null;
+  let rowPoint = null;
   if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    let rowY = (cleanupPoint ? cleanupPoint.y : 546) + 184;
+    if (rowY > 780) {
+      const clicks = Math.ceil((rowY - 650) / 53);
+      scrollPage("down", clicks);
+      await sleep(1000);
+      rowY -= clicks * 53;
+    }
+    rowPoint = { x: 420, y: Math.round(rowY) };
     capture(evidenceDir, "debug-skills-row");
-    const rowPoint = firstRowMatch && firstRowMatch.centerX
-      ? { x: firstRowMatch.centerX, y: firstRowMatch.centerY }
-      : { x: 420, y: 480 };
     run("xdotool", ["mousemove", String(rowPoint.x), String(rowPoint.y)]);
     run("xdotool", ["click", "1"]);
     await sleep(450);
-    log(`skill row clicked at ${rowPoint.x},${rowPoint.y} (highlight=${Boolean(firstRowMatch)})`);
+    log(`skill row clicked at ${rowPoint.x},${rowPoint.y}`);
   } else {
+    await scrollUntilText("smoke-skill");
     const row = await findText("smoke-skill", { visibleOnly: true });
     assert(row, "smoke-skill row not found");
     await clickItem(row);
@@ -1219,16 +1226,14 @@ async function runFullFlow(evidenceDir, home) {
   }
   await waitTextGone("已禁用 smoke-skill @ Codex");
 
-  const secondRowMatch = await scrollUntilText("smoke-skill");
   if (process.env.SMOKE_DISABLE_ATSPI === "1") {
-    const rowPoint = secondRowMatch && secondRowMatch.centerX
-      ? { x: secondRowMatch.centerX, y: secondRowMatch.centerY }
-      : { x: 420, y: 480 };
+    assert(rowPoint, "skill row coordinates were not captured");
     run("xdotool", ["mousemove", String(rowPoint.x), String(rowPoint.y)]);
     run("xdotool", ["click", "1"]);
     await sleep(450);
-    log(`skill row clicked after disable at ${rowPoint.x},${rowPoint.y} (highlight=${Boolean(secondRowMatch)})`);
+    log(`skill row clicked after disable at ${rowPoint.x},${rowPoint.y}`);
   } else {
+    await scrollUntilText("smoke-skill");
     const row = await findText("smoke-skill", { visibleOnly: true });
     assert(row, "smoke-skill row not clickable after disable");
     await clickItem(row);
