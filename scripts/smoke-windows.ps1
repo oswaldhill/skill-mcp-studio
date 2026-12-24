@@ -25,6 +25,15 @@ function Assert-True([bool]$condition, [string]$message) {
   if (-not $condition) { throw $message }
 }
 
+function Assert-WindowsArtifactSignature([string]$file, [string]$label) {
+  $verifier = Join-Path $PSScriptRoot "verify-windows-signature.ps1"
+  $signature = & $verifier -ArtifactPath $file -Mode internal `
+    -ExpectedThumbprint $script:ExpectedSignerThumbprint
+  Assert-True ($signature.self_signed -eq $true) "Authenticode signer is not self-signed: $label"
+  Assert-True ($signature.thumbprint -eq $script:ExpectedSignerThumbprint) "Authenticode signer mismatch: $label"
+  Write-Log "Authenticode OK: $label mode=internal status=$($signature.status) signer=$($signature.thumbprint)"
+}
+
 function Test-ArtifactMetadata {
   $statusPath = Join-Path $ArtifactDir "release-status.json"
   if (-not (Test-Path $statusPath)) {
@@ -74,15 +83,10 @@ function Test-ArtifactMetadata {
 }
 
 function Test-ArtifactSignatures {
-  $verifier = Join-Path $PSScriptRoot "verify-windows-signature.ps1"
   $files = @(Get-ChildItem -Path $ArtifactDir -File | Where-Object { $_.Extension -in ".exe", ".msi" })
   Assert-True ($files.Count -ge 3) "expected at least 3 signed artifacts, got $($files.Count)"
   foreach ($file in $files) {
-    $signature = & $verifier -ArtifactPath $file.FullName -Mode internal `
-      -ExpectedThumbprint $script:ExpectedSignerThumbprint
-    Assert-True ($signature.self_signed -eq $true) "Authenticode signer is not self-signed: $($file.Name)"
-    Assert-True ($signature.thumbprint -eq $script:ExpectedSignerThumbprint) "Authenticode signer mismatch: $($file.Name)"
-    Write-Log "Authenticode OK: $($file.Name) mode=internal status=$($signature.status) signer=$($signature.thumbprint)"
+    Assert-WindowsArtifactSignature $file.FullName $file.Name
   }
   Write-Log "Authenticode signatures OK ($($files.Count) files, internal self-signed, signer=$script:ExpectedSignerThumbprint)"
 }
@@ -172,8 +176,7 @@ function Test-InstalledFiles([string]$installDir, [string]$label) {
   Assert-True (Test-Path $app) "$label missing skill-mcp-studio.exe"
   Assert-True (Test-Path $builtin) "$label missing binaries\skill-mcp-studio-cli.exe"
   foreach ($file in @($app, $builtin)) {
-    $sig = Get-AuthenticodeSignature -FilePath $file
-    Assert-True ($sig.SignerCertificate -and $sig.Status -eq "Valid") "$label signature not valid for $file ($($sig.Status))"
+    Assert-WindowsArtifactSignature $file ("$label installed " + [IO.Path]::GetFileName($file))
   }
   Write-Log "$label installed files and signatures OK: $installDir"
   return @{ App = $app; BuiltinCli = $builtin }

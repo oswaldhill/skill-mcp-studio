@@ -395,6 +395,10 @@ jobs:
           } finally {
             Remove-Item -Force -ErrorAction SilentlyContinue $pfx
           }
+          $statusThumbprint = ([string]$status.signer_thumbprint).Replace(" ", "").ToUpperInvariant()
+          if ($statusThumbprint -ne $expectedThumbprint) {
+            throw "release-status signer_thumbprint does not match the build certificate ($statusThumbprint != $expectedThumbprint)"
+          }
           foreach ($file in Get-ChildItem -Path $dir -File |
             Where-Object { $_.Extension -in ".exe", ".msi" }) {
             $signature = & ./scripts/verify-windows-signature.ps1 -ArtifactPath $file.FullName `

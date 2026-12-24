@@ -106,6 +106,7 @@ fn windows_internal_signing_never_installs_root_and_binds_smoke_commit() {
         "$status.signing -ne \"self-signed\"",
         "$status.release_eligible -ne $false",
         "$status.notarized -ne $false",
+        "release-status signer_thumbprint does not match the build certificate",
         "SMS_WINDOWS_INTERNAL",
         "内部 Windows 构建说明",
         "受信任的根证书颁发机构",
@@ -166,6 +167,7 @@ fn windows_internal_signing_never_installs_root_and_binds_smoke_commit() {
         "($status.signing -eq \"self-signed\")",
         "($status.release_eligible -eq $false)",
         "($status.notarized -eq $false)",
+        "Assert-WindowsArtifactSignature $file",
         "verify-windows-signature.ps1",
         "commit = $ExpectedCommit",
     ] {
@@ -177,6 +179,10 @@ fn windows_internal_signing_never_installs_root_and_binds_smoke_commit() {
     assert!(
         !smoke_script.contains("Get-Signtool"),
         "smoke script must not fall back to signtool default-trust verification"
+    );
+    assert!(
+        !smoke_script.contains("Get-AuthenticodeSignature"),
+        "smoke script must validate internal signatures through the shared helper"
     );
 
     let signature_script =
