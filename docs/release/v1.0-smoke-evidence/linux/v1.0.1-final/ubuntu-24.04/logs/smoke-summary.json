@@ -1,0 +1,22 @@
+{
+  "ok": true,
+  "tag": "v1.0.1",
+  "version": "1.0.1",
+  "build": 249,
+  "checks": [
+    "sha256",
+    "deb-dependency",
+    "rpm-dependency",
+    "deb-install-cli-ui-uninstall",
+    "rpm-install-cli-uninstall",
+    "appimage-extract-cli-ui",
+    "standalone-cli",
+    "cleanup-preview-revision",
+    "secret-service-unavailable-no-plaintext",
+    "secret-service-present",
+    "isolated-home-real-data-unchanged"
+  ],
+  "findings": [
+    "AppImage bundles WebKitGTK; deb/rpm declare external libwebkit2gtk-4.1-0"
+  ]
+}

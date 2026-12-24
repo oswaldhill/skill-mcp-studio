@@ -1,0 +1,76 @@
+[linux-ui] isolated home: /tmp/sms-linux-ui-5zfpFj
+[linux-ui] AT-SPI disabled; using clipboard and coordinate UI automation
+
+** (skill-mcp-studio:4691): WARNING **: 02:04:28.777: WEBKIT_FORCE_SANDBOX no longer allows disabling the sandbox. Use WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 instead.
+[linux-ui] xdotool windows: 2097155
+[linux-ui] text verified via clipboard: 概览
+[linux-ui] text verified via clipboard: v1.0.1 (build 249)
+[linux-ui] navigation clicked by coordinate: 概览 (60,87)
+[linux-ui] text verified via clipboard: 客户端、技能、MCP 健康总览
+[linux-ui] text verified via clipboard: v1.0.1 (build 249)
+[linux-ui] page OK: 概览 (客户端、技能、MCP 健康总览)
+[linux-ui] navigation clicked by coordinate: 客户端 (60,167)
+[linux-ui] text verified via clipboard: 安装状态、配置正确性、Skills 路径
+[linux-ui] page OK: 客户端 (安装状态、配置正确性、Skills 路径)
+[linux-ui] navigation clicked by coordinate: MCP (60,247)
+[linux-ui] text verified via clipboard: 端点库与活动端点
+[linux-ui] page OK: MCP (端点库与活动端点)
+[linux-ui] navigation clicked by coordinate: DSH 插件 (60,287)
+[linux-ui] text verified via clipboard: DSH 受控管理
+[linux-ui] page OK: DSH 插件 (DSH 受控管理)
+[linux-ui] navigation clicked by coordinate: AI 顾问 (60,327)
+[linux-ui] text verified via clipboard: AI 权限
+[linux-ui] page OK: AI 顾问 (AI 权限)
+[linux-ui] navigation clicked by coordinate: 数据与恢复 (60,708)
+[linux-ui] text verified via clipboard: 备份范围与恢复矩阵
+[linux-ui] page OK: 数据与恢复 (备份范围与恢复矩阵)
+[linux-ui] navigation clicked by coordinate: 设置 (60,732)
+[linux-ui] text verified via clipboard: 外观、语言、巡检、工具环境与关于
+[linux-ui] page OK: 设置 (外观、语言、巡检、工具环境与关于)
+[linux-ui] navigation clicked by coordinate: DSH 插件 (60,287)
+[linux-ui] text verified via clipboard: DSH 受控管理
+[linux-ui] button clicked by coordinate: 管理 profile
+[linux-ui] text verified via clipboard: 管理 DSH profile
+[linux-ui] text verified via clipboard: 允许删除
+[linux-ui] text verified via clipboard: DSH 受控管理
+[linux-ui] DSH profile backup/delete OK
+[linux-ui] DSH backup permissions OK: 0600 archive/digest and digest verified
+[linux-ui] navigation clicked by coordinate: 数据与恢复 (60,708)
+[linux-ui] text verified via clipboard: 备份范围与恢复矩阵
+[linux-ui] text verified via clipboard: Client configuration backups
+[linux-ui] text verified via clipboard: Redacted configuration export
+[linux-ui] text verified via clipboard: Encrypted iCloud backup
+[linux-ui] text verified via clipboard: WebDAV synchronization status
+[linux-ui] text verified via clipboard: Operation receipts
+[linux-ui] text verified via clipboard: 技能升级备份
+[linux-ui] text verified via clipboard: 技能工作区备份
+[linux-ui] text verified via clipboard: 技能工作区回收站
+[linux-ui] text verified via clipboard: DSH profile backups
+[linux-ui] text verified via clipboard: 敏感备份
+[linux-ui] text verified via clipboard: 凭据与隐私
+[linux-ui] data recovery matrix OK: 9 sources + credential metadata
+[linux-ui] text verified via clipboard: 从本机敏感备份恢复 DSH profile
+[linux-ui] text verified via clipboard: 内置 desktop profile 受独立安全保护，不能作为恢复目标
+[linux-ui] text verified via clipboard: 已恢复到 profile smoke-restored
+[linux-ui] DSH restore OK: protected target refused; smoke-restored files present
+[linux-ui] navigation clicked by coordinate: 技能 (60,207)
+[linux-ui] text verified via clipboard: 统一技能目录与来源
+[linux-ui] page OK: 技能 (统一技能目录与来源)
+[linux-ui] text verified via clipboard: 统一技能目录与来源
+[linux-ui] cleanup button clicked at 1113,737
+[linux-ui] text verified via clipboard: 未使用技能清理
+[linux-ui] cleanup dialog text sample: "未使用技能清理\n刷新预览\n关闭\n日志来源\ncodex\n扫描 / 解析文件\n0 扫描，0 解析\n有效时间戳记录\n0 有效，共 0 条记录\n时间范围\n无有效时间戳\n从未使用\n1\n达到阈值\n0\n覆盖质量\n不足\n\n从未使用\n1\n\n7 天\n1\n\n14 天\n1\n\n30 天\n1\n\n90 天\n1\n尚未选择技能\n取消选择\n关闭所选技能\n日志覆盖不足，默认不勾选任何技能。请查看覆盖详情后再手动选择。\n扫描 0，解析 0，坏行 0，扫描错误 0\n未找到 Codex 会话日志\n仅移除客户端链接，不删除技能本体。需要恢复时，可在技能详情中重新启用。\n选择\t技能名\t使用记录\t当前启用\t可关闭链接\t提示\n\tsmoke-skill\t从未使用\t1/1\t1 条\t可关闭\n"
+[linux-ui] text verified via clipboard: 覆盖质量
+[linux-ui] text verified via clipboard: 仅移除客户端链接，不删除技能本体
+[linux-ui] text verified via clipboard: 日志覆盖不足，默认不勾选任何技能
+[linux-ui] cleanup panel OK: coverage, empty prompt, notice
+[linux-ui] skill sheet open after row click: true
+[linux-ui] skill row clicked at 340,782
+[linux-ui] text verified via clipboard: 每客户端启用状态
+[linux-ui] skill toggle located at 1241,260
+[linux-ui] text verified via clipboard: 已禁用 smoke-skill @ Codex
+[linux-ui] skill row clicked after disable at 340,782
+[linux-ui] text verified via clipboard: 每客户端启用状态
+[linux-ui] skill toggle re-enabled at 1241,260
+[linux-ui] text verified via clipboard: 已启用 smoke-skill @ Codex
+[linux-ui] skill toggle OK: disable + enable receipts observed

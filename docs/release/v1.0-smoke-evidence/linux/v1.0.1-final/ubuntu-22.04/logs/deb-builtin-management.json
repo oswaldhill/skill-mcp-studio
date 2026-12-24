@@ -1,0 +1,59 @@
+{
+  "active_profile": "default",
+  "agents": [],
+  "app": {
+    "build": 249,
+    "build_number": 249,
+    "full": "v1.0.1 (build 249)",
+    "semver_ok": true,
+    "version": "1.0.1"
+  },
+  "discovered_candidates": [],
+  "dsh": {
+    "dsh_home": "/tmp/tmp.Jqw7jDgQom/.dsh",
+    "profiles": [],
+    "profiles_dir": "/tmp/tmp.Jqw7jDgQom/.dsh/profiles",
+    "reason": "未找到 DSH profile 目录",
+    "secrets_redacted": true,
+    "summary": {
+      "broken": 0,
+      "enabled": 0,
+      "installed_only": 0,
+      "plugins": 0,
+      "profiles": 0
+    }
+  },
+  "generated_at": "2026-12-24T02:02:51.224104906Z",
+  "mcp": {
+    "clients": [],
+    "endpoint_keys": [],
+    "endpoint_status": [],
+    "endpoints": []
+  },
+  "schema_version": 1,
+  "settings": {
+    "active_profile": "default",
+    "auto_discover": false,
+    "github_token": {
+      "backend": "file",
+      "configured": false,
+      "exists": false,
+      "permissions_ok": null,
+      "resolution_state": "missing",
+      "source": "file",
+      "updated_at": null
+    },
+    "language": "zh",
+    "patrol_enabled": false,
+    "patrol_interval_minutes": 15,
+    "skill_usage_auto_refresh": false,
+    "tool_paths": {},
+    "unified_skills_dir": "/tmp/tmp.Jqw7jDgQom/.skills"
+  },
+  "skills": {
+    "clients_states": [],
+    "skill_count": 0,
+    "skills": [],
+    "unified_dir": "/tmp/tmp.Jqw7jDgQom/.skills"
+  }
+}

@@ -1,0 +1,10 @@
+Package: skill-mcp-studio
+Status: install ok installed
+Priority: optional
+Installed-Size: 50274
+Maintainer: skill-mcp-studio
+Architecture: amd64
+Version: 1.0.1
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0, libayatana-appindicator3-1, libwebkit2gtk-4.1-0, libgtk-3-0
+Description: Skill MCP Studio — read-only audit dashboard (Tauri shell)
+ (none)

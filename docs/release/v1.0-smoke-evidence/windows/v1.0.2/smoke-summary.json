@@ -1,0 +1,20 @@
+{
+  "ok": true,
+  "tag": "master",
+  "version": "1.0.2",
+  "build": 250,
+  "checks": [
+    "artifact-metadata",
+    "sha256",
+    "authenticode",
+    "standalone-cli",
+    "nsis-install",
+    "nsis-cli",
+    "nsis-gui-ui",
+    "nsis-uninstall",
+    "msi-install",
+    "msi-cli",
+    "msi-gui-ui",
+    "msi-uninstall"
+  ]
+}
