@@ -801,6 +801,66 @@ function isSkillSheetOpen() {
   return luma(1000, 400) > 235 && luma(400, 400) < 200;
 }
 
+function findEnabledBadge() {
+  const shot = readScreenshotRgb();
+  if (!shot) {
+    return null;
+  }
+  const { data, width, height } = shot;
+  const rows = [];
+  for (let y = 0; y < height; y += 1) {
+    let minX = width;
+    let maxX = -1;
+    let count = 0;
+    for (let x = 900; x < width; x += 1) {
+      const offset = (y * width + x) * 3;
+      const red = data[offset];
+      const green = data[offset + 1];
+      const blue = data[offset + 2];
+      if (green >= 100 && green - red >= 40 && green - blue >= 15) {
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+        count += 1;
+      }
+    }
+    if (count > 0) {
+      rows.push({ y, minX, maxX, count });
+    }
+  }
+  const clusters = [];
+  let current = null;
+  for (const row of rows) {
+    if (!current || row.y - current.maxY <= 6) {
+      if (!current) {
+        current = { minY: row.y, maxY: row.y, minX: row.minX, maxX: row.maxX, count: 0 };
+      } else {
+        current.maxY = row.y;
+        current.minX = Math.min(current.minX, row.minX);
+        current.maxX = Math.max(current.maxX, row.maxX);
+      }
+      current.count += row.count;
+    } else {
+      clusters.push(current);
+      current = { minY: row.y, maxY: row.y, minX: row.minX, maxX: row.maxX, count: row.count };
+    }
+  }
+  if (current) {
+    clusters.push(current);
+  }
+  const best = clusters
+    .filter((cluster) => cluster.count >= 15 && cluster.maxX - cluster.minX >= 8
+      && cluster.maxY - cluster.minY <= 30)
+    .sort((left, right) => right.count - left.count)[0];
+  if (!best) {
+    return null;
+  }
+  return {
+    centerX: Math.round((best.minX + best.maxX) / 2),
+    centerY: Math.round((best.minY + best.maxY) / 2),
+    count: best.count,
+  };
+}
+
 async function clickButton(needle, options = {}) {
   const item = await findButton(needle, options);
   if (!item) {
@@ -1191,14 +1251,17 @@ async function runFullFlow(evidenceDir, home) {
   let togglePoint = null;
   let rowPoint = null;
   if (process.env.SMOKE_DISABLE_ATSPI === "1") {
-    let rowY = (cleanupPoint ? cleanupPoint.y : 546) + 184;
-    if (rowY > 780) {
-      const clicks = Math.ceil((rowY - 700) / 32);
-      scrollPage("down", clicks);
-      await sleep(1000);
-      rowY -= clicks * 32;
+    let badge = null;
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      badge = findEnabledBadge();
+      if (badge && badge.centerY > 150 && badge.centerY < 800) {
+        break;
+      }
+      scrollPage("down", 2);
+      await sleep(700);
     }
-    rowPoint = { x: 340, y: Math.round(rowY) };
+    assert(badge, "enabled skill badge not located");
+    rowPoint = { x: 340, y: badge.centerY };
     capture(evidenceDir, "debug-skills-row");
     focusWindow();
     await sleep(150);
