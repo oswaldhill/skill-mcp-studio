@@ -490,6 +490,7 @@ function copyPageText() {
       try {
         const text = run("xclip", ["-o", "-selection", "clipboard"]);
         if (text.trim()) {
+          run("xdotool", ["mousemove", "640", "60", "click", "1"]);
           return text;
         }
       } catch (error) {
