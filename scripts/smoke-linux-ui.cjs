@@ -527,9 +527,13 @@ async function scrollUntilText(needle, maxScrolls = 24) {
     await sleep(200);
     run("xdotool", ["type", "--clearmodifiers", "--delay", "20", needle]);
     await sleep(300);
+    const box = findFindHighlight();
     run("xdotool", ["key", "--clearmodifiers", "Escape"]);
     await sleep(350);
-    return null;
+    if (box) {
+      log(`find highlight for '${needle}': ${JSON.stringify(box)}`);
+    }
+    return box;
   }
   for (let index = 0; index <= maxScrolls; index += 1) {
     const item = await findText(needle, { visibleOnly: true, force: true });
@@ -540,6 +544,169 @@ async function scrollUntilText(needle, maxScrolls = 24) {
     await sleep(250);
   }
   return null;
+}
+
+function readScreenshotRgb() {
+  const shot = spawnSync("import", ["-window", "root", "png:-"], {
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (shot.status !== 0 || !shot.stdout) {
+    return null;
+  }
+  const rgb = spawnSync("convert", ["png:-", "-depth", "8", "rgb:-"], {
+    input: shot.stdout,
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (rgb.status !== 0 || !rgb.stdout) {
+    return null;
+  }
+  const [width, height] = displaySize();
+  if (rgb.stdout.length < width * height * 3) {
+    return null;
+  }
+  return { data: rgb.stdout, width, height };
+}
+
+function findFindHighlight() {
+  const shot = readScreenshotRgb();
+  if (!shot) {
+    return null;
+  }
+  const { data, width, height } = shot;
+  const rows = [];
+  for (let y = 0; y < height; y += 1) {
+    let minX = width;
+    let maxX = -1;
+    let count = 0;
+    for (let x = 0; x < width; x += 1) {
+      const offset = (y * width + x) * 3;
+      const red = data[offset];
+      const green = data[offset + 1];
+      const blue = data[offset + 2];
+      if (red >= 200 && green >= 140 && blue <= 140 && red - blue >= 70 && green - blue >= 40) {
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+        count += 1;
+      }
+    }
+    if (count > 0) {
+      rows.push({ y, minX, maxX, count });
+    }
+  }
+  const clusters = [];
+  let current = null;
+  for (const row of rows) {
+    if (!current || row.y - current.maxY <= 4) {
+      if (!current) {
+        current = { minY: row.y, maxY: row.y, minX: row.minX, maxX: row.maxX, count: 0 };
+      } else {
+        current.maxY = row.y;
+        current.minX = Math.min(current.minX, row.minX);
+        current.maxX = Math.max(current.maxX, row.maxX);
+      }
+      current.count += row.count;
+    } else {
+      clusters.push(current);
+      current = { minY: row.y, maxY: row.y, minX: row.minX, maxX: row.maxX, count: row.count };
+    }
+  }
+  if (current) {
+    clusters.push(current);
+  }
+  const best = clusters
+    .filter((cluster) => cluster.maxX - cluster.minX >= 8 && cluster.maxY - cluster.minY <= 60)
+    .sort((left, right) => right.count - left.count)[0];
+  if (!best) {
+    return null;
+  }
+  const boxWidth = best.maxX - best.minX + 1;
+  const boxHeight = best.maxY - best.minY + 1;
+  return {
+    x: best.minX,
+    y: best.minY,
+    width: boxWidth,
+    height: boxHeight,
+    centerX: Math.round(best.minX + boxWidth / 2),
+    centerY: Math.round(best.minY + boxHeight / 2),
+    count: best.count,
+  };
+}
+
+function findBlueComponents() {
+  const shot = readScreenshotRgb();
+  if (!shot) {
+    return [];
+  }
+  const { data, width, height } = shot;
+  const mask = new Uint8Array(width * height);
+  for (let pixel = 0; pixel < width * height; pixel += 1) {
+    const offset = pixel * 3;
+    const red = data[offset];
+    const green = data[offset + 1];
+    const blue = data[offset + 2];
+    if (blue >= 180 && blue - red >= 90 && green >= 40 && green <= 170 && red <= 110) {
+      mask[pixel] = 1;
+    }
+  }
+  const visited = new Uint8Array(width * height);
+  const components = [];
+  const stack = [];
+  for (let start = 0; start < width * height; start += 1) {
+    if (!mask[start] || visited[start]) {
+      continue;
+    }
+    stack.length = 0;
+    stack.push(start);
+    visited[start] = 1;
+    let count = 0;
+    let minX = width;
+    let maxX = -1;
+    let minY = height;
+    let maxY = -1;
+    while (stack.length > 0) {
+      const pixel = stack.pop();
+      const x = pixel % width;
+      const y = Math.floor(pixel / width);
+      count += 1;
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
+      const neighbors = [
+        pixel - 1,
+        pixel + 1,
+        pixel - width,
+        pixel + width,
+      ];
+      for (const next of neighbors) {
+        if (next < 0 || next >= width * height || visited[next] || !mask[next]) {
+          continue;
+        }
+        if (next === pixel - 1 && x === 0) {
+          continue;
+        }
+        if (next === pixel + 1 && x === width - 1) {
+          continue;
+        }
+        visited[next] = 1;
+        stack.push(next);
+      }
+    }
+    if (count >= 60) {
+      const componentWidth = maxX - minX + 1;
+      const componentHeight = maxY - minY + 1;
+      components.push({
+        x: minX,
+        y: minY,
+        width: componentWidth,
+        height: componentHeight,
+        centerX: Math.round(minX + componentWidth / 2),
+        centerY: Math.round(minY + componentHeight / 2),
+        count,
+      });
+    }
+  }
+  return components.sort((left, right) => right.count - left.count);
 }
 
 async function clickButton(needle, options = {}) {
@@ -884,8 +1051,29 @@ async function runFullFlow(evidenceDir, home) {
 
   await assertPage("技能", "统一技能目录与来源", evidenceDir, "page-skills");
   await waitText("统一技能目录与来源");
-  await scrollUntilText("查看并清理");
-  await clickButton("查看并清理", { visibleOnly: true });
+  const cleanupMatch = await scrollUntilText("查看并清理");
+  if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    capture(evidenceDir, "debug-skills-cleanup-banner");
+    let cleanupPoint = cleanupMatch && cleanupMatch.centerX
+      ? { x: cleanupMatch.centerX, y: cleanupMatch.centerY }
+      : null;
+    if (!cleanupPoint) {
+      const blue = findBlueComponents()
+        .filter((component) => component.x > 240 && component.width >= 50 && component.width <= 300
+          && component.height >= 20 && component.height <= 60 && component.centerY < 830)
+        .sort((left, right) => right.centerY - left.centerY)[0];
+      if (blue) {
+        cleanupPoint = { x: blue.centerX, y: blue.centerY };
+      }
+    }
+    assert(cleanupPoint, "cleanup button not located on skills page");
+    run("xdotool", ["mousemove", String(cleanupPoint.x), String(cleanupPoint.y)]);
+    run("xdotool", ["click", "1"]);
+    await sleep(400);
+    log(`cleanup button clicked at ${cleanupPoint.x},${cleanupPoint.y}`);
+  } else {
+    await clickButton("查看并清理", { visibleOnly: true });
+  }
   await waitText("未使用技能清理");
   await waitText("覆盖质量");
   await waitText("仅移除客户端链接，不删除技能本体");
@@ -893,33 +1081,85 @@ async function runFullFlow(evidenceDir, home) {
   capture(evidenceDir, "cleanup-panel");
   run("xdotool", ["key", "Escape"]);
   invalidateItems();
+  await sleep(400);
   await waitTextGone("未使用技能清理");
   log("cleanup panel OK: coverage, empty prompt, notice");
 
-  await scrollUntilText("smoke-skill");
-  let row = (await findText("smoke-skill", { visibleOnly: true }));
-  assert(row, "smoke-skill row not found");
-  await clickItem(row);
+  const firstRowMatch = await scrollUntilText("smoke-skill");
+  let togglePoint = null;
+  if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    capture(evidenceDir, "debug-skills-row");
+    const rowPoint = firstRowMatch && firstRowMatch.centerX
+      ? { x: firstRowMatch.centerX, y: firstRowMatch.centerY }
+      : { x: 420, y: 480 };
+    run("xdotool", ["mousemove", String(rowPoint.x), String(rowPoint.y)]);
+    run("xdotool", ["click", "1"]);
+    await sleep(450);
+    log(`skill row clicked at ${rowPoint.x},${rowPoint.y} (highlight=${Boolean(firstRowMatch)})`);
+  } else {
+    const row = await findText("smoke-skill", { visibleOnly: true });
+    assert(row, "smoke-skill row not found");
+    await clickItem(row);
+  }
   await waitText("每客户端启用状态");
-  let toggle = await findButton("切换 smoke-skill 在 Codex 的启用状态", { visibleOnly: true });
-  assert(toggle, "skill toggle switch not found");
-  await clickItem(toggle);
+  if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    const toggle = findBlueComponents()
+      .filter((component) => component.centerX > 1100 && component.width >= 20 && component.width <= 50
+        && component.height >= 12 && component.height <= 30 && component.centerY < 830)
+      .sort((left, right) => right.count - left.count)[0];
+    assert(toggle, "enabled skill toggle switch not located");
+    togglePoint = { x: toggle.centerX, y: toggle.centerY };
+    log(`skill toggle located at ${togglePoint.x},${togglePoint.y}`);
+    run("xdotool", ["mousemove", String(togglePoint.x), String(togglePoint.y)]);
+    run("xdotool", ["click", "1"]);
+  } else {
+    const toggle = await findButton("切换 smoke-skill 在 Codex 的启用状态", { visibleOnly: true });
+    assert(toggle, "skill toggle switch not found");
+    await clickItem(toggle);
+  }
   await waitText("已禁用 smoke-skill @ Codex");
   capture(evidenceDir, "skill-disable");
-  await clickButton("关闭", { exact: true, visibleOnly: true });
+  if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    run("xdotool", ["key", "--clearmodifiers", "Escape"]);
+    await sleep(400);
+  } else {
+    await clickButton("关闭", { exact: true, visibleOnly: true });
+  }
   await waitTextGone("已禁用 smoke-skill @ Codex");
 
-  await scrollUntilText("smoke-skill");
-  row = await findText("smoke-skill", { visibleOnly: true });
-  assert(row, "smoke-skill row not clickable after disable");
-  await clickItem(row);
+  const secondRowMatch = await scrollUntilText("smoke-skill");
+  if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    const rowPoint = secondRowMatch && secondRowMatch.centerX
+      ? { x: secondRowMatch.centerX, y: secondRowMatch.centerY }
+      : { x: 420, y: 480 };
+    run("xdotool", ["mousemove", String(rowPoint.x), String(rowPoint.y)]);
+    run("xdotool", ["click", "1"]);
+    await sleep(450);
+    log(`skill row clicked after disable at ${rowPoint.x},${rowPoint.y} (highlight=${Boolean(secondRowMatch)})`);
+  } else {
+    const row = await findText("smoke-skill", { visibleOnly: true });
+    assert(row, "smoke-skill row not clickable after disable");
+    await clickItem(row);
+  }
   await waitText("每客户端启用状态");
-  toggle = await findButton("切换 smoke-skill 在 Codex 的启用状态", { visibleOnly: true });
-  assert(toggle, "skill toggle switch not found after disable");
-  await clickItem(toggle);
+  if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    assert(togglePoint, "skill toggle coordinates were not captured before disable");
+    run("xdotool", ["mousemove", String(togglePoint.x), String(togglePoint.y)]);
+    run("xdotool", ["click", "1"]);
+    log(`skill toggle re-enabled at ${togglePoint.x},${togglePoint.y}`);
+  } else {
+    const toggle = await findButton("切换 smoke-skill 在 Codex 的启用状态", { visibleOnly: true });
+    assert(toggle, "skill toggle switch not found after disable");
+    await clickItem(toggle);
+  }
   await waitText("已启用 smoke-skill @ Codex");
   capture(evidenceDir, "skill-enable");
-  await clickButton("关闭", { exact: true, visibleOnly: true });
+  if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    run("xdotool", ["key", "--clearmodifiers", "Escape"]);
+    await sleep(400);
+  } else {
+    await clickButton("关闭", { exact: true, visibleOnly: true });
+  }
   await waitTextGone("已启用 smoke-skill @ Codex");
   log("skill toggle OK: disable + enable receipts observed");
 }
