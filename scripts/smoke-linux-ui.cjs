@@ -588,7 +588,7 @@ async function scrollUntilText(needle, maxScrolls = 24) {
         }
         stableChecks = 0;
         const direction = delta > 0 ? "down" : "up";
-        const clicks = Math.min(2, Math.max(1, Math.round(Math.abs(delta) / 90)));
+        const clicks = Math.min(4, Math.max(1, Math.round(Math.abs(delta) / 32)));
         scrollPage(direction, clicks);
         await sleep(800);
         const nextBox = findFindHighlight();
@@ -783,6 +783,22 @@ function findBlueComponents() {
     }
   }
   return components.sort((left, right) => right.count - left.count);
+}
+
+function isSkillSheetOpen() {
+  const shot = readScreenshotRgb();
+  if (!shot) {
+    return false;
+  }
+  const { data, width, height } = shot;
+  const luma = (x, y) => {
+    if (x < 0 || x >= width || y < 0 || y >= height) {
+      return 0;
+    }
+    const offset = (y * width + x) * 3;
+    return 0.2126 * data[offset] + 0.7152 * data[offset + 1] + 0.0722 * data[offset + 2];
+  };
+  return luma(1000, 400) > 235 && luma(400, 400) < 200;
 }
 
 async function clickButton(needle, options = {}) {
@@ -1177,10 +1193,10 @@ async function runFullFlow(evidenceDir, home) {
   if (process.env.SMOKE_DISABLE_ATSPI === "1") {
     let rowY = (cleanupPoint ? cleanupPoint.y : 546) + 184;
     if (rowY > 780) {
-      const clicks = Math.ceil((rowY - 650) / 53);
+      const clicks = Math.ceil((rowY - 700) / 32);
       scrollPage("down", clicks);
       await sleep(1000);
-      rowY -= clicks * 53;
+      rowY -= clicks * 32;
     }
     rowPoint = { x: 420, y: Math.round(rowY) };
     capture(evidenceDir, "debug-skills-row");
@@ -1195,6 +1211,7 @@ async function runFullFlow(evidenceDir, home) {
     await clickItem(row);
   }
   if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    await waitUntil(() => isSkillSheetOpen(), 8000, "skill detail sheet to open");
     copyClickPoints = [[1000, 60], [900, 60]];
   }
   await waitText("每客户端启用状态");
@@ -1239,6 +1256,7 @@ async function runFullFlow(evidenceDir, home) {
     await clickItem(row);
   }
   if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    await waitUntil(() => isSkillSheetOpen(), 8000, "skill detail sheet to reopen");
     copyClickPoints = [[1000, 60], [900, 60]];
   }
   await waitText("每客户端启用状态");
