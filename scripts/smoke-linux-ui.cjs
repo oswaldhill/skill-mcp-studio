@@ -1075,6 +1075,15 @@ async function runFullFlow(evidenceDir, home) {
     await clickButton("查看并清理", { visibleOnly: true });
   }
   await waitText("未使用技能清理");
+  if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    await sleep(600);
+    capture(evidenceDir, "debug-cleanup-opened");
+    try {
+      log(`cleanup dialog text sample: ${JSON.stringify(copyPageText().slice(0, 600))}`);
+    } catch (error) {
+      log(`cleanup dialog text probe failed: ${error.message}`);
+    }
+  }
   await waitText("覆盖质量");
   await waitText("仅移除客户端链接，不删除技能本体");
   await waitText("日志覆盖不足，默认不勾选任何技能");
