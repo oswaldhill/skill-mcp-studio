@@ -17,6 +17,10 @@ fn self_signed_internal_mode() -> bool {
     std::env::var("SMS_MACOS_INTERNAL").ok().as_deref() == Some("1")
 }
 
+fn windows_self_signed_internal_mode() -> bool {
+    std::env::var("SMS_WINDOWS_INTERNAL").ok().as_deref() == Some("1")
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AuditOptions {
     pub path: PathBuf,
@@ -264,6 +268,32 @@ fn verify_windows_signature<R: Executor + ?Sized>(
     all: bool,
     errors: &mut Vec<String>,
 ) {
+    if windows_self_signed_internal_mode() {
+        let script =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../scripts/verify-windows-signature.ps1");
+        let mut spec = CommandSpec::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+            ])
+            .arg(script.to_string_lossy().into_owned())
+            .arg("-ArtifactPath")
+            .arg(target.to_string_lossy().into_owned())
+            .args(["-Mode", "internal"]);
+        if let Ok(expected) = std::env::var("WINDOWS_SIGNER_THUMBPRINT") {
+            let expected = expected.trim().to_string();
+            if !expected.is_empty() {
+                spec = spec.arg("-ExpectedThumbprint").arg(expected);
+            }
+        }
+        if let Err(error) = run_checked(runner, &spec, "PowerShell Get-AuthenticodeSignature") {
+            errors.push(error);
+        }
+        return;
+    }
     let mut args = vec!["verify".to_string(), "/pa".to_string()];
     if all {
         args.push("/all".to_string());
@@ -1128,8 +1158,10 @@ pub fn audit_dir<R: Executor + ?Sized>(
     if !platform.is_empty() {
         validate_checksums(path, &platform, &artifact_names, &mut errors);
     }
-    let release_eligible =
-        errors.is_empty() && !options.allow_unsigned_internal && !self_signed_internal_mode();
+    let release_eligible = errors.is_empty()
+        && !options.allow_unsigned_internal
+        && !self_signed_internal_mode()
+        && !windows_self_signed_internal_mode();
     AuditReport {
         platform,
         release_eligible,
@@ -1181,6 +1213,8 @@ pub fn run(root: &Path, args: &[String]) -> Result<(), String> {
             println!("内部 unsigned 候选：release_eligible=false，禁止公开");
         } else if self_signed_internal_mode() {
             println!("内部自签名候选：release_eligible=false，禁止公开");
+        } else if windows_self_signed_internal_mode() {
+            println!("内部 Windows 自签名候选：release_eligible=false，禁止公开");
         }
         Ok(())
     } else {

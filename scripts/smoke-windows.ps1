@@ -1,6 +1,8 @@
 param(
   [string]$ArtifactDir = "release\windows-x64",
   [string]$EvidenceDir = "smoke-evidence",
+  [string]$ExpectedCommit = "",
+  [string]$ExpectedThumbprint = "",
   [string]$ExpectedTag = "v1.0.2",
   [string]$ExpectedVersion = "1.0.2",
   [int]$ExpectedBuild = 250
@@ -23,20 +25,6 @@ function Assert-True([bool]$condition, [string]$message) {
   if (-not $condition) { throw $message }
 }
 
-function Get-Signtool {
-  $kits = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
-  if (Test-Path $kits) {
-    $candidate = Get-ChildItem $kits -Filter signtool.exe -Recurse -ErrorAction SilentlyContinue |
-      Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
-      Sort-Object FullName -Descending |
-      Select-Object -First 1
-    if ($candidate) { return $candidate.FullName }
-  }
-  $command = Get-Command signtool.exe -ErrorAction SilentlyContinue
-  if ($command) { return $command.Source }
-  throw "signtool.exe not found"
-}
-
 function Test-ArtifactMetadata {
   $statusPath = Join-Path $ArtifactDir "release-status.json"
   if (-not (Test-Path $statusPath)) {
@@ -45,12 +33,27 @@ function Test-ArtifactMetadata {
   Assert-True (Test-Path $statusPath) "missing release-status.json or release-status.windows-x64.json"
   $status = Get-Content $statusPath -Raw | ConvertFrom-Json
   Assert-True ($status.platform -eq "windows-x64") "release-status platform mismatch: $($status.platform)"
-  Assert-True ($status.mode -eq "public") "release-status mode mismatch: $($status.mode)"
-  Assert-True ($status.release_eligible -eq $true) "release-status release_eligible is not true"
+  Assert-True ($status.mode -eq "internal") "release-status mode is not internal: $($status.mode)"
+  Assert-True ($status.distribution -eq "internal") "release-status distribution is not internal: $($status.distribution)"
+  Assert-True ($status.signing -eq "self-signed") "release-status signing is not self-signed: $($status.signing)"
+  Assert-True ($status.release_eligible -eq $false) "release-status release_eligible is not false"
   Assert-True ($status.signed -eq $true) "release-status signed is not true"
+  Assert-True ($status.notarized -eq $false) "release-status notarized is not false"
+  Assert-True ($ExpectedCommit -match '^[0-9a-f]{40}$') "ExpectedCommit must be a full lowercase 40-character commit SHA"
+  Assert-True ($status.commit -eq $ExpectedCommit) "release-status commit mismatch: $($status.commit)"
   Assert-True ($status.version -eq $ExpectedVersion) "release-status version mismatch: $($status.version)"
   Assert-True ($status.tag -eq $ExpectedTag) "release-status tag mismatch: $($status.tag)"
-  Write-Log "release-status.json OK (commit=$($status.commit), tag=$($status.tag), version=$($status.version))"
+
+  $expectedSigner = $ExpectedThumbprint.Replace(" ", "").ToUpperInvariant()
+  if ([string]::IsNullOrWhiteSpace($expectedSigner) -and -not [string]::IsNullOrWhiteSpace([string]$status.signer_thumbprint)) {
+    $expectedSigner = ([string]$status.signer_thumbprint).Replace(" ", "").ToUpperInvariant()
+  }
+  Assert-True ($expectedSigner -match '^[0-9A-F]{40}$') "ExpectedThumbprint or release-status signer_thumbprint must be a 40-character hex thumbprint"
+  if (-not [string]::IsNullOrWhiteSpace([string]$status.signer_thumbprint)) {
+    Assert-True (([string]$status.signer_thumbprint).Replace(" ", "").ToUpperInvariant() -eq $expectedSigner) "release-status signer_thumbprint mismatch"
+  }
+  $script:ExpectedSignerThumbprint = $expectedSigner
+  Write-Log "release-status.json OK (mode=internal, release_eligible=false, commit=$($status.commit), tag=$($status.tag), version=$($status.version), signer=$expectedSigner)"
 
   $sumPath = Join-Path $ArtifactDir "SHA256SUMS.windows-x64"
   Assert-True (Test-Path $sumPath) "missing SHA256SUMS.windows-x64"
@@ -71,14 +74,17 @@ function Test-ArtifactMetadata {
 }
 
 function Test-ArtifactSignatures {
-  $signtool = Get-Signtool
+  $verifier = Join-Path $PSScriptRoot "verify-windows-signature.ps1"
   $files = @(Get-ChildItem -Path $ArtifactDir -File | Where-Object { $_.Extension -in ".exe", ".msi" })
   Assert-True ($files.Count -ge 3) "expected at least 3 signed artifacts, got $($files.Count)"
   foreach ($file in $files) {
-    & $signtool verify /pa /v $file.FullName | Out-Null
-    Assert-True ($LASTEXITCODE -eq 0) "signtool verify failed: $($file.Name)"
+    $signature = & $verifier -ArtifactPath $file.FullName -Mode internal `
+      -ExpectedThumbprint $script:ExpectedSignerThumbprint
+    Assert-True ($signature.self_signed -eq $true) "Authenticode signer is not self-signed: $($file.Name)"
+    Assert-True ($signature.thumbprint -eq $script:ExpectedSignerThumbprint) "Authenticode signer mismatch: $($file.Name)"
+    Write-Log "Authenticode OK: $($file.Name) mode=internal status=$($signature.status) signer=$($signature.thumbprint)"
   }
-  Write-Log "Authenticode signatures OK ($($files.Count) files)"
+  Write-Log "Authenticode signatures OK ($($files.Count) files, internal self-signed, signer=$script:ExpectedSignerThumbprint)"
 }
 
 function Find-InstallDir([string[]]$hints) {
@@ -275,7 +281,7 @@ function Test-MsiInstall {
   Write-Log "MSI uninstall OK"
 }
 
-Write-Log "Windows smoke test start (tag=$ExpectedTag version=$ExpectedVersion build=$ExpectedBuild)"
+Write-Log "Windows smoke test start (commit=$ExpectedCommit tag=$ExpectedTag version=$ExpectedVersion build=$ExpectedBuild)"
 Test-ArtifactMetadata
 Test-ArtifactSignatures
 Invoke-CliSmoke (Join-Path $ArtifactDir "skill-mcp-studio-x86_64-pc-windows-msvc.exe") "standalone"
@@ -283,9 +289,12 @@ Test-NsisInstall
 Test-MsiInstall
 $summary = [ordered]@{
   ok = $true
+  commit = $ExpectedCommit
   tag = $ExpectedTag
   version = $ExpectedVersion
   build = $ExpectedBuild
+  mode = "internal"
+  signer_thumbprint = $script:ExpectedSignerThumbprint
   checks = @(
     "artifact-metadata",
     "sha256",

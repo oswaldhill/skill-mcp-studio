@@ -58,7 +58,7 @@ fn draft_release_accepts_internal_macos_without_publishing() {
         ".mode == \"internal\" and .distribution == \"internal\" and .signing == \"self-signed\"",
         ".release_eligible == false and .notarized == false",
         "Internal self-signed macOS artifact: not notarized and not publicly distributable",
-        "Add internal macOS distribution notice",
+        "Add internal distribution notices",
         "--draft",
         "--draft=true",
         "test \"$IS_DRAFT\" = \"true\"",
@@ -72,11 +72,22 @@ fn draft_release_accepts_internal_macos_without_publishing() {
 }
 
 #[test]
-fn windows_signing_and_smoke_paths_are_preserved() {
+fn windows_internal_signing_never_installs_root_and_binds_smoke_commit() {
     let build = workflow("build-windows.yml");
     for required in [
         "signtool sign",
-        "signtool verify /pa /v",
+        "Require internal self-signed Authenticode signing credentials",
+        "SubjectName.RawData",
+        "WINDOWS_SIGNER_THUMBPRINT",
+        "./scripts/verify-windows-signature.ps1",
+        "mode = \"internal\"",
+        "distribution = \"internal\"",
+        "signing = \"self-signed\"",
+        "release_eligible = $false",
+        "signed = $true",
+        "notarized = $false",
+        "signer_thumbprint = $env:WINDOWS_SIGNER_THUMBPRINT",
+        "SMS_WINDOWS_INTERNAL",
         "Smoke test built-in and standalone CLI with isolated profile",
         "Upload verified Windows artifacts",
     ] {
@@ -86,15 +97,100 @@ fn windows_signing_and_smoke_paths_are_preserved() {
         );
     }
 
+    let release = workflow("release.yml");
+    for required in [
+        "Verify Windows artifact and signatures",
+        "./scripts/verify-windows-signature.ps1",
+        "$status.mode -ne \"internal\"",
+        "$status.distribution -ne \"internal\"",
+        "$status.signing -ne \"self-signed\"",
+        "$status.release_eligible -ne $false",
+        "$status.notarized -ne $false",
+        "SMS_WINDOWS_INTERNAL",
+        "内部 Windows 构建说明",
+        "受信任的根证书颁发机构",
+        "self-signed",
+    ] {
+        assert!(
+            release.contains(required),
+            "release.yml missing {required:?}"
+        );
+    }
+
     let smoke = workflow("smoke-windows.yml");
     for required in [
-        "Trust Windows signing certificate",
+        "expected_commit",
+        "Verify artifact source commit",
+        "-ExpectedCommit $env:EXPECTED_COMMIT",
+        "-ExpectedThumbprint $expectedThumbprint",
         "Run Windows install and smoke tests",
         "Upload smoke evidence",
     ] {
         assert!(
             smoke.contains(required),
             "smoke-windows.yml missing {required:?}"
+        );
+    }
+
+    for (name, text) in [
+        ("build-windows.yml", &build),
+        ("release.yml", &release),
+        ("smoke-windows.yml", &smoke),
+    ] {
+        assert!(
+            !text.contains("X509Store"),
+            "{name} must not import the signing certificate into a trust store"
+        );
+        assert!(
+            !text.contains("store.Add($cert)"),
+            "{name} must not trust the supplied Windows signing certificate"
+        );
+        assert!(
+            !text.contains("Trust Windows signing certificate"),
+            "{name} must not install or trust the supplied certificate"
+        );
+        assert!(
+            !text.contains("signtool verify /pa /v"),
+            "{name} must not require the self-signed root to pass the OS trust chain"
+        );
+    }
+
+    let smoke_script = fs::read_to_string(workspace_root().join("scripts/smoke-windows.ps1"))
+        .expect("read scripts/smoke-windows.ps1");
+    for required in [
+        "[string]$ExpectedCommit",
+        "[string]$ExpectedThumbprint",
+        "($status.commit -eq $ExpectedCommit)",
+        "($status.mode -eq \"internal\")",
+        "($status.distribution -eq \"internal\")",
+        "($status.signing -eq \"self-signed\")",
+        "($status.release_eligible -eq $false)",
+        "($status.notarized -eq $false)",
+        "verify-windows-signature.ps1",
+        "commit = $ExpectedCommit",
+    ] {
+        assert!(
+            smoke_script.contains(required),
+            "scripts/smoke-windows.ps1 missing {required:?}"
+        );
+    }
+    assert!(
+        !smoke_script.contains("Get-Signtool"),
+        "smoke script must not fall back to signtool default-trust verification"
+    );
+
+    let signature_script =
+        fs::read_to_string(workspace_root().join("scripts/verify-windows-signature.ps1"))
+            .expect("read scripts/verify-windows-signature.ps1");
+    for required in [
+        "$allowedStatuses = @(\"Valid\", \"UnknownError\", \"NotTrusted\")",
+        "$subjectBytes -eq $issuerBytes",
+        "Authenticode signer thumbprint mismatch",
+        "$ExpectedThumbprint",
+    ] {
+        assert!(
+            signature_script.contains(required),
+            "scripts/verify-windows-signature.ps1 missing {required:?}"
         );
     }
 }
