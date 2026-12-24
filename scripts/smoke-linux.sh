@@ -88,9 +88,15 @@ run_ui() {
   local app_path="$2"
   local label="$3"
   local ui_log="$EVIDENCE_DIR/logs/${label}-ui.log"
+  local app_preload=""
+  if [ "$label" = "appimage-ui" ] && [ -r /usr/lib/x86_64-linux-gnu/libglib-2.0.so.0 ]; then
+    app_preload="/usr/lib/x86_64-linux-gnu/libglib-2.0.so.0"
+    log "AppImage UI uses system GLib compatibility preload: $app_preload"
+  fi
 
   APP_PATH="$app_path" EVIDENCE_DIR="$EVIDENCE_DIR" UI_LOG="$ui_log" UI_MODE="$mode" \
     EXPECTED_VERSION="$EXPECTED_VERSION" EXPECTED_BUILD="$EXPECTED_BUILD" \
+    SMOKE_APP_LD_PRELOAD="$app_preload" \
     xvfb-run -a dbus-run-session -- bash -c '
       set -euo pipefail
       export XDG_RUNTIME_DIR="$(mktemp -d)"
