@@ -539,15 +539,31 @@ async function scrollUntilText(needle, maxScrolls = 24) {
     let box = findFindHighlight();
     if (box) {
       const targetY = 390;
-      for (let attempt = 0; attempt < 30; attempt += 1) {
+      let stableChecks = 0;
+      for (let attempt = 0; attempt < 25; attempt += 1) {
         const delta = box.centerY - targetY;
-        if (Math.abs(delta) < 25) {
-          break;
+        if (Math.abs(delta) < 20) {
+          await sleep(600);
+          const settled = findFindHighlight();
+          if (settled && Math.abs(settled.centerY - targetY) < 25) {
+            box = settled;
+            stableChecks += 1;
+            if (stableChecks >= 2) {
+              break;
+            }
+          } else {
+            stableChecks = 0;
+            if (settled) {
+              box = settled;
+            }
+          }
+          continue;
         }
+        stableChecks = 0;
         const direction = delta > 0 ? "down" : "up";
-        const clicks = Math.min(3, Math.max(1, Math.round(Math.abs(delta) / 80)));
+        const clicks = Math.min(2, Math.max(1, Math.round(Math.abs(delta) / 90)));
         scrollPage(direction, clicks);
-        await sleep(300);
+        await sleep(800);
         const nextBox = findFindHighlight();
         if (!nextBox) {
           break;
@@ -556,7 +572,7 @@ async function scrollUntilText(needle, maxScrolls = 24) {
       }
     }
     run("xdotool", ["key", "--clearmodifiers", "Escape"]);
-    await sleep(350);
+    await sleep(500);
     if (box) {
       log(`find highlight for '${needle}': ${JSON.stringify(box)}`);
     }
