@@ -256,7 +256,7 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get remove -y skill-mcp-studio > "$EVIDE
 
 log "installing rpm"
 sudo rpm -ivh --nodeps "$RPM" > "$EVIDENCE_DIR/logs/rpm-install.log" 2>&1
-sudo rpm -qpl skill-mcp-studio > "$EVIDENCE_DIR/logs/rpm-installed-files.log"
+sudo rpm -ql skill-mcp-studio > "$EVIDENCE_DIR/logs/rpm-installed-files.log"
 assert_exe /usr/bin/skill-mcp-studio
 assert_exe /usr/lib/skill-mcp-studio/binaries/skill-mcp-studio-cli
 assert_cli "rpm-builtin" /usr/lib/skill-mcp-studio/binaries/skill-mcp-studio-cli "$CLI_HOME"
