@@ -14,13 +14,26 @@ pub enum SnapshotComparisonStatus {
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AgentSnapshot {
+    pub aliases: Vec<String>,
+    pub app_paths: Vec<String>,
     pub auto_configurable: bool,
+    pub cli_paths: Vec<String>,
+    pub config_paths: Vec<String>,
+    pub expanded_paths: Vec<String>,
     pub fix_supported: bool,
+    pub has_explicit_attach: bool,
     pub install_state: String,
     pub installed: bool,
+    pub is_agent: bool,
+    pub mcp_attach: Vec<String>,
     pub mcp_config_path: Option<String>,
     pub name: String,
+    pub skill_link_form: crate::cleanup::SkillLinkForm,
+    pub skills_compliant: bool,
+    pub skills_dir_found: bool,
+    pub skills_enabled_count: usize,
     pub skills_paths: Vec<String>,
+    pub skills_total: usize,
     pub supports_mcp: bool,
     pub r#type: String,
 }
@@ -123,6 +136,7 @@ pub struct DshMarketResult {
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DshPatchStats {
     pub entries: usize,
+    pub has_secrets: bool,
     pub layers: usize,
     pub redacted: bool,
 }
@@ -659,6 +673,18 @@ pub struct SkillRow {
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct SkillMeta {
+    pub cli: String,
+    pub cli_basis: String,
+    pub description: String,
+    pub homepage: String,
+    pub is_cli: bool,
+    pub name: String,
+    pub updated_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub version: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SkillUpdateCheck {
     pub checked_at: chrono::DateTime<chrono::Utc>,
     pub errors: Vec<String>,
@@ -677,7 +703,10 @@ pub struct SkillUpdateItem {
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SkillsSnapshot {
     pub clients_states: Vec<ClientSkillState>,
+    pub nested_meta: std::collections::BTreeMap<String, SkillMeta>,
     pub skill_count: usize,
+    pub skill_meta: std::collections::BTreeMap<String, SkillMeta>,
+    pub skill_nesting: std::collections::BTreeMap<String, Vec<String>>,
     pub skills: Vec<String>,
     pub unified_dir: String,
 }
@@ -806,6 +835,7 @@ pub const SNAPSHOT_CONTRACT_TYPE_NAMES: &[&str] = &[
     "SkillMarketPage",
     "SkillMarketPreview",
     "SkillMarketPreviewItem",
+    "SkillMeta",
     "SkillProvenance",
     "SkillProvenanceGroup",
     "SkillProvenanceItem",
@@ -896,6 +926,7 @@ pub fn assert_snapshot_contract_types_exist() {
     assert_type::<SkillMarketPage>();
     assert_type::<SkillMarketPreview>();
     assert_type::<SkillMarketPreviewItem>();
+    assert_type::<SkillMeta>();
     assert_type::<SkillProvenance>();
     assert_type::<SkillProvenanceGroup>();
     assert_type::<SkillProvenanceItem>();

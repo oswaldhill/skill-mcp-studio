@@ -13,8 +13,10 @@ use sms_foundation::permissions::sync_parent_dir;
 use sms_foundation::{Clock, FileLock};
 use uuid::Uuid;
 
-use crate::backup::DshBackupStore;
-use crate::plugins::{is_protected_profile, scan_profile, DshPaths, NON_PROFILE_DIRS};
+use crate::backup::{profile_file_count, DshBackupStore};
+use crate::plugins::{
+    is_protected_profile, scan_profile, DshPaths, CORDIS_PATCH_FILE, NON_PROFILE_DIRS,
+};
 
 pub fn validate_profile_name(name: &str) -> Result<(), AppError> {
     if name.is_empty() || name.len() > 128 || name != name.trim() {
@@ -167,12 +169,24 @@ pub fn preview_delete_dsh_profile(
     } else {
         0
     };
+    let backup_file_count = profile_file_count(&directory);
     let mut reasons = Vec::new();
     if !manifest_ok {
         reasons.push(
             "无法统计该 profile 的插件数，为安全起见不允许删除 (cannot verify profile manifest)"
                 .to_string(),
         );
+    }
+    match backup_file_count {
+        Ok(0) => reasons.push(
+            "profile 目录为空（没有可备份文件），不允许删除 (profile has no files to back up)"
+                .to_string(),
+        ),
+        Ok(_) => {}
+        Err(error) => reasons.push(format!(
+            "无法备份该 profile，不允许删除 (profile cannot be backed up safely)：{}",
+            error.message
+        )),
     }
     if is_protected_profile(name) {
         reasons.push(format!(
@@ -203,6 +217,7 @@ fn new_receipt(
     status: ReceiptStatus,
     verification: VerificationState,
     changed: Vec<String>,
+    sensitivity: Sensitivity,
     receipt_time: DateTime<Utc>,
 ) -> OperationReceipt {
     OperationReceipt {
@@ -213,20 +228,25 @@ fn new_receipt(
         items: Vec::new(),
         occurred_at: receipt_time,
         recovery: None,
-        sensitivity: Sensitivity::Secret,
+        sensitivity,
         status,
         targets: vec![format!("dsh_profile:{name}")],
         verification,
     }
 }
 
-fn delete_plan_receipt(name: &str, receipt_time: DateTime<Utc>) -> OperationReceipt {
+fn delete_plan_receipt(
+    name: &str,
+    sensitivity: Sensitivity,
+    receipt_time: DateTime<Utc>,
+) -> OperationReceipt {
     let target = format!("dsh_profile:{name}");
     let mut receipt = new_receipt(
         name,
         ReceiptStatus::Planned,
         VerificationState::Planned,
         Vec::new(),
+        sensitivity,
         receipt_time,
     );
     receipt.items.push(OperationTargetReceipt {
@@ -261,7 +281,14 @@ fn delete_result_receipt(
         path: Some(backup.record.path.clone()),
         skill: Some(name.to_string()),
     };
-    let mut receipt = new_receipt(name, status, verification, changed.clone(), receipt_time);
+    let mut receipt = new_receipt(
+        name,
+        status,
+        verification,
+        changed.clone(),
+        backup.sensitivity,
+        receipt_time,
+    );
     receipt.backup = Some(backup.record.clone());
     receipt.recovery = Some(recovery.clone());
     receipt.items.push(OperationTargetReceipt {
@@ -301,11 +328,20 @@ pub fn delete_dsh_profile(
     }
 
     let receipt_time = clock.now();
+    let profile_dir = profile_directory(paths, &request.name)?;
+    let planned_sensitivity = if fs::symlink_metadata(profile_dir.join(CORDIS_PATCH_FILE)).is_ok() {
+        Sensitivity::Secret
+    } else {
+        Sensitivity::Internal
+    };
     if request.dry_run {
-        return Ok(delete_plan_receipt(&request.name, receipt_time));
+        return Ok(delete_plan_receipt(
+            &request.name,
+            planned_sensitivity,
+            receipt_time,
+        ));
     }
 
-    let profile_dir = profile_directory(paths, &request.name)?;
     let backup_dir = paths.backups_dir();
     if let Ok(metadata) = fs::symlink_metadata(backup_dir) {
         if is_link_like(&metadata) || !metadata.is_dir() {

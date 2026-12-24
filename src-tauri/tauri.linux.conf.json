@@ -6,6 +6,9 @@
       "rpm",
       "appimage"
     ],
+    "resources": {
+      "binaries/skill-mcp-studio-cli": "binaries/skill-mcp-studio-cli"
+    },
     "linux": {
       "deb": {
         "depends": [

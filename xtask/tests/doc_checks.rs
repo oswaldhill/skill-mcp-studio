@@ -25,7 +25,7 @@ fn real_contracts_pass_and_check_is_read_only() {
     let before = snapshot_tree(temp.path());
     let summary = doc_checks::check_contracts(temp.path()).expect("contracts");
     assert!(summary.contains("167"));
-    assert!(summary.contains("342"));
+    assert!(summary.contains("343"));
     assert_eq!(snapshot_tree(temp.path()), before);
 }
 
@@ -125,8 +125,8 @@ fn task20_group_coverage_and_product_plan_semantics_are_checked() {
     assert!(doc_checks::validate_plan_and_product(&arch, &plan, &product, &schema).is_empty());
 
     let wrong_count = plan.replacen(
-        "**167 个命令、342 个 DTO 类型**",
-        "**166 个命令、342 个 DTO 类型**",
+        "**167 个命令、343 个 DTO 类型**",
+        "**166 个命令、343 个 DTO 类型**",
         1,
     );
     assert_ne!(wrong_count, plan);
@@ -151,8 +151,8 @@ fn check_contracts_accumulates_multiple_errors_without_writing() {
     let plan_path = temp.path().join(PLAN);
     let mut plan = fs::read_to_string(&plan_path).expect("plan");
     plan = plan.replacen(
-        "**167 个命令、342 个 DTO 类型**",
-        "**166 个命令、342 个 DTO 类型**",
+        "**167 个命令、343 个 DTO 类型**",
+        "**166 个命令、343 个 DTO 类型**",
         1,
     );
     plan.push_str("\n166 个命令\n");

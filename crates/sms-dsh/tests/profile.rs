@@ -175,3 +175,68 @@ fn last_profile_check_ignores_node_modules_and_hidden_directories() {
     assert!(preview.reason.contains("最后一个"));
     env.assert_unchanged().expect("preview is read-only");
 }
+
+#[test]
+fn zero_file_profile_is_rejected_before_creating_a_manifest_only_backup() {
+    let (env, paths) = setup();
+    write_profile(&paths, "sibling", json!({}), json!([]));
+    fs::create_dir_all(paths.profiles_dir().join("zero")).expect("zero-file profile");
+
+    let preview = preview_delete_dsh_profile(&paths, "zero").expect("preview");
+    assert!(!preview.allowed);
+    assert!(preview.backup_required);
+    assert!(preview.reason.contains("没有可备份文件") || preview.reason.contains("no files"));
+
+    let delete_error = delete_dsh_profile(
+        &paths,
+        &DeleteProfileRequest {
+            confirm_name: "zero".to_string(),
+            dry_run: false,
+            name: "zero".to_string(),
+        },
+        env.clock.as_ref(),
+    )
+    .expect_err("zero-file profile deletion must be rejected");
+    assert_eq!(delete_error.code, ErrorCode::BlockedPolicy);
+    assert!(paths.profiles_dir().join("zero").is_dir());
+    assert!(!paths.backups_dir().exists());
+
+    let backup_error = DshBackupStore::new(&paths)
+        .create_profile_backup("zero", env.clock.as_ref())
+        .expect_err("zero-file profile backup must be rejected");
+    assert_eq!(backup_error.code, ErrorCode::BlockedPolicy);
+    assert!(!paths.backups_dir().exists());
+    env.assert_unchanged()
+        .expect("rejected deletion writes nothing");
+}
+
+#[test]
+fn delete_receipt_sensitivity_matches_backup_metadata() {
+    let (env, paths) = setup();
+    write_profile(&paths, "sibling", json!({}), json!([]));
+    let plain = paths.profiles_dir().join("plain");
+    fs::create_dir_all(&plain).expect("plain profile");
+    fs::write(plain.join("package.json"), br#"{"name":"plain"}"#).expect("plain manifest");
+
+    let receipt = delete_dsh_profile(
+        &paths,
+        &DeleteProfileRequest {
+            confirm_name: "plain".to_string(),
+            dry_run: false,
+            name: "plain".to_string(),
+        },
+        env.clock.as_ref(),
+    )
+    .expect("delete plain profile");
+    assert_eq!(receipt.status, ReceiptStatus::Succeeded);
+    assert_eq!(receipt.sensitivity, Sensitivity::Internal);
+    let backup = receipt.backup.as_ref().expect("backup record");
+    assert!(!backup.sensitive);
+    let entries = DshBackupStore::new(&paths)
+        .list_backups()
+        .expect("list backups");
+    assert_eq!(entries.len(), 1);
+    assert!(!entries[0].contains_secrets);
+    assert!(!entries[0].sensitive);
+    env.assert_unchanged().expect("isolated temp files only");
+}

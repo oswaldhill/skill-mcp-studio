@@ -134,6 +134,7 @@ pub fn patch_stats(path: &Path) -> DshPatchStats {
         Err(_) => {
             return DshPatchStats {
                 entries: 0,
+                has_secrets: false,
                 layers: 0,
                 redacted: true,
             };
@@ -164,6 +165,7 @@ pub fn patch_stats(path: &Path) -> DshPatchStats {
     }
     DshPatchStats {
         entries,
+        has_secrets: true,
         layers,
         redacted: true,
     }

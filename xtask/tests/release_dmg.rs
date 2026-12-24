@@ -33,6 +33,13 @@ fn seed_inputs(temp: &TempDir) -> (PathBuf, PathBuf, PathBuf) {
         "skill-mcp-studio.app/Contents/Resources/binaries/skill-mcp-studio-cli",
         b"synthetic-embedded-cli",
     );
+    for locale in ["zh.json", "en.json"] {
+        write_file(
+            temp.path(),
+            &format!("skill-mcp-studio.app/Contents/Resources/locale/{locale}"),
+            b"{}",
+        );
+    }
     write_file(
         temp.path(),
         "dist/skill-mcp-studio-aarch64-apple-darwin",

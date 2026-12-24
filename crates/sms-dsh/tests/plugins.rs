@@ -180,6 +180,37 @@ fn node_modules_is_not_a_profile() {
 }
 
 #[test]
+fn patch_stats_reports_declared_secrets() {
+    let (env, paths) = setup();
+    write_profile(
+        &paths,
+        "secret",
+        &[],
+        &[],
+        Some("- id: example\n  config:\n    apiKey: synthetic-token\n"),
+        &[],
+    );
+    write_profile(&paths, "plain", &[], &[], None, &[]);
+    let report = scan_profiles(paths.profiles_dir());
+    let secret = report
+        .profiles
+        .iter()
+        .find(|profile| profile.name == "secret")
+        .expect("secret profile");
+    let plain = report
+        .profiles
+        .iter()
+        .find(|profile| profile.name == "plain")
+        .expect("plain profile");
+    let secret_json = serde_json::to_value(&secret.patch).expect("secret patch json");
+    assert_eq!(secret_json["has_secrets"], json!(true));
+    assert_eq!(secret_json["redacted"], json!(true));
+    let plain_json = serde_json::to_value(&plain.patch).expect("plain patch json");
+    assert_eq!(plain_json["has_secrets"], json!(false));
+    env.assert_unchanged().expect("read-only scan");
+}
+
+#[test]
 fn missing_profiles_dir_reports_reason() {
     let (env, paths) = setup();
     let missing = paths.dsh_home().join("not-there");

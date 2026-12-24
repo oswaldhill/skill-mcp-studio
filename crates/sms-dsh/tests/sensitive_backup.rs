@@ -184,6 +184,40 @@ fn write_conflicting_archive(backup_dir: &Path, backup_id: &str) -> PathBuf {
     archive_path
 }
 
+fn write_manifest_only_archive(backup_dir: &Path, backup_id: &str) -> PathBuf {
+    let manifest = json!({
+        "schema_version": 1,
+        "profile": "zero",
+        "created_at": "2026-12-22T04:00:00Z",
+        "contains_secrets": false,
+        "files": []
+    });
+    let manifest_bytes = serde_json::to_vec_pretty(&manifest).expect("manifest json");
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+    {
+        let mut builder = tar::Builder::new(&mut encoder);
+        let mut header = tar::Header::new_gnu();
+        header.set_path("manifest.json").expect("manifest path");
+        header.set_size(manifest_bytes.len() as u64);
+        header.set_mode(0o600);
+        header.set_mtime(0);
+        header.set_cksum();
+        builder
+            .append_data(&mut header, "manifest.json", Cursor::new(manifest_bytes))
+            .expect("append manifest");
+        builder.finish().expect("finish archive");
+    }
+    let bytes = encoder.finish().expect("compress archive");
+    let archive_path = backup_dir.join(format!("{backup_id}.tar.gz"));
+    fs::write(&archive_path, &bytes).expect("write archive");
+    fs::write(
+        backup_dir.join(format!("{backup_id}.sha256")),
+        format!("{}\n", sha256_bytes(&bytes)),
+    )
+    .expect("write digest");
+    archive_path
+}
+
 struct RecordingRunner {
     specs: Mutex<Vec<ProcessSpec>>,
 }
@@ -314,6 +348,30 @@ fn profile_delete_guards_cover_last_desktop_and_empty_profiles() {
 }
 
 #[test]
+fn legacy_manifest_only_backup_is_not_listed_or_restored() {
+    let (env, paths) = setup();
+    write_profile(&paths, "work", &[], &[], None, &[]);
+    fs::create_dir_all(paths.backups_dir()).expect("backups directory");
+    let backup_id = "dsh_zero_20261222T040000.000000Z_00000000";
+    write_manifest_only_archive(paths.backups_dir(), backup_id);
+
+    let store = DshBackupStore::new(&paths);
+    let entries = store.list_backups().expect("list backups");
+    assert!(entries.iter().all(|entry| entry.backup_id != backup_id));
+    let error = store
+        .plan_restore(&RestoreBackupRequest {
+            backup_id: backup_id.to_string(),
+            dry_run: true,
+            source_kind: BackupSourceKind::DshProfile,
+            target_name: Some("restored".to_string()),
+        })
+        .expect_err("manifest-only backup must not be restorable");
+    assert_eq!(error.code, ErrorCode::BlockedPolicy);
+    assert!(error.message.contains("no files"));
+    env.assert_unchanged().expect("isolated temp files only");
+}
+
+#[test]
 fn sensitive_backup_is_private_and_blocked_from_cloud_sync_and_export() {
     let (env, paths) = setup();
     write_profile(
@@ -383,6 +441,14 @@ fn sensitive_backup_is_private_and_blocked_from_cloud_sync_and_export() {
     assert_eq!(plain.sensitivity, Sensitivity::Internal);
     assert_eq!(plain.record.mode, 0o600);
     assert!(mode_matches(&plain.archive_path, 0o600).expect("plain archive still private"));
+    let report = scan_profiles(paths.profiles_dir());
+    let patch_secrets: BTreeMap<&str, bool> = report
+        .profiles
+        .iter()
+        .map(|profile| (profile.name.as_str(), profile.patch.has_secrets))
+        .collect();
+    assert_eq!(patch_secrets["work"], sensitive.contains_secrets);
+    assert_eq!(patch_secrets["plain"], plain.contains_secrets);
 
     let entries = store.list_backups().expect("list backups");
     assert_eq!(entries.len(), 2);

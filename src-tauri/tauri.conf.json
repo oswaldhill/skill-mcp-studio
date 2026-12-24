@@ -45,8 +45,9 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "resources": [
-      "binaries/skill-mcp-studio-cli"
-    ]
+    "resources": {
+      "../locale/zh.json": "locale/zh.json",
+      "../locale/en.json": "locale/en.json"
+    }
   }
 }

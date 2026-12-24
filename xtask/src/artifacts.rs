@@ -12,6 +12,10 @@ const MIB: u64 = 1024 * 1024;
 const APP_SIZE_LIMIT: u64 = 80 * MIB;
 const CLI_SIZE_LIMIT: u64 = 20 * MIB;
 const MAC_EMBEDDED_CLI: &str = "Contents/Resources/binaries/skill-mcp-studio-cli";
+const MAC_LOCALE_RESOURCES: [&str; 2] = [
+    "Contents/Resources/locale/zh.json",
+    "Contents/Resources/locale/en.json",
+];
 
 fn macos_internal_mode() -> bool {
     std::env::var("SMS_MACOS_INTERNAL").ok().as_deref() == Some("1")
@@ -403,6 +407,11 @@ fn audit_macos_app<R: Executor + ?Sized>(
         errors.push(format!(
             "{label} 内置 CLI 路径错误，缺少 {MAC_EMBEDDED_CLI}"
         ));
+    }
+    for relative in MAC_LOCALE_RESOURCES {
+        if !is_regular_file(&app.join(relative)) {
+            errors.push(format!("{label} 缺少内置语言包 {relative}"));
+        }
     }
     let app_small_enough = check_size(app, APP_SIZE_LIMIT, &format!("{label}（App）"), errors);
     if is_regular_file(&cli) {

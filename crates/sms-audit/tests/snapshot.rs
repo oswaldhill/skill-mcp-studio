@@ -643,3 +643,187 @@ fn changes_tracker_records_every_skills_path_for_a_client() {
     assert!(report.has_changes);
     assert_eq!(report.removed_count, 1);
 }
+
+fn write_skill_dir(root: &Path, relative: &str, name: &str, description: &str, version: &str) {
+    let directory = root.join(relative);
+    fs::create_dir_all(&directory).unwrap();
+    fs::write(
+        directory.join("SKILL.md"),
+        format!(
+            "---\nname: {name}\ndescription: {description}\nversion: {version}\n---\n# {name}\n"
+        ),
+    )
+    .unwrap();
+}
+
+#[test]
+fn agent_snapshot_exposes_install_evidence_and_skill_stats() {
+    let temp = tempdir().unwrap();
+    let unified = temp.path().join("unified");
+    write_skill_dir(&unified, "alpha", "Alpha", "Alpha description", "1.0.0");
+    write_skill_dir(&unified, "beta", "Beta", "Beta description", "2.0.0");
+    let codex_skills = temp.path().join("home/.codex/skills");
+    fs::create_dir_all(codex_skills.parent().unwrap()).unwrap();
+    sms_skills::links::make_symlink(&codex_skills, &unified).unwrap();
+    let config_file = temp.path().join("home/.codex/config.toml");
+    fs::write(&config_file, "model = \"synthetic\"\n").unwrap();
+
+    let skills_path = codex_skills.to_string_lossy().into_owned();
+    let config_path = config_file.to_string_lossy().into_owned();
+    let unified_text = unified.to_string_lossy().into_owned();
+    let config = serde_json::json!({
+        "active_profile": "p1",
+        "profiles": {"p1": {"name": "Main", "url": "https://mcp.example.com/mcp"}},
+        "mcp_tools": [{
+            "name": "Codex",
+            "type": "AI Agent",
+            "config_path": config_path,
+            "mcp_attach": ["p1"],
+            "skills_paths": [skills_path]
+        }],
+        "tools": [],
+        "unified_skills_dir": unified_text
+    });
+    let scan = ScanResult {
+        clients: vec![ClientCandidate {
+            config_path: Some(config_path.clone()),
+            name: "Codex".to_string(),
+            skills_paths: vec![skills_path.clone()],
+            r#type: "AI Agent".to_string(),
+        }],
+        skills: vec![
+            SkillRow {
+                description: Some("Alpha description".to_string()),
+                enabled_clients: vec!["Codex".to_string()],
+                last_used: None,
+                link_state: "root".to_string(),
+                name: "alpha".to_string(),
+                path: unified.join("alpha").to_string_lossy().into_owned(),
+            },
+            SkillRow {
+                description: Some("Beta description".to_string()),
+                enabled_clients: vec!["Codex".to_string()],
+                last_used: None,
+                link_state: "root".to_string(),
+                name: "beta".to_string(),
+                path: unified.join("beta").to_string_lossy().into_owned(),
+            },
+        ],
+    };
+    let detection = InstallDetection {
+        installed: true,
+        install_state: "installed".to_string(),
+        app_paths: vec!["/Applications/Codex.app".to_string()],
+        cli_paths: vec!["/usr/local/bin/codex".to_string()],
+        config_paths: vec![config_path.clone()],
+    };
+    let snapshot = ManagementSnapshotBuilder::from_scan(config, scan)
+        .with_install_detections(BTreeMap::from([("codex".to_string(), detection)]))
+        .with_unified_dir(unified.to_string_lossy())
+        .build()
+        .unwrap();
+    let value = serde_json::to_value(&snapshot.agents[0]).unwrap();
+    assert_eq!(
+        value["app_paths"],
+        serde_json::json!(["/Applications/Codex.app"])
+    );
+    assert_eq!(
+        value["cli_paths"],
+        serde_json::json!(["/usr/local/bin/codex"])
+    );
+    assert_eq!(value["config_paths"], serde_json::json!([config_path]));
+    assert_eq!(value["skills_dir_found"], serde_json::json!(true));
+    assert_eq!(value["skills_total"], serde_json::json!(2));
+    assert_eq!(value["skills_enabled_count"], serde_json::json!(2));
+    assert_eq!(value["skills_compliant"], serde_json::json!(true));
+    assert_eq!(value["skill_link_form"], serde_json::json!("root"));
+    assert_eq!(value["is_agent"], serde_json::json!(true));
+    assert_eq!(value["mcp_attach"], serde_json::json!(["p1"]));
+    assert_eq!(value["has_explicit_attach"], serde_json::json!(true));
+    assert_eq!(value["expanded_paths"], serde_json::json!([skills_path]));
+}
+
+#[test]
+fn skills_snapshot_exposes_metadata_and_nesting() {
+    let temp = tempdir().unwrap();
+    let unified = temp.path().join("unified");
+    write_skill_dir(&unified, "alpha", "Alpha", "Alpha description", "1.2.3");
+    write_skill_dir(
+        &unified,
+        "alpha/nested",
+        "Nested",
+        "Nested description",
+        "0.1.0",
+    );
+    write_skill_dir(&unified, "beta", "Beta", "Beta description", "2.0.0");
+
+    let config = serde_json::json!({
+        "mcp_tools": [{
+            "name": "Codex",
+            "config_path": "~/codex/config.toml",
+            "skills_paths": [unified.join("codex-skills").to_string_lossy()]
+        }],
+        "tools": [],
+        "unified_skills_dir": unified.to_string_lossy()
+    });
+    let scan = ScanResult {
+        clients: vec![ClientCandidate {
+            config_path: Some("~/codex/config.toml".to_string()),
+            name: "Codex".to_string(),
+            skills_paths: vec![unified.join("codex-skills").to_string_lossy().into_owned()],
+            r#type: "AI Agent".to_string(),
+        }],
+        skills: vec![
+            SkillRow {
+                description: Some("Alpha description".to_string()),
+                enabled_clients: vec!["Codex".to_string()],
+                last_used: None,
+                link_state: "per_skill".to_string(),
+                name: "alpha".to_string(),
+                path: unified.join("alpha").to_string_lossy().into_owned(),
+            },
+            SkillRow {
+                description: Some("Nested description".to_string()),
+                enabled_clients: Vec::new(),
+                last_used: None,
+                link_state: "per_skill".to_string(),
+                name: "nested".to_string(),
+                path: unified.join("alpha/nested").to_string_lossy().into_owned(),
+            },
+            SkillRow {
+                description: Some("Beta description".to_string()),
+                enabled_clients: Vec::new(),
+                last_used: None,
+                link_state: "per_skill".to_string(),
+                name: "beta".to_string(),
+                path: unified.join("beta").to_string_lossy().into_owned(),
+            },
+        ],
+    };
+    let snapshot = ManagementSnapshotBuilder::from_scan(config, scan)
+        .with_install_detections(BTreeMap::from([(
+            "codex".to_string(),
+            installed_detection(),
+        )]))
+        .with_unified_dir(unified.to_string_lossy())
+        .build()
+        .unwrap();
+    let value = serde_json::to_value(&snapshot.skills).unwrap();
+    assert_eq!(
+        value["skill_meta"]["alpha"]["description"],
+        "Alpha description"
+    );
+    assert_eq!(value["skill_meta"]["alpha"]["version"], "1.2.3");
+    assert_eq!(
+        value["skill_meta"]["beta"]["description"],
+        "Beta description"
+    );
+    assert_eq!(
+        value["skill_nesting"]["alpha"],
+        serde_json::json!(["alpha/nested"])
+    );
+    assert_eq!(
+        value["nested_meta"]["alpha/nested"]["description"],
+        "Nested description"
+    );
+}

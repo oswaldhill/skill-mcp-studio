@@ -29,6 +29,13 @@ fn write_app(root: &Path, relative: &str) {
         &format!("{relative}/Contents/Resources/binaries/skill-mcp-studio-cli"),
         b"synthetic-cli",
     );
+    for locale in ["zh.json", "en.json"] {
+        write_file(
+            root,
+            &format!("{relative}/Contents/Resources/locale/{locale}"),
+            b"{}",
+        );
+    }
 }
 
 fn write_checksums(dir: &Path, suffix: &str, files: &[&str]) {
@@ -70,6 +77,26 @@ fn mac_fixture(temp: &TempDir) -> (PathBuf, PathBuf) {
         ],
     );
     (dist, app_source)
+}
+
+#[test]
+fn mac_audit_requires_builtin_locale_resources() {
+    let temp = TempDir::new("audit-mac-locale");
+    let (dist, app_source) = mac_fixture(&temp);
+    fs::remove_file(dist.join("skill-mcp-studio.app/Contents/Resources/locale/zh.json"))
+        .expect("remove dist zh locale");
+    fs::remove_file(app_source.join("Contents/Resources/locale/zh.json"))
+        .expect("remove extracted zh locale");
+    let (_, runner) = mac_runner(app_source, true, false, None);
+    let report = artifacts::audit_dir(&dist, &mac_options(&dist, false), &runner);
+    assert!(
+        report
+            .errors
+            .iter()
+            .any(|error| error.contains("locale/zh.json")),
+        "{:?}",
+        report.errors
+    );
 }
 
 fn mac_runner(

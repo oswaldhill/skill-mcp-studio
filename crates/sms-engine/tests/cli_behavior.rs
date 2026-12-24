@@ -359,6 +359,8 @@ fn write_cli_compat_fixture(env: &TestEnvironment) -> PathBuf {
     std::os::windows::fs::symlink_dir(&demo, &link).unwrap();
     let codex_dir = env.home_dir().join(".codex").join("skills");
     fs::create_dir_all(&codex_dir).unwrap();
+    fs::write(env.home_dir().join(".codex").join("config.toml"), b"").unwrap();
+    fs::write(env.home_dir().join(".cursor").join("mcp.json"), b"{}").unwrap();
     let discovered = env.home_dir().join(".windsurf").join("skills");
     fs::create_dir_all(&discovered).unwrap();
     let config = env.paths.config_path();
@@ -367,7 +369,7 @@ fn write_cli_compat_fixture(env: &TestEnvironment) -> PathBuf {
     fs::write(
         &config,
         format!(
-            "schema_version: 1\nunified_skills_dir: {unified_json}\nauto_discover:\n  enabled: true\n  scan_paths:\n    - \"~/.windsurf/skills\"\ntools:\n  - name: Cursor\n    type: AI IDE\n    skills_paths:\n      - \"~/.cursor/skills\"\n  - name: Codex\n    type: AI IDE\n    skills_paths:\n      - \"~/.codex/skills\"\n"
+            "schema_version: 1\nunified_skills_dir: {unified_json}\nauto_discover:\n  enabled: true\n  scan_paths:\n    - \"~/.windsurf/skills\"\ntools:\n  - name: Cursor\n    type: AI IDE\n    config_path: \"~/.cursor/mcp.json\"\n    skills_paths:\n      - \"~/.cursor/skills\"\n  - name: Codex\n    type: AI IDE\n    config_path: \"~/.codex/config.toml\"\n    skills_paths:\n      - \"~/.codex/skills\"\n"
         ),
     )
     .unwrap();

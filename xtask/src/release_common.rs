@@ -9,6 +9,10 @@ use crate::util;
 pub const MACOS_APP_RELATIVE: &str = "src-tauri/target/release/bundle/macos/skill-mcp-studio.app";
 pub const MAIN_BINARY_RELATIVE: &str = "Contents/MacOS/skill-mcp-studio";
 pub const EMBEDDED_CLI_RELATIVE: &str = "Contents/Resources/binaries/skill-mcp-studio-cli";
+pub const EMBEDDED_LOCALE_RELATIVES: [&str; 2] = [
+    "Contents/Resources/locale/zh.json",
+    "Contents/Resources/locale/en.json",
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MacBundleProof {
@@ -62,6 +66,12 @@ pub fn verify_macos_bundle<R: Executor + ?Sized>(
     let embedded = app.join(EMBEDDED_CLI_RELATIVE);
     if !embedded.is_file() {
         return Err(format!("App 缺少内置 CLI：{}", embedded.display()));
+    }
+    for relative in EMBEDDED_LOCALE_RELATIVES {
+        let locale = app.join(relative);
+        if !locale.is_file() {
+            return Err(format!("App 缺少内置语言包：{}", locale.display()));
+        }
     }
     let embedded_cli_hash = Some(util::sha256_file(&embedded)?);
 

@@ -44,6 +44,13 @@ fn write_app(root: &Path, relative: &str) {
         &format!("{relative}/Contents/Resources/binaries/skill-mcp-studio-cli"),
         b"synthetic-cli",
     );
+    for locale in ["zh.json", "en.json"] {
+        write_file(
+            root,
+            &format!("{relative}/Contents/Resources/locale/{locale}"),
+            b"{}",
+        );
+    }
 }
 
 fn write_checksums(dir: &Path, suffix: &str, files: &[&str]) {

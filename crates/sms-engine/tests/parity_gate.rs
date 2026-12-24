@@ -55,9 +55,9 @@ fn tauri_command_schema_and_shared_service_surface_stay_in_sync() {
     }
 
     let types = schema["types"].as_object().expect("types map in schema");
-    assert_eq!(types.len(), 342);
+    assert_eq!(types.len(), 343);
     let contract_types = contract_type_names();
-    assert_eq!(contract_types.len(), 342);
+    assert_eq!(contract_types.len(), 343);
     for name in contract_types {
         assert!(types.contains_key(name), "schema missing DTO {name}");
     }

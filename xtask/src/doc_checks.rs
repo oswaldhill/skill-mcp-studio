@@ -97,8 +97,8 @@ pub fn validate_schema(schema: &Value) -> Vec<String> {
     if commands.len() != 167 {
         errors.push(format!("命令数应为 167，实际 {}", commands.len()));
     }
-    if types.len() != 342 {
-        errors.push(format!("DTO 数应为 342，实际 {}", types.len()));
+    if types.len() != 343 {
+        errors.push(format!("DTO 数应为 343，实际 {}", types.len()));
     }
     let unmapped_ok = schema
         .get("unmapped_ui_flags")

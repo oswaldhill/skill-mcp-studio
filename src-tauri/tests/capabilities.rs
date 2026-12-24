@@ -91,12 +91,26 @@ fn tauri_build_hook_uses_supported_object_form() {
 }
 
 #[test]
-fn production_and_windows_resources_use_flat_binaries_path() {
+fn production_and_platform_resources_include_locale_and_flat_cli() {
     let config = read_json("tauri.conf.json");
+    let base_resources = config["bundle"]["resources"]
+        .as_object()
+        .expect("base resources map");
     assert_eq!(
-        config["bundle"]["resources"],
-        serde_json::json!(["binaries/skill-mcp-studio-cli"])
+        base_resources.get("../locale/zh.json"),
+        Some(&Value::String("locale/zh.json".to_string()))
     );
+    assert_eq!(
+        base_resources.get("../locale/en.json"),
+        Some(&Value::String("locale/en.json".to_string()))
+    );
+
+    let macos = read_json("tauri.macos.conf.json");
+    assert_eq!(
+        macos["bundle"]["resources"],
+        serde_json::json!({"binaries/skill-mcp-studio-cli": "binaries/skill-mcp-studio-cli"})
+    );
+
     let windows = read_json("tauri.windows.conf.json");
     assert_eq!(
         windows["bundle"]["resources"],
@@ -111,10 +125,68 @@ fn production_and_windows_resources_use_flat_binaries_path() {
         linux["bundle"]["targets"],
         serde_json::json!(["deb", "rpm", "appimage"])
     );
+    assert_eq!(
+        linux["bundle"]["resources"],
+        serde_json::json!({"binaries/skill-mcp-studio-cli": "binaries/skill-mcp-studio-cli"})
+    );
     let depends = linux["bundle"]["linux"]["deb"]["depends"]
         .as_array()
         .expect("linux deb depends");
     assert!(depends
         .iter()
         .any(|item| item.as_str() == Some("libwebkit2gtk-4.1-0")));
+
+    let merged = |platform: &Value| {
+        let mut resources = base_resources.clone();
+        for (source, target) in platform["bundle"]["resources"]
+            .as_object()
+            .expect("platform resources map")
+        {
+            resources.insert(source.clone(), target.clone());
+        }
+        resources
+    };
+
+    let macos_resources = merged(&macos);
+    assert_eq!(
+        macos_resources.get("binaries/skill-mcp-studio-cli"),
+        Some(&Value::String("binaries/skill-mcp-studio-cli".to_string()))
+    );
+    for (source, target) in [
+        ("../locale/zh.json", "locale/zh.json"),
+        ("../locale/en.json", "locale/en.json"),
+    ] {
+        assert_eq!(
+            macos_resources.get(source),
+            Some(&Value::String(target.to_string()))
+        );
+    }
+    assert!(!macos_resources.contains_key("binaries/skill-mcp-studio-cli.exe"));
+
+    let linux_resources = merged(&linux);
+    assert_eq!(
+        linux_resources.get("binaries/skill-mcp-studio-cli"),
+        Some(&Value::String("binaries/skill-mcp-studio-cli".to_string()))
+    );
+    assert_eq!(
+        linux_resources.get("../locale/zh.json"),
+        Some(&Value::String("locale/zh.json".to_string()))
+    );
+
+    let windows_resources = merged(&windows);
+    assert_eq!(
+        windows_resources.get("binaries/skill-mcp-studio-cli.exe"),
+        Some(&Value::String(
+            "binaries/skill-mcp-studio-cli.exe".to_string()
+        ))
+    );
+    assert!(!windows_resources.contains_key("binaries/skill-mcp-studio-cli"));
+    assert_eq!(
+        windows_resources.get("../locale/zh.json"),
+        Some(&Value::String("locale/zh.json".to_string()))
+    );
+    assert_eq!(
+        windows_resources.get("../locale/en.json"),
+        Some(&Value::String("locale/en.json".to_string()))
+    );
 }

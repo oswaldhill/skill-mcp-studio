@@ -21,6 +21,7 @@ use sms_ai::{
 use sms_audit::{
     DiagnosticsContext, InventorySummary, ModelSpecReport, PriorityCache, SnapshotService,
 };
+use sms_config::bootstrap::InstallDetector;
 use sms_contracts::*;
 use sms_data::{
     BackupCatalog, CloudBackupService, ConfigBackupService, ConfigExportOutcome,
@@ -1245,9 +1246,22 @@ impl ServiceCore {
         let unified = view.unified_skills_dir.clone().unwrap_or_default();
         let dsh = scan_profiles(self.dsh_paths.profiles_dir());
         let mcp = sms_mcp::build_mcp_workspace(&self.paths, &config)?;
+        let detector = sms_config::bootstrap::FilesystemInstallDetector::from_paths(&self.paths);
+        let install_detections =
+            sms_audit::discovery::merge_config_and_clients(&config, &scan.clients)
+                .into_iter()
+                .map(|tool| {
+                    (
+                        sms_config::registry::normalized_name(&tool.name),
+                        detector.detect(&tool.to_registry_value()),
+                    )
+                })
+                .collect();
         let mut builder = sms_audit::ManagementSnapshotBuilder::from_scan(config, scan)
             .with_active_profile(view.active_profile)
             .with_unified_dir(unified)
+            .with_home_root(self.paths.user_home().to_path_buf())
+            .with_install_detections(install_detections)
             .with_app(crate::version::current())
             .with_dsh(dsh)
             .with_mcp_workspace(mcp)
@@ -8664,13 +8678,26 @@ fn snapshot_from_baseline(
         .agents
         .iter()
         .map(|agent| AgentSnapshot {
+            aliases: Vec::new(),
+            app_paths: Vec::new(),
             auto_configurable: false,
+            cli_paths: Vec::new(),
+            config_paths: Vec::new(),
+            expanded_paths: Vec::new(),
             fix_supported: false,
+            has_explicit_attach: false,
             install_state: agent.install_state.clone(),
             installed: agent.installed,
+            is_agent: true,
+            mcp_attach: Vec::new(),
             mcp_config_path: None,
             name: agent.name.clone(),
+            skill_link_form: SkillLinkForm::Unknown,
+            skills_compliant: false,
+            skills_dir_found: false,
+            skills_enabled_count: 0,
             skills_paths: Vec::new(),
+            skills_total: 0,
             supports_mcp: false,
             r#type: String::new(),
         })
@@ -8708,7 +8735,10 @@ fn snapshot_from_baseline(
     previous.mcp.clients = mcp_clients;
     previous.skills = SkillsSnapshot {
         clients_states,
+        nested_meta: BTreeMap::new(),
         skill_count: baseline.skills.len(),
+        skill_meta: BTreeMap::new(),
+        skill_nesting: BTreeMap::new(),
         skills: baseline.skills.clone(),
         unified_dir: current.skills.unified_dir.clone(),
     };

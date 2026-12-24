@@ -3022,13 +3022,26 @@
     },
     "AgentSnapshot": {
       "fields": {
+        "aliases": "Vec<String>",
+        "app_paths": "Vec<String>",
         "auto_configurable": "bool",
+        "cli_paths": "Vec<String>",
+        "config_paths": "Vec<String>",
+        "expanded_paths": "Vec<String>",
         "fix_supported": "bool",
+        "has_explicit_attach": "bool",
         "install_state": "String",
         "installed": "bool",
+        "is_agent": "bool",
+        "mcp_attach": "Vec<String>",
         "mcp_config_path": "Option<String>",
         "name": "String",
+        "skill_link_form": "SkillLinkForm",
+        "skills_compliant": "bool",
+        "skills_dir_found": "bool",
+        "skills_enabled_count": "usize",
         "skills_paths": "Vec<String>",
+        "skills_total": "usize",
         "supports_mcp": "bool",
         "type": "String"
       },
@@ -4123,6 +4136,7 @@
     "DshPatchStats": {
       "fields": {
         "entries": "usize",
+        "has_secrets": "bool",
         "layers": "usize",
         "redacted": "bool"
       },
@@ -5684,6 +5698,19 @@
       },
       "kind": "struct"
     },
+    "SkillMeta": {
+      "fields": {
+        "cli": "String",
+        "cli_basis": "String",
+        "description": "String",
+        "homepage": "String",
+        "is_cli": "bool",
+        "name": "String",
+        "updated_at": "Option<DateTime>",
+        "version": "Option<String>"
+      },
+      "kind": "struct"
+    },
     "SkillProvenance": {
       "fields": {
         "groups": "Vec<SkillProvenanceGroup>",
@@ -5784,7 +5811,10 @@
     "SkillsSnapshot": {
       "fields": {
         "clients_states": "Vec<ClientSkillState>",
+        "nested_meta": "Map<String,SkillMeta>",
         "skill_count": "usize",
+        "skill_meta": "Map<String,SkillMeta>",
+        "skill_nesting": "Map<String,Vec<String>>",
         "skills": "Vec<String>",
         "unified_dir": "String"
       },

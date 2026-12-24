@@ -1,17 +1,21 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
 use sms_config::bootstrap::InstallDetection;
-use sms_config::registry::normalized_name;
+use sms_config::registry::{expand_registry_path, normalized_name};
 use sms_contracts::cleanup::{ScanResult, SkillLinkForm};
 use sms_contracts::commands::{GenerateSnapshotRequest, GetSnapshotRequest};
 use sms_contracts::snapshot::{
     AgentSnapshot, AppInfo, ClientCandidate, ClientSkillState, DshPluginsReport, DshSummary,
-    EndpointRecord, ManagementSnapshot, McpClientState, McpWorkspace, SettingsView, SkillsSnapshot,
-    SnapshotComparison,
+    EndpointRecord, ManagementSnapshot, McpClientState, McpWorkspace, SettingsView, SkillMeta,
+    SkillRow, SkillsSnapshot, SnapshotComparison,
 };
 use sms_contracts::{AppError, ErrorCode};
-use sms_foundation::paths::AppPaths;
+use sms_foundation::paths::{is_link_like, AppPaths};
+use sms_skills::discover::{read_nested_meta, scan_skill_nesting};
+use sms_skills::frontmatter::{read_skill_metadata, SkillMetadata};
 
 use crate::diff;
 use crate::discovery::{self, EffectiveTool};
@@ -22,6 +26,7 @@ pub struct ManagementSnapshotBuilder {
     config: serde_json::Value,
     scan_result: ScanResult,
     unified_dir: String,
+    home_root: Option<PathBuf>,
     install_detections: BTreeMap<String, InstallDetection>,
     observed_attach: BTreeMap<String, Vec<String>>,
     skill_link_forms: BTreeMap<String, SkillLinkForm>,
@@ -51,6 +56,7 @@ impl ManagementSnapshotBuilder {
             config,
             scan_result,
             unified_dir,
+            home_root: None,
             install_detections: BTreeMap::new(),
             observed_attach: BTreeMap::new(),
             skill_link_forms: BTreeMap::new(),
@@ -71,6 +77,11 @@ impl ManagementSnapshotBuilder {
 
     pub fn with_unified_dir(mut self, value: impl Into<String>) -> Self {
         self.unified_dir = value.into();
+        self
+    }
+
+    pub fn with_home_root(mut self, value: impl Into<PathBuf>) -> Self {
+        self.home_root = Some(value.into());
         self
     }
 
@@ -137,6 +148,24 @@ impl ManagementSnapshotBuilder {
         let active_profile = self.active_profile.clone();
         let endpoints = parse_endpoints(&self.config)?;
         let endpoint_keys: Vec<String> = endpoints.iter().map(|item| item.key.clone()).collect();
+        let home_root = self.home_root.as_deref();
+        let mut skill_names: Vec<String> = self
+            .scan_result
+            .skills
+            .iter()
+            .map(|skill| skill.name.clone())
+            .collect();
+        skill_names.sort();
+        skill_names.dedup();
+        let skill_meta = build_skill_meta(&self.scan_result.skills, home_root);
+        let skill_nesting = build_skill_nesting(&self.unified_dir, home_root);
+        let nested_meta = build_nested_meta(&self.unified_dir, home_root, &skill_nesting);
+        let skill_inventory = SkillInventory {
+            names: skill_names,
+            meta: skill_meta,
+            nesting: skill_nesting,
+            nested_meta,
+        };
 
         let detections: BTreeMap<String, InstallDetection> = effective_tools
             .iter()
@@ -156,14 +185,40 @@ impl ManagementSnapshotBuilder {
             .map(|tool| {
                 let key = normalized_name(&tool.name);
                 let detection = detections.get(&key).cloned().unwrap_or_default();
+                let stats = client_skill_stats(
+                    tool,
+                    &self.scan_result,
+                    &skill_inventory.names,
+                    home_root,
+                    &self.native_disabled,
+                );
+                let skill_link_form = self
+                    .skill_link_forms
+                    .get(&key)
+                    .copied()
+                    .unwrap_or_else(|| infer_skill_link_form(tool, &self.scan_result, &key));
                 AgentSnapshot {
+                    aliases: tool.aliases.clone(),
+                    app_paths: detection.app_paths.clone(),
                     auto_configurable: tool.auto_configurable(),
+                    cli_paths: detection.cli_paths.clone(),
+                    config_paths: detection.config_paths.clone(),
+                    expanded_paths: stats.expanded_paths,
                     fix_supported: tool.fix_supported,
+                    has_explicit_attach: tool.has_explicit_attach,
                     install_state: detection.install_state,
                     installed: detection.installed,
+                    is_agent: !tool.non_agent,
+                    mcp_attach: resolved_attach(tool, &endpoint_keys),
                     mcp_config_path: tool.config_path.clone(),
                     name: tool.name.clone(),
+                    skill_link_form,
+                    skills_compliant: detection.installed
+                        && crate::combined::skills_compliant(&tool.name, &self.scan_result),
+                    skills_dir_found: stats.dir_found,
+                    skills_enabled_count: stats.enabled_count,
                     skills_paths: tool.skills_paths.clone(),
+                    skills_total: stats.total,
                     supports_mcp: tool.supports_mcp(),
                     r#type: tool.client_type.clone(),
                 }
@@ -217,6 +272,7 @@ impl ManagementSnapshotBuilder {
             &effective_tools,
             &detections,
             &self.unified_dir,
+            &skill_inventory,
             &self.skill_link_forms,
             &self.native_disabled,
         );
@@ -254,12 +310,15 @@ pub fn build_management_snapshot(
 }
 
 pub fn get_snapshot(
-    _paths: &AppPaths,
+    paths: &AppPaths,
     request: &GetSnapshotRequest,
     mut builder: ManagementSnapshotBuilder,
 ) -> Result<ManagementSnapshot, AppError> {
     if !request.only.is_empty() {
         let _ = discovery::parse_only(&request.only)?;
+    }
+    if builder.home_root.is_none() {
+        builder.home_root = Some(paths.user_home().to_path_buf());
     }
     if let Some(profile) = request
         .profile
@@ -307,6 +366,9 @@ impl SnapshotService {
         request: &GenerateSnapshotRequest,
         mut builder: ManagementSnapshotBuilder,
     ) -> Result<SnapshotComparison, AppError> {
+        if builder.home_root.is_none() {
+            builder.home_root = Some(self.paths.user_home().to_path_buf());
+        }
         if let Some(profile) = request
             .profile
             .as_deref()
@@ -405,17 +467,7 @@ fn build_mcp_workspace(
         }
         let supports_mcp = tool.supports_mcp();
         let auto_configurable = tool.auto_configurable();
-        let mut expected_attach = if auto_configurable {
-            if tool.has_explicit_attach {
-                tool.mcp_attach.clone()
-            } else {
-                endpoint_keys.to_vec()
-            }
-        } else {
-            Vec::new()
-        };
-        let mut seen = BTreeSet::new();
-        expected_attach.retain(|key| !key.is_empty() && seen.insert(key.clone()));
+        let expected_attach = resolved_attach(tool, endpoint_keys);
         let mut observed = observed_attach
             .get(&key)
             .cloned()
@@ -453,22 +505,22 @@ fn build_mcp_workspace(
     }
 }
 
+struct SkillInventory {
+    names: Vec<String>,
+    meta: BTreeMap<String, SkillMeta>,
+    nesting: BTreeMap<String, Vec<String>>,
+    nested_meta: BTreeMap<String, SkillMeta>,
+}
+
 fn build_skills_snapshot(
     scan_result: &ScanResult,
     tools: &[EffectiveTool],
     detections: &BTreeMap<String, InstallDetection>,
     unified_dir: &str,
+    inventory: &SkillInventory,
     link_forms: &BTreeMap<String, SkillLinkForm>,
     native_disabled: &BTreeMap<String, BTreeSet<String>>,
 ) -> SkillsSnapshot {
-    let mut skill_names: Vec<String> = scan_result
-        .skills
-        .iter()
-        .map(|skill| skill.name.clone())
-        .collect();
-    skill_names.sort();
-    skill_names.dedup();
-
     let mut clients_states = Vec::new();
     for tool in tools {
         if tool.non_agent {
@@ -484,7 +536,7 @@ fn build_skills_snapshot(
         }
         let disabled = native_disabled.get(&key);
         let mut states = BTreeMap::new();
-        for skill in &skill_names {
+        for skill in &inventory.names {
             let enabled = scan_result.skills.iter().any(|row| {
                 row.name == *skill
                     && row
@@ -513,10 +565,194 @@ fn build_skills_snapshot(
 
     SkillsSnapshot {
         clients_states,
-        skill_count: skill_names.len(),
-        skills: skill_names,
+        nested_meta: inventory.nested_meta.clone(),
+        skill_count: inventory.names.len(),
+        skill_meta: inventory.meta.clone(),
+        skill_nesting: inventory.nesting.clone(),
+        skills: inventory.names.clone(),
         unified_dir: unified_dir.to_string(),
     }
+}
+
+struct ClientSkillStats {
+    dir_found: bool,
+    enabled_count: usize,
+    expanded_paths: Vec<String>,
+    total: usize,
+}
+
+fn resolve_local_path(raw: &str, home_root: Option<&Path>) -> Option<PathBuf> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if trimmed == "~"
+        || trimmed.starts_with("~/")
+        || trimmed.starts_with("~\\")
+        || trimmed.starts_with('%')
+    {
+        let home = home_root?;
+        return Some(expand_registry_path(trimmed, home));
+    }
+    let path = PathBuf::from(trimmed);
+    if path.is_absolute() {
+        Some(path)
+    } else {
+        home_root.map(|home| home.join(path))
+    }
+}
+
+fn abbreviate_home(path: &Path, home_root: Option<&Path>) -> String {
+    if let Some(home) = home_root {
+        if let Ok(rest) = path.strip_prefix(home) {
+            if rest.as_os_str().is_empty() {
+                return "~".to_string();
+            }
+            return format!("~/{}", rest.to_string_lossy().replace('\\', "/"));
+        }
+    }
+    path.to_string_lossy().into_owned()
+}
+
+fn skill_meta_from_metadata(metadata: SkillMetadata) -> SkillMeta {
+    SkillMeta {
+        cli: metadata.cli,
+        cli_basis: metadata.cli_basis,
+        description: metadata.description,
+        homepage: metadata.homepage,
+        is_cli: metadata.is_cli,
+        name: metadata.name,
+        updated_at: metadata.updated_at,
+        version: metadata.version,
+    }
+}
+
+fn build_skill_meta(rows: &[SkillRow], home_root: Option<&Path>) -> BTreeMap<String, SkillMeta> {
+    let mut meta = BTreeMap::new();
+    for row in rows {
+        let parsed = resolve_local_path(&row.path, home_root)
+            .map(|directory| directory.join("SKILL.md"))
+            .filter(|file| file.is_file())
+            .map(|file| skill_meta_from_metadata(read_skill_metadata(&file)));
+        let entry = parsed.unwrap_or_else(|| SkillMeta {
+            cli: String::new(),
+            cli_basis: String::new(),
+            description: row.description.clone().unwrap_or_default(),
+            homepage: String::new(),
+            is_cli: false,
+            name: row.name.clone(),
+            updated_at: None,
+            version: None,
+        });
+        meta.insert(row.name.clone(), entry);
+    }
+    meta
+}
+
+fn build_skill_nesting(
+    unified_dir: &str,
+    home_root: Option<&Path>,
+) -> BTreeMap<String, Vec<String>> {
+    let Some(unified_path) = resolve_local_path(unified_dir, home_root) else {
+        return BTreeMap::new();
+    };
+    if !unified_path.is_dir() {
+        return BTreeMap::new();
+    }
+    scan_skill_nesting(&unified_path)
+}
+
+fn build_nested_meta(
+    unified_dir: &str,
+    home_root: Option<&Path>,
+    nesting: &BTreeMap<String, Vec<String>>,
+) -> BTreeMap<String, SkillMeta> {
+    let Some(unified_path) = resolve_local_path(unified_dir, home_root) else {
+        return BTreeMap::new();
+    };
+    if !unified_path.is_dir() || nesting.is_empty() {
+        return BTreeMap::new();
+    }
+    read_nested_meta(&unified_path, nesting)
+        .into_iter()
+        .map(|(key, metadata)| (key, skill_meta_from_metadata(metadata)))
+        .collect()
+}
+
+fn client_skill_stats(
+    tool: &EffectiveTool,
+    scan_result: &ScanResult,
+    skill_names: &[String],
+    home_root: Option<&Path>,
+    native_disabled: &BTreeMap<String, BTreeSet<String>>,
+) -> ClientSkillStats {
+    let key = normalized_name(&tool.name);
+    let mut raw_paths = tool.skills_paths.clone();
+    if raw_paths.is_empty() {
+        if let Some(client) = scan_result
+            .clients
+            .iter()
+            .find(|client| normalized_name(&client.name) == key)
+        {
+            raw_paths = client.skills_paths.clone();
+        }
+    }
+    let expanded: Vec<PathBuf> = raw_paths
+        .iter()
+        .filter_map(|raw| resolve_local_path(raw, home_root))
+        .collect();
+    let expanded_paths: Vec<String> = expanded
+        .iter()
+        .map(|path| abbreviate_home(path, home_root))
+        .collect();
+    let dir_found = expanded.iter().any(|path| {
+        fs::symlink_metadata(path)
+            .map(|metadata| metadata.is_dir() || is_link_like(&metadata))
+            .unwrap_or(false)
+    });
+    if !dir_found {
+        return ClientSkillStats {
+            dir_found: false,
+            enabled_count: 0,
+            expanded_paths,
+            total: 0,
+        };
+    }
+    let disabled = native_disabled.get(&key);
+    let enabled_count = skill_names
+        .iter()
+        .filter(|skill| {
+            let enabled = scan_result.skills.iter().any(|row| {
+                row.name == **skill
+                    && row
+                        .enabled_clients
+                        .iter()
+                        .any(|client| normalized_name(client) == key)
+            });
+            enabled && !disabled.is_some_and(|set| set.contains(skill.as_str()))
+        })
+        .count();
+    ClientSkillStats {
+        dir_found: true,
+        enabled_count,
+        expanded_paths,
+        total: skill_names.len(),
+    }
+}
+
+fn resolved_attach(tool: &EffectiveTool, endpoint_keys: &[String]) -> Vec<String> {
+    let mut attach = if tool.auto_configurable() {
+        if tool.has_explicit_attach {
+            tool.mcp_attach.clone()
+        } else {
+            endpoint_keys.to_vec()
+        }
+    } else {
+        Vec::new()
+    };
+    let mut seen = BTreeSet::new();
+    attach.retain(|key| !key.is_empty() && seen.insert(key.clone()));
+    attach
 }
 
 fn infer_skill_link_form(

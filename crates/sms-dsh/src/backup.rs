@@ -118,6 +118,12 @@ impl DshBackupStore {
         }
 
         let collected = collect_profile_files(&profile_dir)?;
+        if collected.is_empty() {
+            return Err(AppError::new(
+                ErrorCode::BlockedPolicy,
+                "DSH profile contains no files; refusing to create an unrestorable backup",
+            ));
+        }
         let contains_secrets = collected
             .iter()
             .any(|file| file.manifest.path == CORDIS_PATCH_FILE);
@@ -260,6 +266,9 @@ impl DshBackupStore {
             let Ok((_, parsed)) = self.read_verified_archive(&backup_id) else {
                 continue;
             };
+            if parsed.manifest.files.is_empty() {
+                continue;
+            }
             let size = fs::metadata(&path).map(|meta| meta.len()).unwrap_or(0);
             entries.push(BackupSourceEntry {
                 backup_id,
@@ -552,6 +561,12 @@ impl BackupRestorer for DshBackupStore {
             ));
         }
         let (_, parsed) = self.read_verified_archive(&request.backup_id)?;
+        if parsed.manifest.files.is_empty() {
+            return Err(AppError::new(
+                ErrorCode::BlockedPolicy,
+                "DSH profile backup contains no files and cannot be restored",
+            ));
+        }
         let target_name = request
             .target_name
             .as_deref()
@@ -863,6 +878,67 @@ fn collect_profile_files(root: &Path) -> Result<Vec<CollectedFile>, AppError> {
     let mut total_bytes = 0_u64;
     collect_dir(root, root, &mut files, &mut total_bytes)?;
     Ok(files)
+}
+
+pub(crate) fn profile_file_count(root: &Path) -> Result<usize, AppError> {
+    fn visit(root: &Path, directory: &Path, count: &mut usize) -> Result<(), AppError> {
+        let mut children = fs::read_dir(directory)
+            .map_err(|_| {
+                AppError::new(
+                    ErrorCode::ExecutionError,
+                    "cannot read DSH profile directory",
+                )
+            })?
+            .map(|entry| entry.map(|entry| entry.path()))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|_| {
+                AppError::new(
+                    ErrorCode::ExecutionError,
+                    "cannot enumerate DSH profile directory",
+                )
+            })?;
+        children.sort();
+        for child in children {
+            let metadata = fs::symlink_metadata(&child).map_err(|_| {
+                AppError::new(
+                    ErrorCode::ExecutionError,
+                    "cannot inspect DSH profile entry",
+                )
+            })?;
+            let relative = child.strip_prefix(root).map_err(|_| {
+                AppError::new(
+                    ErrorCode::BlockedPolicy,
+                    "DSH profile entry escapes profile root",
+                )
+            })?;
+            let relative_text = safe_relative_path_from_path(relative)?;
+            if relative_text == "node_modules" || relative_text.starts_with("node_modules/") {
+                continue;
+            }
+            if is_link_like(&metadata) {
+                return Err(AppError::new(
+                    ErrorCode::BlockedPolicy,
+                    "DSH profile contains a symlink; refusing to back up or follow it",
+                ));
+            }
+            if metadata.is_dir() {
+                visit(root, &child, count)?;
+                continue;
+            }
+            if !metadata.is_file() {
+                return Err(AppError::new(
+                    ErrorCode::BlockedPolicy,
+                    "DSH profile contains a non-regular file",
+                ));
+            }
+            *count += 1;
+        }
+        Ok(())
+    }
+
+    let mut count = 0_usize;
+    visit(root, root, &mut count)?;
+    Ok(count)
 }
 
 fn collect_dir(

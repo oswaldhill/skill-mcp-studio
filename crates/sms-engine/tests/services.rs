@@ -332,6 +332,147 @@ fn snapshot_comparison_is_read_only_and_corruption_is_never_overwritten() {
 }
 
 #[test]
+fn snapshot_exposes_real_install_evidence_and_skill_metadata() {
+    let env = TestEnvironment::new().unwrap();
+    let unified = env.home_dir().join(".skills-manager").join("skills");
+    write_config(
+        &env,
+        &unified,
+        "tools:
+  - name: Cursor
+    type: AI IDE
+    skills_paths:
+      - \"~/.cursor/skills\"
+    config_path: \"~/.cursor/mcp.json\"
+    format: json
+    fix_supported: true
+    install:
+      app_bundles:
+        - \"~/FakeCursor.app\"
+",
+    );
+    write_skill(&unified, "demo", "Synthetic demo description");
+    let cursor_app = env.home_dir().join("FakeCursor.app");
+    fs::create_dir_all(&cursor_app).unwrap();
+    let cursor_config = env.home_dir().join(".cursor").join("mcp.json");
+    if let Some(parent) = cursor_config.parent() {
+        fs::create_dir_all(parent).unwrap();
+    }
+    fs::write(&cursor_config, b"{\"mcpServers\":{}}").unwrap();
+    create_dir_link(&unified, &env.home_dir().join(".cursor").join("skills"));
+
+    let services = AppServices::from_test_environment(&env).unwrap();
+    let snapshot = services
+        .get_snapshot(&GetSnapshotRequest {
+            only: Vec::new(),
+            profile: None,
+        })
+        .unwrap();
+    let cursor = snapshot
+        .agents
+        .iter()
+        .find(|agent| agent.name == "Cursor")
+        .expect("Cursor agent");
+    assert!(cursor.installed);
+    assert_eq!(cursor.install_state, "installed");
+    assert_eq!(
+        cursor.app_paths,
+        vec![cursor_app.to_string_lossy().into_owned()]
+    );
+    assert!(cursor
+        .config_paths
+        .iter()
+        .any(|path| path.ends_with(".cursor/mcp.json")));
+    assert!(cursor.skills_dir_found);
+    assert_eq!(cursor.skills_total, 1);
+    assert_eq!(cursor.skills_enabled_count, 1);
+    assert!(cursor.skills_compliant);
+    assert_eq!(cursor.skill_link_form, SkillLinkForm::Root);
+    assert_eq!(cursor.expanded_paths.len(), 1);
+    assert!(cursor.expanded_paths[0].ends_with(".cursor/skills"));
+    assert_eq!(
+        snapshot.skills.skill_meta["demo"].description,
+        "Synthetic demo description"
+    );
+}
+
+#[test]
+fn dsh_profile_delete_restore_and_empty_profile_boundaries_are_consistent() {
+    let env = TestEnvironment::new().unwrap();
+    let unified = env.home_dir().join(".skills-manager").join("skills");
+    write_config(&env, &unified, "");
+    let dsh_paths = DshPaths::from_app_paths(&env.paths);
+    for name in ["sibling", "plain"] {
+        let profile = dsh_paths.profiles_dir().join(name);
+        fs::create_dir_all(&profile).unwrap();
+        fs::write(
+            profile.join("package.json"),
+            format!("{{\"name\":\"{name}\"}}"),
+        )
+        .unwrap();
+    }
+    let services = AppServices::from_test_environment(&env).unwrap();
+
+    let receipt = services
+        .delete_dsh_profile(&DeleteProfileRequest {
+            confirm_name: "plain".to_string(),
+            dry_run: false,
+            name: "plain".to_string(),
+        })
+        .unwrap();
+    assert_eq!(receipt.status, ReceiptStatus::Succeeded);
+    assert_eq!(receipt.sensitivity, Sensitivity::Internal);
+    let backup = receipt.backup.as_ref().expect("backup record");
+    assert!(!backup.sensitive);
+
+    let backup_id = services
+        .get_data_recovery_overview()
+        .unwrap()
+        .dsh_backups
+        .into_iter()
+        .find(|entry| entry.label.contains("plain"))
+        .expect("listed plain backup")
+        .backup_id;
+    let restored = services
+        .restore_backup(&RestoreBackupRequest {
+            backup_id,
+            dry_run: false,
+            source_kind: BackupSourceKind::DshProfile,
+            target_name: Some("plain-restored".to_string()),
+        })
+        .unwrap();
+    assert_eq!(restored.receipt.status, ReceiptStatus::Succeeded);
+    assert!(dsh_paths
+        .profiles_dir()
+        .join("plain-restored/package.json")
+        .is_file());
+
+    let zero = dsh_paths.profiles_dir().join("zero");
+    fs::create_dir_all(&zero).unwrap();
+    let preview = services
+        .preview_delete_dsh_profile(&ProfileRequest {
+            name: "zero".to_string(),
+        })
+        .unwrap();
+    assert!(!preview.allowed);
+    let error = services
+        .delete_dsh_profile(&DeleteProfileRequest {
+            confirm_name: "zero".to_string(),
+            dry_run: false,
+            name: "zero".to_string(),
+        })
+        .unwrap_err();
+    assert_eq!(error.code, ErrorCode::BlockedPolicy);
+    assert!(zero.is_dir());
+    assert!(!services
+        .get_data_recovery_overview()
+        .unwrap()
+        .dsh_backups
+        .iter()
+        .any(|entry| entry.label.contains("zero")));
+}
+
+#[test]
 fn cleanup_preview_apply_and_snooze_use_persisted_state_and_revision() {
     let env = TestEnvironment::new().unwrap();
     let unified = env.home_dir().join(".skills-manager").join("skills");

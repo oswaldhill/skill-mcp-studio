@@ -29,6 +29,13 @@ fn seed_app(temp: &TempDir, name: &str) -> PathBuf {
         &format!("{name}/Contents/Info.plist"),
         b"synthetic-plist",
     );
+    for locale in ["zh.json", "en.json"] {
+        write_file(
+            temp.path(),
+            &format!("{name}/Contents/Resources/locale/{locale}"),
+            b"{}",
+        );
+    }
     app
 }
 
@@ -181,6 +188,26 @@ fn unsigned_or_unstapled_app_is_rejected_before_packaging() {
         assert_eq!(snapshot_tree(&app), before);
         assert!(!captured.borrow().iter().any(|spec| spec.program == "ditto"));
     }
+}
+
+#[test]
+fn missing_locale_resource_blocks_release_zip() {
+    let temp = TempDir::new("release-zip-locale");
+    let app = seed_app(&temp, "skill-mcp-studio.app");
+    fs::remove_file(app.join("Contents/Resources/locale/zh.json")).expect("remove zh locale");
+    let output = temp.path().join("dist/skill-mcp-studio.app.zip");
+    let (captured, runner) = fake_runner(true, true, false);
+    let error = release_zip::run_with(
+        &ReleaseZipOptions {
+            app,
+            output: output.clone(),
+        },
+        &runner,
+    )
+    .expect_err("missing locale must block release zip");
+    assert!(error.contains("locale/zh.json"), "{error}");
+    assert!(!output.exists());
+    assert!(!captured.borrow().iter().any(|spec| spec.program == "ditto"));
 }
 
 #[test]

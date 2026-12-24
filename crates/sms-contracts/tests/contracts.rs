@@ -19,7 +19,7 @@ fn schema_type_inventory_matches_contract_crate() {
     expected.sort();
 
     let actual = contract_type_names();
-    assert_eq!(expected.len(), 342);
+    assert_eq!(expected.len(), 343);
     assert_eq!(actual.len(), expected.len());
     assert_eq!(
         actual,

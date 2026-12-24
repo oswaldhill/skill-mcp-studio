@@ -1813,6 +1813,7 @@ pub fn validate_tauri_configs(root: &Path) -> Result<String, Vec<String>> {
     let mut validated = Vec::new();
     for relative in [
         "src-tauri/tauri.conf.json",
+        "src-tauri/tauri.macos.conf.json",
         "src-tauri/tauri.windows.conf.json",
         "src-tauri/tauri.linux.conf.json",
         "src-tauri/tauri.dev.conf.json",
