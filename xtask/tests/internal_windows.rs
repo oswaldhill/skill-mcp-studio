@@ -148,6 +148,10 @@ fn windows_internal_mode_verifies_self_signature_without_signtool_trust() {
         .collect();
     assert!(!internal_checks.is_empty());
     for spec in internal_checks {
+        assert!(
+            spec.env_remove.contains("PSModulePath"),
+            "internal Windows audit must not leak PowerShell 7's module path into Windows PowerShell: {spec:?}"
+        );
         assert!(spec.args.iter().any(|arg| arg == "-Mode"));
         assert!(spec.args.iter().any(|arg| arg == "internal"));
         assert!(spec.args.iter().any(|arg| arg == "-ExpectedThumbprint"));

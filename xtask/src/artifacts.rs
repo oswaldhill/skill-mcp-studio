@@ -272,6 +272,7 @@ fn verify_windows_signature<R: Executor + ?Sized>(
         let script =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../scripts/verify-windows-signature.ps1");
         let mut spec = CommandSpec::new("powershell.exe")
+            .env_remove("PSModulePath")
             .args([
                 "-NoProfile",
                 "-NonInteractive",
