@@ -39,20 +39,40 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Verify build run matches checkout
-        if: inputs.build_run_id != ''
+      - name: Resolve expected source commit
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD_RUN_ID: ${{ inputs.build_run_id }}
+          TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          RUN_SHA="$(gh run view "$BUILD_RUN_ID" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)"
-          RUN_BRANCH="$(gh run view "$BUILD_RUN_ID" --repo "$GITHUB_REPOSITORY" --json headBranch --jq .headBranch)"
-          if [ "$RUN_SHA" != "$GITHUB_SHA" ]; then
-            echo "::error::Build Linux run $BUILD_RUN_ID is for $RUN_SHA, checkout is $GITHUB_SHA"
-            exit 1
+          if [ -n "$BUILD_RUN_ID" ]; then
+            RUN_SHA="$(gh run view "$BUILD_RUN_ID" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)"
+            RUN_BRANCH="$(gh run view "$BUILD_RUN_ID" --repo "$GITHUB_REPOSITORY" --json headBranch --jq .headBranch)"
+            if [ "$RUN_SHA" != "$GITHUB_SHA" ]; then
+              echo "::error::Build Linux run $BUILD_RUN_ID is for $RUN_SHA, checkout is $GITHUB_SHA"
+              exit 1
+            fi
+            echo "EXPECTED_STATUS_TAG=$RUN_BRANCH" >> "$GITHUB_ENV"
+            echo "EXPECTED_COMMIT=$RUN_SHA" >> "$GITHUB_ENV"
+          else
+            REF_JSON="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG")"
+            OBJECT_TYPE="$(jq -r '.object.type' <<<"$REF_JSON")"
+            EXPECTED_COMMIT="$(jq -r '.object.sha' <<<"$REF_JSON")"
+            case "$OBJECT_TYPE" in
+              tag)
+                EXPECTED_COMMIT="$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$EXPECTED_COMMIT" --jq '.object.sha')"
+                ;;
+              commit)
+                ;;
+              *)
+                echo "::error::unexpected object type for tag $TAG: $OBJECT_TYPE"
+                exit 1
+                ;;
+            esac
+            echo "EXPECTED_STATUS_TAG=$TAG" >> "$GITHUB_ENV"
+            echo "EXPECTED_COMMIT=$EXPECTED_COMMIT" >> "$GITHUB_ENV"
           fi
-          echo "EXPECTED_STATUS_TAG=$RUN_BRANCH" >> "$GITHUB_ENV"
 
       - name: Install Linux smoke dependencies
         run: |
