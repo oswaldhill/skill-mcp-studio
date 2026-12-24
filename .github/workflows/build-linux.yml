@@ -177,7 +177,7 @@ jobs:
       - name: Verify repackaged AppImage payload and system dependencies
         run: |
           set -euo pipefail
-          APPIMAGE="$(find dist -maxdepth 1 -type f -name '*.AppImage' -print -quit)"
+          APPIMAGE="$(realpath "$(find dist -maxdepth 1 -type f -name '*.AppImage' -print -quit)")"
           test -n "$APPIMAGE"
           EXTRACT="$(mktemp -d)"
           (
