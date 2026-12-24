@@ -7,6 +7,7 @@ EXPECTED_TAG="${EXPECTED_TAG:-v1.0.2}"
 EXPECTED_VERSION="${EXPECTED_VERSION:-1.0.2}"
 EXPECTED_BUILD="${EXPECTED_BUILD:-250}"
 EXPECTED_STATUS_TAG="${EXPECTED_STATUS_TAG:-$EXPECTED_TAG}"
+EXPECTED_COMMIT="${EXPECTED_COMMIT:-}"
 
 mkdir -p "$EVIDENCE_DIR/logs" "$EVIDENCE_DIR/screenshots"
 LOG="$EVIDENCE_DIR/logs/smoke.log"
@@ -147,6 +148,11 @@ assert_file "$STATUS"
 jq -e --arg tag "$EXPECTED_STATUS_TAG" --arg version "$EXPECTED_VERSION" \
   '.tag==$tag and .version==$version and .platform=="linux-x64" and .release_eligible==true and .mode=="public"' \
   "$STATUS" >/dev/null
+if [ -n "$EXPECTED_COMMIT" ]; then
+  jq -e --arg commit "$EXPECTED_COMMIT" '.commit==$commit' "$STATUS" >/dev/null \
+    || fail "release status commit mismatch: expected $EXPECTED_COMMIT, got $(jq -r '.commit' "$STATUS")"
+  log "release status commit OK: $EXPECTED_COMMIT"
+fi
 cat "$STATUS" >> "$LOG"
 
 DEB="$(find "$ARTIFACT_DIR" -maxdepth 1 -type f -name '*.deb' -print -quit)"
