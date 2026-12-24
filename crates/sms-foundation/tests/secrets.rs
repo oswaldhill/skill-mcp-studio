@@ -7,8 +7,8 @@ use sms_foundation::secrets::{
     classify_keyring_error, generate_secret_value, get_or_create_secret, KeyringSecretStore,
     SecretFileStore, SecretKey, SecretState, SecretStore, SecretValue,
 };
+use sms_foundation::test_env::scoped_tempdir as tempdir;
 use sms_foundation::{AtomicFileStore, AtomicWriteOptions, FileMode};
-use tempfile::tempdir;
 
 fn key() -> SecretKey {
     SecretKey::new("skill-mcp-studio", "synthetic-account")

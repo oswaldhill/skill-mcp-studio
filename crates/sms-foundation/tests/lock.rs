@@ -3,8 +3,8 @@ use std::path::Path;
 use std::process::Command;
 
 use sms_contracts::ErrorCode;
+use sms_foundation::test_env::scoped_tempdir as tempdir;
 use sms_foundation::FileLock;
-use tempfile::tempdir;
 
 #[test]
 fn try_acquire_releases_after_drop() {

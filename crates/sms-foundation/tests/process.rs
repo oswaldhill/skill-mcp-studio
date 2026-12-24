@@ -9,8 +9,8 @@ use sms_foundation::process::{
     PnpmAction, ProcessRunner, ProcessSpec, RequiredTool, ScriptedProcessSpec, SystemProcessRunner,
     SKILLS_PACKAGE_SPEC,
 };
+use sms_foundation::test_env::scoped_tempdir as tempdir;
 use sms_foundation::CancellationToken;
-use tempfile::tempdir;
 
 fn helper_spec(mode: &str) -> ProcessSpec {
     let executable = std::env::current_exe().unwrap();

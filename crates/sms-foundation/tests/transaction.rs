@@ -3,11 +3,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use sms_contracts::ErrorCode;
+use sms_foundation::test_env::scoped_tempdir as tempdir;
 use sms_foundation::{
     AlwaysReject, AlwaysVerify, FaultPlan, FileMode, FileTransaction, RecoveryOutcome,
     TransactionLog, TransactionState, TransactionWrite,
 };
-use tempfile::tempdir;
 
 fn write_file(path: &Path, bytes: &[u8], mode: u32) {
     fs::write(path, bytes).unwrap();

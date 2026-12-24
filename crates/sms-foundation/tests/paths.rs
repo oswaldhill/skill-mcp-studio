@@ -12,8 +12,8 @@ use sms_foundation::paths::{
     effective_mode, AppMode, AppPathInputs, AppPaths, FakePathDialog, PathGrantRegistry,
     PathPlatform, SkillWorkspacePaths,
 };
+use sms_foundation::test_env::scoped_tempdir as tempdir;
 use sms_foundation::{AllowedRoots, Clock, FakeClock, PathPolicy, SymlinkPolicy};
-use tempfile::tempdir;
 
 fn policy_for(root: &Path, mode: SymlinkPolicy) -> PathPolicy {
     PathPolicy::new(AllowedRoots::new([root.to_path_buf()]), mode)

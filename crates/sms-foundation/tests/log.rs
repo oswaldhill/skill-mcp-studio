@@ -3,8 +3,8 @@ use std::thread;
 
 use chrono::{TimeZone, Utc};
 use sms_foundation::log::{read_jsonl_compatible, SafeJsonlLog, SafeLogEvent, SafeLogRecord};
+use sms_foundation::test_env::scoped_tempdir as tempdir;
 use sms_foundation::FakeClock;
-use tempfile::tempdir;
 
 #[test]
 fn jsonl_log_sanitizes_paths_argv_panics_tokens_queries_and_config_values() {

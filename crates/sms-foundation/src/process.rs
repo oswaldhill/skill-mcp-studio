@@ -1730,7 +1730,7 @@ mod windows_tests {
 
     #[test]
     fn windows_prefers_cmd_shim_and_preserves_sibling_node_path() {
-        let temp = tempfile::tempdir().unwrap();
+        let temp = crate::test_env::scoped_tempdir().unwrap();
         let bin = temp.path().join("nodejs");
         std::fs::create_dir_all(&bin).unwrap();
         let shim = bin.join("npx.cmd");
@@ -1752,7 +1752,7 @@ mod windows_tests {
 
     #[test]
     fn windows_uses_pathext_from_child_environment_policy() {
-        let temp = tempfile::tempdir().unwrap();
+        let temp = crate::test_env::scoped_tempdir().unwrap();
         let bin = temp.path().join("bin");
         std::fs::create_dir_all(&bin).unwrap();
         let executable = bin.join("custom-tool.custom");
@@ -1766,7 +1766,7 @@ mod windows_tests {
 
     #[test]
     fn windows_finds_git_from_program_files_fallback() {
-        let temp = tempfile::tempdir().unwrap();
+        let temp = crate::test_env::scoped_tempdir().unwrap();
         let program_files = temp.path().join("ProgramFiles");
         let bin = program_files.join("Git").join("cmd");
         std::fs::create_dir_all(&bin).unwrap();

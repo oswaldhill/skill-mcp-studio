@@ -3,11 +3,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use sms_contracts::ErrorCode;
+use sms_foundation::test_env::scoped_tempdir as tempdir;
 use sms_foundation::{
     AlwaysReject, AlwaysVerify, AtomicFileStore, AtomicWriteOptions, FileMode, FnVerifyPolicy,
     VerifyPolicy,
 };
-use tempfile::tempdir;
 
 fn file_names(dir: &std::path::Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(dir)

@@ -41,29 +41,38 @@ pub const ISOLATED_ENV_KEYS: &[&str] = &[
     "SMS_DEV",
 ];
 
-static ENV_LOCK: OnceLock<Arc<(Mutex<bool>, Condvar)>> = OnceLock::new();
+#[derive(Default)]
+struct EnvLockState {
+    exclusive: bool,
+    readers: usize,
+}
+
+static ENV_LOCK: OnceLock<Arc<(Mutex<EnvLockState>, Condvar)>> = OnceLock::new();
+
+fn env_lock() -> Arc<(Mutex<EnvLockState>, Condvar)> {
+    ENV_LOCK
+        .get_or_init(|| Arc::new((Mutex::new(EnvLockState::default()), Condvar::new())))
+        .clone()
+}
 
 struct EnvLease {
-    lock: Arc<(Mutex<bool>, Condvar)>,
+    lock: Arc<(Mutex<EnvLockState>, Condvar)>,
 }
 
 impl EnvLease {
     fn acquire() -> Self {
-        let lock = ENV_LOCK
-            .get_or_init(|| Arc::new((Mutex::new(false), Condvar::new())))
-            .clone();
-        {
-            let (mutex, condvar) = &*lock;
-            let mut locked = mutex
-                .lock()
+        let lock = env_lock();
+        let (mutex, condvar) = &*lock;
+        let mut state = mutex
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        while state.exclusive || state.readers > 0 {
+            state = condvar
+                .wait(state)
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
-            while *locked {
-                locked = condvar
-                    .wait(locked)
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
-            }
-            *locked = true;
         }
+        state.exclusive = true;
+        drop(state);
         Self { lock }
     }
 }
@@ -71,12 +80,73 @@ impl EnvLease {
 impl Drop for EnvLease {
     fn drop(&mut self) {
         let (mutex, condvar) = &*self.lock;
-        let mut locked = mutex
+        let mut state = mutex
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        *locked = false;
-        condvar.notify_one();
+        state.exclusive = false;
+        condvar.notify_all();
     }
+}
+
+struct TempDirLease {
+    lock: Arc<(Mutex<EnvLockState>, Condvar)>,
+}
+
+impl TempDirLease {
+    fn acquire() -> Self {
+        let lock = env_lock();
+        let (mutex, condvar) = &*lock;
+        let mut state = mutex
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        while state.exclusive {
+            state = condvar
+                .wait(state)
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+        }
+        state.readers += 1;
+        drop(state);
+        Self { lock }
+    }
+}
+
+impl Drop for TempDirLease {
+    fn drop(&mut self) {
+        let (mutex, condvar) = &*self.lock;
+        let mut state = mutex
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        state.readers -= 1;
+        condvar.notify_all();
+    }
+}
+
+pub struct ScopedTempDir {
+    temp: TempDir,
+    _lease: TempDirLease,
+}
+
+impl ScopedTempDir {
+    pub fn path(&self) -> &Path {
+        self.temp.path()
+    }
+}
+
+impl std::ops::Deref for ScopedTempDir {
+    type Target = TempDir;
+
+    fn deref(&self) -> &Self::Target {
+        &self.temp
+    }
+}
+
+pub fn scoped_tempdir() -> std::io::Result<ScopedTempDir> {
+    let lease = TempDirLease::acquire();
+    let temp = tempfile::tempdir()?;
+    Ok(ScopedTempDir {
+        temp,
+        _lease: lease,
+    })
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

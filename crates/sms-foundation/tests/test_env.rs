@@ -8,14 +8,15 @@ use sms_foundation::process::ScriptedProcessSpec;
 use sms_foundation::secrets::{
     get_or_create_secret, SecretKey, SecretState, SecretStore, SecretValue,
 };
-use sms_foundation::test_env::{CanaryGuard, ProcessEnv, TestEnvironment, ISOLATED_ENV_KEYS};
+use sms_foundation::test_env::{
+    scoped_tempdir, CanaryGuard, ProcessEnv, TestEnvironment, ISOLATED_ENV_KEYS,
+};
 use sms_foundation::{Clock, ProcessRunner, ProcessSpec};
-use tempfile::tempdir;
 use url::Url;
 
 #[test]
 fn canary_guard_detects_deliberate_writes() {
-    let temp = tempdir().unwrap();
+    let temp = scoped_tempdir().unwrap();
     let canary = CanaryGuard::new(temp.path().join("canary")).unwrap();
     canary.verify_unchanged().unwrap();
     canary.simulate_write().unwrap();
@@ -25,6 +26,42 @@ fn canary_guard_detects_deliberate_writes() {
     );
     canary.rebaseline().unwrap();
     canary.verify_unchanged().unwrap();
+}
+
+#[test]
+fn scoped_tempdirs_can_coexist_without_blocking_each_other() {
+    let first = scoped_tempdir().unwrap();
+    let second = scoped_tempdir().unwrap();
+    assert_ne!(first.path(), second.path());
+    assert!(first.path().is_dir());
+    assert!(second.path().is_dir());
+}
+
+#[test]
+fn scoped_tempdir_waits_for_test_environment_and_survives_drop() {
+    let env = TestEnvironment::new().unwrap();
+    let env_root = env.root_path().to_path_buf();
+    let (started_tx, started_rx) = std::sync::mpsc::channel();
+    let (path_tx, path_rx) = std::sync::mpsc::channel();
+    let (release_tx, release_rx) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        started_tx.send(()).unwrap();
+        let temp = scoped_tempdir().unwrap();
+        let path = temp.path().to_path_buf();
+        path_tx.send(path.clone()).unwrap();
+        release_rx.recv().unwrap();
+        assert!(path.is_dir());
+    });
+
+    started_rx.recv().unwrap();
+    assert!(path_rx.recv_timeout(Duration::from_millis(50)).is_err());
+    drop(env);
+
+    let path = path_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert!(!path.starts_with(&env_root));
+    assert!(path.is_dir());
+    release_tx.send(()).unwrap();
+    worker.join().unwrap();
 }
 
 #[test]
@@ -167,6 +204,7 @@ fn environment_isolates_all_fake_services_and_restores_process_state() {
     // Verify Arc<FakeClock> coerces to Arc<dyn Clock>.
     let _clock_trait: Arc<dyn Clock> = env.clock.clone();
 
+    drop(temp_probe);
     drop(env);
     assert!(!root_path.exists());
     assert_eq!(ProcessEnv::capture(), expected_restored);

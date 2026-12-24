@@ -10,12 +10,13 @@ use sms_contracts::ErrorCode;
 use sms_foundation::log::{SafeJsonlLog, SafeLogEvent};
 use sms_foundation::paths::{is_link_like, AppMode, AppPaths};
 use sms_foundation::process::{EnvPolicy, ProcessRunner, ProcessSpec, SystemProcessRunner};
-use sms_foundation::test_env::{CanaryGuard, ProcessEnv, TestEnvironment};
+use sms_foundation::test_env::{
+    scoped_tempdir as tempdir, CanaryGuard, ProcessEnv, TestEnvironment,
+};
 use sms_foundation::{
     AllowedRoots, AtomicFileStore, CancellationToken, FakeClock, FileMode, PathPolicy,
     SymlinkPolicy,
 };
-use tempfile::tempdir;
 
 #[cfg(any(unix, windows))]
 fn policy_for(root: &Path, mode: SymlinkPolicy) -> PathPolicy {

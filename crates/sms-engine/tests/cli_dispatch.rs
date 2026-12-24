@@ -1,7 +1,7 @@
 use sms_engine::cli::dispatch::run_args_with_services;
 use sms_engine::cli::{run_args, EXIT_ERROR, EXIT_OK};
 use sms_engine::services::AppServices;
-use sms_foundation::test_env::TestEnvironment;
+use sms_foundation::test_env::{scoped_tempdir, TestEnvironment};
 
 fn strings(values: &[&str]) -> Vec<String> {
     values.iter().map(|value| value.to_string()).collect()
@@ -9,7 +9,7 @@ fn strings(values: &[&str]) -> Vec<String> {
 
 #[test]
 fn version_and_help_have_no_side_effects() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = scoped_tempdir().unwrap();
     let before = std::fs::read_dir(dir.path()).unwrap().count();
 
     let version = run_args(&strings(&["--version"]));
