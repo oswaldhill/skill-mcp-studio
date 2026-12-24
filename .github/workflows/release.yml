@@ -163,13 +163,13 @@ jobs:
         uses: dtolnay/rust-toolchain@1.98.1
 
       - name: Download macOS artifacts
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ needs.resolve.outputs.macos_run_id }}
-        run: |
-          set -euo pipefail
-          mkdir -p release/macos-arm64
-          gh run download "$RUN_ID" --name skill-mcp-studio-macos-arm64 --dir release/macos-arm64
+        uses: actions/download-artifact@v4
+        with:
+          name: skill-mcp-studio-macos-arm64
+          path: release/macos-arm64
+          run-id: ${{ needs.resolve.outputs.macos_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
 
       - name: Read macOS release mode
         id: macos_mode
@@ -355,15 +355,13 @@ jobs:
           (Split-Path $signtool.FullName) | Out-File -FilePath $env:GITHUB_PATH -Encoding ascii -Append
 
       - name: Download Windows artifacts
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ needs.resolve.outputs.windows_run_id }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          New-Item -ItemType Directory -Force -Path release\windows-x64 | Out-Null
-          gh run download $env:RUN_ID --name skill-mcp-studio-windows-x64 --dir release\windows-x64
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        uses: actions/download-artifact@v4
+        with:
+          name: skill-mcp-studio-windows-x64
+          path: release/windows-x64
+          run-id: ${{ needs.resolve.outputs.windows_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
 
       - name: Trust Windows signing certificate
         shell: pwsh
@@ -447,13 +445,13 @@ jobs:
           sudo apt-get install -y --no-install-recommends dpkg rpm cpio file binutils jq
 
       - name: Download Linux artifacts
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ needs.resolve.outputs.linux_run_id }}
-        run: |
-          set -euo pipefail
-          mkdir -p release/linux-x64
-          gh run download "$RUN_ID" --name skill-mcp-studio-linux-x64 --dir release/linux-x64
+        uses: actions/download-artifact@v4
+        with:
+          name: skill-mcp-studio-linux-x64
+          path: release/linux-x64
+          run-id: ${{ needs.resolve.outputs.linux_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
 
       - name: Verify status, checksums, and Debian dependency
         env:
@@ -501,17 +499,31 @@ jobs:
         uses: dtolnay/rust-toolchain@1.98.1
 
       - name: Download verified platform artifacts
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MACOS_RUN_ID: ${{ needs.resolve.outputs.macos_run_id }}
-          WINDOWS_RUN_ID: ${{ needs.resolve.outputs.windows_run_id }}
-          LINUX_RUN_ID: ${{ needs.resolve.outputs.linux_run_id }}
-        run: |
-          set -euo pipefail
-          mkdir -p release/macos-arm64 release/windows-x64 release/linux-x64
-          gh run download "$MACOS_RUN_ID" --name skill-mcp-studio-macos-arm64 --dir release/macos-arm64
-          gh run download "$WINDOWS_RUN_ID" --name skill-mcp-studio-windows-x64 --dir release/windows-x64
-          gh run download "$LINUX_RUN_ID" --name skill-mcp-studio-linux-x64 --dir release/linux-x64
+        uses: actions/download-artifact@v4
+        with:
+          name: skill-mcp-studio-macos-arm64
+          path: release/macos-arm64
+          run-id: ${{ needs.resolve.outputs.macos_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+
+      - name: Download verified Windows artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: skill-mcp-studio-windows-x64
+          path: release/windows-x64
+          run-id: ${{ needs.resolve.outputs.windows_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+
+      - name: Download verified Linux artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: skill-mcp-studio-linux-x64
+          path: release/linux-x64
+          run-id: ${{ needs.resolve.outputs.linux_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
 
       - name: Recheck checksums, status, and stage release assets
         env:
@@ -589,7 +601,8 @@ jobs:
               --title "Skill MCP Studio ${TAG#v}" \
               --notes-file "$RUNNER_TEMP/release-notes.md" \
               --draft=true \
-              --latest=false
+              --latest=false \
+              --target "$COMMIT"
           else
             gh release create "$TAG" release-assets/* \
               --verify-tag \
@@ -601,3 +614,7 @@ jobs:
           fi
           IS_DRAFT="$(gh release view "$TAG" --json isDraft --jq '.isDraft')"
           test "$IS_DRAFT" = "true"
+          TARGET="$(gh release view "$TAG" --json targetCommitish --jq '.targetCommitish')"
+          test "$TARGET" = "$COMMIT"
+          ASSET_COUNT="$(gh release view "$TAG" --json assets --jq '.assets | length')"
+          test "$ASSET_COUNT" = "16"

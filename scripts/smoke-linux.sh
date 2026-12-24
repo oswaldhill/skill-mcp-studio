@@ -6,6 +6,7 @@ EVIDENCE_DIR="${2:-smoke-evidence/linux}"
 EXPECTED_TAG="${EXPECTED_TAG:-v1.0.2}"
 EXPECTED_VERSION="${EXPECTED_VERSION:-1.0.2}"
 EXPECTED_BUILD="${EXPECTED_BUILD:-250}"
+EXPECTED_STATUS_TAG="${EXPECTED_STATUS_TAG:-$EXPECTED_TAG}"
 
 mkdir -p "$EVIDENCE_DIR/logs" "$EVIDENCE_DIR/screenshots"
 LOG="$EVIDENCE_DIR/logs/smoke.log"
@@ -88,15 +89,11 @@ run_ui() {
   local app_path="$2"
   local label="$3"
   local ui_log="$EVIDENCE_DIR/logs/${label}-ui.log"
-  local app_preload=""
-  if [ "$label" = "appimage-ui" ] && [ -r /usr/lib/x86_64-linux-gnu/libglib-2.0.so.0 ]; then
-    app_preload="/usr/lib/x86_64-linux-gnu/libglib-2.0.so.0"
-    log "AppImage UI uses system GLib compatibility preload: $app_preload"
-  fi
+  log "UI $label runs without LD_PRELOAD"
 
-  APP_PATH="$app_path" EVIDENCE_DIR="$EVIDENCE_DIR" UI_LOG="$ui_log" UI_MODE="$mode" \
+  env -u LD_PRELOAD \
+    APP_PATH="$app_path" EVIDENCE_DIR="$EVIDENCE_DIR" UI_LOG="$ui_log" UI_MODE="$mode" \
     EXPECTED_VERSION="$EXPECTED_VERSION" EXPECTED_BUILD="$EXPECTED_BUILD" \
-    SMOKE_APP_LD_PRELOAD="$app_preload" \
     xvfb-run -a dbus-run-session -- bash -c '
       set -euo pipefail
       export XDG_RUNTIME_DIR="$(mktemp -d)"
@@ -119,11 +116,18 @@ assert_appimage_extract() {
     cd "$extract_dir"
     "$appimage" --appimage-extract >/dev/null
   )
-  assert_file "$extract_dir/squashfs-root/usr/lib/skill-mcp-studio/binaries/skill-mcp-studio-cli"
-  if find "$extract_dir/squashfs-root" -name 'libwebkit2gtk-4.1.so*' -print -quit | grep -q .; then
-    echo true
-  else
-    echo false
+  local root="$extract_dir/squashfs-root"
+  assert_exe "$root/usr/bin/skill-mcp-studio"
+  assert_exe "$root/usr/lib/skill-mcp-studio/binaries/skill-mcp-studio-cli"
+  local unexpected
+  unexpected="$(find "$root/usr/lib" -mindepth 1 -maxdepth 1 ! -name skill-mcp-studio -print -quit)"
+  if [ -n "$unexpected" ]; then
+    fail "AppImage bundles unexpected system libraries: $unexpected"
+  fi
+  if find "$root" \
+    \( -name 'libwebkit2gtk-4.1.so*' -o -name 'libgtk-3.so*' -o -name 'libglib-2.0.so*' \) \
+    -print -quit | grep -q .; then
+    fail "AppImage still bundles GTK/WebKitGTK/GLib"
   fi
 }
 
@@ -140,7 +144,7 @@ assert_file "$STATUS"
   sha256sum -c SHA256SUMS.linux-x64
 ) | tee -a "$LOG"
 
-jq -e --arg tag "$EXPECTED_TAG" --arg version "$EXPECTED_VERSION" \
+jq -e --arg tag "$EXPECTED_STATUS_TAG" --arg version "$EXPECTED_VERSION" \
   '.tag==$tag and .version==$version and .platform=="linux-x64" and .release_eligible==true and .mode=="public"' \
   "$STATUS" >/dev/null
 cat "$STATUS" >> "$LOG"
@@ -170,8 +174,8 @@ grep -Eiq 'webkit2gtk|libwebkit' "$EVIDENCE_DIR/logs/rpm-requires.log" \
 rpm -qpl "$RPM" | tee "$EVIDENCE_DIR/logs/rpm-files.log" >> "$LOG"
 
 APPIMAGE_EXTRACT_DIR="$(mktemp -d)"
-APPIMAGE_BUNDLED_WEBKIT="$(assert_appimage_extract "$APPIMAGE" "$APPIMAGE_EXTRACT_DIR")"
-log "appimage_bundled_webkit=$APPIMAGE_BUNDLED_WEBKIT"
+assert_appimage_extract "$APPIMAGE" "$APPIMAGE_EXTRACT_DIR"
+log "appimage_bundled_system_libs=false"
 APPIMAGE_CLI="$APPIMAGE_EXTRACT_DIR/squashfs-root/usr/lib/skill-mcp-studio/binaries/skill-mcp-studio-cli"
 assert_exe "$APPIMAGE_CLI"
 
@@ -269,7 +273,7 @@ assert_cli "rpm-builtin" /usr/lib/skill-mcp-studio/binaries/skill-mcp-studio-cli
 sudo rpm -e skill-mcp-studio > "$EVIDENCE_DIR/logs/rpm-remove.log" 2>&1
 [ ! -e /usr/bin/skill-mcp-studio ] || fail "rpm uninstall left /usr/bin/skill-mcp-studio"
 
-log "running AppImage full UI smoke"
+log "running AppImage full UI smoke without LD_PRELOAD"
 APPIMAGE_EXTRACT_AND_RUN=1 run_ui full "$APPIMAGE" "appimage-ui"
 log "AppImage full UI smoke OK"
 
@@ -286,7 +290,6 @@ jq -n \
   --arg tag "$EXPECTED_TAG" \
   --arg version "$EXPECTED_VERSION" \
   --argjson build "$EXPECTED_BUILD" \
-  --argjson appimage_bundled_webkit "$APPIMAGE_BUNDLED_WEBKIT" \
   '{
     ok: true,
     tag: $tag,
@@ -299,19 +302,15 @@ jq -n \
       "deb-install-cli-ui-uninstall",
       "rpm-install-cli-uninstall",
       "appimage-extract-cli-ui",
+      "appimage-no-bundled-system-libs",
+      "appimage-default-launch-without-preload",
       "standalone-cli",
       "cleanup-preview-revision",
       "secret-service-unavailable-no-plaintext",
       "secret-service-present",
       "isolated-home-real-data-unchanged"
     ],
-    findings: (
-      if $appimage_bundled_webkit then
-        ["AppImage bundles WebKitGTK; deb/rpm declare external libwebkit2gtk-4.1-0"]
-      else
-        []
-      end
-    )
+    findings: []
   }' > "$SUMMARY"
 
 log "ALL LINUX SMOKE CHECKS PASSED"

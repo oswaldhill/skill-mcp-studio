@@ -14,6 +14,12 @@
 - `npx --version` 返回的是随 npm 分发的版本号，改为与 npx 的最低兼容版本
   `9.0.0` 比较，不再误用 Node.js 最低版本 `20.0.0`，修复设置页把 npm 10.x
   标记为 `too_old` 的问题。
+- Linux AppImage 改为精简重打包：保留 Tauri 运行时壳与应用载荷，移除构建机带入的
+  GTK/WebKitGTK/GLib 系统库，改用目标系统的 `libwebkit2gtk-4.1-0`、`libgtk-3-0`
+  与 `libayatana-appindicator3-1`。这修复了 Ubuntu 24.04 默认启动时 AppImage 内
+  GLib 2.72 与系统 `libayatana-ido3` 所需 GLib 2.80 符号冲突，不再依赖 `LD_PRELOAD`
+  兼容预载；产物审计同时拒绝 AppImage 内嵌第三方 `usr/lib` 系统库并恢复 80 MiB
+  容器预算。
 
 ## [v1.0.1] - 2026-12
 

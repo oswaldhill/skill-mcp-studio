@@ -594,6 +594,10 @@ fn audit_linux_appimage_tree(root: &Path, label: &str, errors: &mut Vec<String>)
         for entry in entries {
             let path = entry.path();
             let relative = util::normalize_relative(root, &path)?;
+            let lower = relative.to_ascii_lowercase();
+            if lower.starts_with("usr/lib/") && !lower.starts_with("usr/lib/skill-mcp-studio/") {
+                errors.push(format!("{label} AppImage 不应内嵌第三方系统库：{relative}"));
+            }
             errors.extend(
                 util::scan_bytes_for_forbidden(relative.as_bytes(), &relative)
                     .into_iter()
@@ -644,12 +648,7 @@ fn audit_linux_appimage_tree(root: &Path, label: &str, errors: &mut Vec<String>)
             {
                 *oversized = true;
             }
-            let lower = relative.to_ascii_lowercase();
-            let third_party_library =
-                lower.starts_with("usr/lib/") && !lower.starts_with("usr/lib/skill-mcp-studio/");
-            if !third_party_library {
-                app_files.push((relative, path));
-            }
+            app_files.push((relative, path));
         }
         Ok(())
     }
@@ -938,10 +937,9 @@ fn audit_artifact<R: Executor + ?Sized>(
             audit_linux_tree(dest.path(), label, errors);
         }
         ArtifactKind::LinuxAppImage => {
-            // Tauri's AppImage bundler includes GTK/WebKitGTK system libraries, so the
-            // container and its full unpacked tree are not comparable to the 80 MiB
-            // application payload budget. Enforce the app binary and embedded CLI budgets
-            // inside the extracted tree instead.
+            if !check_size(path, APP_SIZE_LIMIT, &format!("{label} AppImage"), errors) {
+                return;
+            }
             let dest = match util::TempDir::new("audit-appimage") {
                 Ok(dest) => dest,
                 Err(error) => {

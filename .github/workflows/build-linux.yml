@@ -82,7 +82,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
             librsvg2-dev libdbus-1-dev pkg-config patchelf rpm file \
-            build-essential dpkg cpio binutils
+            build-essential dpkg cpio binutils squashfs-tools
 
       - name: Cache Cargo roots and workspace target
         uses: actions/cache@v4
@@ -139,8 +139,16 @@ jobs:
           BUNDLE="src-tauri/target/x86_64-unknown-linux-gnu/release/bundle"
           rm -rf "$BUNDLE/deb" "$BUNDLE/rpm" "$BUNDLE/appimage"
 
-      - name: Bundle DEB, RPM, and AppImage without patching or signing
+      - name: Bundle DEB, RPM, and seed AppImage without patching or signing
         run: tauri bundle --target x86_64-unknown-linux-gnu --bundles deb,rpm,appimage --no-binary-patching --no-sign
+
+      - name: Repackage AppImage with system GTK/WebKitGTK dependencies
+        run: |
+          set -euo pipefail
+          SEED="$(find src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/appimage -maxdepth 1 -type f -name '*.AppImage' -print -quit)"
+          test -n "$SEED"
+          mkdir -p dist
+          ./scripts/repack-linux-appimage.sh "$SEED" "dist/$(basename "$SEED")"
 
       - name: Assert bundled binaries are unchanged
         run: |
@@ -159,13 +167,46 @@ jobs:
           mkdir -p dist
           find "$BUNDLE/deb" -maxdepth 1 -type f -name '*.deb' -exec cp {} dist/ \;
           find "$BUNDLE/rpm" -maxdepth 1 -type f -name '*.rpm' -exec cp {} dist/ \;
-          find "$BUNDLE/appimage" -maxdepth 1 -type f -name '*.AppImage' -exec cp {} dist/ \;
           test "$(find dist -maxdepth 1 -type f -name '*.deb' | wc -l | tr -d ' ')" = "1"
           test "$(find dist -maxdepth 1 -type f -name '*.rpm' | wc -l | tr -d ' ')" = "1"
           test "$(find dist -maxdepth 1 -type f -name '*.AppImage' | wc -l | tr -d ' ')" = "1"
           DEB="$(find dist -maxdepth 1 -type f -name '*.deb' -print -quit)"
           dpkg-deb -f "$DEB" Depends | grep -F 'libwebkit2gtk-4.1-0' >/dev/null
           chmod +x dist/*.AppImage dist/skill-mcp-studio-x86_64-unknown-linux-gnu
+
+      - name: Verify repackaged AppImage payload and system dependencies
+        run: |
+          set -euo pipefail
+          APPIMAGE="$(find dist -maxdepth 1 -type f -name '*.AppImage' -print -quit)"
+          test -n "$APPIMAGE"
+          EXTRACT="$(mktemp -d)"
+          (
+            cd "$EXTRACT"
+            "$APPIMAGE" --appimage-extract >/dev/null
+          )
+          ROOT="$EXTRACT/squashfs-root"
+          UNEXPECTED="$(find "$ROOT/usr/lib" -mindepth 1 -maxdepth 1 ! -name skill-mcp-studio -print -quit)"
+          test -z "$UNEXPECTED"
+          if find "$ROOT" \
+            \( -name 'libwebkit2gtk-4.1.so*' -o -name 'libgtk-3.so*' -o -name 'libglib-2.0.so*' \) \
+            -print -quit | grep -q .; then
+            echo "::error::repackaged AppImage still bundles GTK/WebKitGTK/GLib"
+            exit 1
+          fi
+          test "$(sha256sum "$ROOT/usr/bin/skill-mcp-studio" | awk '{print $1}')" = "$(cat "$RUNNER_TEMP/app-before.sha256")"
+          test "$(sha256sum "$ROOT/usr/lib/skill-mcp-studio/binaries/skill-mcp-studio-cli" | awk '{print $1}')" = "$(cat "$RUNNER_TEMP/builtin-before.sha256")"
+          if ldd "$ROOT/usr/bin/skill-mcp-studio" | grep -q 'not found'; then
+            echo "::error::repackaged AppImage has unresolved shared libraries"
+            exit 1
+          fi
+          if ldd "$ROOT/usr/bin/skill-mcp-studio" | grep -F "$ROOT"; then
+            echo "::error::repackaged AppImage resolves libraries from AppDir"
+            exit 1
+          fi
+          if ldd "$ROOT/usr/lib/skill-mcp-studio/binaries/skill-mcp-studio-cli" | grep -q 'not found'; then
+            echo "::error::repackaged AppImage CLI has unresolved shared libraries"
+            exit 1
+          fi
 
       - name: Smoke test built-in and standalone CLI with isolated home
         run: |

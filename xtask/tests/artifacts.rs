@@ -774,7 +774,7 @@ fn linux_appimage_dist(temp: &TempDir) -> PathBuf {
 }
 
 #[test]
-fn linux_appimage_ignores_bundled_system_library_size_for_app_payload_budget() {
+fn linux_appimage_rejects_bundled_system_libraries() {
     let temp = TempDir::new("audit-appimage-system-libs");
     let dist = linux_appimage_dist(&temp);
     let runner = |spec: &CommandSpec| {
@@ -798,7 +798,6 @@ fn linux_appimage_ignores_bundled_system_library_size_for_app_payload_budget() {
             &root.join("usr/lib/libwebkit2gtk-4.1.so.0"),
             90 * 1024 * 1024,
         );
-        write_file(&root, "usr/lib/libgio-2.0.so.0", forbidden_python_runtime());
         Ok(CommandOutput::success())
     };
     let report = artifacts::audit_dir(
@@ -810,8 +809,16 @@ fn linux_appimage_ignores_bundled_system_library_size_for_app_payload_budget() {
         },
         &runner,
     );
-    assert!(report.errors.is_empty(), "{:?}", report.errors);
-    assert!(report.release_eligible);
+    assert!(
+        report
+            .errors
+            .iter()
+            .any(|error| error.contains("不应内嵌第三方系统库")
+                && error.contains("libwebkit2gtk-4.1.so.0")),
+        "{:?}",
+        report.errors
+    );
+    assert!(!report.release_eligible);
 }
 
 #[test]

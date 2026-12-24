@@ -1406,12 +1406,8 @@ async function main() {
     log("AT-SPI disabled; using clipboard and coordinate UI automation");
   }
   const output = fs.openSync(args.log, "a");
-  const childEnvironment = { ...environment };
-  if (process.env.SMOKE_APP_LD_PRELOAD) {
-    childEnvironment.LD_PRELOAD = process.env.SMOKE_APP_LD_PRELOAD;
-  }
   const child = spawn(args.app, [], {
-    env: childEnvironment,
+    env: environment,
     stdio: ["ignore", output, output],
   });
   try {
