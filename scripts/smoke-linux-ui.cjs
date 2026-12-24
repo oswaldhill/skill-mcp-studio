@@ -337,6 +337,22 @@ function displaySize() {
   return { width, height };
 }
 
+function focusWindow() {
+  try {
+    const ids = run("xdotool", ["search", "--onlyvisible", "--name", "Skill MCP Studio"])
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (ids[0]) {
+      run("xdotool", ["windowfocus", ids[0]]);
+      return true;
+    }
+  } catch {
+    // Continue without explicit window focus.
+  }
+  return false;
+}
+
 function scrollPage(direction = "down", clicks = 1) {
   const { width, height } = displaySize();
   const button = direction === "down" ? "5" : "4";
@@ -532,6 +548,7 @@ async function waitVersionText(timeoutMs = 45000) {
 
 async function scrollUntilText(needle, maxScrolls = 24) {
   if (process.env.SMOKE_DISABLE_ATSPI === "1") {
+    focusWindow();
     run("xdotool", ["mousemove", "640", "60", "click", "1"]);
     await sleep(200);
     run("xdotool", ["key", "--clearmodifiers", "ctrl+f"]);
@@ -539,6 +556,14 @@ async function scrollUntilText(needle, maxScrolls = 24) {
     run("xdotool", ["type", "--clearmodifiers", "--delay", "20", needle]);
     await sleep(300);
     let box = findFindHighlight();
+    if (!box) {
+      focusWindow();
+      run("xdotool", ["key", "--clearmodifiers", "ctrl+f"]);
+      await sleep(200);
+      run("xdotool", ["type", "--clearmodifiers", "--delay", "20", needle]);
+      await sleep(300);
+      box = findFindHighlight();
+    }
     if (box) {
       const targetY = 390;
       let stableChecks = 0;
