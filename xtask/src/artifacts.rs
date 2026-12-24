@@ -595,7 +595,9 @@ fn audit_linux_appimage_tree(root: &Path, label: &str, errors: &mut Vec<String>)
             let path = entry.path();
             let relative = util::normalize_relative(root, &path)?;
             let lower = relative.to_ascii_lowercase();
-            if lower.starts_with("usr/lib/") && !lower.starts_with("usr/lib/skill-mcp-studio/") {
+            let is_app_payload = lower == "usr/lib/skill-mcp-studio"
+                || lower.starts_with("usr/lib/skill-mcp-studio/");
+            if lower.starts_with("usr/lib/") && !is_app_payload {
                 errors.push(format!("{label} AppImage 不应内嵌第三方系统库：{relative}"));
             }
             errors.extend(

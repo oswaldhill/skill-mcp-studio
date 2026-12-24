@@ -822,6 +822,42 @@ fn linux_appimage_rejects_bundled_system_libraries() {
 }
 
 #[test]
+fn linux_appimage_allows_app_payload_directory_under_usr_lib() {
+    let temp = TempDir::new("audit-appimage-app-payload");
+    let dist = linux_appimage_dist(&temp);
+    let runner = |spec: &CommandSpec| {
+        let program = Path::new(&spec.program)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or(&spec.program);
+        if program != "skill-mcp-studio_1.0.0_amd64.AppImage" {
+            return Ok(CommandOutput::failure(127, "unexpected tool"));
+        }
+        let cwd = spec.cwd.as_ref().expect("appimage cwd");
+        let root = cwd.join("squashfs-root");
+        write_file(&root, "AppRun", b"#!/bin/sh\n");
+        write_file(&root, "usr/bin/skill-mcp-studio", b"main");
+        write_file(
+            &root,
+            "usr/lib/skill-mcp-studio/binaries/skill-mcp-studio-cli",
+            b"cli",
+        );
+        Ok(CommandOutput::success())
+    };
+    let report = artifacts::audit_dir(
+        &dist,
+        &AuditOptions {
+            path: dist.clone(),
+            platform: Some("linux-x64".to_string()),
+            allow_unsigned_internal: false,
+        },
+        &runner,
+    );
+    assert!(report.errors.is_empty(), "{:?}", report.errors);
+    assert!(report.release_eligible);
+}
+
+#[test]
 fn linux_appimage_enforces_app_and_cli_size_budgets() {
     let temp = TempDir::new("audit-appimage-oversize");
     let dist = linux_appimage_dist(&temp);
