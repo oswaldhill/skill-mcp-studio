@@ -7,7 +7,8 @@ use sms_foundation::{AtomicFileStore, AtomicWriteOptions, FileMode};
 
 use crate::discover::repo_skill_names;
 use crate::links::{
-    classify_skill_state, is_symlink, make_symlink, read_skill_states, skill_link_form_paths,
+    classify_skill_state, is_symlink, make_symlink, read_skill_states, remove_link,
+    remove_tree_no_follow, skill_link_form_paths,
 };
 use crate::toggle::SkillClientTarget;
 
@@ -120,7 +121,7 @@ pub fn migrate_client_links(
         let repo_skill = unified_dir.join(skill);
         let target = relative_target(&repo_skill, &staging_real);
         if let Err(error) = make_symlink(&staging.join(skill), &target) {
-            let _ = fs::remove_dir_all(&staging);
+            let _ = remove_tree_no_follow(&staging);
             return result(
                 &tool.name,
                 &skills_dir,
@@ -137,7 +138,7 @@ pub fn migrate_client_links(
         FileMode::Exact(0o600),
         AtomicWriteOptions { backup: false },
     ) {
-        let _ = fs::remove_dir_all(&staging);
+        let _ = remove_tree_no_follow(&staging);
         return result(
             &tool.name,
             &skills_dir,
@@ -154,7 +155,7 @@ pub fn migrate_client_links(
         uuid::Uuid::new_v4().simple()
     ));
     if let Err(error) = fs::rename(&skills_dir, &backup) {
-        let _ = fs::remove_dir_all(&staging);
+        let _ = remove_tree_no_follow(&staging);
         return result(
             &tool.name,
             &skills_dir,
@@ -164,7 +165,7 @@ pub fn migrate_client_links(
     }
     if let Err(error) = fs::rename(&staging, &skills_dir) {
         let _ = fs::rename(&backup, &skills_dir);
-        let _ = fs::remove_dir_all(&staging);
+        let _ = remove_tree_no_follow(&staging);
         return result(
             &tool.name,
             &skills_dir,
@@ -173,7 +174,9 @@ pub fn migrate_client_links(
         );
     }
     if validate_migration(&skills_dir, unified_dir, &skills) {
-        if is_symlink(&backup) || backup.is_file() {
+        if is_symlink(&backup) {
+            let _ = remove_link(&backup);
+        } else if backup.is_file() {
             let _ = fs::remove_file(&backup);
         }
         let _ = fs::remove_file(skills_dir.join(STAGING_MARKER));
@@ -191,7 +194,7 @@ pub fn migrate_client_links(
         .map(|text| text.trim() == staging_token)
         .unwrap_or(false);
     if same_as_staging {
-        if let Err(error) = fs::remove_dir_all(&skills_dir) {
+        if let Err(error) = remove_tree_no_follow(&skills_dir) {
             return result(
                 &tool.name,
                 &skills_dir,

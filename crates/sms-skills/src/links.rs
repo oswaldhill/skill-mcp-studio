@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use sms_contracts::cleanup::{ConfigView, ScanResult, SkillClientRow, SkillLinkForm};
 use sms_contracts::snapshot::ClientCandidate;
+pub use sms_foundation::links::{read_link_target, remove_link, remove_tree_no_follow};
 
 use crate::discover::{is_reserved_skill_dir, repo_skill_names};
 use crate::toggle::{disable_skill, enable_skill, SkillClientTarget};
@@ -31,7 +32,7 @@ pub struct SkillStateAudit {
 
 pub fn is_symlink(path: &Path) -> bool {
     fs::symlink_metadata(path)
-        .map(|metadata| metadata.file_type().is_symlink())
+        .map(|metadata| sms_foundation::paths::is_link_like(&metadata))
         .unwrap_or(false)
 }
 
@@ -239,6 +240,15 @@ pub fn build_skill_client_rows(
     scan_result: &ScanResult,
     unified_dir: Option<&Path>,
 ) -> Vec<SkillClientRow> {
+    build_skill_client_rows_with_states(config, scan_result, unified_dir, &BTreeMap::new())
+}
+
+pub fn build_skill_client_rows_with_states(
+    config: &ConfigView,
+    scan_result: &ScanResult,
+    unified_dir: Option<&Path>,
+    install_states: &BTreeMap<String, String>,
+) -> Vec<SkillClientRow> {
     let mut clients: Vec<ClientCandidate> = config.clients.clone();
     for candidate in &scan_result.clients {
         if !clients
@@ -276,13 +286,17 @@ pub fn build_skill_client_rows(
                     },
                 );
             }
-            SkillClientRow {
-                fix_supported: matches!(form, SkillLinkForm::PerSkill | SkillLinkForm::Root),
-                install_state: if client.skills_paths.is_empty() {
+            let normalized = sms_config::registry::normalized_name(&client.name);
+            let install_state = install_states.get(&normalized).cloned().unwrap_or_else(|| {
+                if client.skills_paths.is_empty() {
                     "none".to_string()
                 } else {
                     "installed".to_string()
-                },
+                }
+            });
+            SkillClientRow {
+                fix_supported: matches!(form, SkillLinkForm::PerSkill | SkillLinkForm::Root),
+                install_state,
                 name: client.name,
                 skill_link_form: form,
                 skills_paths: client.skills_paths,
@@ -388,7 +402,7 @@ pub fn verify_rollback_idempotent(
     })?;
     let real_link = first.join(skill);
     if is_symlink(&real_link) {
-        if let Ok(target) = fs::read_link(&real_link) {
+        if let Ok(target) = read_link_target(&real_link) {
             make_symlink(&sandbox_dir.join(skill), &target)?;
         }
     }
@@ -430,31 +444,140 @@ pub fn make_symlink(link: &Path, target: &Path) -> Result<(), sms_contracts::App
             )
         })?;
     }
-    #[cfg(unix)]
-    {
-        std::os::unix::fs::symlink(target, link).map_err(|error| {
-            sms_contracts::AppError::new(
-                sms_contracts::ErrorCode::ExecutionError,
-                format!("cannot create symlink: {error}"),
-            )
-        })
-    }
-    #[cfg(windows)]
-    {
-        let is_dir = target.is_dir()
-            || fs::metadata(target)
-                .map(|meta| meta.is_dir())
-                .unwrap_or(true);
-        if is_dir {
-            std::os::windows::fs::symlink_dir(target, link)
-        } else {
-            std::os::windows::fs::symlink_file(target, link)
+    let is_dir = sms_foundation::links::resolve_link_target(link, target)
+        .ok()
+        .and_then(|resolved| fs::metadata(resolved).ok())
+        .map(|metadata| metadata.is_dir())
+        .unwrap_or(true);
+    let result = if is_dir {
+        sms_foundation::links::create_dir_link(link, target)
+    } else {
+        sms_foundation::links::create_file_link(link, target)
+    };
+    result.map_err(|error| {
+        sms_contracts::AppError::new(
+            sms_contracts::ErrorCode::ExecutionError,
+            format!("cannot create link: {error}"),
+        )
+    })
+}
+
+#[cfg(any(windows, test))]
+pub(crate) fn replace_via_backup_with_ops<FR, FM>(
+    temp: &Path,
+    link_path: &Path,
+    backup: &Path,
+    rename: &FR,
+    remove: &FM,
+) -> std::io::Result<()>
+where
+    FR: Fn(&Path, &Path) -> std::io::Result<()>,
+    FM: Fn(&Path) -> std::io::Result<()>,
+{
+    rename(link_path, backup)?;
+    match rename(temp, link_path) {
+        Ok(()) => {
+            let _ = remove(backup);
+            Ok(())
         }
-        .map_err(|error| {
-            sms_contracts::AppError::new(
-                sms_contracts::ErrorCode::ExecutionError,
-                format!("cannot create symlink: {error}"),
-            )
-        })
+        Err(error) => match rename(backup, link_path) {
+            Ok(()) => Err(error),
+            Err(rollback_error) => Err(std::io::Error::new(
+                error.kind(),
+                format!("{error}; rollback failed: {rollback_error}"),
+            )),
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+
+    use super::*;
+
+    #[test]
+    fn backup_replacement_cleans_the_backup_after_success() {
+        let calls = RefCell::new(Vec::new());
+        let rename = |from: &Path, to: &Path| {
+            calls
+                .borrow_mut()
+                .push(format!("rename:{}->{}", from.display(), to.display()));
+            Ok(())
+        };
+        let remove = |path: &Path| {
+            calls
+                .borrow_mut()
+                .push(format!("remove:{}", path.display()));
+            Ok(())
+        };
+        replace_via_backup_with_ops(
+            Path::new("temp"),
+            Path::new("link"),
+            Path::new("backup"),
+            &rename,
+            &remove,
+        )
+        .unwrap();
+        assert_eq!(
+            calls.into_inner(),
+            vec!["rename:link->backup", "rename:temp->link", "remove:backup",]
+        );
+    }
+
+    #[test]
+    fn backup_replacement_rolls_back_when_the_swap_fails() {
+        let calls = RefCell::new(Vec::new());
+        let rename = |from: &Path, to: &Path| {
+            calls
+                .borrow_mut()
+                .push(format!("rename:{}->{}", from.display(), to.display()));
+            if from == Path::new("temp") && to == Path::new("link") {
+                Err(std::io::Error::other("swap failed"))
+            } else {
+                Ok(())
+            }
+        };
+        let remove = |_: &Path| Ok(());
+        let error = replace_via_backup_with_ops(
+            Path::new("temp"),
+            Path::new("link"),
+            Path::new("backup"),
+            &rename,
+            &remove,
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("swap failed"));
+        assert_eq!(
+            calls.into_inner(),
+            vec![
+                "rename:link->backup",
+                "rename:temp->link",
+                "rename:backup->link",
+            ]
+        );
+    }
+
+    #[test]
+    fn backup_replacement_reports_a_failed_rollback() {
+        let rename = |from: &Path, _to: &Path| {
+            if from == Path::new("temp") {
+                Err(std::io::Error::other("swap failed"))
+            } else if from == Path::new("backup") {
+                Err(std::io::Error::other("rollback failed"))
+            } else {
+                Ok(())
+            }
+        };
+        let remove = |_: &Path| Ok(());
+        let error = replace_via_backup_with_ops(
+            Path::new("temp"),
+            Path::new("link"),
+            Path::new("backup"),
+            &rename,
+            &remove,
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("rollback failed"));
     }
 }

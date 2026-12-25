@@ -69,6 +69,7 @@ pub struct DiagnosticsContext {
     pub app_full: String,
     pub app_version: String,
     pub inventory: Option<InventorySummary>,
+    pub language: String,
     pub model_spec: Option<ModelSpecReport>,
     pub paths: AppPaths,
     pub probes: Vec<Arc<dyn DiagnosticProbe>>,
@@ -81,6 +82,7 @@ impl DiagnosticsContext {
             app_full: version.clone(),
             app_version: version,
             inventory: None,
+            language: "zh".to_string(),
             model_spec: None,
             paths,
             probes: Vec::new(),
@@ -89,6 +91,11 @@ impl DiagnosticsContext {
 
     pub fn with_inventory(mut self, inventory: InventorySummary) -> Self {
         self.inventory = Some(inventory);
+        self
+    }
+
+    pub fn with_language(mut self, language: impl Into<String>) -> Self {
+        self.language = language.into();
         self
     }
 
@@ -153,13 +160,14 @@ pub fn run_diagnostics(
     request: &DiagnosticsRequest,
     context: &DiagnosticsContext,
 ) -> DiagnosticReport {
+    let english = sms_config::is_english(&context.language);
     let selected = selected_layers(&request.layers);
     let mut layer_checks: BTreeMap<&'static str, Vec<DiagnosticCheck>> = BTreeMap::new();
     for layer in CLI_LAYERS {
         if !selected.contains(&layer) {
             continue;
         }
-        let checks = run_layer_isolated(layer, || match layer {
+        let checks = run_layer_isolated_with(layer, english, || match layer {
             "L1 环境" => env_checks(context),
             "L2 资源" => resource_checks(context),
             "L3 配置" => config_checks(context),
@@ -171,7 +179,7 @@ pub fn run_diagnostics(
     }
 
     for probe in &context.probes {
-        collect_probe_checks(probe.as_ref(), &selected, &mut layer_checks);
+        collect_probe_checks(probe.as_ref(), &selected, english, &mut layer_checks);
     }
 
     let mut checks = Vec::new();
@@ -206,22 +214,27 @@ pub fn run_diagnostics(
         UiDiagnosticGroup {
             checks: host_checks.clone(),
             count: host_checks.len(),
-            id: GUI_GROUPS[0].to_string(),
+            id: display_group(GUI_GROUPS[0], english),
             ok: host_ok,
         },
         UiDiagnosticGroup {
             checks: all_ids.clone(),
             count: all_ids.len(),
-            id: GUI_GROUPS[1].to_string(),
+            id: display_group(GUI_GROUPS[1], english),
             ok: verdict == LEVEL_OK,
         },
         UiDiagnosticGroup {
             checks: Vec::new(),
             count: 0,
-            id: GUI_GROUPS[2].to_string(),
+            id: display_group(GUI_GROUPS[2], english),
             ok: true,
         },
     ];
+    if english {
+        for check in &mut checks {
+            check.layer = display_layer(&check.layer, true);
+        }
+    }
 
     DiagnosticReport {
         checks,
@@ -257,16 +270,32 @@ fn normalize_layer(raw: &str) -> Option<&'static str> {
     if value.is_empty() {
         return None;
     }
-    if value == CLI_LAYERS[0] || value.starts_with("L1") || value == "环境" {
+    if value == CLI_LAYERS[0]
+        || value.starts_with("L1")
+        || value == "环境"
+        || value.eq_ignore_ascii_case("environment")
+    {
         return Some(CLI_LAYERS[0]);
     }
-    if value == CLI_LAYERS[1] || value.starts_with("L2") || value == "资源" {
+    if value == CLI_LAYERS[1]
+        || value.starts_with("L2")
+        || value == "资源"
+        || value.eq_ignore_ascii_case("resources")
+    {
         return Some(CLI_LAYERS[1]);
     }
-    if value == CLI_LAYERS[2] || value.starts_with("L3") || value == "配置" {
+    if value == CLI_LAYERS[2]
+        || value.starts_with("L3")
+        || value == "配置"
+        || value.eq_ignore_ascii_case("configuration")
+    {
         return Some(CLI_LAYERS[2]);
     }
-    if value == CLI_LAYERS[3] || value.starts_with("L4") || value == "业务" {
+    if value == CLI_LAYERS[3]
+        || value.starts_with("L4")
+        || value == "业务"
+        || value.eq_ignore_ascii_case("business")
+    {
         return Some(CLI_LAYERS[3]);
     }
     if value == CLI_LAYERS[4] || value.starts_with("L5") || value.eq_ignore_ascii_case("ai") {
@@ -279,6 +308,13 @@ pub fn run_layer_isolated<F>(layer: &'static str, checks: F) -> Vec<DiagnosticCh
 where
     F: FnOnce() -> Result<Vec<DiagnosticCheck>, AppError>,
 {
+    run_layer_isolated_with(layer, false, checks)
+}
+
+fn run_layer_isolated_with<F>(layer: &'static str, english: bool, checks: F) -> Vec<DiagnosticCheck>
+where
+    F: FnOnce() -> Result<Vec<DiagnosticCheck>, AppError>,
+{
     match catch_unwind(AssertUnwindSafe(checks)) {
         Ok(Ok(items)) => items,
         Ok(Err(error)) => vec![check(
@@ -286,7 +322,11 @@ where
             layer,
             layer,
             LEVEL_FAIL,
-            format!("该层检查失败：{}", error.message),
+            if english {
+                format!("Layer check failed: {}", error.message)
+            } else {
+                format!("该层检查失败：{}", error.message)
+            },
             false,
         )],
         Err(payload) => {
@@ -296,7 +336,11 @@ where
                 layer,
                 layer,
                 LEVEL_FAIL,
-                format!("该层检查异常：{message}"),
+                if english {
+                    format!("Layer check panicked: {message}")
+                } else {
+                    format!("该层检查异常：{message}")
+                },
                 false,
             )]
         }
@@ -306,6 +350,7 @@ where
 fn collect_probe_checks(
     probe: &dyn DiagnosticProbe,
     selected: &[&'static str],
+    english: bool,
     layer_checks: &mut BTreeMap<&'static str, Vec<DiagnosticCheck>>,
 ) {
     let descriptors = match catch_unwind(AssertUnwindSafe(|| probe.probes())) {
@@ -316,9 +361,17 @@ fn collect_probe_checks(
                 layer_checks.entry("L4 业务").or_default().push(check(
                     "probe.describe",
                     "L4 业务",
-                    "诊断探针",
+                    if english {
+                        "Diagnostic probe"
+                    } else {
+                        "诊断探针"
+                    },
                     LEVEL_FAIL,
-                    format!("探针描述异常：{message}"),
+                    if english {
+                        format!("Probe description panicked: {message}")
+                    } else {
+                        format!("探针描述异常：{message}")
+                    },
                     false,
                 ));
             }
@@ -336,20 +389,28 @@ fn collect_probe_checks(
                 layer,
                 &descriptor.label,
                 LEVEL_SKIPPED,
-                "只读诊断跳过联网或非只读探针",
+                if english {
+                    "Read-only diagnostics skipped a network or non-read-only probe"
+                } else {
+                    "只读诊断跳过联网或非只读探针"
+                },
                 false,
             ));
             continue;
         }
         let result = catch_unwind(AssertUnwindSafe(|| probe.run_probe(&descriptor.id)));
         let diagnostic = match result {
-            Ok(Ok(result)) => probe_result_check(&descriptor.label, layer, result),
+            Ok(Ok(result)) => probe_result_check(&descriptor.label, layer, result, english),
             Ok(Err(error)) => check(
                 format!("probe.{}", descriptor.id),
                 layer,
                 &descriptor.label,
                 LEVEL_FAIL,
-                format!("探针执行失败：{}", error.message),
+                if english {
+                    format!("Probe failed: {}", error.message)
+                } else {
+                    format!("探针执行失败：{}", error.message)
+                },
                 false,
             ),
             Err(payload) => check(
@@ -357,7 +418,11 @@ fn collect_probe_checks(
                 layer,
                 &descriptor.label,
                 LEVEL_FAIL,
-                format!("探针异常隔离：{}", panic_message(payload)),
+                if english {
+                    format!("Probe panicked: {}", panic_message(payload))
+                } else {
+                    format!("探针异常隔离：{}", panic_message(payload))
+                },
                 false,
             ),
         };
@@ -369,6 +434,7 @@ fn probe_result_check(
     title: &str,
     layer: &'static str,
     result: DiagnosticProbeResult,
+    english: bool,
 ) -> DiagnosticCheck {
     let level = match result.status {
         ProbeStatus::Ok => LEVEL_OK,
@@ -380,19 +446,56 @@ fn probe_result_check(
     let mut detail = result.summary;
     if !result.details.is_empty() {
         if !detail.is_empty() {
-            detail.push('；');
+            detail.push_str(if english { "; " } else { "；" });
         }
-        detail.push_str(&result.details.join("；"));
+        detail.push_str(&result.details.join(if english { "; " } else { "；" }));
     }
     check(result.id, layer, title, level, detail, false)
 }
 
+fn pick<'a>(english: bool, zh: &'a str, en: &'a str) -> &'a str {
+    if english {
+        en
+    } else {
+        zh
+    }
+}
+
+fn display_layer(layer: &str, english: bool) -> String {
+    if !english {
+        return layer.to_string();
+    }
+    match layer {
+        "L1 环境" => "L1 Environment",
+        "L2 资源" => "L2 Resources",
+        "L3 配置" => "L3 Configuration",
+        "L4 业务" => "L4 Business",
+        "L5 AI" => "L5 AI",
+        _ => layer,
+    }
+    .to_string()
+}
+
+fn display_group(group: &str, english: bool) -> String {
+    if !english {
+        return group.to_string();
+    }
+    match group {
+        "R 宿主" => "R Host",
+        "P 诊断" => "P Diagnostics",
+        "W 界面" => "W UI",
+        _ => group,
+    }
+    .to_string()
+}
+
 fn env_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>, AppError> {
+    let english = sms_config::is_english(&context.language);
     let mut checks = vec![
         check(
             "env.platform",
             CLI_LAYERS[0],
-            "操作系统",
+            pick(english, "操作系统", "Operating system"),
             LEVEL_OK,
             format!("{}  ({})", std::env::consts::OS, std::env::consts::ARCH),
             false,
@@ -400,11 +503,11 @@ fn env_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>, AppE
         check(
             "env.runtime",
             CLI_LAYERS[0],
-            "运行形态",
+            pick(english, "运行形态", "Runtime mode"),
             LEVEL_OK,
             match context.paths.mode() {
-                AppMode::Installed => "安装态运行",
-                AppMode::Source => "源码运行",
+                AppMode::Installed => pick(english, "安装态运行", "Installed mode"),
+                AppMode::Source => pick(english, "源码运行", "Source mode"),
             },
             false,
         ),
@@ -413,9 +516,13 @@ fn env_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>, AppE
         checks.push(check(
             "env.source_root",
             CLI_LAYERS[0],
-            "源码模式",
+            pick(english, "源码模式", "Source mode"),
             LEVEL_OK,
-            "使用注入的 AppPaths，不依赖外部脚本",
+            pick(
+                english,
+                "使用注入的 AppPaths，不依赖外部脚本",
+                "Uses injected AppPaths without external scripts",
+            ),
             false,
         ));
     }
@@ -423,6 +530,7 @@ fn env_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>, AppE
 }
 
 fn resource_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>, AppError> {
+    let english = sms_config::is_english(&context.language);
     let mut checks = Vec::new();
     match find_locale_file(&context.paths) {
         Some(path) => match fs::read_to_string(&path) {
@@ -433,18 +541,28 @@ fn resource_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>,
                         checks.push(check(
                             "res.locale",
                             CLI_LAYERS[1],
-                            "内置语言包",
+                            pick(english, "内置语言包", "Built-in locale pack"),
                             LEVEL_WARN,
-                            format!("语言包只有 {keys} 个键，可能被截断；建议重新安装或补全"),
+                            if english {
+                                format!(
+                                    "Locale pack has only {keys} keys and may be truncated; reinstall or complete it"
+                                )
+                            } else {
+                                format!("语言包只有 {keys} 个键，可能被截断；建议重新安装或补全")
+                            },
                             true,
                         ));
                     } else {
                         checks.push(check(
                             "res.locale",
                             CLI_LAYERS[1],
-                            "内置语言包",
+                            pick(english, "内置语言包", "Built-in locale pack"),
                             LEVEL_OK,
-                            format!("{keys} 个键 ({})", path.display()),
+                            if english {
+                                format!("{keys} keys ({})", path.display())
+                            } else {
+                                format!("{keys} 个键 ({})", path.display())
+                            },
                             false,
                         ));
                     }
@@ -452,27 +570,39 @@ fn resource_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>,
                 _ => checks.push(check(
                     "res.locale",
                     CLI_LAYERS[1],
-                    "内置语言包",
+                    pick(english, "内置语言包", "Built-in locale pack"),
                     LEVEL_FAIL,
-                    format!("语言包格式无效：{}；请重新安装", path.display()),
+                    if english {
+                        format!("Invalid locale pack format: {}; reinstall", path.display())
+                    } else {
+                        format!("语言包格式无效：{}；请重新安装", path.display())
+                    },
                     true,
                 )),
             },
             Err(error) => checks.push(check(
                 "res.locale",
                 CLI_LAYERS[1],
-                "内置语言包",
+                pick(english, "内置语言包", "Built-in locale pack"),
                 LEVEL_FAIL,
-                format!("无法读取语言包：{error}；请重新安装"),
+                if english {
+                    format!("Cannot read locale pack: {error}; reinstall")
+                } else {
+                    format!("无法读取语言包：{error}；请重新安装")
+                },
                 true,
             )),
         },
         None => checks.push(check(
             "res.locale",
             CLI_LAYERS[1],
-            "内置语言包",
+            pick(english, "内置语言包", "Built-in locale pack"),
             LEVEL_FAIL,
-            "未找到 zh.json；请重新安装或确认资源目录完整",
+            pick(
+                english,
+                "未找到 zh.json；请重新安装或确认资源目录完整",
+                "zh.json not found; reinstall or verify the resource directory",
+            ),
             true,
         )),
     }
@@ -481,16 +611,20 @@ fn resource_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>,
         checks.push(check(
             "res.version",
             CLI_LAYERS[1],
-            "版本号",
+            pick(english, "版本号", "Version"),
             LEVEL_WARN,
-            "读不到有效版本号；建议重新安装或检查 version.json",
+            pick(
+                english,
+                "读不到有效版本号；建议重新安装或检查 version.json",
+                "No valid version found; reinstall or check version.json",
+            ),
             true,
         ));
     } else {
         checks.push(check(
             "res.version",
             CLI_LAYERS[1],
-            "版本号",
+            pick(english, "版本号", "Version"),
             LEVEL_OK,
             if context.app_full.trim().is_empty() {
                 version.to_string()
@@ -505,7 +639,7 @@ fn resource_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>,
             Ok(path) if path.is_file() => checks.push(check(
                 "res.self",
                 CLI_LAYERS[1],
-                "内置 CLI 自身",
+                pick(english, "内置 CLI 自身", "Bundled CLI"),
                 LEVEL_OK,
                 path.display().to_string(),
                 false,
@@ -513,17 +647,25 @@ fn resource_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>,
             Ok(path) => checks.push(check(
                 "res.self",
                 CLI_LAYERS[1],
-                "内置 CLI 自身",
+                pick(english, "内置 CLI 自身", "Bundled CLI"),
                 LEVEL_WARN,
-                format!("当前可执行文件不可用：{}", path.display()),
+                if english {
+                    format!("Current executable is unavailable: {}", path.display())
+                } else {
+                    format!("当前可执行文件不可用：{}", path.display())
+                },
                 true,
             )),
             Err(error) => checks.push(check(
                 "res.self",
                 CLI_LAYERS[1],
-                "内置 CLI 自身",
+                pick(english, "内置 CLI 自身", "Bundled CLI"),
                 LEVEL_UNVERIFIED,
-                format!("无法确认当前可执行文件：{error}"),
+                if english {
+                    format!("Cannot verify current executable: {error}")
+                } else {
+                    format!("无法确认当前可执行文件：{error}")
+                },
                 false,
             )),
         }
@@ -532,6 +674,7 @@ fn resource_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>,
 }
 
 fn config_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>, AppError> {
+    let english = sms_config::is_english(&context.language);
     let paths = &context.paths;
     let mut checks = Vec::new();
     let data_root = paths.data_root();
@@ -539,18 +682,25 @@ fn config_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>, A
         Ok(metadata) if is_link_like(&metadata) || !metadata.is_dir() => checks.push(check(
             "cfg.datadir",
             CLI_LAYERS[2],
-            "数据目录",
+            pick(english, "数据目录", "Data directory"),
             LEVEL_FAIL,
-            format!(
-                "数据目录不是普通目录：{}；请检查路径设置",
-                data_root.display()
-            ),
+            if english {
+                format!(
+                    "Data directory is not a regular directory: {}; check the path settings",
+                    data_root.display()
+                )
+            } else {
+                format!(
+                    "数据目录不是普通目录：{}；请检查路径设置",
+                    data_root.display()
+                )
+            },
             true,
         )),
         Ok(_) => checks.push(check(
             "cfg.datadir",
             CLI_LAYERS[2],
-            "数据目录",
+            pick(english, "数据目录", "Data directory"),
             LEVEL_OK,
             data_root.display().to_string(),
             false,
@@ -558,20 +708,31 @@ fn config_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>, A
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => checks.push(check(
             "cfg.datadir",
             CLI_LAYERS[2],
-            "数据目录",
+            pick(english, "数据目录", "Data directory"),
             LEVEL_WARN,
-            format!(
-                "数据目录尚未创建：{}；首次写入时会创建",
-                data_root.display()
-            ),
+            if english {
+                format!(
+                    "Data directory does not exist yet: {}; it will be created on first write",
+                    data_root.display()
+                )
+            } else {
+                format!(
+                    "数据目录尚未创建：{}；首次写入时会创建",
+                    data_root.display()
+                )
+            },
             true,
         )),
         Err(error) => checks.push(check(
             "cfg.datadir",
             CLI_LAYERS[2],
-            "数据目录",
+            pick(english, "数据目录", "Data directory"),
             LEVEL_FAIL,
-            format!("无法检查数据目录：{error}；请检查权限"),
+            if english {
+                format!("Cannot inspect data directory: {error}; check permissions")
+            } else {
+                format!("无法检查数据目录：{error}；请检查权限")
+            },
             true,
         )),
     }
@@ -579,25 +740,37 @@ fn config_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>, A
         Writability::Writable => checks.push(check(
             "cfg.writable",
             CLI_LAYERS[2],
-            "数据目录可写",
+            pick(english, "数据目录可写", "Data directory writable"),
             LEVEL_OK,
-            "只读权限/属性检查通过；未创建探针文件",
+            pick(
+                english,
+                "只读权限/属性检查通过；未创建探针文件",
+                "Read-only permission/attribute check passed; no probe file created",
+            ),
             false,
         )),
         Writability::ReadOnly => checks.push(check(
             "cfg.writable",
             CLI_LAYERS[2],
-            "数据目录可写",
+            pick(english, "数据目录可写", "Data directory writable"),
             LEVEL_FAIL,
-            "数据目录为只读；请检查目录权限或挂载属性",
+            pick(
+                english,
+                "数据目录为只读；请检查目录权限或挂载属性",
+                "Data directory is read-only; check permissions or mount attributes",
+            ),
             true,
         )),
         Writability::Unverified => checks.push(check(
             "cfg.writable",
             CLI_LAYERS[2],
-            "数据目录可写",
+            pick(english, "数据目录可写", "Data directory writable"),
             LEVEL_UNVERIFIED,
-            "无法仅凭只读权限/属性确认可写性；未创建探针文件",
+            pick(
+                english,
+                "无法仅凭只读权限/属性确认可写性；未创建探针文件",
+                "Cannot confirm writability from permissions/attributes alone; no probe file created",
+            ),
             false,
         )),
     }
@@ -606,52 +779,85 @@ fn config_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>, A
             Ok(serde_json::Value::Object(object)) => checks.push(check(
                 "cfg.file",
                 CLI_LAYERS[2],
-                "配置文件",
+                pick(english, "配置文件", "Configuration file"),
                 LEVEL_OK,
-                format!(
-                    "{}（{} 个顶级键）",
-                    paths.config_path().display(),
-                    object.len()
-                ),
+                if english {
+                    format!(
+                        "{} ({} top-level keys)",
+                        paths.config_path().display(),
+                        object.len()
+                    )
+                } else {
+                    format!(
+                        "{}（{} 个顶级键）",
+                        paths.config_path().display(),
+                        object.len()
+                    )
+                },
                 false,
             )),
             Ok(_) => checks.push(check(
                 "cfg.file",
                 CLI_LAYERS[2],
-                "配置文件",
+                pick(english, "配置文件", "Configuration file"),
                 LEVEL_FAIL,
-                format!(
-                    "{}：YAML 根节点必须是映射；请修复配置",
-                    paths.config_path().display()
-                ),
+                if english {
+                    format!(
+                        "{}: YAML root must be a mapping; fix the configuration",
+                        paths.config_path().display()
+                    )
+                } else {
+                    format!(
+                        "{}：YAML 根节点必须是映射；请修复配置",
+                        paths.config_path().display()
+                    )
+                },
                 true,
             )),
             Err(error) => checks.push(check(
                 "cfg.file",
                 CLI_LAYERS[2],
-                "配置文件",
+                pick(english, "配置文件", "Configuration file"),
                 LEVEL_FAIL,
-                format!("YAML 解析失败：{}；请检查缩进或修复该文件", error.message),
+                if english {
+                    format!(
+                        "YAML parse failed: {}; check indentation or fix the file",
+                        error.message
+                    )
+                } else {
+                    format!("YAML 解析失败：{}；请检查缩进或修复该文件", error.message)
+                },
                 true,
             )),
         },
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => checks.push(check(
             "cfg.file",
             CLI_LAYERS[2],
-            "配置文件",
+            pick(english, "配置文件", "Configuration file"),
             LEVEL_WARN,
-            format!(
-                "不存在：{}（首次运行会自动生成）",
-                paths.config_path().display()
-            ),
+            if english {
+                format!(
+                    "Not found: {} (generated automatically on first run)",
+                    paths.config_path().display()
+                )
+            } else {
+                format!(
+                    "不存在：{}（首次运行会自动生成）",
+                    paths.config_path().display()
+                )
+            },
             true,
         )),
         Err(error) => checks.push(check(
             "cfg.file",
             CLI_LAYERS[2],
-            "配置文件",
+            pick(english, "配置文件", "Configuration file"),
             LEVEL_FAIL,
-            format!("无法读取配置文件：{error}；请检查文件权限"),
+            if english {
+                format!("Cannot read configuration file: {error}; check permissions")
+            } else {
+                format!("无法读取配置文件：{error}；请检查文件权限")
+            },
             true,
         )),
     }
@@ -660,7 +866,7 @@ fn config_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>, A
         Ok(metadata) if !is_link_like(&metadata) && metadata.is_file() => checks.push(check(
             "cfg.ai",
             CLI_LAYERS[2],
-            "AI 配置",
+            pick(english, "AI 配置", "AI configuration"),
             LEVEL_OK,
             ai_path.display().to_string(),
             false,
@@ -668,25 +874,37 @@ fn config_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>, A
         Ok(_) => checks.push(check(
             "cfg.ai",
             CLI_LAYERS[2],
-            "AI 配置",
+            pick(english, "AI 配置", "AI configuration"),
             LEVEL_WARN,
-            "AI 配置路径不是普通文件；请在设置页重新保存",
+            pick(
+                english,
+                "AI 配置路径不是普通文件；请在设置页重新保存",
+                "AI configuration path is not a regular file; save it again in Settings",
+            ),
             true,
         )),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => checks.push(check(
             "cfg.ai",
             CLI_LAYERS[2],
-            "AI 配置",
+            pick(english, "AI 配置", "AI configuration"),
             LEVEL_WARN,
-            "尚未配置；请在设置页填写端点与密钥",
+            pick(
+                english,
+                "尚未配置；请在设置页填写端点与密钥",
+                "Not configured; enter an endpoint and key in Settings",
+            ),
             true,
         )),
         Err(error) => checks.push(check(
             "cfg.ai",
             CLI_LAYERS[2],
-            "AI 配置",
+            pick(english, "AI 配置", "AI configuration"),
             LEVEL_WARN,
-            format!("无法检查 AI 配置：{error}"),
+            if english {
+                format!("Cannot inspect AI configuration: {error}")
+            } else {
+                format!("无法检查 AI 配置：{error}")
+            },
             false,
         )),
     }
@@ -694,28 +912,45 @@ fn config_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>, A
 }
 
 fn business_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>, AppError> {
+    let english = sms_config::is_english(&context.language);
     let inventory = context
         .inventory
         .clone()
         .unwrap_or_else(|| derive_inventory(&context.paths));
     let healthy =
         inventory.managed_clients > 0 || inventory.installed_clients > 0 || inventory.skills > 0;
-    let detail = format!(
-        "受管客户端 {}（已装 {}，其中有技能目录 {}）· 技能 {} · MCP {} · DSH {}",
-        inventory.managed_clients,
-        inventory.installed_clients,
-        inventory.clients_with_skill_dirs,
-        inventory.skills,
-        inventory.mcp_endpoints,
-        inventory.dsh_plugins
-    );
+    let detail = if english {
+        format!(
+            "Managed clients {} (installed {}, with skill dirs {}) · skills {} · MCP {} · DSH {}",
+            inventory.managed_clients,
+            inventory.installed_clients,
+            inventory.clients_with_skill_dirs,
+            inventory.skills,
+            inventory.mcp_endpoints,
+            inventory.dsh_plugins
+        )
+    } else {
+        format!(
+            "受管客户端 {}（已装 {}，其中有技能目录 {}）· 技能 {} · MCP {} · DSH {}",
+            inventory.managed_clients,
+            inventory.installed_clients,
+            inventory.clients_with_skill_dirs,
+            inventory.skills,
+            inventory.mcp_endpoints,
+            inventory.dsh_plugins
+        )
+    };
     Ok(vec![check(
         "biz.inventory",
         CLI_LAYERS[3],
-        "本机探测",
+        pick(english, "本机探测", "Local inventory"),
         if healthy { LEVEL_OK } else { LEVEL_WARN },
         if healthy {
             detail
+        } else if english {
+            format!(
+                "{detail}; check client configuration in Settings, or enable auto-discovery and verify scan paths"
+            )
         } else {
             format!("{detail}；请在设置中检查客户端配置，或开启自动发现并核对扫描路径")
         },
@@ -724,6 +959,7 @@ fn business_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>,
 }
 
 fn ai_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>, AppError> {
+    let english = sms_config::is_english(&context.language);
     let mut checks = Vec::new();
     let config = AiConfigStore::new(context.paths.clone()).load();
     match config {
@@ -732,14 +968,17 @@ fn ai_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>, AppEr
                 checks.push(check(
                     "ai.ready",
                     CLI_LAYERS[4],
-                    "AI 接入",
+                    pick(english, "AI 接入", "AI integration"),
                     LEVEL_OK,
                     format!(
                         "{} @ {}",
                         config.model,
-                        config
-                            .endpoint_label()
-                            .unwrap_or_else(|| "已配置".to_string())
+                        config.endpoint_label().unwrap_or_else(|| pick(
+                            english,
+                            "已配置",
+                            "configured"
+                        )
+                        .to_string())
                     ),
                     false,
                 ));
@@ -749,34 +988,48 @@ fn ai_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>, AppEr
                     missing.push("API Key");
                 }
                 if config.model.trim().is_empty() {
-                    missing.push("模型");
+                    missing.push(pick(english, "模型", "model"));
                 }
                 if config.base_url.trim().is_empty() {
-                    missing.push("端点地址");
+                    missing.push(pick(english, "端点地址", "endpoint URL"));
                 }
                 let detail = if missing.is_empty() {
-                    "AI 接入未启用；请在设置页启用或填写后保存".to_string()
+                    pick(
+                        english,
+                        "AI 接入未启用；请在设置页启用或填写后保存",
+                        "AI integration is not enabled; enable it or fill it in and save in Settings",
+                    )
+                    .to_string()
+                } else if english {
+                    format!(
+                        "Missing: {}; fill it in and save in Settings",
+                        missing.join(", ")
+                    )
                 } else {
                     format!("缺：{}；请在设置页填写后保存", missing.join("、"))
                 };
                 checks.push(check(
                     "ai.ready",
                     CLI_LAYERS[4],
-                    "AI 接入",
+                    pick(english, "AI 接入", "AI integration"),
                     LEVEL_WARN,
                     detail,
                     true,
                 ));
             }
             if let Some(report) = &context.model_spec {
-                checks.push(model_spec_check(report));
+                checks.push(model_spec_check(report, english));
             } else if config.model.trim().is_empty() {
                 checks.push(check(
                     "ai.spec",
                     CLI_LAYERS[4],
-                    "模型容量",
+                    pick(english, "模型容量", "Model capacity"),
                     LEVEL_WARN,
-                    "尚未配置模型；请在设置页填写模型或手动设置上下文与输出上限",
+                    pick(
+                        english,
+                        "尚未配置模型；请在设置页填写模型或手动设置上下文与输出上限",
+                        "No model configured; enter a model in Settings or set context/output limits manually",
+                    ),
                     true,
                 ));
             } else {
@@ -809,43 +1062,62 @@ fn ai_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>, AppEr
                         checks.push(check(
                             "ai.spec",
                             CLI_LAYERS[4],
-                            "模型容量",
+                            pick(english, "模型容量", "Model capacity"),
                             LEVEL_WARN,
-                            "模型容量未识别；请在设置里填写上下文与输出上限",
+                            pick(
+                                english,
+                                "模型容量未识别；请在设置里填写上下文与输出上限",
+                                "Model capacity unknown; enter context and output limits in Settings",
+                            ),
                             true,
                         ));
                         checks.push(check(
                             "ai.offline",
                             CLI_LAYERS[4],
-                            "离线诊断",
+                            pick(english, "离线诊断", "Offline diagnostics"),
                             LEVEL_OK,
-                            "未发送任何网络请求",
+                            pick(
+                                english,
+                                "未发送任何网络请求",
+                                "No network requests were sent",
+                            ),
                             false,
                         ));
                         return Ok(checks);
                     }
                 };
-                checks.push(model_spec_check(&report));
+                checks.push(model_spec_check(&report, english));
             }
         }
         Err(error) => {
             checks.push(check(
                 "ai.ready",
                 CLI_LAYERS[4],
-                "AI 接入",
+                pick(english, "AI 接入", "AI integration"),
                 LEVEL_WARN,
-                format!("AI 配置无法读取：{}；请在设置页重新保存", error.message),
+                if english {
+                    format!(
+                        "Cannot read AI configuration: {}; save it again in Settings",
+                        error.message
+                    )
+                } else {
+                    format!("AI 配置无法读取：{}；请在设置页重新保存", error.message)
+                },
                 true,
             ));
             if let Some(report) = &context.model_spec {
-                checks.push(model_spec_check(report));
+                checks.push(model_spec_check(report, english));
             } else {
                 checks.push(check(
                     "ai.spec",
                     CLI_LAYERS[4],
-                    "模型容量",
+                    pick(english, "模型容量", "Model capacity"),
                     LEVEL_UNVERIFIED,
-                    "无法读取模型配置，未进行任何联网探测",
+                    pick(
+                        english,
+                        "无法读取模型配置，未进行任何联网探测",
+                        "Cannot read model configuration; no network probe was performed",
+                    ),
                     false,
                 ));
             }
@@ -854,32 +1126,50 @@ fn ai_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>, AppEr
     checks.push(check(
         "ai.offline",
         CLI_LAYERS[4],
-        "离线诊断",
+        pick(english, "离线诊断", "Offline diagnostics"),
         LEVEL_OK,
-        "未发送任何网络请求",
+        pick(
+            english,
+            "未发送任何网络请求",
+            "No network requests were sent",
+        ),
         false,
     ));
     Ok(checks)
 }
 
-fn model_spec_check(report: &ModelSpecReport) -> DiagnosticCheck {
+fn model_spec_check(report: &ModelSpecReport, english: bool) -> DiagnosticCheck {
     let ok = report.context_window >= 32_000;
     check(
         "ai.spec",
         CLI_LAYERS[4],
-        "模型容量",
+        pick(english, "模型容量", "Model capacity"),
         if ok { LEVEL_OK } else { LEVEL_WARN },
-        format!(
-            "上下文 {} · 输出 {}  ({}){}",
-            format_thousands(report.context_window),
-            format_thousands(report.max_output),
-            report.source,
-            if ok {
-                ""
-            } else {
-                "；容量偏低，请核对或手动填写"
-            }
-        ),
+        if english {
+            format!(
+                "Context {} · Output {}  ({}){}",
+                format_thousands(report.context_window),
+                format_thousands(report.max_output),
+                report.source,
+                if ok {
+                    ""
+                } else {
+                    "; capacity is low; verify it or enter limits manually"
+                }
+            )
+        } else {
+            format!(
+                "上下文 {} · 输出 {}  ({}){}",
+                format_thousands(report.context_window),
+                format_thousands(report.max_output),
+                report.source,
+                if ok {
+                    ""
+                } else {
+                    "；容量偏低，请核对或手动填写"
+                }
+            )
+        },
         !ok,
     )
 }

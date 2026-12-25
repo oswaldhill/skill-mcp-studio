@@ -4,6 +4,7 @@ import {
   assertNoLegacyRunCli,
   assertTypedCallsValid,
   callsByName,
+  defaultSnapshot,
   main,
   mockState,
   openApp,
@@ -198,6 +199,27 @@ main(async (browser) => {
     const state = await mockState(page);
     assertNoLegacyRunCli(state);
     assertTypedCallsValid(state);
+
+    const englishSnapshot = defaultSnapshot();
+    englishSnapshot.settings.language = "en";
+    const englishPage = await openApp(browser, server.url, { snapshot: englishSnapshot });
+    try {
+      await englishPage.waitFor(`document.title === "Skill MCP Studio · Dashboard"`);
+      assert.equal(
+        await englishPage.evaluate(`document.title`),
+        "Skill MCP Studio · Dashboard",
+      );
+      const englishState = await mockState(englishPage);
+      assert.equal(englishState.windowTitle, "Skill MCP Studio · Dashboard");
+      await englishPage.click("#nav-skills");
+      await englishPage.waitFor(
+        `!document.querySelector("#page-skills").classList.contains("hidden")`,
+      );
+      const legend = await englishPage.text("#skill-legend");
+      assert.match(legend, /skill-capable clients/);
+    } finally {
+      await englishPage.close();
+    }
   } finally {
     await page.close();
     await server.close();

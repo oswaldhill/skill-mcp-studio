@@ -1,7 +1,7 @@
 //! Typed language and locale bundle commands.
 
 use sms_contracts::*;
-use tauri::State;
+use tauri::{State, WebviewWindow};
 
 use crate::app_state::AppState;
 
@@ -39,8 +39,13 @@ pub fn list_languages(
 
 #[tauri::command]
 pub fn set_language(
+    window: WebviewWindow,
     state: State<'_, AppState>,
     request: SetLanguageRequest,
 ) -> Result<OperationReceipt, AppError> {
-    state.services().set_language(&request)
+    let receipt = state.services().set_language(&request)?;
+    if !request.dry_run {
+        let _ = window.set_title(crate::compat::window_title_for_language(&request.code));
+    }
+    Ok(receipt)
 }

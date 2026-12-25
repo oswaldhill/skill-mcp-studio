@@ -23,6 +23,11 @@ fn fixed_time() -> DateTime<Utc> {
         .with_timezone(&Utc)
 }
 
+fn contains_cjk(text: &str) -> bool {
+    text.chars()
+        .any(|ch| ('\u{4e00}'..='\u{9fff}').contains(&ch))
+}
+
 fn installed() -> InstallDetection {
     InstallDetection {
         installed: true,
@@ -240,6 +245,29 @@ fn priority_items_have_source_page_action_and_are_sorted() {
         .unwrap();
     assert_eq!(endpoint.severity, "low");
     assert_eq!(endpoint.area, "mcp");
+}
+
+#[test]
+fn priority_copy_follows_the_snapshot_language() {
+    let mut snapshot = snapshot_with_issues();
+    snapshot.settings.language = "en".to_string();
+    let queue = build_priority_queue(&snapshot, &PriorityCache::default());
+    assert!(!queue.items.is_empty());
+    for item in &queue.items {
+        assert!(!contains_cjk(&item.title), "title: {}", item.title);
+        assert!(!contains_cjk(&item.action), "action: {}", item.action);
+    }
+    assert!(queue
+        .items
+        .iter()
+        .any(|item| item.title == "Complete MCP mounts for Alpha"));
+
+    snapshot.settings.language = "zh".to_string();
+    let zh_queue = build_priority_queue(&snapshot, &PriorityCache::default());
+    assert!(zh_queue
+        .items
+        .iter()
+        .any(|item| item.title == "补全 Alpha 的 MCP 挂载"));
 }
 
 fn rank(candidate: &sms_audit::priority::PriorityCandidate) -> u8 {

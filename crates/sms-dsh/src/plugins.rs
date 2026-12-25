@@ -163,9 +163,10 @@ pub fn patch_stats(path: &Path) -> DshPatchStats {
     if current_layer_has_content {
         layers += 1;
     }
+    let has_secrets = contains_sensitive_content(&text);
     DshPatchStats {
         entries,
-        has_secrets: true,
+        has_secrets,
         layers,
         redacted: true,
     }
@@ -511,6 +512,169 @@ fn looks_sensitive_key(key: &str) -> bool {
         .iter()
         .map(|part| part.replace(['_', '-'], ""))
         .any(|part| normalized.contains(&part))
+}
+
+fn looks_secret_key(key: &str) -> bool {
+    let normalized = key
+        .trim()
+        .trim_matches(|ch| matches!(ch, '"' | '\'' | ' ' | '\t' | '-' | '_'))
+        .replace(['_', '-', ' '], "")
+        .to_ascii_lowercase();
+    looks_sensitive_key(key) && !normalized.contains("baseurl")
+}
+
+fn meaningful_secret_value(value: &str) -> bool {
+    let mut value = value.trim();
+    if (value.starts_with('"') && value.ends_with('"') && value.len() >= 2)
+        || (value.starts_with('\'') && value.ends_with('\'') && value.len() >= 2)
+    {
+        value = value[1..value.len() - 1].trim();
+    }
+    if value.is_empty() {
+        return false;
+    }
+    let lower = value.to_ascii_lowercase();
+    if matches!(
+        lower.as_str(),
+        "null"
+            | "~"
+            | "true"
+            | "false"
+            | "[]"
+            | "{}"
+            | "redacted"
+            | "[redacted]"
+            | "<redacted>"
+            | "***"
+            | "******"
+            | "|"
+            | ">"
+            | "|-"
+            | ">-"
+            | "|+"
+            | ">+"
+    ) {
+        return false;
+    }
+    if lower.starts_with("{{secret_") && lower.ends_with("}}") {
+        return false;
+    }
+    if lower.contains("redacted")
+        && (lower.contains('[') || lower.contains('<') || lower == "redacted")
+    {
+        return false;
+    }
+    true
+}
+
+fn block_scalar_has_content(value: &str, following: &[&str]) -> bool {
+    if !matches!(value.trim(), "|" | ">" | "|-" | ">-" | "|+" | ">+") {
+        return false;
+    }
+    following
+        .iter()
+        .take_while(|line| {
+            line.trim().is_empty() || line.starts_with(' ') || line.starts_with('\t')
+        })
+        .any(|line| !line.trim().is_empty() && !line.trim_start().starts_with('#'))
+}
+
+fn line_has_sensitive_assignment(line: &str, following: &[&str]) -> bool {
+    let trimmed = line.trim();
+    if trimmed.is_empty() || trimmed.starts_with('#') {
+        return false;
+    }
+    for delimiter in [':', '='] {
+        let mut search = 0;
+        while let Some(relative) = trimmed[search..].find(delimiter) {
+            let index = search + relative;
+            if delimiter == ':' && trimmed[..index].contains("://") {
+                search = index + 1;
+                continue;
+            }
+            let before = &trimmed[..index];
+            let key_start = before
+                .char_indices()
+                .rev()
+                .take_while(|(_, ch)| {
+                    ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '"' | '\'' | ' ' | '\t')
+                })
+                .last()
+                .map(|(offset, _)| offset)
+                .unwrap_or(0);
+            let key = before[key_start..].trim();
+            let after = &trimmed[index + 1..];
+            let value_end = after.find([',', '}', ']']).unwrap_or(after.len());
+            let value = after[..value_end].trim();
+            if looks_secret_key(key)
+                && (meaningful_secret_value(value) || block_scalar_has_content(value, following))
+            {
+                return true;
+            }
+            search = index + 1;
+        }
+    }
+    false
+}
+
+fn line_has_embedded_secret(line: &str) -> bool {
+    if let Some(scheme) = line.find("://") {
+        let authority_start = scheme + 3;
+        let authority_end = line[authority_start..]
+            .find(['/', '?', '#'])
+            .map(|offset| authority_start + offset)
+            .unwrap_or(line.len());
+        if line[authority_start..authority_end].contains('@') {
+            return true;
+        }
+    }
+    for marker in ["sk-", "tok_"] {
+        let mut search_from = 0;
+        while let Some(relative) = line[search_from..].find(marker) {
+            let start = search_from + relative + marker.len();
+            let token_len = line[start..]
+                .chars()
+                .take_while(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+                .map(char::len_utf8)
+                .sum::<usize>();
+            if token_len >= 6 {
+                return true;
+            }
+            search_from = start;
+        }
+    }
+    let lower = line.to_ascii_lowercase();
+    for query_key in [
+        "token=",
+        "api_key=",
+        "apikey=",
+        "secret=",
+        "password=",
+        "access_token=",
+    ] {
+        let mut search_from = 0;
+        while let Some(relative) = lower[search_from..].find(query_key) {
+            let start = search_from + relative + query_key.len();
+            let end = lower[start..]
+                .find(|ch: char| {
+                    ch == '&' || ch.is_whitespace() || ch == '#' || ch == '"' || ch == '\''
+                })
+                .map(|offset| start + offset)
+                .unwrap_or(lower.len());
+            if meaningful_secret_value(&line[start..end]) {
+                return true;
+            }
+            search_from = start;
+        }
+    }
+    false
+}
+
+pub fn contains_sensitive_content(input: &str) -> bool {
+    let lines: Vec<&str> = input.lines().collect();
+    lines.iter().enumerate().any(|(index, line)| {
+        line_has_sensitive_assignment(line, &lines[index + 1..]) || line_has_embedded_secret(line)
+    })
 }
 
 fn redact_line(line: &str) -> String {

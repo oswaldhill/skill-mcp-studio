@@ -278,7 +278,15 @@ pub fn run() {
             let state = AppState::from_env_with_resource_dir(resource_dir).map_err(|error| {
                 Box::new(std::io::Error::other(error.message)) as Box<dyn std::error::Error>
             })?;
+            let language = state
+                .services()
+                .get_settings()
+                .map(|settings| settings.language)
+                .unwrap_or_else(|_| "zh".to_string());
             app.manage(state);
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_title(compat::window_title_for_language(&language));
+            }
             tray::build_tray(app)?;
             Ok(())
         })

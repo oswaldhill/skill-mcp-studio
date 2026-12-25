@@ -554,6 +554,26 @@ test("locale zh/en 与 I18N_BUILTIN 清理文案一致齐全", () => {
   assert.match(zh["cleanup.confirmBody"], /仅移除客户端链接，不删除技能本体/);
 });
 
+test("英文窗口标题与客户端分母口径有明确本地化文案", () => {
+  const zh = JSON.parse(readFileSync(path.join(ROOT, "locale", "zh.json"), "utf8"));
+  const en = JSON.parse(readFileSync(path.join(ROOT, "locale", "en.json"), "utf8"));
+  assert.equal(zh["app.windowTitle"], "Skill MCP Studio · 管理台");
+  assert.equal(en["app.windowTitle"], "Skill MCP Studio · Dashboard");
+  assert.match(zh["skill.mountHint"], /参与技能统计的客户端数/);
+  assert.match(en["skill.mountHint"], /skill-capable clients/);
+  assert.match(zh["tip.clientSkillRatio"], /统一仓库技能总数/);
+  assert.match(en["tip.clientSkillRatio"], /total skills in the unified repo/);
+  assert.match(zh["cleanup.colEnabledTip"], /参与技能链接管理的客户端数/);
+  assert.match(en["cleanup.colEnabledTip"], /clients participating in skill-link management/);
+  assert.match(zh["cleanup.countNote"], /客户端页.*统一技能覆盖率/);
+  assert.match(en["cleanup.countNote"], /Clients page.*unified-skill coverage/);
+  assert.match(script, /setNativeWindowTitle\(t\("app\.windowTitle"\)\)/);
+  assert.match(script, /t\("tip\.clientSkillRatio"/);
+  assert.match(script, /t\("skill\.clientRatio"/);
+  assert.match(script, /t\("cleanup\.colEnabledTip"\)/);
+  assert.match(script, /t\("cleanup\.countNote"\)/);
+});
+
 function walkFiles(dir) {
   const results = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

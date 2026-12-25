@@ -465,6 +465,62 @@ fn sensitive_backup_is_private_and_blocked_from_cloud_sync_and_export() {
 }
 
 #[test]
+fn backup_sensitivity_tracks_actual_patch_content() {
+    let (env, paths) = setup();
+    write_profile(&paths, "empty", &[], &[], Some("[]\n"), &[]);
+    write_profile(
+        &paths,
+        "plain",
+        &[],
+        &[],
+        Some("- id: vision\n  config:\n    provider: custom\n"),
+        &[],
+    );
+    write_profile(
+        &paths,
+        "secret",
+        &[],
+        &[],
+        Some(&format!(
+            "- id: example\n  config:\n    apiKey: {SYNTHETIC_SECRET}\n"
+        )),
+        &[],
+    );
+    let store = DshBackupStore::new(&paths);
+    for (name, expected) in [("empty", false), ("plain", false), ("secret", true)] {
+        let backup = store
+            .create_profile_backup(name, env.clock.as_ref())
+            .unwrap_or_else(|error| panic!("{name} backup: {error:?}"));
+        assert_eq!(backup.contains_secrets, expected, "{name}");
+        assert_eq!(backup.record.sensitive, expected, "{name}");
+        assert_eq!(
+            backup.sensitivity,
+            if expected {
+                Sensitivity::Secret
+            } else {
+                Sensitivity::Internal
+            },
+            "{name}"
+        );
+        let profile = scan_profiles(paths.profiles_dir())
+            .profiles
+            .into_iter()
+            .find(|profile| profile.name == name)
+            .expect("profile report");
+        assert_eq!(profile.patch.has_secrets, expected, "{name}");
+        let listed = store
+            .list_backups()
+            .unwrap()
+            .into_iter()
+            .find(|entry| entry.backup_id == backup.backup_id)
+            .expect("listed backup");
+        assert_eq!(listed.contains_secrets, expected, "{name}");
+        assert_eq!(listed.sensitive, expected, "{name}");
+    }
+    env.assert_unchanged().expect("isolated temp files only");
+}
+
+#[test]
 fn local_profile_restore_succeeds_with_verified_sensitive_files() {
     let (env, paths) = setup();
     write_profile(

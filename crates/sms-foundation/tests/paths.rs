@@ -123,9 +123,7 @@ fn windows_reparse_point_targets_are_rejected() {
     fs::create_dir_all(&root).unwrap();
     fs::create_dir_all(&outside).unwrap();
     let link = root.join("junction");
-    if std::os::windows::fs::symlink_dir(&outside, &link).is_err() {
-        return;
-    }
+    sms_foundation::links::create_dir_link(&link, &outside).unwrap();
     let error = policy_for(&root, SymlinkPolicy::WriteTargetWithinRoots)
         .validate(&link.join("file.txt"))
         .unwrap_err();

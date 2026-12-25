@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#FAFAFA" />
-<title>Skill MCP Studio 管理台</title>
+<title data-i18n="app.windowTitle">Skill MCP Studio · 管理台</title>
 <style>
   /* ============ 自托管字体（OFL，离线可用） ============
      UI 正文 = 系统栈（SF Pro Text / PingFang SC，对齐 skills-manager 参考设计）
@@ -6574,10 +6574,12 @@ const SMS = (() => {
       if (!tool.installed) return dirTag + `<span class="tag" title="${escapeHtml(t("tip.notInstalled"))}">${escapeHtml(t("state.na"))}</span>`;
       const total = tool.skills_total || 0;
       const linked = tool.skills_enabled_count || 0;
+      const ratioTitle = t("tip.clientSkillRatio", { linked, total });
+      const ratioLabel = t("skill.clientRatio", { linked, total });
       let st;
       if (!tool.skills_dir_found) st = `<span class="tag err" title="${escapeHtml(t("tip.noSkillsDir"))}">${escapeHtml(t("state.noDir"))}</span>`;
-      else if (total > 0 && linked === total) st = `<span class="tag ok" title="${escapeHtml(t("tip.allUnified"))}">${escapeHtml(t("state.unifiedRatio", { linked, total }))}</span>`;
-      else if (linked > 0) st = `<span class="tag warn" title="${escapeHtml(t("tip.partUnified"))}">${escapeHtml(t("state.unifiedRatio", { linked, total }))}</span>`;
+      else if (total > 0 && linked === total) st = `<span class="tag ok" title="${escapeHtml(ratioTitle)}">${escapeHtml(ratioLabel)}</span>`;
+      else if (linked > 0) st = `<span class="tag warn" title="${escapeHtml(ratioTitle)}">${escapeHtml(ratioLabel)}</span>`;
       else st = `<span class="tag err" title="${escapeHtml(t("tip.notLinked"))}">${escapeHtml(t("state.notUnified"))}</span>`;
       return dirTag + st;
     }
@@ -10687,12 +10689,14 @@ const SMS = (() => {
             : `<span class="tag err" title="${escapeHtml(t("tip.noSkillsDir"))}">${escapeHtml(t("state.noDir"))}</span>`);
           const linked = a.skills_enabled_count || 0;
           const total = a.skills_total || 0;
+          const ratioTitle = t("tip.clientSkillRatio", { linked, total });
+          const ratioLabel = t("skill.clientRatio", { linked, total });
           if (!a.skills_dir_found || total === 0) {
             sp.push(`<span class="tag err" title="${escapeHtml(t("tip.notLinked"))}">${escapeHtml(t("state.notUnified"))}</span>`);
           } else if (linked === total) {
-            sp.push(`<span class="tag ok" title="${escapeHtml(t("tip.allUnifiedN", { total }))}">${escapeHtml(t("state.fromUnified", { linked, total }))}</span>`);
+            sp.push(`<span class="tag ok" title="${escapeHtml(ratioTitle)}">${escapeHtml(ratioLabel)}</span>`);
           } else if (linked > 0) {
-            sp.push(`<span class="tag warn" title="${escapeHtml(t("tip.partUnified"))}">${escapeHtml(t("state.fromUnified", { linked, total }))}</span>`);
+            sp.push(`<span class="tag warn" title="${escapeHtml(ratioTitle)}">${escapeHtml(ratioLabel)}</span>`);
             sp.push(`<span class="tag" title="未链接到统一仓库的独立技能">${total - linked} 独立</span>`);
           } else {
             sp.push('<span class="tag err" title="技能目录未链接到统一仓库，为独立目录">' + t("state.notUnified") + '</span>');
@@ -14016,6 +14020,7 @@ function _renderCleanupNotice() {
     }))}</div>`);
   }
   parts.push(`<div class="cleanup-cost-note">${escapeHtml(t("cleanup.costNote"))}</div>`);
+  parts.push(`<div class="cleanup-cost-note">${escapeHtml(t("cleanup.countNote"))}</div>`);
   const guidance = _cleanupGuidanceHtml(preview.clients);
   if (guidance) parts.push(guidance);
   box.innerHTML = parts.join("");
@@ -14067,7 +14072,7 @@ function _renderCleanupList() {
     + `<th class="cleanup-col-check">${escapeHtml(t("cleanup.colSelect"))}</th>`
     + `<th>${escapeHtml(t("cleanup.colSkill"))}</th>`
     + `<th>${escapeHtml(t("cleanup.colUsage"))}</th>`
-    + `<th>${escapeHtml(t("cleanup.colEnabled"))}</th>`
+    + `<th title="${escapeHtml(t("cleanup.colEnabledTip"))}">${escapeHtml(t("cleanup.colEnabled"))}</th>`
     + `<th>${escapeHtml(t("cleanup.colLinks"))}</th>`
     + `<th>${escapeHtml(t("cleanup.colHint"))}</th>`
     + `</tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -16441,6 +16446,7 @@ let LOADING = false;
      12 KB，足够让用户看懂「需要装 CLI」，
      又不至于把 HTML 撑大。数据类长文案（表格列、帮助文本）缺了也不影响操作。 */
   const I18N_BUILTIN = {
+    "app.windowTitle": "Skill MCP Studio · 管理台",
     "adv.adviseTitle": "推荐",
     "adv.applyAndRerun": "应用并重新分析",
     "adv.bad": "没帮助",
@@ -16646,6 +16652,7 @@ let LOADING = false;
     "cleanup.warn.missing_usage_timestamps": "存在缺少或无法解析时间戳的使用记录",
     "cleanup.unknownTime": "有 {n} 个技能有用记录但缺少时间戳：{names}",
     "cleanup.costNote": "仅移除客户端链接，不删除技能本体。需要恢复时，可在技能详情中重新启用。",
+    "cleanup.countNote": "客户端分母只统计本机可识别且配置了技能目录的客户端；客户端页的分数是单客户端的统一技能覆盖率，技能页和清理面板是单技能在客户端间的启用比例。",
     "cleanup.migrationTitle": "客户端迁移指引",
     "cleanup.migrateCommand": "自动迁移命令",
     "cleanup.manualSteps": "手工步骤",
@@ -16657,7 +16664,8 @@ let LOADING = false;
     "cleanup.colSelect": "选择",
     "cleanup.colSkill": "技能名",
     "cleanup.colUsage": "使用记录",
-    "cleanup.colEnabled": "当前启用",
+    "cleanup.colEnabled": "已启用客户端",
+    "cleanup.colEnabledTip": "已启用该技能的客户端数 / 参与技能链接管理的客户端数（与技能页同一分母）",
     "cleanup.colLinks": "可关闭链接",
     "cleanup.linksCount": "{n} 条",
     "cleanup.colHint": "提示",
@@ -16911,6 +16919,9 @@ let LOADING = false;
     "skill.colSync": "同步",
     "skill.colSyncTip": "该技能与上游的同步关系（悬停每一行可看具体时间）",
     "skill.colUsage": "用途",
+    "skill.clientRatio": "已接入 {linked}/{total}",
+    "skill.mountHint": "N / M = 已挂载该技能的客户端数 / 参与技能统计的客户端数（共 {n} 个已安装或仅配置客户端）",
+    "tip.clientSkillRatio": "本客户端已接入的统一技能数 / 统一仓库技能总数（{linked}/{total}）",
     "sort.byInstalls": "按安装量",
     "sort.byName": "按名称",
     "sort.label": "排序",
@@ -17575,6 +17586,7 @@ let LOADING = false;
     scope.querySelectorAll("[data-i18n-aria]").forEach((el) => {
       el.setAttribute("aria-label", t(el.dataset.i18nAria));
     });
+    try { document.title = t("app.windowTitle"); } catch (e) { /* 忽略 */ }
     } finally { _i18nApplying = false; }
   }
 
@@ -17602,6 +17614,7 @@ let LOADING = false;
     applyI18n();
     // 语言影响 `document.documentElement.lang`（影响读屏发音与断词）
     try { document.documentElement.lang = I18N.code === "zh" ? "zh-CN" : I18N.code; } catch (e) {}
+    setNativeWindowTitle(t("app.windowTitle"));
     // 清理面板/提示条含动态拼接文案；字典就绪或切换语言后重绘一次。
     try {
       if (typeof renderCleanupBanner === "function") renderCleanupBanner();
@@ -17611,6 +17624,19 @@ let LOADING = false;
 
   function setI18nCode(code) {
     I18N.code = String(code || "zh");
+  }
+
+  function setNativeWindowTitle(title) {
+    try {
+      const api = window.__TAURI__ && window.__TAURI__.window
+        && typeof window.__TAURI__.window.getCurrentWindow === "function"
+        ? window.__TAURI__.window.getCurrentWindow()
+        : null;
+      if (api && typeof api.setTitle === "function") {
+        const result = api.setTitle(String(title || ""));
+        if (result && typeof result.catch === "function") result.catch(() => {});
+      }
+    } catch (e) { /* 浏览器预览或窗口 API 不可用时忽略 */ }
   }
 
   /* ── 交互埋点（2026-12-04）──────────────────────────────

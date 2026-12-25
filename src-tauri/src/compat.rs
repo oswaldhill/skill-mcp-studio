@@ -393,6 +393,15 @@ pub fn navigation_script(page: Option<&str>) -> Result<Option<String>, String> {
     )))
 }
 
+pub fn window_title_for_language(code: &str) -> &'static str {
+    let normalized = code.trim().to_ascii_lowercase().replace('_', "-");
+    if normalized == "en" || normalized.starts_with("en-") {
+        "Skill MCP Studio · Dashboard"
+    } else {
+        "Skill MCP Studio · 管理台"
+    }
+}
+
 fn write_access_without_probe(path: &Path) -> Option<bool> {
     let metadata = std::fs::metadata(path).ok()?;
     if !metadata.is_dir() {
@@ -581,6 +590,20 @@ mod tests {
             .unwrap()
             .contains("runSnapshot"));
         assert!(canonical_window_page(Some("settings';alert(1)")).is_err());
+    }
+
+    #[test]
+    fn native_window_title_follows_the_interface_language() {
+        assert_eq!(window_title_for_language("zh"), "Skill MCP Studio · 管理台");
+        assert_eq!(
+            window_title_for_language("en"),
+            "Skill MCP Studio · Dashboard"
+        );
+        assert_eq!(
+            window_title_for_language("en-GB"),
+            "Skill MCP Studio · Dashboard"
+        );
+        assert_eq!(window_title_for_language("ja"), "Skill MCP Studio · 管理台");
     }
 
     #[test]

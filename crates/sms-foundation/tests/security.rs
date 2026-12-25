@@ -160,9 +160,7 @@ fn windows_junction_outside_allowed_roots_is_rejected() {
     fs::create_dir_all(&allowed).unwrap();
     fs::create_dir_all(&outside).unwrap();
     let junction = allowed.join("junction");
-    if std::os::windows::fs::symlink_dir(&outside, &junction).is_err() {
-        return;
-    }
+    sms_foundation::links::create_dir_link(&junction, &outside).unwrap();
     let error = policy_for(&allowed, SymlinkPolicy::WriteTargetWithinRoots)
         .validate(&junction.join("file.txt"))
         .unwrap_err();

@@ -329,6 +329,7 @@ pub fn eligible_items<'a>(
 | `eligible_filters` | 后端计算；`never_used` 为全部五项；`stale` 为所有满足 `threshold <= idle_days` 的数值阈值 |
 | `actionable_clients` | 已启用且 `skill_link_form == per_skill` 的客户端 |
 | `blocked_clients` | 已启用但形态为 `root`、`mixed` 或 `unknown` 的客户端 |
+| `total_clients` | 参与技能链接管理的客户端数：`install_state != "none"` 且有 `skills_paths`；与 Skills 页的客户端分母一致 |
 | `migrate_command` | 仅 `root` 且 `fix_supported == true` 时非空；`root` 不支持自动迁移、`mixed`/`unknown` 必须为 `null` |
 | `manual_steps` | `mixed`/`unknown` 或 `root` 且 `fix_supported == false` 的人工处理步骤；其他形态为空数组 |
 | `default_selection_allowed` | `coverage.quality == Sufficient`；为 false 时前端默认不勾选 |
@@ -636,7 +637,9 @@ Skills 页增加可关闭提示条 `#skill-cleanup-banner`，显示默认 14 天
 | `#skill-cleanup-selection` | 将关闭 N 个技能、涉及 M 个链接、阻塞数 |
 | `#skill-cleanup-apply` | 打开确认框 |
 
-候选表格列：勾选、技能名、使用记录、当前启用、可关闭链接、提示。所有用户数据用 `escapeHtml` 输出。
+候选表格列：勾选、技能名、使用记录、已启用客户端、可关闭链接、提示。`已启用客户端`
+显示 `enabled_count / total_clients`，分母与 Skills 页一致，只统计有技能目录且本机
+可识别的客户端；列头 `title` 与面板说明明确该口径。所有用户数据用 `escapeHtml` 输出。
 
 ### 7.3 默认选择与筛选
 

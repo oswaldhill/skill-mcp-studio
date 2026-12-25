@@ -16,9 +16,10 @@ pub use market::{
     CATALOG_PACKAGE, CATEGORY_LABELS, MARKET_SOURCE_LABEL,
 };
 pub use plugins::{
-    classify_plugin, format_dsh_plugins_report, patch_stats, redact_sensitive_text,
-    redact_with_known_secrets, scan_profile, scan_profiles, scan_with_filter, DshPaths, PluginKind,
-    PluginState, BUILTIN_SCOPE, CORDIS_PATCH_FILE, NON_PROFILE_DIRS, PROTECTED_PROFILES,
+    classify_plugin, contains_sensitive_content, format_dsh_plugins_report, patch_stats,
+    redact_sensitive_text, redact_with_known_secrets, scan_profile, scan_profiles,
+    scan_with_filter, DshPaths, PluginKind, PluginState, BUILTIN_SCOPE, CORDIS_PATCH_FILE,
+    NON_PROFILE_DIRS, PROTECTED_PROFILES,
 };
 pub use profile::{
     delete_dsh_profile, preview_delete_dsh_profile, validate_profile_name, DshProfileService,

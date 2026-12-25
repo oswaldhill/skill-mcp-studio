@@ -32,6 +32,11 @@ fn app_paths(root: &Path) -> AppPaths {
     )
 }
 
+fn contains_cjk(text: &str) -> bool {
+    text.chars()
+        .any(|ch| ('\u{4e00}'..='\u{9fff}').contains(&ch))
+}
+
 fn healthy_paths(root: &Path) -> AppPaths {
     let paths = app_paths(root);
     fs::create_dir_all(paths.data_root()).unwrap();
@@ -205,6 +210,37 @@ fn cli_layers_and_gui_groups_are_exact() {
     assert_eq!(report.groups[2].id, "W 界面");
     assert_eq!(report.groups[1].count, report.checks.len());
     assert!(report.checks.len() > 5);
+}
+
+#[test]
+fn diagnostics_copy_is_english_for_english_language() {
+    let temp = tempdir().unwrap();
+    let paths = healthy_paths(temp.path());
+    let report = run(&DiagnosticsContext::new(paths)
+        .with_language("en")
+        .with_app_version("1.2.3", "1.2.3"));
+    assert!(!report.checks.is_empty());
+    for check in &report.checks {
+        assert!(!contains_cjk(&check.title), "title: {}", check.title);
+        assert!(!contains_cjk(&check.detail), "detail: {}", check.detail);
+        assert!(!contains_cjk(&check.layer), "layer: {}", check.layer);
+    }
+    assert_eq!(report.groups[0].id, "R Host");
+    assert_eq!(report.groups[1].id, "P Diagnostics");
+    assert_eq!(report.groups[2].id, "W UI");
+    assert!(report
+        .checks
+        .iter()
+        .any(|check| check.id == "env.platform" && check.title == "Operating system"));
+
+    let zh = run(
+        &DiagnosticsContext::new(healthy_paths(temp.path())).with_app_version("1.2.3", "1.2.3")
+    );
+    assert_eq!(zh.groups[0].id, "R 宿主");
+    assert!(zh
+        .checks
+        .iter()
+        .any(|check| check.id == "env.platform" && check.title == "操作系统"));
 }
 
 #[test]

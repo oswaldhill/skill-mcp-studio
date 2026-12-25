@@ -116,6 +116,13 @@ GUI 时返回专用状态，不在普通 CI 中静默跳过。
 先运行 `cargo xtask build-gui`，确认 `cargo xtask build-gui --check` 通过；安装后仍
 显示旧内容时清理 WebKit 缓存，见 `docs/TROUBLESHOOTING.md`。
 
+### Windows MSI 安装报 Error 1925
+
+WiX MSI 是机器级安装，需要管理员权限并经 UAC 确认；`Error 1925` 是权限不足的
+预期边界，不应绕过 UAC。请在管理员终端中安装 MSI，或改用 NSIS `.exe` 的
+per-user 安装包。NSIS 与 MSI 的权限口径不同，不能把 MSI 的权限错误当作普通
+用户安装失败。
+
 ### 签名或公证失败
 
 确认钥匙串中的证书名与 CI secrets 一致，并检查 `APPLE_CERTIFICATE`、

@@ -21,7 +21,7 @@ use sms_ai::{
 use sms_audit::{
     DiagnosticsContext, InventorySummary, ModelSpecReport, PriorityCache, SnapshotService,
 };
-use sms_config::bootstrap::InstallDetector;
+use sms_config::bootstrap::{FilesystemInstallDetector, InstallDetector};
 use sms_contracts::*;
 use sms_data::{
     BackupCatalog, CloudBackupService, ConfigBackupService, ConfigExportOutcome,
@@ -632,6 +632,27 @@ pub(crate) fn load_config_view(paths: &AppPaths) -> Result<(Value, ConfigView), 
     Ok((config, view))
 }
 
+fn install_detections_for(
+    paths: &AppPaths,
+    config: &Value,
+) -> Result<BTreeMap<String, sms_config::bootstrap::InstallDetection>, AppError> {
+    let detector = FilesystemInstallDetector::from_paths(paths);
+    let mut detections = BTreeMap::new();
+    for tool in sms_audit::load_effective_tools(paths, config)? {
+        let mut detection = detector.detect(&tool.to_registry_value());
+        let has_skills_dir = tool
+            .skills_paths
+            .iter()
+            .any(|raw| sms_config::registry::expand_registry_path(raw, paths.user_home()).is_dir());
+        if detection.install_state == "none" && has_skills_dir {
+            detection.installed = true;
+            detection.install_state = "installed".to_string();
+        }
+        detections.insert(sms_config::registry::normalized_name(&tool.name), detection);
+    }
+    Ok(detections)
+}
+
 fn link_state_name(form: SkillLinkForm) -> &'static str {
     match form {
         SkillLinkForm::PerSkill => "per_skill",
@@ -911,7 +932,16 @@ impl ClientStateSource for AppClientStateSource {
         let (config, view) = load_config_view(&self.paths)?;
         let scan = scan_skills_for(&self.paths, &config, &view)?;
         let unified = view.unified_skills_dir.as_deref().map(PathBuf::from);
-        let rows = sms_skills::links::build_skill_client_rows(&view, &scan, unified.as_deref());
+        let install_states = install_detections_for(&self.paths, &config)?
+            .into_iter()
+            .map(|(name, detection)| (name, detection.install_state))
+            .collect();
+        let rows = sms_skills::links::build_skill_client_rows_with_states(
+            &view,
+            &scan,
+            unified.as_deref(),
+            &install_states,
+        );
         let clients_digest = compute_clients_revision(&rows);
         Ok((
             rows,
@@ -1246,17 +1276,7 @@ impl ServiceCore {
         let unified = view.unified_skills_dir.clone().unwrap_or_default();
         let dsh = scan_profiles(self.dsh_paths.profiles_dir());
         let mcp = sms_mcp::build_mcp_workspace(&self.paths, &config)?;
-        let detector = sms_config::bootstrap::FilesystemInstallDetector::from_paths(&self.paths);
-        let install_detections =
-            sms_audit::discovery::merge_config_and_clients(&config, &scan.clients)
-                .into_iter()
-                .map(|tool| {
-                    (
-                        sms_config::registry::normalized_name(&tool.name),
-                        detector.detect(&tool.to_registry_value()),
-                    )
-                })
-                .collect();
+        let install_detections = install_detections_for(&self.paths, &config)?;
         let mut builder = sms_audit::ManagementSnapshotBuilder::from_scan(config, scan)
             .with_active_profile(view.active_profile)
             .with_unified_dir(unified)
@@ -1326,10 +1346,12 @@ impl ServiceCore {
     pub fn run_diagnostics(&self, request: &DiagnosticsRequest) -> DiagnosticReport {
         let version = crate::version::current();
         let mut inventory = InventorySummary::default();
+        let mut language = "zh".to_string();
         if let Ok(snapshot) = self.get_snapshot(&GetSnapshotRequest {
             only: Vec::new(),
             profile: None,
         }) {
+            language = snapshot.settings.language.clone();
             inventory.clients_with_skill_dirs = snapshot
                 .skills
                 .clients_states
@@ -1348,11 +1370,15 @@ impl ServiceCore {
         }
         let mut context = DiagnosticsContext::new(self.paths.clone())
             .with_inventory(inventory)
-            .with_probe(Arc::new(ServiceDiagnosticProbe::new(
-                self.paths.clone(),
-                self.recovery_error.clone(),
-                self.clock.clone(),
-            )))
+            .with_language(language.clone())
+            .with_probe(Arc::new(
+                ServiceDiagnosticProbe::new(
+                    self.paths.clone(),
+                    self.recovery_error.clone(),
+                    self.clock.clone(),
+                )
+                .with_language(language),
+            ))
             .with_app_version(version.version.clone(), version.full.clone());
         if let Ok(ai_config) = self.ai_configs.load() {
             if !ai_config.model.trim().is_empty() {
@@ -5788,8 +5814,16 @@ impl ServiceCore {
             .clone()
             .unwrap_or_else(|| path_string(&resolve_unified_dir(&self.paths).unwrap_or_default()));
         let unified_path = PathBuf::from(&unified);
-        let rows =
-            sms_skills::links::build_skill_client_rows(&view, &scan, Some(unified_path.as_path()));
+        let install_states = install_detections_for(&self.paths, &config)?
+            .into_iter()
+            .map(|(name, detection)| (name, detection.install_state))
+            .collect();
+        let rows = sms_skills::links::build_skill_client_rows_with_states(
+            &view,
+            &scan,
+            Some(unified_path.as_path()),
+            &install_states,
+        );
         let wanted_client = request
             .client
             .as_deref()

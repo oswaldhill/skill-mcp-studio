@@ -131,7 +131,11 @@ pub fn build_cleanup_preview_with_revisions(
     usage_revision: &str,
     clients_revision: &str,
 ) -> CleanupPreview {
-    let mut sorted_clients = clients.to_vec();
+    let mut sorted_clients: Vec<SkillClientRow> = clients
+        .iter()
+        .filter(|client| client.install_state != "none" && !client.skills_paths.is_empty())
+        .cloned()
+        .collect();
     sorted_clients.sort_by(|left, right| left.name.cmp(&right.name));
     let guidance: Vec<CleanupClientGuidance> = sorted_clients.iter().map(client_guidance).collect();
     let guidance_by_name: BTreeMap<&str, &CleanupClientGuidance> = guidance

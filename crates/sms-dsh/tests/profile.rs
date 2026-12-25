@@ -105,7 +105,7 @@ fn delete_restrictions_regression() {
 }
 
 #[test]
-fn delete_empty_profile_creates_verified_secret_backup_and_removes_profile() {
+fn delete_empty_profile_creates_verified_internal_backup_and_removes_profile() {
     let (env, paths) = setup();
     write_profile(&paths, "empty", json!({}), json!([]));
     write_profile(&paths, "desktop", json!({}), json!([]));
@@ -121,13 +121,13 @@ fn delete_empty_profile_creates_verified_secret_backup_and_removes_profile() {
     .expect("delete empty profile");
     assert_eq!(receipt.status, ReceiptStatus::Succeeded);
     assert_eq!(receipt.verification, VerificationState::Verified);
-    assert_eq!(receipt.sensitivity, Sensitivity::Secret);
+    assert_eq!(receipt.sensitivity, Sensitivity::Internal);
     assert!(receipt.changed.iter().any(|entry| entry.contains("empty")));
     assert!(!paths.profiles_dir().join("empty").exists());
     assert!(paths.profiles_dir().join("desktop").is_dir());
 
     let backup = receipt.backup.as_ref().expect("backup record");
-    assert!(backup.sensitive);
+    assert!(!backup.sensitive);
     assert_eq!(backup.mode, 0o600);
     assert!(mode_matches(std::path::Path::new(&backup.path), 0o600).expect("mode check"));
     assert!(std::path::Path::new(&backup.path).is_file());
@@ -140,7 +140,8 @@ fn delete_empty_profile_creates_verified_secret_backup_and_removes_profile() {
         .list_backups()
         .expect("list backups");
     assert_eq!(entries.len(), 1);
-    assert!(entries[0].contains_secrets);
+    assert!(!entries[0].contains_secrets);
+    assert!(!entries[0].sensitive);
     assert!(!entries[0].cloud_allowed);
     assert!(!entries[0].included_in_sync);
     assert!(!entries[0].cross_device_restore);

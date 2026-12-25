@@ -366,6 +366,7 @@ pub struct ServiceDiagnosticProbe {
     paths: AppPaths,
     recovery_error: Option<AppError>,
     clock: Arc<dyn Clock>,
+    language: String,
 }
 
 impl ServiceDiagnosticProbe {
@@ -374,7 +375,13 @@ impl ServiceDiagnosticProbe {
             paths,
             recovery_error,
             clock,
+            language: "zh".to_string(),
         }
+    }
+
+    pub fn with_language(mut self, language: impl Into<String>) -> Self {
+        self.language = language.into();
+        self
     }
 
     pub fn with_system_clock(paths: AppPaths, recovery_error: Option<AppError>) -> Self {
@@ -397,6 +404,18 @@ impl ServiceDiagnosticProbe {
             checked_at: self.clock.now(),
         }
     }
+
+    fn english(&self) -> bool {
+        sms_config::is_english(&self.language)
+    }
+
+    fn pick(&self, zh: &'static str, en: &'static str) -> &'static str {
+        if self.english() {
+            en
+        } else {
+            zh
+        }
+    }
 }
 
 impl DiagnosticProbe for ServiceDiagnosticProbe {
@@ -404,7 +423,9 @@ impl DiagnosticProbe for ServiceDiagnosticProbe {
         vec![
             ProbeDescriptor {
                 id: "engine.transaction_recovery".to_string(),
-                label: "事务恢复状态".to_string(),
+                label: self
+                    .pick("事务恢复状态", "Transaction recovery state")
+                    .to_string(),
                 layer: "L2 资源".to_string(),
                 requires_network: false,
                 read_only: true,
@@ -412,7 +433,9 @@ impl DiagnosticProbe for ServiceDiagnosticProbe {
             },
             ProbeDescriptor {
                 id: "engine.storage_layout".to_string(),
-                label: "数据目录布局".to_string(),
+                label: self
+                    .pick("数据目录布局", "Data directory layout")
+                    .to_string(),
                 layer: "L2 资源".to_string(),
                 requires_network: false,
                 read_only: true,
@@ -420,7 +443,9 @@ impl DiagnosticProbe for ServiceDiagnosticProbe {
             },
             ProbeDescriptor {
                 id: "engine.tool_policy".to_string(),
-                label: "外部工具策略".to_string(),
+                label: self
+                    .pick("外部工具策略", "External tool policy")
+                    .to_string(),
                 layer: "L1 环境".to_string(),
                 requires_network: false,
                 read_only: true,
@@ -435,13 +460,16 @@ impl DiagnosticProbe for ServiceDiagnosticProbe {
                 None => Ok(self.result(
                     id,
                     ProbeStatus::Ok,
-                    "待恢复事务已检查：无阻塞",
+                    self.pick(
+                        "待恢复事务已检查：无阻塞",
+                        "Pending recovery checked: no blockers",
+                    ),
                     vec!["FileTransaction::recover_pending succeeded".to_string()],
                 )),
                 Some(error) => Ok(self.result(
                     id,
                     ProbeStatus::Failed,
-                    "待恢复事务阻断写入",
+                    self.pick("待恢复事务阻断写入", "Pending recovery blocks writes"),
                     vec![
                         format!("code={}", error.code),
                         format!("message={}", error.message),
@@ -456,9 +484,12 @@ impl DiagnosticProbe for ServiceDiagnosticProbe {
                     ProbeStatus::Warning
                 };
                 let summary = if data_root.is_dir() {
-                    "数据目录已就绪"
+                    self.pick("数据目录已就绪", "Data directory is ready")
                 } else {
-                    "数据目录尚未创建（首次写入时创建）"
+                    self.pick(
+                        "数据目录尚未创建（首次写入时创建）",
+                        "Data directory does not exist yet (created on first write)",
+                    )
                 };
                 Ok(self.result(
                     id,
@@ -471,13 +502,19 @@ impl DiagnosticProbe for ServiceDiagnosticProbe {
                 Ok(()) => Ok(self.result(
                     id,
                     ProbeStatus::Ok,
-                    "编译期工具策略与 parity 基线一致",
+                    self.pick(
+                        "编译期工具策略与 parity 基线一致",
+                        "Embedded tool policy matches the parity baseline",
+                    ),
                     vec![format!("skills spec={SKILLS_SPEC}")],
                 )),
                 Err(reason) => Ok(self.result(
                     id,
                     ProbeStatus::Failed,
-                    "编译期工具策略与 parity 基线不一致",
+                    self.pick(
+                        "编译期工具策略与 parity 基线不一致",
+                        "Embedded tool policy differs from the parity baseline",
+                    ),
                     vec![reason],
                 )),
             },

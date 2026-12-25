@@ -24,7 +24,9 @@ use sms_foundation::{
 };
 use uuid::Uuid;
 
-use crate::plugins::{is_protected_profile, DshPaths, CORDIS_PATCH_FILE};
+use crate::plugins::{
+    contains_sensitive_content, is_protected_profile, DshPaths, CORDIS_PATCH_FILE,
+};
 
 pub const DSH_PROFILE_SOURCE_ID: &str = "dsh_profile";
 pub const DSH_PROFILE_SOURCE_KIND: &str = "dsh_profile";
@@ -124,9 +126,10 @@ impl DshBackupStore {
                 "DSH profile contains no files; refusing to create an unrestorable backup",
             ));
         }
-        let contains_secrets = collected
-            .iter()
-            .any(|file| file.manifest.path == CORDIS_PATCH_FILE);
+        let contains_secrets = collected.iter().any(|file| {
+            file.manifest.path == CORDIS_PATCH_FILE
+                && contains_sensitive_content(&String::from_utf8_lossy(&file.bytes))
+        });
         let created_at = clock.now();
         let manifest = BackupManifest {
             schema_version: 1,
@@ -1228,10 +1231,9 @@ fn parse_archive(bytes: &[u8]) -> Result<ParsedArchive, AppError> {
             "DSH backup archive contains files not listed in the manifest",
         ));
     }
-    let expected_sensitive = manifest
-        .files
-        .iter()
-        .any(|file| file.path == CORDIS_PATCH_FILE);
+    let expected_sensitive = files
+        .get(CORDIS_PATCH_FILE)
+        .is_some_and(|data| contains_sensitive_content(&String::from_utf8_lossy(data)));
     if manifest.contains_secrets != expected_sensitive {
         return Err(AppError::new(
             ErrorCode::IntegrityMismatch,

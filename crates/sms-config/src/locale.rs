@@ -14,6 +14,11 @@ pub const BASE_LANG: &str = "zh";
 const EMBEDDED_ZH: &str = include_str!("../../../locale/zh.json");
 const EMBEDDED_EN: &str = include_str!("../../../locale/en.json");
 
+pub fn is_english(code: &str) -> bool {
+    let normalized = code.trim().to_ascii_lowercase().replace('_', "-");
+    normalized == "en" || normalized.starts_with("en-")
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LocaleBundleView {
     pub code: String,

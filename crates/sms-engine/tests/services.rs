@@ -88,6 +88,11 @@ fn write_skill(unified: &Path, name: &str, description: &str) {
     .unwrap();
 }
 
+fn contains_cjk(text: &str) -> bool {
+    text.chars()
+        .any(|ch| ('\u{4e00}'..='\u{9fff}').contains(&ch))
+}
+
 fn create_dir_link(target: &Path, link: &Path) {
     if let Some(parent) = link.parent() {
         fs::create_dir_all(parent).unwrap();
@@ -394,6 +399,168 @@ fn snapshot_exposes_real_install_evidence_and_skill_metadata() {
         snapshot.skills.skill_meta["demo"].description,
         "Synthetic demo description"
     );
+}
+
+#[test]
+fn english_mode_localizes_backend_diagnostics_and_priority_queue() {
+    let env = TestEnvironment::new().unwrap();
+    let unified = env.home_dir().join(".skills-manager").join("skills");
+    write_config(
+        &env,
+        &unified,
+        "settings:\n  language: en\ntools:\n  - name: Demo\n    type: AI Agent\n    config_path: \"~/.demo/mcp.json\"\n",
+    );
+    write_skill(&unified, "demo", "Synthetic demo description");
+    let demo_config = env.home_dir().join(".demo").join("mcp.json");
+    fs::create_dir_all(demo_config.parent().unwrap()).unwrap();
+    fs::write(&demo_config, b"{}").unwrap();
+    let services = AppServices::from_test_environment(&env).unwrap();
+
+    let diagnostics = services.run_diagnostics(&DiagnosticsRequest { layers: Vec::new() });
+    assert!(!diagnostics.checks.is_empty());
+    for check in &diagnostics.checks {
+        assert!(!contains_cjk(&check.title), "title: {}", check.title);
+        assert!(!contains_cjk(&check.detail), "detail: {}", check.detail);
+        assert!(!contains_cjk(&check.layer), "layer: {}", check.layer);
+    }
+    assert_eq!(diagnostics.groups[0].id, "R Host");
+    assert!(diagnostics
+        .checks
+        .iter()
+        .any(|check| check.id == "env.platform" && check.title == "Operating system"));
+
+    let queue = services
+        .get_priority_queue(&GetPriorityQueueRequest { profile: None })
+        .unwrap();
+    assert!(queue
+        .items
+        .iter()
+        .any(|item| item.id == "agent-config-only:Demo"));
+    for item in &queue.items {
+        assert!(!contains_cjk(&item.title), "title: {}", item.title);
+        assert!(!contains_cjk(&item.action), "action: {}", item.action);
+    }
+}
+
+#[test]
+fn add_client_install_evidence_survives_management_snapshot() {
+    let env = TestEnvironment::new().unwrap();
+    let unified = env.home_dir().join(".skills-manager").join("skills");
+    write_config(&env, &unified, "");
+    write_skill(&unified, "demo", "Synthetic demo description");
+    let app_bundle = env.home_dir().join("FakeClient.app");
+    fs::create_dir_all(&app_bundle).unwrap();
+    let config_path = env.home_dir().join(".fake-client").join("mcp.json");
+    fs::create_dir_all(config_path.parent().unwrap()).unwrap();
+    fs::write(&config_path, b"{}").unwrap();
+    let skills_path = env.home_dir().join(".fake-client").join("skills");
+    fs::create_dir_all(&skills_path).unwrap();
+
+    let input = sms_config::DiscoveredClientInput {
+        name: "Fake Client".to_string(),
+        skills_path: Some(skills_path.to_string_lossy().into_owned()),
+        client_type: Some("AI Agent".to_string()),
+        config_path: Some(config_path.to_string_lossy().into_owned()),
+        mcp_format: Some("json".to_string()),
+        mcp_key_path: vec!["mcpServers".to_string()],
+        mcp_attach: Vec::new(),
+        install: Some(sms_config::InstallEvidence {
+            app_bundles: vec![app_bundle.to_string_lossy().into_owned()],
+            commands: Vec::new(),
+            config_paths: vec![config_path.to_string_lossy().into_owned()],
+        }),
+        aliases: Vec::new(),
+        scan_dir: None,
+    };
+    assert_eq!(
+        sms_config::add_discovered_client(&env.paths, &input, false, true)
+            .unwrap()
+            .status,
+        "ok"
+    );
+
+    let services = AppServices::from_test_environment(&env).unwrap();
+    let snapshot = services
+        .get_snapshot(&GetSnapshotRequest {
+            only: Vec::new(),
+            profile: None,
+        })
+        .unwrap();
+    let agent = snapshot
+        .agents
+        .iter()
+        .find(|agent| agent.name == "Fake Client")
+        .expect("added client agent");
+    assert!(agent.installed);
+    assert_eq!(agent.install_state, "installed");
+    assert!(agent
+        .app_paths
+        .iter()
+        .any(|path| path.ends_with("FakeClient.app")));
+    assert!(agent
+        .config_paths
+        .iter()
+        .any(|path| path.ends_with(".fake-client/mcp.json")));
+    assert!(snapshot
+        .mcp
+        .clients
+        .iter()
+        .any(|client| client.name == "Fake Client"));
+    assert!(snapshot
+        .skills
+        .clients_states
+        .iter()
+        .any(|client| client.name == "Fake Client"));
+}
+
+#[test]
+fn auto_discovered_skill_directory_survives_management_snapshot() {
+    let env = TestEnvironment::new().unwrap();
+    let unified = env.home_dir().join(".skills-manager").join("skills");
+    write_config(
+        &env,
+        &unified,
+        "auto_discover:\n  enabled: true\n  scan_paths:\n    - \"~/.config/*/skills\"\n",
+    );
+    write_skill(&unified, "demo", "Synthetic demo description");
+    let discovered_skills = env
+        .home_dir()
+        .join(".config")
+        .join("new-agent")
+        .join("skills");
+    fs::create_dir_all(&discovered_skills).unwrap();
+
+    let services = AppServices::from_test_environment(&env).unwrap();
+    let discovery = services
+        .discover_clients(&DiscoverClientsRequest { dry_run: false })
+        .unwrap();
+    assert!(discovery
+        .found
+        .iter()
+        .any(|candidate| candidate.name == "new-agent"));
+
+    let snapshot = services
+        .get_snapshot(&GetSnapshotRequest {
+            only: Vec::new(),
+            profile: None,
+        })
+        .unwrap();
+    let agent = snapshot
+        .agents
+        .iter()
+        .find(|agent| agent.name == "new-agent")
+        .expect("auto-discovered agent");
+    assert!(agent.installed);
+    assert_eq!(agent.install_state, "installed");
+    assert!(agent
+        .skills_paths
+        .iter()
+        .any(|path| path.ends_with(".config/new-agent/skills")));
+    assert!(snapshot
+        .skills
+        .clients_states
+        .iter()
+        .any(|client| client.name == "new-agent"));
 }
 
 #[test]

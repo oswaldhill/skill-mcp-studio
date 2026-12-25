@@ -21,6 +21,8 @@ pub fn priority_candidates(
     snapshot: &ManagementSnapshot,
     cache: &PriorityCache,
 ) -> Vec<PriorityCandidate> {
+    let english = sms_config::is_english(&snapshot.settings.language);
+    let pick = |zh: &'static str, en: &'static str| if english { en } else { zh };
     let mut candidates: BTreeMap<String, PriorityCandidate> = BTreeMap::new();
 
     for client in &snapshot.mcp.clients {
@@ -30,12 +32,17 @@ pub fn priority_candidates(
                 PriorityCandidate {
                     fixable: true,
                     item: PriorityItem {
-                        action: "前往 MCP 页修复挂载".to_string(),
+                        action: pick("前往 MCP 页修复挂载", "Go to MCP page to repair mounts")
+                            .to_string(),
                         area: "mcp".to_string(),
                         id: format!("mcp-missing:{}", client.name),
                         severity: "high".to_string(),
                         target: client.missing_attach.join(", "),
-                        title: format!("补全 {} 的 MCP 挂载", client.name),
+                        title: if english {
+                            format!("Complete MCP mounts for {}", client.name)
+                        } else {
+                            format!("补全 {} 的 MCP 挂载", client.name)
+                        },
                     },
                 },
             );
@@ -46,12 +53,17 @@ pub fn priority_candidates(
                 PriorityCandidate {
                     fixable: true,
                     item: PriorityItem {
-                        action: "前往 MCP 页确认挂载".to_string(),
+                        action: pick("前往 MCP 页确认挂载", "Go to MCP page to confirm mounts")
+                            .to_string(),
                         area: "mcp".to_string(),
                         id: format!("mcp-undeclared:{}", client.name),
                         severity: "medium".to_string(),
                         target: client.undeclared_attach.join(", "),
-                        title: format!("核对 {} 的未声明 MCP 挂载", client.name),
+                        title: if english {
+                            format!("Review undeclared MCP mounts for {}", client.name)
+                        } else {
+                            format!("核对 {} 的未声明 MCP 挂载", client.name)
+                        },
                     },
                 },
             );
@@ -68,12 +80,20 @@ pub fn priority_candidates(
                 PriorityCandidate {
                     fixable: true,
                     item: PriorityItem {
-                        action: "前往 Skills 页检查链接形态".to_string(),
+                        action: pick(
+                            "前往 Skills 页检查链接形态",
+                            "Go to Skills page to inspect link form",
+                        )
+                        .to_string(),
                         area: "skills".to_string(),
                         id: format!("skills-links:{}", client.name),
                         severity: "high".to_string(),
                         target: link_form_label(client.skill_link_form).to_string(),
-                        title: format!("修复 {} 的 Skills 链接形态", client.name),
+                        title: if english {
+                            format!("Fix Skills link form for {}", client.name)
+                        } else {
+                            format!("修复 {} 的 Skills 链接形态", client.name)
+                        },
                     },
                 },
             );
@@ -87,12 +107,23 @@ pub fn priority_candidates(
                 PriorityCandidate {
                     fixable: true,
                     item: PriorityItem {
-                        action: "前往客户端页确认安装状态".to_string(),
+                        action: pick(
+                            "前往客户端页确认安装状态",
+                            "Go to Clients page to confirm installation state",
+                        )
+                        .to_string(),
                         area: "agents".to_string(),
                         id: format!("agent-config-only:{}", agent.name),
                         severity: "medium".to_string(),
                         target: agent.install_state.clone(),
-                        title: format!("确认 {} 的安装或清理残留配置", agent.name),
+                        title: if english {
+                            format!(
+                                "Confirm installation or clean residual config for {}",
+                                agent.name
+                            )
+                        } else {
+                            format!("确认 {} 的安装或清理残留配置", agent.name)
+                        },
                     },
                 },
             );
@@ -105,12 +136,16 @@ pub fn priority_candidates(
             PriorityCandidate {
                 fixable: true,
                 item: PriorityItem {
-                    action: "前往 DSH 页检查 profile".to_string(),
+                    action: pick(
+                        "前往 DSH 页检查 profile",
+                        "Go to DSH page to inspect profiles",
+                    )
+                    .to_string(),
                     area: "dsh".to_string(),
                     id: "dsh-broken".to_string(),
                     severity: "high".to_string(),
                     target: snapshot.dsh.summary.broken.to_string(),
-                    title: "修复 DSH 插件损坏".to_string(),
+                    title: pick("修复 DSH 插件损坏", "Fix broken DSH plugins").to_string(),
                 },
             },
         );
@@ -123,12 +158,17 @@ pub fn priority_candidates(
                 PriorityCandidate {
                     fixable: true,
                     item: PriorityItem {
-                        action: "前往 MCP 页重新探活".to_string(),
+                        action: pick("前往 MCP 页重新探活", "Go to MCP page to re-probe")
+                            .to_string(),
                         area: "mcp".to_string(),
                         id: format!("endpoint-probe:{}", probe.key),
                         severity: "low".to_string(),
                         target: probe.key.clone(),
-                        title: format!("重新探活端点 {}", probe.name),
+                        title: if english {
+                            format!("Re-probe endpoint {}", probe.name)
+                        } else {
+                            format!("重新探活端点 {}", probe.name)
+                        },
                     },
                 },
             );
@@ -149,9 +189,9 @@ pub fn priority_candidates(
                 fixable: finding.fixable,
                 item: PriorityItem {
                     action: if finding.fixable {
-                        "前往审计详情修复".to_string()
+                        pick("前往审计详情修复", "Go to audit details to fix").to_string()
                     } else {
-                        "查看审计详情".to_string()
+                        pick("查看审计详情", "View audit details").to_string()
                     },
                     area: audit_area(&finding.layer).to_string(),
                     id: format!("audit:{}", finding.id),
@@ -176,9 +216,13 @@ pub fn priority_candidates(
                 fixable: check.fixable,
                 item: PriorityItem {
                     action: if check.fixable {
-                        "前往诊断页处理并复验".to_string()
+                        pick(
+                            "前往诊断页处理并复验",
+                            "Go to Diagnostics page to fix and re-verify",
+                        )
+                        .to_string()
                     } else {
-                        "查看诊断报告".to_string()
+                        pick("查看诊断报告", "View diagnostic report").to_string()
                     },
                     area: diagnostic_area(&check.id).to_string(),
                     id: format!("diag:{}", check.id),

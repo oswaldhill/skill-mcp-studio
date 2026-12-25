@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 use std::fs;
 
 use sms_config::locale::{
-    bundle, bundle_dto, import_pack, list_languages, load_messages, read_setting, set_language,
-    template, validate_code, BASE_LANG,
+    bundle, bundle_dto, import_pack, is_english, list_languages, load_messages, read_setting,
+    set_language, template, validate_code, BASE_LANG,
 };
 use sms_foundation::paths::{AppMode, AppPathInputs, AppPaths, PathPlatform};
 use tempfile::tempdir;
@@ -41,6 +41,16 @@ fn validate_code_rejects_traversal() {
     }
     for good in ["zh", "en", "en-GB", "zh-Hant"] {
         assert_eq!(validate_code(good).unwrap(), good);
+    }
+}
+
+#[test]
+fn english_language_codes_are_recognized_without_affecting_chinese_default() {
+    for code in ["en", "EN", "en-GB", "en_US"] {
+        assert!(is_english(code), "{code}");
+    }
+    for code in ["", "zh", "zh-CN", "ja", "english"] {
+        assert!(!is_english(code), "{code}");
     }
 }
 

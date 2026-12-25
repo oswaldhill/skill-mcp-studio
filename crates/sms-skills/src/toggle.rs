@@ -5,8 +5,11 @@ use serde::{Deserialize, Serialize};
 use sms_contracts::{AppError, ErrorCode};
 
 use crate::discover::repo_skill_names;
+#[cfg(windows)]
+use crate::links::replace_via_backup_with_ops;
 use crate::links::{
-    classify_skill_state, infer_home_root, is_symlink, make_symlink, skill_link_form_paths,
+    classify_skill_state, infer_home_root, is_symlink, make_symlink, read_link_target, remove_link,
+    skill_link_form_paths,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -118,7 +121,7 @@ pub fn enable_skill(
     let link_path = skills_dir.join(skill);
     let repo_skill = unified_dir.join(skill);
     let previous_target = if is_symlink(&link_path) {
-        fs::read_link(&link_path).ok()
+        read_link_target(&link_path).ok()
     } else if link_path.exists() {
         return result(
             &tool.name,
@@ -150,7 +153,7 @@ pub fn enable_skill(
         let rollback = if let Some(previous) = previous_target {
             atomic_replace_symlink(&previous, &link_path)
         } else if is_symlink(&link_path) {
-            fs::remove_file(&link_path)
+            remove_link(&link_path)
         } else {
             Ok(())
         };
@@ -246,10 +249,10 @@ pub fn disable_skill(
             format!("would disable {skill} by removing its symlink"),
         );
     }
-    let Ok(metadata) = fs::symlink_metadata(&link_path) else {
+    if fs::symlink_metadata(&link_path).is_err() {
         return result(&tool.name, &skills_dir, "unchanged", "no symlink to remove");
-    };
-    if !metadata.file_type().is_symlink() {
+    }
+    if !is_symlink(&link_path) {
         return result(
             &tool.name,
             &skills_dir,
@@ -285,7 +288,7 @@ pub fn disable_skill(
             ),
         };
     }
-    let _ = fs::remove_file(&backup);
+    let _ = remove_link(&backup);
     result(
         &tool.name,
         &skills_dir,
@@ -323,27 +326,19 @@ fn atomic_replace_symlink(target: &Path, link_path: &Path) -> std::io::Result<()
         #[cfg(windows)]
         {
             let backup = unique_backup_path(link_path);
-            match fs::rename(link_path, &backup) {
-                Ok(()) => match fs::rename(&temp, link_path) {
-                    Ok(()) => {
-                        if is_symlink(&backup) {
-                            let _ = fs::remove_file(&backup);
-                        }
-                        Ok(())
-                    }
-                    Err(error) => {
-                        let _ = fs::rename(&backup, link_path);
-                        Err(error)
-                    }
-                },
-                Err(error) => Err(error),
-            }
+            replace_via_backup_with_ops(
+                &temp,
+                link_path,
+                &backup,
+                &|from, to| fs::rename(from, to),
+                &remove_link,
+            )
         }
     } else {
         fs::rename(&temp, link_path)
     };
     if result.is_err() && (is_symlink(&temp) || temp.exists()) {
-        let _ = fs::remove_file(&temp);
+        let _ = remove_link(&temp);
     }
     result
 }

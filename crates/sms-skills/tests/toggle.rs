@@ -1,13 +1,9 @@
 use std::fs;
 
-use sms_skills::links::classify_skill_state;
+use sms_skills::links::{classify_skill_state, make_symlink};
 use sms_skills::toggle::{disable_skill, enable_skill, SkillClientTarget};
 use tempfile::tempdir;
 
-#[cfg(unix)]
-use std::os::unix::fs::symlink;
-
-#[cfg(unix)]
 fn setup(root: &std::path::Path) -> (std::path::PathBuf, std::path::PathBuf) {
     let unified = root.join("unified");
     for name in ["alpha", "beta"] {
@@ -19,7 +15,6 @@ fn setup(root: &std::path::Path) -> (std::path::PathBuf, std::path::PathBuf) {
     (unified, client)
 }
 
-#[cfg(unix)]
 #[test]
 fn enable_disable_are_idempotent_and_dry_run_is_read_only() {
     let temp = tempdir().unwrap();
@@ -49,9 +44,18 @@ fn enable_disable_are_idempotent_and_dry_run_is_read_only() {
         "unchanged"
     );
     assert!(!client.join("alpha").exists());
+    assert!(!fs::read_dir(&client).unwrap().flatten().any(|entry| {
+        entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with(".alpha.symlink-")
+            || entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with("alpha.bak-")
+    }));
 }
 
-#[cfg(unix)]
 #[test]
 fn root_mixed_unsupported_and_external_real_directory_are_safe() {
     let temp = tempdir().unwrap();
@@ -69,7 +73,7 @@ fn root_mixed_unsupported_and_external_real_directory_are_safe() {
     );
 
     let root_client = temp.path().join("root-client");
-    symlink(&unified, &root_client).unwrap();
+    make_symlink(&root_client, &unified).unwrap();
     let root_tool = SkillClientTarget {
         name: "Root".to_string(),
         skills_paths: vec![root_client.to_string_lossy().into_owned()],
@@ -86,7 +90,7 @@ fn root_mixed_unsupported_and_external_real_directory_are_safe() {
 
     let mixed = temp.path().join("mixed");
     fs::create_dir_all(&mixed).unwrap();
-    symlink(unified.join("alpha"), mixed.join("alpha")).unwrap();
+    make_symlink(&mixed.join("alpha"), &unified.join("alpha")).unwrap();
     fs::create_dir_all(mixed.join("real")).unwrap();
     let mixed_tool = SkillClientTarget {
         name: "Mixed".to_string(),
@@ -122,12 +126,11 @@ fn root_mixed_unsupported_and_external_real_directory_are_safe() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn disable_removes_only_symlink_and_never_real_directory() {
     let temp = tempdir().unwrap();
     let (unified, client) = setup(temp.path());
-    symlink(unified.join("alpha"), client.join("alpha")).unwrap();
+    make_symlink(&client.join("alpha"), &unified.join("alpha")).unwrap();
     let tool = SkillClientTarget {
         name: "Client".to_string(),
         skills_paths: vec![client.to_string_lossy().into_owned()],

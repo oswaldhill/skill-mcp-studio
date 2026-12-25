@@ -2,7 +2,10 @@ use std::fs;
 use std::path::Path;
 
 use serde_json::json;
-use sms_dsh::{scan_profile, scan_profiles, scan_with_filter, DshPaths, PluginKind, PluginState};
+use sms_dsh::{
+    contains_sensitive_content, scan_profile, scan_profiles, scan_with_filter, DshPaths,
+    PluginKind, PluginState,
+};
 use sms_foundation::TestEnvironment;
 
 fn setup() -> (TestEnvironment, DshPaths) {
@@ -211,6 +214,71 @@ fn patch_stats_reports_declared_secrets() {
 }
 
 #[test]
+fn patch_stats_distinguishes_empty_plain_and_real_secret_content() {
+    let (env, paths) = setup();
+    let cases = [
+        ("empty", "[]\n", false, 0, 1),
+        ("blank", "\n", false, 0, 0),
+        (
+            "plain",
+            "- id: vision\n  config:\n    provider: custom\n",
+            false,
+            1,
+            1,
+        ),
+        (
+            "redacted",
+            "- id: vision\n  config:\n    apiKey: \"[REDACTED]\"\n",
+            false,
+            1,
+            1,
+        ),
+        (
+            "secret",
+            "- id: vision\n  config:\n    apiKey: value-123\n",
+            true,
+            1,
+            1,
+        ),
+        (
+            "token",
+            "- id: vision\n  config:\n    header: tok_synthetic12345\n",
+            true,
+            1,
+            1,
+        ),
+    ];
+    for (name, patch, _, _, _) in cases {
+        write_profile(&paths, name, &[], &[], Some(patch), &[]);
+    }
+    let report = scan_profiles(paths.profiles_dir());
+    for (name, _, expected_secrets, expected_entries, expected_layers) in cases {
+        let profile = report
+            .profiles
+            .iter()
+            .find(|profile| profile.name == name)
+            .expect("profile report");
+        assert_eq!(profile.patch.has_secrets, expected_secrets, "{name}");
+        assert_eq!(profile.patch.entries, expected_entries, "{name}");
+        assert_eq!(profile.patch.layers, expected_layers, "{name}");
+        assert!(profile.patch.redacted);
+    }
+    assert!(!contains_sensitive_content("[]\n"));
+    assert!(!contains_sensitive_content("apiKey: \"\"\n"));
+    assert!(!contains_sensitive_content(
+        "baseURL: https://example.invalid/v1\n"
+    ));
+    assert!(contains_sensitive_content("apiKey: value-123\n"));
+    assert!(contains_sensitive_content(
+        "url: https://user:value-123@example.invalid/v1\n"
+    ));
+    assert!(contains_sensitive_content(
+        "url: https://example.invalid/v1?token=unit-test-query-value\n"
+    ));
+    env.assert_unchanged().expect("read-only scan");
+}
+
+#[test]
 fn missing_profiles_dir_reports_reason() {
     let (env, paths) = setup();
     let missing = paths.dsh_home().join("not-there");
@@ -229,6 +297,7 @@ fn patch_structure_counted() {
     let stats = &report.profiles[0].patch;
     assert_eq!(stats.entries, 3);
     assert_eq!(stats.layers, 2);
+    assert!(!stats.has_secrets);
     assert!(stats.redacted);
     env.assert_unchanged().expect("read-only scan");
 }
@@ -240,6 +309,7 @@ fn missing_patch_reported_as_absent() {
     let profile = scan_profile(&paths.profiles_dir().join("desktop"));
     assert_eq!(profile.patch.entries, 0);
     assert_eq!(profile.patch.layers, 0);
+    assert!(!profile.patch.has_secrets);
     assert!(profile.patch.redacted);
     env.assert_unchanged().expect("read-only scan");
 }

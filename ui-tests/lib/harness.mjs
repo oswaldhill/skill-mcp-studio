@@ -705,6 +705,7 @@ export function buildMockScript(config = {}) {
     calls: [],
     runCliCalls: [],
     sequences: clone(CONFIG.sequences),
+    windowTitle: "",
   };
   const isThenable = (value) => value && typeof value.then === "function";
   const makeError = (spec) => {
@@ -892,6 +893,9 @@ export function buildMockScript(config = {}) {
     getCurrentWindow: () => ({
       setSize: async () => {},
       hide: async () => {},
+      setTitle: async (title) => {
+        state.windowTitle = String(title || "");
+      },
     }),
   };
   window.__TAURI__ = { core: { invoke }, window: wh };

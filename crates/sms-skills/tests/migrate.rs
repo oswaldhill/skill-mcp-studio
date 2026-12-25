@@ -1,14 +1,10 @@
 use std::fs;
 
-use sms_skills::links::{classify_skill_state, skill_link_form_paths};
+use sms_skills::links::{classify_skill_state, make_symlink, remove_link, skill_link_form_paths};
 use sms_skills::migrate::{migrate_client_links, STAGING_MARKER};
 use sms_skills::toggle::SkillClientTarget;
 use tempfile::tempdir;
 
-#[cfg(unix)]
-use std::os::unix::fs::symlink;
-
-#[cfg(unix)]
 #[test]
 fn migrates_root_symlink_to_per_skill_without_touching_repo() {
     let temp = tempdir().unwrap();
@@ -18,7 +14,7 @@ fn migrates_root_symlink_to_per_skill_without_touching_repo() {
         fs::write(unified.join(name).join("SKILL.md"), "# skill\n").unwrap();
     }
     let client = temp.path().join("client");
-    symlink(&unified, &client).unwrap();
+    make_symlink(&client, &unified).unwrap();
     let tool = SkillClientTarget {
         name: "RootClient".to_string(),
         skills_paths: vec![client.to_string_lossy().into_owned()],
@@ -41,20 +37,23 @@ fn migrates_root_symlink_to_per_skill_without_touching_repo() {
         assert_eq!(classify_skill_state(&client, &unified, name), "enabled");
         assert!(unified.join(name).join("SKILL.md").is_file());
     }
+    assert!(!fs::read_dir(temp.path()).unwrap().flatten().any(|entry| {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        name.starts_with(".skill-migrate-") || name.starts_with("client.bak-")
+    }));
     assert_eq!(
         migrate_client_links(&tool, &unified, false).status,
         "unchanged"
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn mixed_unsupported_and_empty_repo_are_refused() {
     let temp = tempdir().unwrap();
     let unified = temp.path().join("unified");
     fs::create_dir_all(&unified).unwrap();
     let client = temp.path().join("client");
-    symlink(&unified, &client).unwrap();
+    make_symlink(&client, &unified).unwrap();
     let tool = SkillClientTarget {
         name: "RootClient".to_string(),
         skills_paths: vec![client.to_string_lossy().into_owned()],
@@ -71,7 +70,7 @@ fn mixed_unsupported_and_empty_repo_are_refused() {
         migrate_client_links(&unsupported, &unified, false).status,
         "unsupported"
     );
-    fs::remove_file(&client).unwrap();
+    remove_link(&client).unwrap();
     fs::create_dir_all(&client).unwrap();
     fs::create_dir_all(client.join("real")).unwrap();
     assert_eq!(migrate_client_links(&tool, &unified, false).status, "skip");

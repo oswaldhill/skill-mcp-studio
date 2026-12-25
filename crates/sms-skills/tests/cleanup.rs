@@ -498,6 +498,53 @@ fn client_guidance_distinguishes_root_auto_manual_and_mixed() {
 }
 
 #[test]
+fn cleanup_denominator_counts_only_skill_capable_clients() {
+    let usage = usage_with_skills(vec![("alpha", Some(30), false)]);
+    let enabled_states = BTreeMap::from([("alpha".to_string(), "enabled".to_string())]);
+    let clients = vec![
+        client("Installed", SkillLinkForm::PerSkill, true, &["alpha"]),
+        client("Root", SkillLinkForm::Root, true, &["alpha"]),
+        SkillClientRow {
+            fix_supported: true,
+            install_state: "installed".to_string(),
+            name: "NoSkillsPath".to_string(),
+            skill_link_form: SkillLinkForm::PerSkill,
+            skills_paths: Vec::new(),
+            states: enabled_states.clone(),
+        },
+        SkillClientRow {
+            fix_supported: true,
+            install_state: "none".to_string(),
+            name: "Uninstalled".to_string(),
+            skill_link_form: SkillLinkForm::PerSkill,
+            skills_paths: vec!["<tmp>/uninstalled/skills".to_string()],
+            states: enabled_states,
+        },
+    ];
+    let preview = build_cleanup_preview(
+        &usage,
+        &clients,
+        &CleanupPreviewOptions {
+            now: now(),
+            filter: CleanupFilter::Days14,
+            snoozed: false,
+        },
+    );
+    let item = preview
+        .items
+        .iter()
+        .find(|item| item.name == "alpha")
+        .unwrap();
+    assert_eq!(item.total_clients, 2);
+    assert_eq!(item.enabled_count, 2);
+    assert_eq!(preview.clients.len(), 2);
+    assert!(!preview
+        .clients
+        .iter()
+        .any(|client| client.name == "NoSkillsPath" || client.name == "Uninstalled"));
+}
+
+#[test]
 fn revision_is_deterministic_filter_independent_and_changes_on_state() {
     let usage = usage_with_skills(vec![("alpha", Some(14), false), ("beta", Some(7), false)]);
     let clients = vec![client(

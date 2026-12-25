@@ -7,6 +7,7 @@
 pub mod fs_atomic;
 pub mod hash;
 pub mod http;
+pub mod links;
 pub mod lock;
 pub mod log;
 pub mod paths;
