@@ -5,8 +5,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use sms_contracts::{AppError, ExternalToolState};
 use sms_engine::diagnostics::{
-    collect_external_tool_status, collect_external_tool_status_with_language,
-    verify_embedded_tool_policy, ExternalToolInputs,
+    collect_external_tool_status, collect_external_tool_status_for_language,
+    collect_external_tool_status_with_language, verify_embedded_tool_policy, ExternalToolInputs,
 };
 use sms_foundation::{CancellationToken, ProcessHandle, ProcessOutput, ProcessRunner, ProcessSpec};
 
@@ -87,6 +87,49 @@ async fn missing_and_old_tools_are_reported_without_blocking() {
         Some("skills@1.12.1")
     );
     assert_eq!(by_id("pnpm").state, ExternalToolState::TooOld);
+}
+
+#[tokio::test]
+async fn external_tool_status_localizes_labels_and_messages() {
+    let runner = ScriptedRunner {
+        replies: Mutex::new(VecDeque::new()),
+        seen: Mutex::new(Vec::new()),
+    };
+    let inputs = ExternalToolInputs::default();
+    let status =
+        collect_external_tool_status_for_language(&runner, &inputs, CancellationToken::new(), "en")
+            .await;
+    let internal = status
+        .tools
+        .iter()
+        .find(|tool| tool.id == "internal_cli")
+        .unwrap();
+    assert_eq!(internal.label, "Bundled CLI");
+    assert!(status
+        .tools
+        .iter()
+        .all(|tool| tool.message.as_deref() == Some("Executable not found")));
+    for tool in &status.tools {
+        assert!(
+            !tool
+                .label
+                .chars()
+                .chain(tool.message.as_deref().unwrap_or("").chars())
+                .any(|ch| ('\u{4e00}'..='\u{9fff}').contains(&ch)),
+            "English tool status leaked Chinese: {} / {:?}",
+            tool.label,
+            tool.message
+        );
+    }
+
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+    let cancelled =
+        collect_external_tool_status_for_language(&runner, &inputs, cancel, "en-US").await;
+    assert!(cancelled
+        .tools
+        .iter()
+        .all(|tool| tool.message.as_deref() == Some("Cancelled")));
 }
 
 #[tokio::test]

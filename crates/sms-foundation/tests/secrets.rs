@@ -255,6 +255,24 @@ fn keyring_errors_map_to_the_shared_secret_state_enum() {
         SecretState::BackendError
     );
     assert_eq!(
+        classify_keyring_error(&keyring::Error::PlatformFailure(Box::new(
+            std::io::Error::other("OSStatus error -25300")
+        ))),
+        SecretState::Missing
+    );
+    assert_eq!(
+        classify_keyring_error(&keyring::Error::PlatformFailure(Box::new(
+            std::io::Error::other("OSStatus error -25294")
+        ))),
+        SecretState::Missing
+    );
+    assert_eq!(
+        classify_keyring_error(&keyring::Error::PlatformFailure(Box::new(
+            std::io::Error::other("OSStatus error -25307")
+        ))),
+        SecretState::Missing
+    );
+    assert_eq!(
         classify_keyring_error(&keyring::Error::BadEncoding(vec![0xff])),
         SecretState::BackendError
     );

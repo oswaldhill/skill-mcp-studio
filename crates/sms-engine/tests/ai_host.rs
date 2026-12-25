@@ -1127,12 +1127,30 @@ async fn advisor_sources_use_real_inventory_and_fake_market_process() {
     write_config(
         &env,
         &unified,
-        &format!(
-            "{CURSOR_TOOLS_YAML}mcp_tools:\n  - name: MCP Only\n    type: AI Agent\n    config_path: \"~/.mcp-only/mcp.json\"\n    format: json\n"
-        ),
+        "tools:
+  - name: Cursor
+    type: AI IDE
+    skills_paths:
+      - \"~/.cursor/skills\"
+    config_path: \"~/.cursor/mcp.json\"
+    format: json
+    fix_supported: true
+  - name: Ghost
+    type: AI Agent
+    skills_paths:
+      - \"~/.ghost/skills\"
+    config_path: \"~/.ghost/mcp.json\"
+    format: json
+    fix_supported: true
+mcp_tools:
+  - name: MCP Only
+    type: AI Agent
+    config_path: \"~/.mcp-only/mcp.json\"
+    format: json
+",
     );
-    write_skill(&unified, "demo", "synthetic demo skill");
     fs::create_dir_all(env.home_dir().join(".cursor").join("skills")).unwrap();
+    write_skill(&unified, "demo", "synthetic demo skill");
     let services = AppServices::from_test_environment(&env).unwrap();
 
     let snapshot = services
@@ -1152,7 +1170,7 @@ async fn advisor_sources_use_real_inventory_and_fake_market_process() {
             .unwrap()
             .clients
             .len(),
-        2
+        3
     );
 
     let inventory: &dyn AdvisorContextSource = services.ai_host().as_ref();
@@ -1168,6 +1186,11 @@ async fn advisor_sources_use_real_inventory_and_fake_market_process() {
         .clients
         .iter()
         .any(|client| client.name == "Cursor"));
+    assert_eq!(
+        demo.total_clients,
+        snapshot.skills.clients_states.len(),
+        "AI inventory must use the same skill-capable client denominator as Skills"
+    );
 
     env.process.push_script(ScriptedProcessSpec {
         stdout_chunks: vec![b"example/skills@demo 1.2K installs\n\xe2\x94\x94 https://skills.example.invalid/example/demo\n".to_vec()],

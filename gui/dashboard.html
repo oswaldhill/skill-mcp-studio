@@ -4753,8 +4753,8 @@
           </span>
           <span class="segmented" id="insight-seg" role="group" aria-label="统计窗口" data-i18n-aria="aria.statWindow">
             <button type="button" class="seg-btn" data-action="insight-window" data-win="7" data-i18n="time.d7">7 天</button>
-            <button type="button" class="seg-btn" data-action="insight-window" data-win="30">30 天</button>
-            <button type="button" class="seg-btn" data-action="insight-window" data-win="90">90 天</button>
+            <button type="button" class="seg-btn" data-action="insight-window" data-win="30" data-i18n="time.d30">30 天</button>
+            <button type="button" class="seg-btn" data-action="insight-window" data-win="90" data-i18n="time.d90">90 天</button>
             <button type="button" class="seg-btn" data-action="insight-window" data-win="0"><span data-i18n="auto.2d258780">全部时间</span></button>
           </span>
           <span class="insight-spacer"></span>
@@ -4801,7 +4801,7 @@
       <div class="page-head">
         <div class="hd"><h2 data-i18n="nav.mcp">MCP</h2><div class="hint" data-i18n="page.mcp.hint">端点库、客户端挂载、市场、凭据引用、活动端点与探测统一在此页管理</div></div>
         <div class="page-actions">
-          <button class="ghost" data-action="open-mcp-market" title="浏览 MCP 官方 Registry 并把服务加入端点库" data-i18n="btn.mcpMarket">服务市场</button>
+          <button class="ghost" data-action="open-mcp-market" title="浏览 MCP 官方 Registry 并把服务加入端点库" data-i18n-title="mcp.marketOpenTitle" data-i18n="btn.mcpMarket">服务市场</button>
           <button class="btn-soft" id="mcp-probe-endpoints" data-action="mcp-probe" data-i18n="ov.probeEndpoints">探测全部端点</button>
           <button class="primary" id="mcp-add-endpoint" data-action="add-endpoint" data-i18n="btn.addEndpoint">添加端点</button>
           <button class="btn-soft" data-action="refresh-mcp" data-i18n="btn.refreshMcp">刷新 MCP</button>
@@ -4816,7 +4816,7 @@
           </div>
           <div class="v1-actions">
             <label class="v1-inline-label" for="mcp-active-endpoint" data-i18n="mcp.activeEndpoint">活动端点</label>
-            <select id="mcp-active-endpoint" aria-label="活动端点"></select>
+            <select id="mcp-active-endpoint" aria-label="活动端点" data-i18n-aria="mcp.activeEndpoint"></select>
           </div>
         </div>
         <div id="mcp-endpoints-list" class="v1-list"></div>
@@ -10290,7 +10290,7 @@ const SMS = (() => {
         <h4 data-i18n="set.activeEndpoint">${t("set.activeEndpoint")}</h4>
         <div class="rows" style="font-size:var(--fs-sm)">
           <div class="row"><span class="k" data-i18n="set.currentActive">${t("set.currentActive")}</span><span class="v">
-            <select id="settings-active-profile" style="width:auto;min-width:200px" aria-label="活动端点">
+            <select id="settings-active-profile" style="width:auto;min-width:200px" aria-label="活动端点" data-i18n-aria="mcp.activeEndpoint">
               <option value="" ${!_activeProfile ? "selected" : ""} data-i18n="set.noActiveEndpoint">${t("set.noActiveEndpoint")}</option>
               ${_epOpts}
             </select>
@@ -10552,19 +10552,23 @@ const SMS = (() => {
      注：列表视图 `renderHomeListView` 尚依赖 `showAgentDetail`（它又依赖
      4 个写操作），待后续批次一起迁。 */
   const agents = (() => {
+    function normalizeClientName(name) {
+      return String(name || "").trim().toLowerCase();
+    }
+
     function unregisteredDiscoveredCandidates(snapshot) {
       const candidates = (snapshot && Array.isArray(snapshot.discovered_candidates))
         ? snapshot.discovered_candidates
         : [];
       const registered = new Set(
         ((snapshot && Array.isArray(snapshot.agents)) ? snapshot.agents : [])
-          .map((agent) => String((agent && agent.name) || "").trim().toLowerCase())
+          .map((agent) => normalizeClientName(agent && agent.name))
           .filter(Boolean),
       );
       return candidates.filter((candidate) => {
         const name = String((candidate && candidate.name) || "").trim();
         if (!name || candidate.registered === true) return false;
-        return !registered.has(name.toLowerCase());
+        return !registered.has(normalizeClientName(name));
       });
     }
 
@@ -10585,17 +10589,18 @@ const SMS = (() => {
       if (!visible.length) { el.innerHTML = discHtml + '<div class="empty">' + t("auto.c31dcd2a") + '</div>'; return; }
 
       // 顶部工具栏：搜索 + 分类筛选 chips（与设置页同名同序）+ 卡片/列表切换
+      const otherType = t("agent.typeOther");
       const typeCount = {};
-      visible.forEach((a) => { const k = a.type || t("agent.typeOther"); typeCount[k] = (typeCount[k] || 0) + 1; });
-      const typeOrder = ["AI Agent", "AI IDE", "IDE Plugin"];
+      visible.forEach((a) => { const k = a.type || otherType; typeCount[k] = (typeCount[k] || 0) + 1; });
+      const typeOrder = ["AI Agent", "AI IDE", "IDE Plugin", otherType];
       const chips = [`<button type="button" class="agent-chip ${homeType()==="all"?"active":""}" data-htype="all"><span data-i18n="filter.all">${t("filter.all")}</span><span class="chip-count">${visible.length}</span></button>`]
         .concat(typeOrder
           .filter((k) => typeCount[k])
           .map((k) => `<button type="button" class="agent-chip ${homeType()===k?"active":""}" data-htype="${escapeHtml(k)}">${escapeHtml(k)}<span class="chip-count">${typeCount[k]}</span></button>`))
         .join("");
       el.innerHTML = discHtml + `<div class="agent-toolbar">
-          <input type="text" class="agent-search" id="agent-home-search" placeholder="${t("ph.searchNamePath")}" data-i18n-placeholder="ph.searchNamePath" aria-label="${t("agent.searchAria")}" />
-          <span class="view-toggle" role="group" aria-label="视图切换" data-i18n-aria="aria.viewToggle">
+          <input type="text" class="agent-search" id="agent-home-search" placeholder="${escapeHtml(t("ph.searchNamePath"))}" data-i18n-placeholder="ph.searchNamePath" aria-label="${escapeHtml(t("agent.searchAria"))}" />
+          <span class="view-toggle" role="group" aria-label="${escapeHtml(t("aria.viewToggle"))}" data-i18n-aria="aria.viewToggle">
             <button type="button" class="seg-btn" data-hview="cards" data-i18n="view.cards">${t("view.cards")}</button>
             <button type="button" class="seg-btn" data-hview="list" data-i18n="view.list">${t("view.list")}</button>
           </span>
@@ -10694,9 +10699,9 @@ const SMS = (() => {
         } else {
           const all = paths.join(", ");
           const multi = paths.length > 1;
-          const verBadge = (i) => (vers[i] ? `<span class="ac-path-ver" title="${t("agent.pathVersion")}">${escapeHtml(vers[i])}</span>` : "");
+          const verBadge = (i) => (vers[i] ? `<span class="ac-path-ver" title="${escapeHtml(t("agent.pathVersion"))}">${escapeHtml(vers[i])}</span>` : "");
           const pathVal = (p) => `<span class="ac-path-val" title="${escapeHtml(t("agent.pathCopyTip", { path: all }))}">${escapeHtml(p)}</span>`;
-          const collapsed = `<div class="ac-path-collapsed"><div class="ac-path-item">${pathVal(paths[0])}<span class="ac-path-badges">${verBadge(0)}${multi ? `<button type="button" class="ac-path-more" data-toggle aria-label="${t("agent.expandAllPaths")}">+${paths.length - 1}</button>` : ""}</span></div></div>`;
+          const collapsed = `<div class="ac-path-collapsed"><div class="ac-path-item">${pathVal(paths[0])}<span class="ac-path-badges">${verBadge(0)}${multi ? `<button type="button" class="ac-path-more" data-toggle aria-label="${escapeHtml(t("agent.expandAllPaths"))}">+${paths.length - 1}</button>` : ""}</span></div></div>`;
           const expanded = multi
             ? `<div class="ac-path-expanded">${paths.map((p, i) => `<div class="ac-path-item">${pathVal(p)}<span class="ac-path-badges">${verBadge(i)}</span></div>`).join("")}<button type="button" class="ac-path-collapse" data-toggle>${t("auto.5d581564")}</button></div>`
             : "";
@@ -10726,9 +10731,9 @@ const SMS = (() => {
             sp.push(`<span class="tag ok" title="${escapeHtml(ratioTitle)}">${escapeHtml(ratioLabel)}</span>`);
           } else if (linked > 0) {
             sp.push(`<span class="tag warn" title="${escapeHtml(ratioTitle)}">${escapeHtml(ratioLabel)}</span>`);
-            sp.push(`<span class="tag" title="${t("agent.standaloneTip")}">${escapeHtml(t("agent.standaloneCount", { n: total - linked }))}</span>`);
+            sp.push(`<span class="tag" title="${escapeHtml(t("agent.standaloneTip"))}">${escapeHtml(t("agent.standaloneCount", { n: total - linked }))}</span>`);
           } else {
-            sp.push(`<span class="tag err" title="${t("agent.standaloneDirTip")}">${escapeHtml(t("state.notUnified"))}</span>`);
+            sp.push(`<span class="tag err" title="${escapeHtml(t("agent.standaloneDirTip"))}">${escapeHtml(t("state.notUnified"))}</span>`);
           }
           skillsHtml = sp.join("");
         }
@@ -10865,7 +10870,7 @@ const SMS = (() => {
             <span class="ac-name">${escapeHtml(a.name)}</span>
             <span class="ac-type">${escapeHtml(a.type || t("agent.typeUnmarked"))}</span>
             ${statusChip}
-            <button class="kebab" type="button" data-name="${escapeHtml(a.name)}" aria-label="${t("agent.moreActions")}" aria-haspopup="menu">${ICONS.kebab}</button>
+            <button class="kebab" type="button" data-name="${escapeHtml(a.name)}" aria-label="${escapeHtml(t("agent.moreActions"))}" aria-haspopup="menu">${ICONS.kebab}</button>
           </div>
           <div class="ac-paths">
             ${evRow("app", a.app_paths, a.app_versions)}${evRow("cli", a.cli_paths, a.cli_versions)}${evRow("config", a.config_paths)}
@@ -11230,7 +11235,7 @@ const SMS = (() => {
           <div class="agent-list-count">${escapeHtml(t("agent.listCount", { n: list.length, cat: homeType() === "all" ? t("filter.all") : homeType() }))}</div>
           <div class="table-scroll"><table class="agent-list-table">
             <thead><tr><th>${escapeHtml(t("agent.colName"))}</th><th>${escapeHtml(t("agent.colType"))}</th><th data-help="${escapeHtml(t('help.installCol'))}">${escapeHtml(t("btn.install"))}<span class="th-help" aria-hidden="true">${ICONS.help}</span></th><th>APP</th><th>CLI</th><th>CONFIG</th><th data-help="${escapeHtml(t('help.linkCol'))}">${escapeHtml(t("agent.colSkillsDir"))}<span class="th-help" aria-hidden="true">${ICONS.help}</span></th><th data-help="${escapeHtml(t('help.rulesCol'))}">${escapeHtml(t("agent.colRules"))}<span class="th-help" aria-hidden="true">${ICONS.help}</span></th><th data-help="${escapeHtml(t('help.mcpCol'))}">${escapeHtml(t("nav.mcp"))}<span class="th-help" aria-hidden="true">${ICONS.help}</span></th><th class="al-op-cell">${escapeHtml(t("agent.colOps"))}</th></tr></thead>
-            <tbody>${rows || '<tr><td colspan="10" class="path-none">${escapeHtml(t("agent.noMatch"))}</td></tr>'}</tbody>
+            <tbody>${rows || `<tr><td colspan="10" class="path-none">${escapeHtml(t("agent.noMatch"))}</td></tr>`}</tbody>
           </table></div>
         </div>`;
       body.querySelectorAll("[data-open]").forEach((b) => {
@@ -11267,9 +11272,9 @@ const SMS = (() => {
       if (!reports.length) { body.innerHTML = '<div class="empty">' + t("auto.8ddc1207") + '<div class="empty-cta">' + t("auto.15561637") + '</div></div>'; return; }
       const rows = reports.map((r) => {
         const canStoreSource = r.mode === "keychain" || r.mode === "file";
-        const stateBadge = !r.configured ? '<span class="cred-status warn" data-i18n="state.unconfigured">未配置</span>'
-          : r.available ? '<span class="cred-status ok">可用</span>'
-          : '<span class="cred-status err">取不到</span>';
+        const stateBadge = !r.configured ? `<span class="cred-status warn" data-i18n="state.unconfigured">${escapeHtml(t("state.unconfigured"))}</span>`
+          : r.available ? `<span class="cred-status ok">${escapeHtml(t("clientUi.available"))}</span>`
+          : `<span class="cred-status err">${escapeHtml(t("clientUi.unavailable"))}</span>`;
         // 空来源占位用 "-"（规范禁止 em-dash，见 DESIGN.md §0 质量规则）
         const source = r.source ? `<code class="mono">${escapeHtml(r.source)}</code>` : '<span class="faint">-</span>';
         return `<tr>
@@ -11294,7 +11299,7 @@ const SMS = (() => {
       const hit = paths.filter((p) => p.exists).length;
       const total = paths.length;
       const cls = hit === total ? "ok" : (hit > 0 ? "warn" : "");
-      const tip = paths.map((p) => `${p.path}${p.exists ? "" : "（未配置）"}`).join("；");
+      const tip = paths.map((p) => `${p.path}${p.exists ? "" : t("clientUi.pathUnconfigured")}`).join(t("clientUi.rulesSeparator"));
       // 每个路径一枚 `.ac-path-val` 胶囊（与 APP/CLI/CONFIG 同款），点击打开只读预览；
       // 状态徽标贴在第一行右侧（`.ac-path-badges`，与 Skills 行同一位置）。
       const items = paths.map((p, idx) => {
@@ -11308,13 +11313,13 @@ const SMS = (() => {
       // 此前同一状态被表达两次：颜色 + 一枚文字徽标，用户明确说「多文字完全是多此一举」。
       // 细节并进 title：悬停 N/M 就能看到差在哪里、下一步做什么。
       const sharedTip = {
-        current: "已包含当前共享约束",
-        covered: "文件里已有同义内容（语义一致）",
-        stale: "共享内容改过，这里还是旧版；可用「写入共享约束」更新",
-        absent: "文件里没有共享块；可用「写入共享约束」写入",
-        missing: "约束文件还不存在",
+        current: t("clientUi.rulesSummaryCurrent"),
+        covered: t("clientUi.rulesSummaryCovered"),
+        stale: t("clientUi.rulesSummaryStale"),
+        absent: t("clientUi.rulesSummaryAbsent"),
+        missing: t("clientUi.rulesSummaryMissing"),
       }[sharedState] || "";
-      const fullTip = sharedTip ? `${tip}｜${sharedTip}` : tip;
+      const fullTip = sharedTip ? `${tip}${t("clientUi.tipSeparator")}${sharedTip}` : tip;
       const badge = idx === 0
           ? `<span class="ac-path-badges">
               <span class="tag ${cls}" title="${escapeHtml(fullTip)}">${hit}/${total}</span>
@@ -11323,7 +11328,7 @@ const SMS = (() => {
         return `<div class="ac-path-item">
           <button type="button" class="ac-path-val rules-path-btn" data-action="view-rules"
             data-client="${escapeHtml(tool.name)}" data-index="${idx}"
-            title="预览 ${escapeHtml(p.path)}">${escapeHtml(_shortPath(p.path))}</button>${badge}
+            title="${escapeHtml(t("clientUi.rulesPreview", { path: p.path }))}">${escapeHtml(_shortPath(p.path))}</button>${badge}
         </div>`;
       }).join("");
       return items;
@@ -15762,7 +15767,7 @@ let LOADING = false;
     const el = $("market-sources");
     if (!el) return;
     el.innerHTML = "";
-    if (err || !data) { el.appendChild(marketLine(err || "无数据", "err")); return; }
+    if (err || !data) { el.appendChild(marketLine(err || t("market.noData"), "err")); return; }
     // 市场源配置收口到技能页；安装弹窗只读展示当前启用来源。
     const raw = data.sources;
     const all = Array.isArray(raw)
@@ -15770,14 +15775,19 @@ let LOADING = false;
       : (raw && typeof raw === "object" ? Object.entries(raw).map(([id, s]) => Object.assign({ id }, s)) : []);
     const usable = all.filter((s) => s && s.enabled !== false);
     if (!usable.length) {
-      el.appendChild(marketLine("未检测到可用的技能市场", "warn"));
+      el.appendChild(marketLine(t("market.noSources"), "warn"));
       return;
     }
     usable.forEach((s) => {
-      const label = s.label || s.id || "技能市场";
-      const kind = s.kind ? `（${s.kind}）` : "";
+      const label = localizedMarketSourceLabel(s);
+      const kind = s.kind ? t("market.kindSuffix", { kind: s.kind }) : "";
       const url = s.url ? ` · ${s.url}` : "";
-      el.appendChild(marketLine(`${label}${kind}：已启用${url}`, "ok"));
+      el.appendChild(marketLine(t("market.sourceLine", {
+        label,
+        kind,
+        status: t("market.enabled"),
+        url,
+      }), "ok"));
     });
   }
 
@@ -17258,6 +17268,7 @@ let LOADING = false;
     "mcp.inventory.removeLegacyTitle": "移除旧通道",
     "mcp.inventory.title": "活动端点与未纳管条目",
     "mcp.market.installConfirm": "将从 MCP Registry 安装 {name} 并写入端点库。继续？",
+    "mcp.marketOpenTitle": "浏览 MCP 官方 Registry 并把服务加入端点库",
     "mcp.market.installDone": "{name} 已加入端点库",
     "mcp.market.installTitle": "安装 MCP 服务",
     "mcp.market.installedHint": "{name} 已加入端点库；不会自动写入客户端，请选择客户端挂载或修复。",
@@ -22859,7 +22870,7 @@ function renderMarketSourcesV1() {
   const sources = Array.isArray(data.sources) ? data.sources : [];
   const rows = sources.map((src) => `<div class="v1-row" data-market-source-id="${v1Escape(src.id || "")}">
       <div>
-        <div class="v1-row-title">${v1Escape(src.label || src.id || "")}</div>
+        <div class="v1-row-title">${v1Escape(localizedMarketSourceLabel(src))}</div>
         <div class="v1-row-meta">
           <span class="tag">${v1Escape(src.kind || "")}</span>
           ${src.url ? `<span class="v1-mono">${v1Escape(src.url)}</span>` : ""}
@@ -22952,7 +22963,7 @@ function renderBackupMatrixV1(data) {
     }).join(" ");
     const keyLoc = v1KeyLocationText(src.key_location);
     return `<tr class="backup-source-row" data-source-id="${v1Escape(name)}" ${attrs}>
-      <td><div class="v1-row-title">${v1Escape(src.label || name || t("common.unknown"))}</div><div class="v1-row-meta"><span class="v1-mono">${v1Escape(name)}</span><span>${v1Escape(src.scope || "")}</span></div></td>
+      <td><div class="v1-row-title">${v1Escape(localizedBackupSourceLabel(src))}</div><div class="v1-row-meta"><span class="v1-mono">${v1Escape(name)}</span><span>${v1Escape(src.scope || "")}</span></div></td>
       <td>${v1Escape(v1BoolText(src.contains_secrets))}</td>
       <td>${v1Escape(keyLoc)}</td>
       <td>${v1Escape(v1BoolText(src.cloud_allowed))}</td>
@@ -22966,6 +22977,23 @@ function renderBackupMatrixV1(data) {
     <thead><tr><th>${v1Escape(t("data.matrix.source"))}</th>${head}</tr></thead>
     <tbody>${rows}</tbody>
   </table>`;
+}
+
+function localizedBackupSourceLabel(source) {
+  const src = source || {};
+  const id = String(src.id || "");
+  const key = {
+    icloud: "data.sources.icloud",
+    config_export: "data.sources.configExport",
+    config_backup: "data.sources.configBackup",
+    skill_backup: "data.sources.skillBackup",
+    skill_workspace_backup: "data.sources.skillWorkspaceBackup",
+    skill_workspace_trash: "data.sources.skillWorkspaceTrash",
+    dsh_profile: "data.sources.dshProfile",
+    webdav: "data.sources.webdav",
+    operations: "data.sources.operations",
+  }[id];
+  return key ? t(key) : (src.label || id || t("common.unknown"));
 }
 
 function v1BackupEntryHtml(kind, item) {
@@ -23858,6 +23886,15 @@ function renderAiEgressConfirmV1() {
       <button type="button" class="primary" id="ai-egress-confirm-btn" data-action="ai-egress-confirm-btn">${v1Escape(t("ai.egress.confirm"))}</button>
       <button type="button" class="ghost" id="ai-egress-cancel" data-action="ai-egress-cancel">${v1Escape(t("btn.cancel"))}</button>
     </div>`;
+}
+
+function localizedMarketSourceLabel(source) {
+  const src = source || {};
+  const kind = String(src.kind || "");
+  if (src.id === "skills-sh" && (kind === "" || kind === "skills-sh")) {
+    return t("skills.marketSources.skillsSh");
+  }
+  return src.label || src.id || t("market.defaultName");
 }
 
 function renderAiPendingToolV1() {

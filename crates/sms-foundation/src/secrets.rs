@@ -284,6 +284,17 @@ pub fn classify_keyring_error(error: &keyring::Error) -> SecretState {
                 || message.contains("deadline")
             {
                 SecretState::Timeout
+            } else if message.contains("-25300")
+                || message.contains("-25291")
+                || message.contains("-25294")
+                || message.contains("-25295")
+                || message.contains("-25307")
+                || message.contains("no keychain")
+                || message.contains("no such keychain")
+                || message.contains("no default keychain")
+                || message.contains("default keychain could not be found")
+            {
+                SecretState::Missing
             } else {
                 SecretState::BackendError
             }

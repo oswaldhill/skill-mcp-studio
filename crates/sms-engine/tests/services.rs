@@ -511,6 +511,49 @@ fn add_client_install_evidence_survives_management_snapshot() {
         .clients_states
         .iter()
         .any(|client| client.name == "Fake Client"));
+    assert!(
+        !snapshot
+            .discovered_candidates
+            .iter()
+            .any(|client| client.name.eq_ignore_ascii_case("Fake Client")),
+        "registered clients must not be reported as new auto-discovered candidates"
+    );
+}
+
+#[test]
+fn snapshot_reports_pending_auto_discovered_client_before_registration() {
+    let env = TestEnvironment::new().unwrap();
+    let unified = env.home_dir().join(".skills-manager").join("skills");
+    write_config(
+        &env,
+        &unified,
+        "auto_discover:\n  enabled: true\n  scan_paths:\n    - \"~/.config/*/skills\"\n",
+    );
+    write_skill(&unified, "demo", "Synthetic demo description");
+    let discovered_skills = env
+        .home_dir()
+        .join(".config")
+        .join("new-agent")
+        .join("skills");
+    fs::create_dir_all(&discovered_skills).unwrap();
+
+    let services = AppServices::from_test_environment(&env).unwrap();
+    let snapshot = services
+        .get_snapshot(&GetSnapshotRequest {
+            only: Vec::new(),
+            profile: None,
+        })
+        .unwrap();
+    let candidate = snapshot
+        .discovered_candidates
+        .iter()
+        .find(|candidate| candidate.name == "new-agent")
+        .expect("pending auto-discovered client");
+    assert!(candidate
+        .skills_paths
+        .iter()
+        .any(|path| path.ends_with(".config/new-agent/skills")));
+    env.assert_unchanged().unwrap();
 }
 
 #[test]
@@ -2254,6 +2297,27 @@ async fn external_tools_and_background_patrol_are_read_only() {
     assert!(!env.paths.last_snapshot_path().exists());
     assert_eq!(before, tree_fingerprint(env.root_path()));
     env.assert_unchanged().unwrap();
+}
+
+#[tokio::test]
+async fn external_tool_status_follows_configured_language() {
+    let env = TestEnvironment::new().unwrap();
+    let unified = env.home_dir().join(".skills-manager").join("skills");
+    write_config(&env, &unified, "settings:\n  language: en\n");
+    let deps = AppDependencies::from_test_environment(&env)
+        .with_external_tools(ExternalToolInputs::default());
+    let services = AppServices::with_dependencies(env.paths.clone(), deps).unwrap();
+    let status = services.get_external_tool_status().await.unwrap();
+    let internal = status
+        .tools
+        .iter()
+        .find(|tool| tool.id == "internal_cli")
+        .unwrap();
+    assert_eq!(internal.label, "Bundled CLI");
+    assert!(status
+        .tools
+        .iter()
+        .all(|tool| tool.message.as_deref() == Some("Executable not found")));
 }
 
 #[test]

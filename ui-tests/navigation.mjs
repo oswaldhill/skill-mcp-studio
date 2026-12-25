@@ -241,7 +241,21 @@ main(async (browser) => {
       config_path: "~/synthetic/codex/config.toml",
       skills_paths: ["~/synthetic/codex/skills"],
     }];
-    const englishPage = await openApp(browser, server.url, { snapshot: englishSnapshot });
+    const englishPage = await openApp(browser, server.url, {
+      snapshot: englishSnapshot,
+      responses: {
+        get_skill_market_sources: {
+          sources: [{
+            id: "skills-sh",
+            kind: "skills-sh",
+            label: "skills.sh 社区技能库",
+            enabled: true,
+            builtin: true,
+            url: "",
+          }],
+        },
+      },
+    });
     try {
       await englishPage.waitFor(`document.title === "Skill MCP Studio · Dashboard"`);
       assert.equal(
@@ -257,44 +271,10 @@ main(async (browser) => {
       const legend = await englishPage.text("#skill-legend");
       assert.match(legend, /skill-capable clients/);
 
-      await englishPage.click("#nav-agents");
-      await englishPage.waitFor(
-        `!document.querySelector("#page-agents").classList.contains("hidden")`,
-      );
-      assert.equal(
-        await englishPage.evaluate(
-          `Boolean(document.querySelector("#page-agents .agent-notice"))`,
-        ),
-        false,
-        "registered/installed clients must not show the new-client notice",
-      );
-      assert.deepEqual(
-        await visibleChinese(englishPage, "#page-agents"),
-        [],
-        "English clients page must not show Chinese copy",
-      );
-
-      await englishPage.click('[data-hview="list"]');
-      await englishPage.waitFor(`Boolean(document.querySelector("#page-agents tr[data-row-open]"))`);
-      assert.deepEqual(
-        await visibleChinese(englishPage, "#page-agents"),
-        [],
-        "English clients list must not show Chinese copy",
-      );
-      await englishPage.evaluate(
-        `document.querySelector("#page-agents tr[data-row-open]")?.click()`,
-      );
-      await englishPage.waitFor(`Boolean(document.querySelector("#modal-root .ad-modal"))`);
-      assert.deepEqual(
-        await visibleChinese(englishPage, "#modal-root"),
-        [],
-        "English client detail must not show Chinese copy",
-      );
-      await englishPage.evaluate(`document.querySelector("#ad-close")?.click()`);
-
-      await englishPage.click("#nav-skills");
-      await englishPage.waitFor(
-        `!document.querySelector("#page-skills").classList.contains("hidden")`,
+      await englishPage.waitFor(`Boolean(document.querySelector("#market-sources-body .v1-row"))`);
+      assert.match(
+        await englishPage.evaluate(`String(document.querySelector("#page-skills")?.innerText || "")`),
+        /skills\.sh Community Skills/,
       );
       assert.deepEqual(
         await visibleChinese(englishPage, "#page-skills"),
@@ -312,10 +292,36 @@ main(async (browser) => {
       );
       await englishPage.evaluate(`document.querySelector("#sk-close")?.click()`);
 
-      await englishPage.click("#nav-settings");
-      await englishPage.waitFor(
-        `!document.querySelector("#page-settings").classList.contains("hidden")`,
+      await englishPage.click("#nav-agents");
+      await englishPage.waitFor(`Boolean(document.querySelector("#agent-home-body .agent-card"))`);
+      assert.equal(
+        await englishPage.evaluate(`Boolean(document.querySelector("#agents-list .agent-notice"))`),
+        false,
+        "registered/installed clients must not show the new-client notice",
       );
+      assert.deepEqual(
+        await visibleChinese(englishPage, "#page-agents"),
+        [],
+        "English clients page must not show Chinese copy",
+      );
+
+      await englishPage.click('[data-hview="list"]');
+      await englishPage.waitFor(`Boolean(document.querySelector("#page-agents tr[data-row-open]"))`);
+      assert.deepEqual(
+        await visibleChinese(englishPage, "#page-agents"),
+        [],
+        "English clients list must not show Chinese copy",
+      );
+      await englishPage.evaluate(`document.querySelector("#page-agents tr[data-row-open]")?.click()`);
+      await englishPage.waitFor(`Boolean(document.querySelector("#modal-root .ad-modal"))`);
+      assert.deepEqual(
+        await visibleChinese(englishPage, "#modal-root"),
+        [],
+        "English client detail must not show Chinese copy",
+      );
+      await englishPage.evaluate(`document.querySelector("#ad-close")?.click()`);
+
+      await englishPage.click("#nav-settings");
       await englishPage.waitFor(
         `Boolean(document.querySelector("#external-tools-body .external-tool-row"))`,
       );
@@ -324,6 +330,24 @@ main(async (browser) => {
         [],
         "English external tools card must not show Chinese copy",
       );
+
+      await englishPage.click("#nav-mcp");
+      await englishPage.waitFor(`Boolean(document.querySelector("#mcp-endpoints-card"))`);
+      assert.deepEqual(
+        await visibleChinese(englishPage, "#page-mcp"),
+        [],
+        "English MCP page must not show Chinese copy",
+      );
+      assert.match(await englishPage.text("#page-mcp"), /Active endpoint/);
+
+      await englishPage.click("#nav-data");
+      await englishPage.waitFor(`Boolean(document.querySelector("#backup-source-matrix .backup-source-row"))`);
+      assert.deepEqual(
+        await visibleChinese(englishPage, "#page-data"),
+        [],
+        "English data page must not show Chinese copy",
+      );
+      assert.match(await englishPage.text("#page-data"), /Skill upgrade backups/);
     } finally {
       await englishPage.close();
     }
