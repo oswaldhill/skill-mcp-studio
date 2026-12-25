@@ -574,6 +574,29 @@ test("英文窗口标题与客户端分母口径有明确本地化文案", () =>
   assert.match(script, /t\("cleanup\.countNote"\)/);
 });
 
+test("英文 DSH 恢复弹窗的 aria 与确认按钮完整本地化", () => {
+  const zh = JSON.parse(readFileSync(path.join(ROOT, "locale", "zh.json"), "utf8"));
+  const en = JSON.parse(readFileSync(path.join(ROOT, "locale", "en.json"), "utf8"));
+  const builtin = loadI18nBuiltin();
+  const start = html.indexOf('<dialog id="dsh-backup-restore-modal"');
+  assert.ok(start >= 0, "missing DSH restore modal");
+  const modal = html.slice(start, html.indexOf("</dialog>", start));
+  assert.match(modal, /data-i18n-aria="data\.dshRestore\.aria"/);
+  assert.match(
+    modal,
+    /id="dsh-backup-restore-accept"[^>]*data-i18n="data\.dshRestore\.confirm"/,
+  );
+  for (const key of Object.keys(zh).filter((key) => key.startsWith("data.dshRestore."))) {
+    assert.equal(typeof en[key], "string", `missing en translation for ${key}`);
+    assert.ok(en[key].trim(), `empty en translation for ${key}`);
+    assert.doesNotMatch(en[key], /[\u4e00-\u9fff]/u, `${key} still contains Chinese`);
+    assert.equal(typeof builtin[key], "string", `missing I18N_BUILTIN fallback for ${key}`);
+    assert.ok(builtin[key].trim(), `empty I18N_BUILTIN fallback for ${key}`);
+  }
+  assert.equal(en["data.dshRestore.aria"], "Restore DSH profile backup");
+  assert.equal(en["data.dshRestore.confirm"], "Restore");
+});
+
 test("客户端页已登记客户端不会再次被当作新客户端提示", () => {
   const { normalizeClientName, unregisteredDiscoveredCandidates } = loadDashboardDeclarations([
     "normalizeClientName",

@@ -70,6 +70,12 @@ fn embedded_message(code: &str) -> Option<&'static str> {
     }
 }
 
+/// Return the compile-time embedded locale pack, if one exists for `code`.
+pub fn builtin_locale_text(code: &str) -> Option<&'static str> {
+    let code = validate_code(code).ok()?;
+    embedded_message(&code)
+}
+
 fn parse_locale_json(text: &str) -> Option<BTreeMap<String, serde_json::Value>> {
     let value: serde_json::Value = serde_json::from_str(text).ok()?;
     let object = value.as_object()?;

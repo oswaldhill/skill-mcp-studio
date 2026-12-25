@@ -635,6 +635,8 @@
   "data.credential.none": "none",
   "data.credentials.hint": "Aggregated from status commands; metadata only and never mixed into backup sources",
   "data.credentials.title": "Credentials and privacy",
+  "data.dshRestore.aria": "Restore DSH profile backup",
+  "data.dshRestore.confirm": "Restore",
   "data.dshRestore.desktopBlocked": "The built-in desktop profile is protected and cannot be a restore target",
   "data.dshRestore.done": "Restored to profile {name}",
   "data.dshRestore.hint": "Sensitive backups restore locally only. The built-in desktop profile is protected and cannot be a restore target.",

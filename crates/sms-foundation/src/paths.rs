@@ -473,10 +473,15 @@ impl AppPaths {
         let sms_dev = std::env::var("SMS_DEV").ok();
         let (mode, warning) =
             effective_mode(requested_mode, sms_dev.as_deref(), cfg!(debug_assertions));
+        let resource_dir = if mode == AppMode::Installed {
+            current_executable_resource_dir()
+        } else {
+            None
+        };
         let inputs = AppPathInputs {
             platform: PathPlatform::current(),
             repo_root: None,
-            resource_dir: None,
+            resource_dir,
             local_app_data,
             skill_home_root,
         };
@@ -763,6 +768,37 @@ fn default_repo_root() -> PathBuf {
 
 fn default_resource_dir() -> PathBuf {
     default_repo_root().join("resources")
+}
+
+/// Resolve an installed resource directory from the executable layout.
+///
+/// Bundled CLIs live in `<resource_dir>/binaries/`, while the macOS GUI
+/// executable lives in `Contents/MacOS` and uses `Contents/Resources`.
+pub fn resource_dir_for_executable(executable: &Path) -> Option<PathBuf> {
+    let executable_dir = executable.parent()?;
+    if executable_dir.as_os_str().is_empty() {
+        return None;
+    }
+    let name = executable_dir.file_name()?.to_string_lossy();
+    if name.eq_ignore_ascii_case("binaries") {
+        return executable_dir
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .map(Path::to_path_buf);
+    }
+    if name.eq_ignore_ascii_case("macos") {
+        return executable_dir
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .map(|contents| contents.join("Resources"));
+    }
+    Some(executable_dir.to_path_buf())
+}
+
+fn current_executable_resource_dir() -> Option<PathBuf> {
+    let executable = std::env::current_exe().ok()?;
+    let executable = dunce::canonicalize(&executable).unwrap_or(executable);
+    resource_dir_for_executable(&executable)
 }
 
 pub trait PathDialog: Send + Sync {

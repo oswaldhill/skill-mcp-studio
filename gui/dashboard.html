@@ -5133,7 +5133,7 @@
         <div id="data-ignored-list" class="v1-list"></div>
       </div>
 
-      <dialog id="dsh-backup-restore-modal" class="insight-backdrop hidden" aria-label="恢复 DSH profile 备份">
+      <dialog id="dsh-backup-restore-modal" class="insight-backdrop hidden" aria-label="恢复 DSH profile 备份" data-i18n-aria="data.dshRestore.aria">
         <div class="insight-dialog v1-dialog">
           <div class="insight-toolbar">
             <span class="insight-title" data-i18n="data.dshRestore.title">从本机敏感备份恢复 DSH profile</span>
@@ -5146,7 +5146,7 @@
           </label>
           <div id="dsh-backup-restore-error" class="v1-error" role="alert"></div>
           <div class="v1-actions v1-modal-actions">
-            <button type="button" class="primary" id="dsh-backup-restore-accept" data-action="dsh-backup-restore-accept">恢复</button>
+            <button type="button" class="primary" id="dsh-backup-restore-accept" data-action="dsh-backup-restore-accept" data-i18n="data.dshRestore.confirm">恢复</button>
           </div>
         </div>
       </dialog>
@@ -17101,6 +17101,8 @@ let LOADING = false;
     "data.credential.none": "无条目",
     "data.credentials.hint": "独立状态命令聚合，只显示元数据，不混入备份来源",
     "data.credentials.title": "凭据与隐私",
+    "data.dshRestore.aria": "恢复 DSH profile 备份",
+    "data.dshRestore.confirm": "恢复",
     "data.dshRestore.desktopBlocked": "内置 desktop profile 受独立安全保护，不能作为恢复目标",
     "data.dshRestore.done": "已恢复到 profile {name}",
     "data.dshRestore.hint": "敏感备份只允许本机恢复。内置 desktop profile 受独立安全保护，不能作为恢复目标。",

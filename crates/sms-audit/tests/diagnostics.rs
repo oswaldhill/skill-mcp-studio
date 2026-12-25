@@ -244,6 +244,53 @@ fn diagnostics_copy_is_english_for_english_language() {
 }
 
 #[test]
+fn locale_check_prefers_a_bundled_locale_file() {
+    let temp = tempdir().unwrap();
+    let paths = healthy_paths(temp.path());
+    let report = run_diagnostics(
+        &DiagnosticsRequest {
+            layers: vec!["L2 资源".to_string()],
+        },
+        &DiagnosticsContext::new(paths),
+    );
+    let locale = report
+        .checks
+        .iter()
+        .find(|check| check.id == "res.locale")
+        .unwrap();
+    assert_eq!(locale.level, "ok");
+    assert!(locale.detail.contains("120"), "{}", locale.detail);
+    assert!(locale.detail.contains("zh.json"), "{}", locale.detail);
+}
+
+#[test]
+fn locale_check_falls_back_to_the_embedded_pack_when_no_file_exists() {
+    let temp = tempdir().unwrap();
+    let paths = app_paths(temp.path());
+    let expected: serde_json::Value =
+        serde_json::from_str(include_str!("../../../locale/zh.json")).unwrap();
+    let expected_keys = expected.as_object().unwrap().len().to_string();
+    let report = run_diagnostics(
+        &DiagnosticsRequest {
+            layers: vec!["L2 资源".to_string()],
+        },
+        &DiagnosticsContext::new(paths),
+    );
+    let locale = report
+        .checks
+        .iter()
+        .find(|check| check.id == "res.locale")
+        .unwrap();
+    assert_eq!(locale.level, "ok");
+    assert!(locale.detail.contains(&expected_keys), "{}", locale.detail);
+    assert!(
+        locale.detail.contains("内嵌") || locale.detail.contains("embedded"),
+        "{}",
+        locale.detail
+    );
+}
+
+#[test]
 fn layer_failure_is_isolated() {
     let error_checks = run_layer_isolated("L4 业务", || {
         Err(AppError::new(

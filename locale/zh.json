@@ -635,6 +635,8 @@
   "data.credential.none": "无条目",
   "data.credentials.hint": "独立状态命令聚合，只显示元数据，不混入备份来源",
   "data.credentials.title": "凭据与隐私",
+  "data.dshRestore.aria": "恢复 DSH profile 备份",
+  "data.dshRestore.confirm": "恢复",
   "data.dshRestore.desktopBlocked": "内置 desktop profile 受独立安全保护，不能作为恢复目标",
   "data.dshRestore.done": "已恢复到 profile {name}",
   "data.dshRestore.hint": "敏感备份只允许本机恢复。内置 desktop profile 受独立安全保护，不能作为恢复目标。",

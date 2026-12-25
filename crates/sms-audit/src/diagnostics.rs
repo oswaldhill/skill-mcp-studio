@@ -593,18 +593,46 @@ fn resource_checks(context: &DiagnosticsContext) -> Result<Vec<DiagnosticCheck>,
                 true,
             )),
         },
-        None => checks.push(check(
-            "res.locale",
-            CLI_LAYERS[1],
-            pick(english, "内置语言包", "Built-in locale pack"),
-            LEVEL_FAIL,
-            pick(
-                english,
-                "未找到 zh.json；请重新安装或确认资源目录完整",
-                "zh.json not found; reinstall or verify the resource directory",
-            ),
-            true,
-        )),
+        None => match embedded_locale_keys() {
+            Some(keys) if keys >= 100 => checks.push(check(
+                "res.locale",
+                CLI_LAYERS[1],
+                pick(english, "内置语言包", "Built-in locale pack"),
+                LEVEL_OK,
+                if english {
+                    format!("{keys} keys (embedded)")
+                } else {
+                    format!("{keys} 个键（编译期内嵌）")
+                },
+                false,
+            )),
+            Some(keys) => checks.push(check(
+                "res.locale",
+                CLI_LAYERS[1],
+                pick(english, "内置语言包", "Built-in locale pack"),
+                LEVEL_WARN,
+                if english {
+                    format!(
+                        "Embedded locale pack has only {keys} keys and may be truncated; reinstall or complete it"
+                    )
+                } else {
+                    format!("编译期内嵌语言包只有 {keys} 个键，可能被截断；建议重新安装或补全")
+                },
+                true,
+            )),
+            None => checks.push(check(
+                "res.locale",
+                CLI_LAYERS[1],
+                pick(english, "内置语言包", "Built-in locale pack"),
+                LEVEL_FAIL,
+                pick(
+                    english,
+                    "未找到 zh.json，且编译期内嵌语言包不可用；请重新安装或确认资源目录完整",
+                    "zh.json not found and the embedded locale pack is unavailable; reinstall or verify the resource directory",
+                ),
+                true,
+            )),
+        },
     }
     let version = context.app_version.trim();
     if version.is_empty() || version == "0.0.0" {
@@ -1179,10 +1207,21 @@ fn find_locale_file(paths: &AppPaths) -> Option<PathBuf> {
         paths.resource_dir().join("locale").join("zh.json"),
         paths.data_root().join("locales").join("zh.json"),
     ];
+    if paths.mode() == AppMode::Source {
+        if let Some(parent) = paths.resource_dir().parent() {
+            candidates.push(parent.join("locale").join("zh.json"));
+        }
+    }
     if let Some(parent) = paths.config_path().parent() {
         candidates.push(parent.join("locale").join("zh.json"));
     }
     candidates.into_iter().find(|path| path.is_file())
+}
+
+fn embedded_locale_keys() -> Option<usize> {
+    let raw = sms_config::locale::builtin_locale_text("zh")?;
+    let value: serde_json::Value = serde_json::from_str(raw).ok()?;
+    value.as_object().map(|object| object.len())
 }
 
 fn derive_inventory(paths: &AppPaths) -> InventorySummary {

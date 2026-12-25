@@ -17,7 +17,7 @@ const IO_REPARSE_TAG_MOUNT_POINT: u32 = 0xA000_0003;
 const REPARSE_HEADER_LEN: usize = 8;
 #[cfg(any(windows, test))]
 const MOUNT_POINT_HEADER_LEN: usize = 8;
-#[cfg(any(windows, test))]
+#[cfg(test)]
 const MAX_REPARSE_DATA_BUFFER_SIZE: usize = 16 * 1024;
 
 /// Resolve a link target relative to the link's parent rather than the
@@ -29,11 +29,11 @@ pub fn resolve_link_target(link: &Path, target: &Path) -> io::Result<PathBuf> {
         link.parent().unwrap_or_else(|| Path::new(".")).join(target)
     };
     let absolute = std::path::absolute(&joined)?;
-    Ok(fs::canonicalize(&absolute).unwrap_or(absolute))
+    Ok(dunce::canonicalize(&absolute).unwrap_or(absolute))
 }
 
 /// Create a directory link. Unix uses a symlink; Windows uses a junction
-/// created with `FSCTL_SET_REPARSE_POINT` so no administrator is required.
+/// created through `cmd.exe`'s `mklink /J` so no administrator is required.
 pub fn create_dir_link(link: &Path, target: &Path) -> io::Result<()> {
     if let Some(parent) = link.parent() {
         fs::create_dir_all(parent)?;
@@ -126,7 +126,7 @@ pub fn remove_tree_no_follow(path: &Path) -> io::Result<()> {
     fs::remove_dir(path)
 }
 
-#[cfg(any(windows, test))]
+#[cfg(test)]
 fn build_mount_point_buffer_from_units(substitute: &[u16], print: &[u16]) -> io::Result<Vec<u8>> {
     if substitute.is_empty() {
         return Err(io::Error::new(
@@ -300,6 +300,54 @@ fn normalize_nt_target(target: &str) -> String {
     }
 }
 
+#[cfg(any(windows, test))]
+const WINDOWS_MKLINK_LINK_ENV: &str = "SMS_JUNCTION_LINK";
+#[cfg(any(windows, test))]
+const WINDOWS_MKLINK_TARGET_ENV: &str = "SMS_JUNCTION_TARGET";
+#[cfg(any(windows, test))]
+const WINDOWS_MKLINK_COMMAND_LINE: &str =
+    r#"/D /V:OFF /S /C "mklink /J "%SMS_JUNCTION_LINK%" "%SMS_JUNCTION_TARGET%""#;
+
+#[cfg(any(windows, test))]
+fn windows_command_path_units(path: &Path) -> Vec<u16> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        path.as_os_str().encode_wide().collect()
+    }
+    #[cfg(not(windows))]
+    {
+        path.to_string_lossy().encode_utf16().collect()
+    }
+}
+
+#[cfg(any(windows, test))]
+fn validate_windows_mklink_path(path: &Path) -> io::Result<()> {
+    let units = windows_command_path_units(path);
+    if units.is_empty() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Windows junction path is empty",
+        ));
+    }
+    if units.contains(&0) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Windows junction path contains NUL",
+        ));
+    }
+    if units
+        .iter()
+        .any(|unit| *unit < 0x20 || *unit == b'"' as u16)
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Windows junction path contains a control character or quote",
+        ));
+    }
+    Ok(())
+}
+
 #[cfg(windows)]
 mod windows_junction {
     use std::ffi::c_void;
@@ -308,26 +356,154 @@ mod windows_junction {
     use std::os::windows::ffi::OsStrExt;
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
+    use std::os::windows::process::CommandExt;
+    use std::path::Path;
+    use std::process::{Command, Stdio};
     use std::ptr::{null, null_mut};
 
-    use windows_sys::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE};
+    use windows_sys::Win32::Foundation::GENERIC_READ;
     use windows_sys::Win32::Storage::FileSystem::{
-        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE,
-        FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_WRITE_ATTRIBUTES, FILE_WRITE_DATA,
-        MAXIMUM_REPARSE_DATA_BUFFER_SIZE,
+        MoveFileExW, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE,
+        FILE_SHARE_READ, FILE_SHARE_WRITE, MAXIMUM_REPARSE_DATA_BUFFER_SIZE,
     };
-    use windows_sys::Win32::System::Ioctl::{FSCTL_GET_REPARSE_POINT, FSCTL_SET_REPARSE_POINT};
+    use windows_sys::Win32::System::Ioctl::FSCTL_GET_REPARSE_POINT;
     use windows_sys::Win32::System::IO::DeviceIoControl;
 
-    use super::{build_mount_point_buffer_from_units, parse_mount_point_buffer, Path, PathBuf};
+    use super::{
+        parse_mount_point_buffer, remove_link, validate_windows_mklink_path, PathBuf,
+        WINDOWS_MKLINK_COMMAND_LINE, WINDOWS_MKLINK_LINK_ENV, WINDOWS_MKLINK_TARGET_ENV,
+    };
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
     pub(super) fn create(target: &Path, link: &Path) -> io::Result<()> {
-        fs::create_dir(link)?;
-        let result = set_mount_point(link, target);
+        let link = std::path::absolute(link)?;
+        let link = dunce::simplified(&link).to_path_buf();
+        let target = dunce::simplified(target).to_path_buf();
+        if !target.is_absolute() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Windows junction target must be an absolute path",
+            ));
+        }
+        let parent = link.parent().ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Windows junction path has no parent",
+            )
+        })?;
+        if fs::symlink_metadata(&link).is_ok() {
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "Windows junction path already exists",
+            ));
+        }
+        fs::create_dir_all(parent)?;
+        let staging = parent.join(format!(
+            ".sms-junction-{}-{}.tmp",
+            std::process::id(),
+            uuid::Uuid::new_v4().simple()
+        ));
+        let result = create_staged(&staging, &target, &link);
         if result.is_err() {
-            let _ = fs::remove_dir(link);
+            cleanup_staging(&staging);
         }
         result
+    }
+
+    fn create_staged(staging: &Path, target: &Path, link: &Path) -> io::Result<()> {
+        run_mklink(staging, target)?;
+        verify_junction(staging, target)?;
+        rename_no_replace(staging, link)
+    }
+
+    fn run_mklink(link: &Path, target: &Path) -> io::Result<()> {
+        validate_windows_mklink_path(link)?;
+        validate_windows_mklink_path(target)?;
+        let mut command = Command::new(cmd_executable());
+        command.raw_arg(WINDOWS_MKLINK_COMMAND_LINE);
+        command.env(WINDOWS_MKLINK_LINK_ENV, link);
+        command.env(WINDOWS_MKLINK_TARGET_ENV, target);
+        command.stdin(Stdio::null());
+        command.stdout(Stdio::null());
+        command.stderr(Stdio::piped());
+        command.creation_flags(CREATE_NO_WINDOW);
+        let output = command.output()?;
+        if output.status.success() {
+            return Ok(());
+        }
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let detail = stderr.trim();
+        let message = if detail.is_empty() {
+            format!("mklink /J failed with {}", output.status)
+        } else {
+            format!("mklink /J failed: {detail}")
+        };
+        Err(io::Error::other(message))
+    }
+
+    fn cmd_executable() -> PathBuf {
+        if let Some(root) = std::env::var_os("SystemRoot") {
+            let candidate = PathBuf::from(root).join("System32").join("cmd.exe");
+            if candidate.is_file() {
+                return candidate;
+            }
+        }
+        if let Some(comspec) = std::env::var_os("ComSpec") {
+            let candidate = PathBuf::from(comspec);
+            if candidate.is_file() {
+                return candidate;
+            }
+        }
+        PathBuf::from("cmd.exe")
+    }
+
+    fn verify_junction(link: &Path, target: &Path) -> io::Result<()> {
+        let metadata = fs::symlink_metadata(link)?;
+        if !super::is_link_like(&metadata) || !metadata.is_dir() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "mklink /J did not create a directory junction",
+            ));
+        }
+        let actual = read_target(link)?;
+        let expected = dunce::canonicalize(target).unwrap_or_else(|_| target.to_path_buf());
+        let actual = dunce::canonicalize(&actual).unwrap_or(actual);
+        if actual != expected {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!(
+                    "junction target mismatch: expected {}, got {}",
+                    expected.display(),
+                    actual.display()
+                ),
+            ));
+        }
+        Ok(())
+    }
+
+    fn cleanup_staging(path: &Path) {
+        let Ok(metadata) = fs::symlink_metadata(path) else {
+            return;
+        };
+        if super::is_link_like(&metadata) {
+            let _ = remove_link(path);
+        } else if metadata.is_dir() {
+            let _ = fs::remove_dir(path);
+        } else {
+            let _ = fs::remove_file(path);
+        }
+    }
+
+    fn rename_no_replace(from: &Path, to: &Path) -> io::Result<()> {
+        let from: Vec<u16> = from.as_os_str().encode_wide().chain(Some(0)).collect();
+        let to: Vec<u16> = to.as_os_str().encode_wide().chain(Some(0)).collect();
+        let ok = unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), 0) };
+        if ok == 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(())
+        }
     }
 
     pub(super) fn read_target(link: &Path) -> io::Result<PathBuf> {
@@ -359,40 +535,6 @@ mod windows_junction {
         parse_mount_point_buffer(&buffer[..returned])
     }
 
-    fn set_mount_point(link: &Path, target: &Path) -> io::Result<()> {
-        let (substitute, print) = windows_path_units(target)?;
-        let buffer = build_mount_point_buffer_from_units(&substitute, &print)?;
-        let file = open_reparse_write_handle(link)?;
-        let mut returned = 0u32;
-        let ok = unsafe {
-            DeviceIoControl(
-                file.as_raw_handle(),
-                FSCTL_SET_REPARSE_POINT,
-                buffer.as_ptr().cast::<c_void>(),
-                buffer.len() as u32,
-                null_mut(),
-                0,
-                &mut returned,
-                null_mut(),
-            )
-        };
-        if ok == 0 {
-            Err(std::io::Error::last_os_error())
-        } else {
-            Ok(())
-        }
-    }
-
-    fn open_reparse_write_handle(path: &Path) -> io::Result<File> {
-        match open_reparse_handle(path, GENERIC_WRITE) {
-            Ok(file) => Ok(file),
-            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
-                open_reparse_handle(path, FILE_WRITE_DATA | FILE_WRITE_ATTRIBUTES)
-            }
-            Err(error) => Err(error),
-        }
-    }
-
     fn open_reparse_handle(path: &Path, access: u32) -> io::Result<File> {
         let mut options = OpenOptions::new();
         options
@@ -400,50 +542,6 @@ mod windows_junction {
             .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
             .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT);
         options.open(path)
-    }
-
-    fn windows_path_units(path: &Path) -> io::Result<(Vec<u16>, Vec<u16>)> {
-        if !path.is_absolute() {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "Windows junction target must be an absolute path",
-            ));
-        }
-        let mut units: Vec<u16> = path.as_os_str().encode_wide().collect();
-        if units.contains(&0) {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "Windows junction path contains NUL",
-            ));
-        }
-        let verbatim = [b'\\' as u16, b'\\' as u16, b'?' as u16, b'\\' as u16];
-        if units.starts_with(&verbatim) {
-            units.drain(..4);
-            let unc = [b'U' as u16, b'N' as u16, b'C' as u16, b'\\' as u16];
-            if units.starts_with(&unc) {
-                let mut restored = vec![b'\\' as u16, b'\\' as u16];
-                restored.extend_from_slice(&units[4..]);
-                units = restored;
-            }
-        }
-        if units.is_empty() {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "Windows junction path is empty",
-            ));
-        }
-        let print = units;
-        let mut substitute = if print.starts_with(&[b'\\' as u16, b'\\' as u16]) {
-            let mut prefix: Vec<u16> = r"\??\UNC\".encode_utf16().collect();
-            prefix.extend_from_slice(&print[2..]);
-            prefix
-        } else {
-            let mut prefix: Vec<u16> = r"\??\".encode_utf16().collect();
-            prefix.extend_from_slice(&print);
-            prefix
-        };
-        substitute.shrink_to_fit();
-        Ok((substitute, print))
     }
 }
 
@@ -511,6 +609,18 @@ mod tests {
 
         let oversized = vec![b'a' as u16; MAX_REPARSE_DATA_BUFFER_SIZE / 2];
         assert!(build_mount_point_buffer_from_units(&oversized, &[]).is_err());
+    }
+
+    #[test]
+    fn windows_mklink_command_is_fixed_and_quotes_environment_paths() {
+        assert!(WINDOWS_MKLINK_COMMAND_LINE.contains("/D /V:OFF /S /C"));
+        assert!(WINDOWS_MKLINK_COMMAND_LINE.contains(&format!("%{WINDOWS_MKLINK_LINK_ENV}%")));
+        assert!(WINDOWS_MKLINK_COMMAND_LINE.contains(&format!("%{WINDOWS_MKLINK_TARGET_ENV}%")));
+        assert!(!WINDOWS_MKLINK_COMMAND_LINE.contains('\n'));
+        validate_windows_mklink_path(Path::new(r"C:\Users\demo & 100% (x) ^ !\skills")).unwrap();
+        assert!(validate_windows_mklink_path(Path::new("C:\\bad\"path")).is_err());
+        assert!(validate_windows_mklink_path(Path::new("C:\\bad\npath")).is_err());
+        assert!(validate_windows_mklink_path(Path::new("")).is_err());
     }
 
     #[test]

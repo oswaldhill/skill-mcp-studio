@@ -9,8 +9,8 @@ use sms_contracts::{
     SetToolPathRequest, ToolPathValue, UpdateClientRequest,
 };
 use sms_foundation::paths::{
-    effective_mode, AppMode, AppPathInputs, AppPaths, FakePathDialog, PathGrantRegistry,
-    PathPlatform, SkillWorkspacePaths,
+    effective_mode, resource_dir_for_executable, AppMode, AppPathInputs, AppPaths, FakePathDialog,
+    PathGrantRegistry, PathPlatform, SkillWorkspacePaths,
 };
 use sms_foundation::test_env::scoped_tempdir as tempdir;
 use sms_foundation::{AllowedRoots, Clock, FakeClock, PathPolicy, SymlinkPolicy};
@@ -338,6 +338,34 @@ fn git_sources_keeps_flat_priority_and_reports_conflict_without_merging() {
 fn app_paths_matrix_and_git_sources_flat_first() {
     app_paths_match_all_36_matrix_entries_for_source_and_installed_platforms();
     git_sources_keeps_flat_priority_and_reports_conflict_without_merging();
+}
+
+#[test]
+fn installed_resource_dir_follows_bundled_executable_layout() {
+    let install = Path::new("install-root");
+    assert_eq!(
+        resource_dir_for_executable(&install.join("binaries").join("skill-mcp-studio-cli.exe")),
+        Some(install.to_path_buf())
+    );
+    assert_eq!(
+        resource_dir_for_executable(&install.join("skill-mcp-studio-cli.exe")),
+        Some(install.to_path_buf())
+    );
+
+    let contents = install.join("skill-mcp-studio.app").join("Contents");
+    assert_eq!(
+        resource_dir_for_executable(&contents.join("MacOS").join("skill-mcp-studio")),
+        Some(contents.join("Resources"))
+    );
+    assert_eq!(
+        resource_dir_for_executable(
+            &contents
+                .join("Resources")
+                .join("binaries")
+                .join("skill-mcp-studio-cli")
+        ),
+        Some(contents.join("Resources"))
+    );
 }
 
 #[test]

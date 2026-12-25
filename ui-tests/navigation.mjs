@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 
 import {
+  NOW,
   assertNoLegacyRunCli,
   assertTypedCallsValid,
   callsByName,
+  defaultDataOverview,
   defaultSnapshot,
   main,
   mockState,
@@ -241,8 +243,26 @@ main(async (browser) => {
       config_path: "~/synthetic/codex/config.toml",
       skills_paths: ["~/synthetic/codex/skills"],
     }];
+    const englishOverview = defaultDataOverview();
+    englishOverview.dsh_backups = [{
+      backup_id: "dsh-bak-en",
+      bytes: 2048,
+      cloud_allowed: false,
+      contains_secrets: true,
+      created_at: NOW,
+      cross_device_restore: false,
+      included_in_sync: false,
+      key_location: "local_plaintext",
+      label: "DSH profile (work)",
+      path: "~/synthetic/dsh-bak-en.tar.gz",
+      restore_kind: "dsh_profile",
+      retention: "manual",
+      scope: "backups",
+      sensitive: true,
+    }];
     const englishPage = await openApp(browser, server.url, {
       snapshot: englishSnapshot,
+      dataOverview: englishOverview,
       responses: {
         get_skill_market_sources: {
           sources: [{
@@ -348,6 +368,35 @@ main(async (browser) => {
         "English data page must not show Chinese copy",
       );
       assert.match(await englishPage.text("#page-data"), /Skill upgrade backups/);
+
+      await englishPage.waitFor(
+        `Boolean(document.querySelector('[data-action="restore-dsh-backup"]'))`,
+      );
+      await englishPage.click('[data-action="restore-dsh-backup"]');
+      await englishPage.waitFor(
+        `!document.querySelector("#dsh-backup-restore-modal").classList.contains("hidden")`,
+      );
+      assert.deepEqual(
+        await visibleChinese(englishPage, "#dsh-backup-restore-modal"),
+        [],
+        "English DSH restore modal must not show Chinese copy",
+      );
+      assert.equal(
+        await englishPage.evaluate(
+          `document.querySelector("#dsh-backup-restore-modal")?.getAttribute("aria-label")`,
+        ),
+        "Restore DSH profile backup",
+      );
+      assert.equal(
+        await englishPage.evaluate(
+          `String(document.querySelector("#dsh-backup-restore-accept")?.textContent || "").trim()`,
+        ),
+        "Restore",
+      );
+      await englishPage.click("#dsh-backup-restore-close");
+      await englishPage.waitFor(
+        `document.querySelector("#dsh-backup-restore-modal").classList.contains("hidden")`,
+      );
     } finally {
       await englishPage.close();
     }

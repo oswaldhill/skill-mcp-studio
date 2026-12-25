@@ -102,6 +102,11 @@ cargo xtask cold-start --app /path/to/skill-mcp-studio.app --timeout 120
 skill-mcp-studio-cli --diagnose --format json
 ```
 
+内置 CLI 会从可执行文件位置推导安装态 `resource_dir`：`<resource_dir>/binaries/` 下的 CLI
+回推到 `<resource_dir>`，macOS 主程序 `Contents/MacOS/` 回推到 `Contents/Resources/`。
+`--diagnose` 优先读取该资源目录下的 `locale/zh.json`；独立 CLI 没有同级语言包时使用编译期
+内嵌语言包，并在 `res.locale` 中注明 `embedded`，不会回退到构建机的源码路径。
+
 冷启动使用隔离的临时 HOME，验证页脚渲染出版本号且不读写真实用户目录。环境不支持
 GUI 时返回专用状态，不在普通 CI 中静默跳过。
 

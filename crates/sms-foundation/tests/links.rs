@@ -88,6 +88,59 @@ fn windows_junction_is_a_reparse_directory_and_keeps_target_intact() {
         fs::read_to_string(target.join("SKILL.md")).unwrap(),
         "# skill\n"
     );
+    assert!(!fs::read_dir(link.parent().unwrap())
+        .unwrap()
+        .flatten()
+        .any(|entry| entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with(".sms-junction-")));
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_junction_handles_spaces_and_cmd_metacharacters() {
+    let temp = tempdir().unwrap();
+    let target = temp.path().join("target & 100% (v1) ^ !");
+    fs::create_dir_all(&target).unwrap();
+    fs::write(target.join("SKILL.md"), "# skill\n").unwrap();
+    let link = temp.path().join("client dir & 100% (v1) ^ !").join("alpha");
+
+    create_dir_link(&link, &target).unwrap();
+
+    assert!(is_link_like(&fs::symlink_metadata(&link).unwrap()));
+    assert_eq!(
+        fs::canonicalize(read_link_target(&link).unwrap()).unwrap(),
+        fs::canonicalize(&target).unwrap()
+    );
+    assert_eq!(
+        fs::read_to_string(link.join("SKILL.md")).unwrap(),
+        "# skill\n"
+    );
+    remove_link(&link).unwrap();
+    assert!(!link.exists());
+    assert!(target.join("SKILL.md").is_file());
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_junction_creation_failure_does_not_overwrite_existing_entry() {
+    let temp = tempdir().unwrap();
+    let target = temp.path().join("target");
+    fs::create_dir_all(&target).unwrap();
+    let parent = temp.path().join("client");
+    let link = parent.join("alpha");
+    fs::create_dir_all(&link).unwrap();
+    fs::write(link.join("keep.txt"), "keep").unwrap();
+
+    let error = create_dir_link(&link, &target).unwrap_err();
+
+    assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
+    assert_eq!(fs::read_to_string(link.join("keep.txt")).unwrap(), "keep");
+    assert!(!fs::read_dir(&parent).unwrap().flatten().any(|entry| entry
+        .file_name()
+        .to_string_lossy()
+        .starts_with(".sms-junction-")));
 }
 
 #[cfg(windows)]
