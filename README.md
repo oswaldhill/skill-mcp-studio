@@ -21,7 +21,7 @@ Python 运行时、旧打包器或旧扫描脚本。
 - Rust 源码模块：<!--stats:rust-modules-->128<!--/stats--> 个（兼容标记
   <!--stats:core-modules-->128<!--/stats-->）
 - Rust 测试文件：<!--stats:test-files-->109<!--/stats--> 个，测试函数
-  <!--stats:rust-tests-->811<!--/stats--> 项
+  <!--stats:rust-tests-->814<!--/stats--> 项
 - CLI 参数：<!--stats:cli-options-->235<!--/stats--> 个（230 个兼容参数 + 5 个清理参数）
 - 管理台：<!--stats:gui-pages-sidebar-->8<!--/stats--> 个侧栏页面，
   <!--stats:gui-pages-total-->8<!--/stats--> 个页面容器
@@ -106,6 +106,11 @@ Windows 安装包按权限边界区分：NSIS `.exe` 为 per-user 安装，通�
 WiX `.msi` 为机器级安装（写入 Program Files / HKLM），需要管理员权限并经 UAC
 确认。MSI 报 `Error 1925` 表示当前用户无权执行机器级安装，请在“以管理员身份
 运行”的终端中安装，或改用 NSIS per-user 包；不要绕过 UAC。
+
+技能目录链接在 Windows 使用 NTFS junction（`mklink /J`，必要时回退到 PowerShell
+`New-Item -ItemType Junction`），普通用户无需管理员权限。CLI 在 Windows 控制台使用
+Unicode 宽字符输出；重定向到管道或文件时固定输出 UTF-8，Windows PowerShell 5.1
+读取中文输出时请先将 `[Console]::OutputEncoding` 和 `$OutputEncoding` 设为 UTF-8。
 
 ## 快速开始
 

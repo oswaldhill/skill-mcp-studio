@@ -19,6 +19,11 @@ path = "src/bin/scan.rs"
 sms-contracts = { path = "../sms-contracts" }
 sms-engine = { path = "../sms-engine" }
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_System_Console",
+] }
+
 [dev-dependencies]
 serde_json = { workspace = true }
 tempfile = { workspace = true }

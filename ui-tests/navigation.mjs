@@ -310,7 +310,22 @@ main(async (browser) => {
         [],
         "English skill detail must not show Chinese copy",
       );
-      await englishPage.evaluate(`document.querySelector("#sk-close")?.click()`);
+      await englishPage.click(
+        '#sk-clients .client-state-row[data-client="Codex"][data-skill="alpha"] .switch',
+      );
+      await englishPage.waitFor(
+        `Boolean(document.querySelector("#modal-root .notice-card"))`,
+      );
+      assert.equal(
+        await englishPage.text("#modal-root .notice-msg"),
+        "Disabled alpha @ Codex",
+      );
+      assert.deepEqual(
+        await visibleChinese(englishPage, "#modal-root"),
+        [],
+        "English skill toggle feedback must not show Chinese copy",
+      );
+      await englishPage.click("#notice-ok");
 
       await englishPage.click("#nav-agents");
       await englishPage.waitFor(`Boolean(document.querySelector("#agent-home-body .agent-card"))`);

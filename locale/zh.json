@@ -1536,6 +1536,8 @@
   "skill.stateEnabled": "已启用",
   "skill.stateDisabled": "已禁用",
   "skill.stateNotMounted": "未挂载",
+  "skill.toggleBusy": "正在更新 {skill} @ {client}…",
+  "skill.toggleDone": "{state} {skill} @ {client}",
   "aria.skillDetail": "技能详情 {skill}",
   "aria.toggleSkill": "切换 {skill} 在 {client} 的启用状态",
   "skill.syncUncheckedTip": "还没有执行过更新检查：点工具栏「检查更新」后这里会显示版本或提交日期",

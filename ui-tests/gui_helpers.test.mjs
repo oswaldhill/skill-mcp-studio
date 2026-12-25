@@ -597,6 +597,31 @@ test("英文 DSH 恢复弹窗的 aria 与确认按钮完整本地化", () => {
   assert.equal(en["data.dshRestore.confirm"], "Restore");
 });
 
+test("英文模式技能启停反馈完整本地化且无中文回退", () => {
+  const zh = JSON.parse(readFileSync(path.join(ROOT, "locale", "zh.json"), "utf8"));
+  const en = JSON.parse(readFileSync(path.join(ROOT, "locale", "en.json"), "utf8"));
+  const builtin = loadI18nBuiltin();
+  for (const key of ["skill.toggleBusy", "skill.toggleDone"]) {
+    assert.equal(typeof zh[key], "string", `missing zh translation for ${key}`);
+    assert.equal(typeof en[key], "string", `missing en translation for ${key}`);
+    assert.ok(en[key].trim(), `empty en translation for ${key}`);
+    assert.doesNotMatch(en[key], /[\u4e00-\u9fff]/u, `${key} still contains Chinese`);
+    assert.equal(typeof builtin[key], "string", `missing I18N_BUILTIN fallback for ${key}`);
+    assert.ok(builtin[key].trim(), `empty I18N_BUILTIN fallback for ${key}`);
+    assert.equal(builtin[key], zh[key], `I18N_BUILTIN mismatch for ${key}`);
+  }
+  assert.equal(en["skill.toggleDone"], "{state} {skill} @ {client}");
+  assert.match(en["skill.toggleBusy"], /Updating \{skill\} for \{client\}/);
+
+  const setSkillState = extractDecl(script, "setSkillState");
+  assert.match(setSkillState, /t\("skill\.toggleBusy", \{ skill, client \}\)/);
+  assert.match(setSkillState, /t\("skill\.toggleDone"/);
+  assert.match(setSkillState, /skill\.stateEnabled/);
+  assert.match(setSkillState, /skill\.stateDisabled/);
+  assert.match(setSkillState, /t\("msg\.failed"\)/);
+  assert.doesNotMatch(setSkillState, /"(?:已启用|已禁用|操作失败)"/);
+});
+
 test("客户端页已登记客户端不会再次被当作新客户端提示", () => {
   const { normalizeClientName, unregisteredDiscoveredCandidates } = loadDashboardDeclarations([
     "normalizeClientName",

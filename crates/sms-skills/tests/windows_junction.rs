@@ -14,12 +14,12 @@ use tempfile::tempdir;
 
 fn setup() -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf) {
     let temp = tempdir().unwrap();
-    let unified = temp.path().join("unified");
+    let unified = temp.path().join("unified skills & 100%");
     for name in ["alpha", "beta"] {
         fs::create_dir_all(unified.join(name)).unwrap();
         fs::write(unified.join(name).join("SKILL.md"), "# skill\n").unwrap();
     }
-    let client = temp.path().join("client");
+    let client = temp.path().join("client skills & 100%");
     (temp, unified, client)
 }
 

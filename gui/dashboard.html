@@ -7242,7 +7242,7 @@ const SMS = (() => {
 
     /* 第 5 轮（1 个，已解环）── */
     async function setSkillState(skill, client, enable) {
-      setInlineBusy(`${enable ? "启用" : "禁用"} ${skill} @ ${client}…`);
+      setInlineBusy(t("skill.toggleBusy", { skill, client }));
       try {
         await invokeCommand("toggle_skill", {
           skill,
@@ -7250,7 +7250,15 @@ const SMS = (() => {
           enabled: !!enable,
           dry_run: false,
         });
-        modalNotice("ok", t("msg.done"), `${enable ? "已启用" : "已禁用"} ${skill} @ ${client}`);
+        modalNotice(
+          "ok",
+          t("msg.done"),
+          t("skill.toggleDone", {
+            state: t(enable ? "skill.stateEnabled" : "skill.stateDisabled"),
+            skill,
+            client,
+          }),
+        );
         const cs = SNAP && SNAP.skills && SNAP.skills.clients_states;
         if (Array.isArray(cs)) {
           const row = cs.find((c) => c && c.name === client);
@@ -7263,7 +7271,7 @@ const SMS = (() => {
         renderOverviewV1();
         if ($("sk-clients")) showSkillDetail(skill);
       } catch (err) {
-        modalNotice("err", "操作失败", v1ErrorMessage(err));
+        modalNotice("err", t("msg.failed"), v1ErrorMessage(err));
       } finally {
         hideBusy();   // 必须关：showBusy 是全屏 dialog，漏关会锁死界面
       }
@@ -17592,6 +17600,8 @@ let LOADING = false;
     "skill.stateEnabled": "已启用",
     "skill.stateDisabled": "已禁用",
     "skill.stateNotMounted": "未挂载",
+    "skill.toggleBusy": "正在更新 {skill} @ {client}…",
+    "skill.toggleDone": "{state} {skill} @ {client}",
     "aria.skillDetail": "技能详情 {skill}",
     "aria.toggleSkill": "切换 {skill} 在 {client} 的启用状态",
     "skill.syncUncheckedTip": "还没有执行过更新检查：点工具栏「检查更新」后这里会显示版本或提交日期",

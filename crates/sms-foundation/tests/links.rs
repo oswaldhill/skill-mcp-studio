@@ -101,10 +101,13 @@ fn windows_junction_is_a_reparse_directory_and_keeps_target_intact() {
 #[test]
 fn windows_junction_handles_spaces_and_cmd_metacharacters() {
     let temp = tempdir().unwrap();
-    let target = temp.path().join("target & 100% (v1) ^ !");
+    let target = temp.path().join("target & 100% (v1) ^ ! 中文");
     fs::create_dir_all(&target).unwrap();
     fs::write(target.join("SKILL.md"), "# skill\n").unwrap();
-    let link = temp.path().join("client dir & 100% (v1) ^ !").join("alpha");
+    let link = temp
+        .path()
+        .join("client dir & 100% (v1) ^ ! 中文")
+        .join("alpha");
 
     create_dir_link(&link, &target).unwrap();
 
@@ -120,6 +123,33 @@ fn windows_junction_handles_spaces_and_cmd_metacharacters() {
     remove_link(&link).unwrap();
     assert!(!link.exists());
     assert!(target.join("SKILL.md").is_file());
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_junction_does_not_add_a_staging_suffix_near_max_path() {
+    let temp = tempdir().unwrap();
+    let target = temp.path().join("target");
+    fs::create_dir_all(&target).unwrap();
+    fs::write(target.join("SKILL.md"), "# skill\n").unwrap();
+    let deep = temp
+        .path()
+        .join("a".repeat(70))
+        .join("b".repeat(70))
+        .join("c".repeat(30));
+    fs::create_dir_all(&deep).unwrap();
+    let link = deep.join("skill");
+    assert!(link.as_os_str().len() > 200);
+
+    create_dir_link(&link, &target).unwrap();
+
+    assert!(is_link_like(&fs::symlink_metadata(&link).unwrap()));
+    assert_eq!(
+        fs::canonicalize(read_link_target(&link).unwrap()).unwrap(),
+        fs::canonicalize(&target).unwrap()
+    );
+    remove_link(&link).unwrap();
+    assert!(!link.exists());
 }
 
 #[cfg(windows)]

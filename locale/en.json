@@ -1536,6 +1536,8 @@
   "skill.stateEnabled": "Enabled",
   "skill.stateDisabled": "Disabled",
   "skill.stateNotMounted": "Not mounted",
+  "skill.toggleBusy": "Updating {skill} for {client}…",
+  "skill.toggleDone": "{state} {skill} @ {client}",
   "aria.skillDetail": "Skill details: {skill}",
   "aria.toggleSkill": "Toggle {skill} for {client}",
   "skill.syncUncheckedTip": "No update check yet: click Check updates to show the version or commit date",

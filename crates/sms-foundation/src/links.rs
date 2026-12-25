@@ -32,8 +32,19 @@ pub fn resolve_link_target(link: &Path, target: &Path) -> io::Result<PathBuf> {
     Ok(dunce::canonicalize(&absolute).unwrap_or(absolute))
 }
 
+#[cfg(windows)]
+fn absolute_link_target(link: &Path, target: &Path) -> io::Result<PathBuf> {
+    let joined = if target.is_absolute() {
+        target.to_path_buf()
+    } else {
+        link.parent().unwrap_or_else(|| Path::new(".")).join(target)
+    };
+    Ok(std::path::absolute(&joined)?)
+}
+
 /// Create a directory link. Unix uses a symlink; Windows uses a junction
-/// created through `cmd.exe`'s `mklink /J` so no administrator is required.
+/// created through `cmd.exe`'s `mklink /J`, with a PowerShell `New-Item`
+/// fallback, so no administrator or UAC elevation is required.
 pub fn create_dir_link(link: &Path, target: &Path) -> io::Result<()> {
     if let Some(parent) = link.parent() {
         fs::create_dir_all(parent)?;
@@ -44,7 +55,8 @@ pub fn create_dir_link(link: &Path, target: &Path) -> io::Result<()> {
     }
     #[cfg(windows)]
     {
-        let resolved = resolve_link_target(link, target)?;
+        let resolved = absolute_link_target(link, target)?;
+        let resolved = dunce::simplified(&resolved).to_path_buf();
         if !fs::metadata(&resolved)
             .map(|metadata| metadata.is_dir())
             .unwrap_or(false)
@@ -301,12 +313,84 @@ fn normalize_nt_target(target: &str) -> String {
 }
 
 #[cfg(any(windows, test))]
-const WINDOWS_MKLINK_LINK_ENV: &str = "SMS_JUNCTION_LINK";
+const WINDOWS_JUNCTION_LINK_ENV: &str = "SMS_JUNCTION_LINK";
 #[cfg(any(windows, test))]
-const WINDOWS_MKLINK_TARGET_ENV: &str = "SMS_JUNCTION_TARGET";
+const WINDOWS_JUNCTION_TARGET_ENV: &str = "SMS_JUNCTION_TARGET";
 #[cfg(any(windows, test))]
 const WINDOWS_MKLINK_COMMAND_LINE: &str =
-    r#"/D /V:OFF /S /C "mklink /J "%SMS_JUNCTION_LINK%" "%SMS_JUNCTION_TARGET%""#;
+    r#"/D /U /V:OFF /C mklink /J "%SMS_JUNCTION_LINK%" "%SMS_JUNCTION_TARGET%""#;
+#[cfg(any(windows, test))]
+const WINDOWS_POWERSHELL_SCRIPT: &str = r#"$ErrorActionPreference = 'Stop'; New-Item -ItemType Junction -Path $env:SMS_JUNCTION_LINK -Target $env:SMS_JUNCTION_TARGET | Out-Null"#;
+
+#[cfg(any(windows, test))]
+fn decode_utf16le(bytes: &[u8]) -> Option<String> {
+    if !bytes.len().is_multiple_of(2) {
+        return None;
+    }
+    let units: Vec<u16> = bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|chunk| u16::from_le_bytes(*chunk))
+        .collect();
+    String::from_utf16(&units).ok()
+}
+
+#[cfg(any(windows, test))]
+fn decode_windows_command_output(bytes: &[u8], prefer_utf16le: bool) -> String {
+    if bytes.is_empty() {
+        return String::new();
+    }
+    if let Some(rest) = bytes.strip_prefix(&[0xFF, 0xFE]) {
+        if let Some(text) = decode_utf16le(rest) {
+            return text;
+        }
+    }
+    if prefer_utf16le || bytes.contains(&0) {
+        if let Some(text) = decode_utf16le(bytes) {
+            return text;
+        }
+    }
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        return text.to_string();
+    }
+    #[cfg(windows)]
+    if let Some(text) = decode_oem_text(bytes) {
+        return text;
+    }
+    String::from_utf8_lossy(bytes).into_owned()
+}
+
+#[cfg(windows)]
+fn decode_oem_text(bytes: &[u8]) -> Option<String> {
+    use windows_sys::Win32::Globalization::{MultiByteToWideChar, CP_OEMCP};
+
+    let len = i32::try_from(bytes.len()).ok()?;
+    let needed =
+        unsafe { MultiByteToWideChar(CP_OEMCP, 0, bytes.as_ptr(), len, std::ptr::null_mut(), 0) };
+    if needed <= 0 {
+        return None;
+    }
+    let mut wide = vec![0u16; needed as usize];
+    let written =
+        unsafe { MultiByteToWideChar(CP_OEMCP, 0, bytes.as_ptr(), len, wide.as_mut_ptr(), needed) };
+    if written <= 0 {
+        return None;
+    }
+    wide.truncate(written as usize);
+    String::from_utf16(&wide).ok()
+}
+
+#[cfg(any(windows, test))]
+fn windows_powershell_encoded_command() -> String {
+    use base64::Engine as _;
+
+    let bytes: Vec<u8> = WINDOWS_POWERSHELL_SCRIPT
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    base64::engine::general_purpose::STANDARD.encode(bytes)
+}
 
 #[cfg(any(windows, test))]
 fn windows_command_path_units(path: &Path) -> Vec<u16> {
@@ -353,7 +437,6 @@ mod windows_junction {
     use std::ffi::c_void;
     use std::fs::{self, File, OpenOptions};
     use std::io;
-    use std::os::windows::ffi::OsStrExt;
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
     use std::os::windows::process::CommandExt;
@@ -363,15 +446,16 @@ mod windows_junction {
 
     use windows_sys::Win32::Foundation::GENERIC_READ;
     use windows_sys::Win32::Storage::FileSystem::{
-        MoveFileExW, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE,
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE,
         FILE_SHARE_READ, FILE_SHARE_WRITE, MAXIMUM_REPARSE_DATA_BUFFER_SIZE,
     };
     use windows_sys::Win32::System::Ioctl::FSCTL_GET_REPARSE_POINT;
     use windows_sys::Win32::System::IO::DeviceIoControl;
 
     use super::{
-        parse_mount_point_buffer, remove_link, validate_windows_mklink_path, PathBuf,
-        WINDOWS_MKLINK_COMMAND_LINE, WINDOWS_MKLINK_LINK_ENV, WINDOWS_MKLINK_TARGET_ENV,
+        decode_windows_command_output, parse_mount_point_buffer, remove_link,
+        validate_windows_mklink_path, windows_powershell_encoded_command, PathBuf,
+        WINDOWS_JUNCTION_LINK_ENV, WINDOWS_JUNCTION_TARGET_ENV, WINDOWS_MKLINK_COMMAND_LINE,
     };
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -399,22 +483,27 @@ mod windows_junction {
             ));
         }
         fs::create_dir_all(parent)?;
-        let staging = parent.join(format!(
-            ".sms-junction-{}-{}.tmp",
-            std::process::id(),
-            uuid::Uuid::new_v4().simple()
-        ));
-        let result = create_staged(&staging, &target, &link);
+        let result = create_at(&link, &target);
         if result.is_err() {
-            cleanup_staging(&staging);
+            cleanup_partial_link(&link);
         }
         result
     }
 
-    fn create_staged(staging: &Path, target: &Path, link: &Path) -> io::Result<()> {
-        run_mklink(staging, target)?;
-        verify_junction(staging, target)?;
-        rename_no_replace(staging, link)
+    fn create_at(link: &Path, target: &Path) -> io::Result<()> {
+        if let Err(cmd_error) = run_mklink(link, target) {
+            cleanup_partial_link(link);
+            if fs::symlink_metadata(link).is_ok() {
+                return Err(cmd_error);
+            }
+            if let Err(powershell_error) = run_powershell(link, target) {
+                cleanup_partial_link(link);
+                return Err(io::Error::other(format!(
+                    "{cmd_error}; PowerShell junction fallback failed: {powershell_error}"
+                )));
+            }
+        }
+        verify_junction(link, target)
     }
 
     fn run_mklink(link: &Path, target: &Path) -> io::Result<()> {
@@ -422,24 +511,74 @@ mod windows_junction {
         validate_windows_mklink_path(target)?;
         let mut command = Command::new(cmd_executable());
         command.raw_arg(WINDOWS_MKLINK_COMMAND_LINE);
-        command.env(WINDOWS_MKLINK_LINK_ENV, link);
-        command.env(WINDOWS_MKLINK_TARGET_ENV, target);
+        command.env(WINDOWS_JUNCTION_LINK_ENV, link);
+        command.env(WINDOWS_JUNCTION_TARGET_ENV, target);
+        if let Some(parent) = link.parent() {
+            command.current_dir(parent);
+        }
         command.stdin(Stdio::null());
-        command.stdout(Stdio::null());
+        command.stdout(Stdio::piped());
         command.stderr(Stdio::piped());
         command.creation_flags(CREATE_NO_WINDOW);
         let output = command.output()?;
         if output.status.success() {
             return Ok(());
         }
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let detail = stderr.trim();
+        Err(command_failure("mklink /J", &output, true))
+    }
+
+    fn run_powershell(link: &Path, target: &Path) -> io::Result<()> {
+        validate_windows_mklink_path(link)?;
+        validate_windows_mklink_path(target)?;
+        let encoded = windows_powershell_encoded_command();
+        let mut command = Command::new(powershell_executable());
+        command.args([
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-EncodedCommand",
+            encoded.as_str(),
+        ]);
+        command.env(WINDOWS_JUNCTION_LINK_ENV, link);
+        command.env(WINDOWS_JUNCTION_TARGET_ENV, target);
+        if let Some(parent) = link.parent() {
+            command.current_dir(parent);
+        }
+        command.stdin(Stdio::null());
+        command.stdout(Stdio::piped());
+        command.stderr(Stdio::piped());
+        command.creation_flags(CREATE_NO_WINDOW);
+        let output = command.output()?;
+        if output.status.success() {
+            return Ok(());
+        }
+        Err(command_failure(
+            "PowerShell New-Item -ItemType Junction",
+            &output,
+            false,
+        ))
+    }
+
+    fn command_failure(
+        label: &str,
+        output: &std::process::Output,
+        prefer_utf16le: bool,
+    ) -> io::Error {
+        let stdout = decode_windows_command_output(&output.stdout, prefer_utf16le);
+        let stderr = decode_windows_command_output(&output.stderr, prefer_utf16le);
+        let detail = [stderr.trim(), stdout.trim()]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n");
         let message = if detail.is_empty() {
-            format!("mklink /J failed with {}", output.status)
+            format!("{label} failed with {}", output.status)
         } else {
-            format!("mklink /J failed: {detail}")
+            format!("{label} failed: {detail}")
         };
-        Err(io::Error::other(message))
+        io::Error::other(message)
     }
 
     fn cmd_executable() -> PathBuf {
@@ -456,6 +595,20 @@ mod windows_junction {
             }
         }
         PathBuf::from("cmd.exe")
+    }
+
+    fn powershell_executable() -> PathBuf {
+        if let Some(root) = std::env::var_os("SystemRoot") {
+            let candidate = PathBuf::from(root)
+                .join("System32")
+                .join("WindowsPowerShell")
+                .join("v1.0")
+                .join("powershell.exe");
+            if candidate.is_file() {
+                return candidate;
+            }
+        }
+        PathBuf::from("powershell.exe")
     }
 
     fn verify_junction(link: &Path, target: &Path) -> io::Result<()> {
@@ -482,7 +635,7 @@ mod windows_junction {
         Ok(())
     }
 
-    fn cleanup_staging(path: &Path) {
+    fn cleanup_partial_link(path: &Path) {
         let Ok(metadata) = fs::symlink_metadata(path) else {
             return;
         };
@@ -490,19 +643,6 @@ mod windows_junction {
             let _ = remove_link(path);
         } else if metadata.is_dir() {
             let _ = fs::remove_dir(path);
-        } else {
-            let _ = fs::remove_file(path);
-        }
-    }
-
-    fn rename_no_replace(from: &Path, to: &Path) -> io::Result<()> {
-        let from: Vec<u16> = from.as_os_str().encode_wide().chain(Some(0)).collect();
-        let to: Vec<u16> = to.as_os_str().encode_wide().chain(Some(0)).collect();
-        let ok = unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), 0) };
-        if ok == 0 {
-            Err(io::Error::last_os_error())
-        } else {
-            Ok(())
         }
     }
 
@@ -547,6 +687,8 @@ mod windows_junction {
 
 #[cfg(test)]
 mod tests {
+    use base64::Engine as _;
+
     use super::*;
 
     #[test]
@@ -613,14 +755,48 @@ mod tests {
 
     #[test]
     fn windows_mklink_command_is_fixed_and_quotes_environment_paths() {
-        assert!(WINDOWS_MKLINK_COMMAND_LINE.contains("/D /V:OFF /S /C"));
-        assert!(WINDOWS_MKLINK_COMMAND_LINE.contains(&format!("%{WINDOWS_MKLINK_LINK_ENV}%")));
-        assert!(WINDOWS_MKLINK_COMMAND_LINE.contains(&format!("%{WINDOWS_MKLINK_TARGET_ENV}%")));
+        assert!(WINDOWS_MKLINK_COMMAND_LINE.contains("/D /U /V:OFF /C"));
+        assert!(!WINDOWS_MKLINK_COMMAND_LINE.contains("/S"));
+        assert!(WINDOWS_MKLINK_COMMAND_LINE.contains(&format!("%{WINDOWS_JUNCTION_LINK_ENV}%")));
+        assert!(WINDOWS_MKLINK_COMMAND_LINE.contains(&format!("%{WINDOWS_JUNCTION_TARGET_ENV}%")));
         assert!(!WINDOWS_MKLINK_COMMAND_LINE.contains('\n'));
-        validate_windows_mklink_path(Path::new(r"C:\Users\demo & 100% (x) ^ !\skills")).unwrap();
+        validate_windows_mklink_path(Path::new(r"C:\Users\演示 & 100% (x) ^ !\skills")).unwrap();
         assert!(validate_windows_mklink_path(Path::new("C:\\bad\"path")).is_err());
         assert!(validate_windows_mklink_path(Path::new("C:\\bad\npath")).is_err());
         assert!(validate_windows_mklink_path(Path::new("")).is_err());
+
+        assert!(WINDOWS_POWERSHELL_SCRIPT.contains("New-Item -ItemType Junction"));
+        assert!(WINDOWS_POWERSHELL_SCRIPT.contains("$env:SMS_JUNCTION_LINK"));
+        assert!(WINDOWS_POWERSHELL_SCRIPT.contains("$env:SMS_JUNCTION_TARGET"));
+        assert!(!WINDOWS_POWERSHELL_SCRIPT
+            .to_ascii_lowercase()
+            .contains("runas"));
+        let encoded = windows_powershell_encoded_command();
+        let decoded = base64::engine::general_purpose::STANDARD
+            .decode(encoded)
+            .unwrap();
+        let units: Vec<u16> = decoded
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|chunk| u16::from_le_bytes(*chunk))
+            .collect();
+        assert_eq!(
+            String::from_utf16(&units).unwrap(),
+            WINDOWS_POWERSHELL_SCRIPT
+        );
+    }
+
+    #[test]
+    fn windows_command_output_decodes_utf16_and_utf8_without_mojibake() {
+        let text = "无法创建 junction：C:\\用户\\skills";
+        let utf16: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        assert_eq!(decode_windows_command_output(&utf16, true), text);
+        let mut with_bom = vec![0xFF, 0xFE];
+        with_bom.extend_from_slice(&utf16);
+        assert_eq!(decode_windows_command_output(&with_bom, false), text);
+        assert_eq!(decode_windows_command_output(text.as_bytes(), false), text);
+        assert_eq!(decode_windows_command_output(&[], false), "");
     }
 
     #[test]

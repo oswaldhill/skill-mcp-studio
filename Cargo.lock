@@ -4444,6 +4444,7 @@ dependencies = [
  "sms-contracts",
  "sms-engine",
  "tempfile",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]

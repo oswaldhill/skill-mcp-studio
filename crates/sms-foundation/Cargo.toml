@@ -38,6 +38,7 @@ nix = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = [
+    "Win32_Globalization",
     "Win32_System_IO",
     "Win32_System_Ioctl",
 ] }
