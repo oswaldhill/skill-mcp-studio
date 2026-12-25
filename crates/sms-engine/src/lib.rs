@@ -19,7 +19,8 @@ pub use ai_host::AiHost;
 pub use background::{BackgroundPatrol, PatrolRun, PatrolRunner};
 pub use cleanup::CleanupService;
 pub use diagnostics::{
-    collect_external_tool_status, discover_external_tool_inputs, ExternalToolInputs,
+    collect_external_tool_status, collect_external_tool_status_for_language,
+    discover_external_tool_inputs, ExternalToolInputs,
 };
 pub use jobs::{JobEvent, JobId, JobRecord, JobRegistry, JobReplay, JobStatus};
 pub use progress::{ProgressSnapshot, ProgressTracker, ProgressUpdate};

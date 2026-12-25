@@ -773,7 +773,7 @@ impl AdvisorContextSource for AiHost {
             client: None,
             profile: None,
         })?;
-        let total_clients = skills_view.clients.len();
+        let total_clients = snapshot.skills.clients_states.len();
         let clients = snapshot
             .agents
             .iter()

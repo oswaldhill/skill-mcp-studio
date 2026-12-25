@@ -574,6 +574,127 @@ test("英文窗口标题与客户端分母口径有明确本地化文案", () =>
   assert.match(script, /t\("cleanup\.countNote"\)/);
 });
 
+test("英文客户端页与市场源不再回退中文文案", () => {
+  const zh = JSON.parse(readFileSync(path.join(ROOT, "locale", "zh.json"), "utf8"));
+  const en = JSON.parse(readFileSync(path.join(ROOT, "locale", "en.json"), "utf8"));
+  const keys = [
+    "aria.searchIdeAgent",
+    "skills.marketSources.skillsSh",
+    "auto.0cfa7d08",
+    "auto.30554db4",
+    "auto.4e5f90ff",
+    "auto.5d581564",
+    "auto.6654580f",
+    "auto.6f0b5353",
+    "auto.7e156197",
+    "auto.857716d4",
+    "auto.865ef5bd",
+    "auto.89694108",
+    "auto.8bdc444e",
+    "auto.8ddc1207",
+    "auto.adc7ed8e",
+    "auto.b0b64f58",
+    "auto.becd75cc",
+    "auto.c31dcd2a",
+    ...Object.keys(zh).filter((key) => key.startsWith("clientUi.") || key.startsWith("market.")),
+  ];
+  for (const key of keys) {
+    assert.equal(typeof zh[key], "string", `missing zh key ${key}`);
+    assert.equal(typeof en[key], "string", `missing en key ${key}`);
+    assert.ok(zh[key].trim(), `empty zh value for ${key}`);
+    assert.ok(en[key].trim(), `empty en value for ${key}`);
+    assert.doesNotMatch(
+      en[key],
+      /[\u4e00-\u9fff]/u,
+      `English value for ${key} still contains Chinese: ${en[key]}`,
+    );
+  }
+  assert.equal(en["auto.30554db4"], "Fix Skills");
+  assert.equal(en["auto.8ddc1207"], "No endpoints");
+  assert.equal(en["skills.marketSources.skillsSh"], "skills.sh Community Skills");
+  assert.match(script, /registeredNames\.has\(normalizeClientName\(candidate\.name\)\)/);
+});
+
+test("市场源内置标签按界面语言本地化", () => {
+  const english = loadDashboardDeclarations(["localizedMarketSourceLabel"], {
+    t: (key) => (key === "skills.marketSources.skillsSh" ? "skills.sh Community Skills" : key),
+  });
+  assert.equal(
+    english.localizedMarketSourceLabel({
+      id: "skills-sh",
+      kind: "skills-sh",
+      label: "skills.sh 社区技能库",
+    }),
+    "skills.sh Community Skills",
+  );
+  assert.equal(
+    english.localizedMarketSourceLabel({
+      id: "custom",
+      kind: "github-repo",
+      label: "Custom source",
+    }),
+    "Custom source",
+  );
+});
+
+test("恢复矩阵来源标签按界面语言本地化", () => {
+  const english = loadDashboardDeclarations(["localizedBackupSourceLabel"], {
+    t: (key) => ({
+      "data.sources.icloud": "Encrypted iCloud config backups",
+      "data.sources.configExport": "Sanitized config export",
+      "data.sources.configBackup": "Config .bak backups",
+      "data.sources.skillBackup": "Skill upgrade backups",
+      "data.sources.skillWorkspaceBackup": "Skill workspace backups",
+      "data.sources.skillWorkspaceTrash": "Skill trash",
+      "data.sources.dshProfile": "DSH sensitive profile backups",
+      "data.sources.webdav": "WebDAV sync",
+      "data.sources.operations": "Operation receipts",
+    }[key] || key),
+  });
+  assert.equal(
+    english.localizedBackupSourceLabel({ id: "icloud", label: "加密 iCloud 配置备份" }),
+    "Encrypted iCloud config backups",
+  );
+  assert.equal(
+    english.localizedBackupSourceLabel({ id: "config_export", label: "脱敏配置导出" }),
+    "Sanitized config export",
+  );
+  assert.equal(
+    english.localizedBackupSourceLabel({ id: "config_backup", label: "配置 .bak" }),
+    "Config .bak backups",
+  );
+  assert.equal(
+    english.localizedBackupSourceLabel({ id: "skill_backup", label: "技能升级备份" }),
+    "Skill upgrade backups",
+  );
+  assert.equal(
+    english.localizedBackupSourceLabel({
+      id: "skill_workspace_backup",
+      label: "技能工作区备份",
+    }),
+    "Skill workspace backups",
+  );
+  assert.equal(
+    english.localizedBackupSourceLabel({
+      id: "skill_workspace_trash",
+      label: "技能工作区回收站",
+    }),
+    "Skill trash",
+  );
+  assert.equal(
+    english.localizedBackupSourceLabel({ id: "dsh_profile", label: "DSH profile 敏感备份" }),
+    "DSH sensitive profile backups",
+  );
+  assert.equal(
+    english.localizedBackupSourceLabel({ id: "webdav", label: "WebDAV 同步" }),
+    "WebDAV sync",
+  );
+  assert.equal(
+    english.localizedBackupSourceLabel({ id: "operations", label: "操作回执" }),
+    "Operation receipts",
+  );
+});
+
 function walkFiles(dir) {
   const results = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

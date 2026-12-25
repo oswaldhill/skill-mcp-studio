@@ -5,6 +5,7 @@ import {
   assertTypedCallsValid,
   callsByName,
   defaultSnapshot,
+  defaultExternalTools,
   main,
   mockState,
   openApp,
@@ -202,7 +203,43 @@ main(async (browser) => {
 
     const englishSnapshot = defaultSnapshot();
     englishSnapshot.settings.language = "en";
-    const englishPage = await openApp(browser, server.url, { snapshot: englishSnapshot });
+    englishSnapshot.discovered_candidates = [{
+      name: "Codex",
+      type: "AI Agent",
+      config_path: null,
+      skills_paths: [],
+    }];
+    const englishTools = defaultExternalTools();
+    const toolCopy = {
+      internal_cli: ["Bundled CLI", "core.cli"],
+      git: ["Git", "skills.git"],
+      node: ["Node", "skills.market"],
+      skills: ["npx skills@1.12.1", "skills.market"],
+      pnpm: ["pnpm", "dsh.plugins"],
+    };
+    for (const tool of englishTools.tools) {
+      const copy = toolCopy[tool.id];
+      if (copy) [tool.label, tool.feature] = copy;
+      tool.message = tool.id === "pnpm"
+        ? "Current version 7.0.0 is below the minimum supported version 8.0.0"
+        : "";
+    }
+    const englishPage = await openApp(browser, server.url, {
+      snapshot: englishSnapshot,
+      externalTools: englishTools,
+      responses: {
+        get_skill_market_sources: {
+          sources: [{
+            id: "skills-sh",
+            kind: "skills-sh",
+            label: "skills.sh 社区技能库",
+            enabled: true,
+            builtin: true,
+            url: "",
+          }],
+        },
+      },
+    });
     try {
       await englishPage.waitFor(`document.title === "Skill MCP Studio · Dashboard"`);
       assert.equal(
@@ -217,6 +254,48 @@ main(async (browser) => {
       );
       const legend = await englishPage.text("#skill-legend");
       assert.match(legend, /skill-capable clients/);
+      await englishPage.waitFor(`Boolean(document.querySelector("#market-sources-body .v1-row"))`);
+      const englishSkills = await englishPage.evaluate(
+        `String(document.querySelector("#page-skills")?.innerText || "")`,
+      );
+      assert.doesNotMatch(englishSkills, /[\u4e00-\u9fff]/u);
+      assert.match(englishSkills, /skills\.sh Community Skills/);
+
+      await englishPage.click("#nav-agents");
+      await englishPage.waitFor(`Boolean(document.querySelector("#agent-home-body .agent-card"))`);
+      assert.equal(
+        await englishPage.evaluate(`Boolean(document.querySelector("#agents-list .agent-notice"))`),
+        false,
+        "a registered client must not also appear as a newly discovered client",
+      );
+      const englishClients = await englishPage.evaluate(
+        `String(document.querySelector("#page-agents")?.innerText || "")`,
+      );
+      assert.doesNotMatch(englishClients, /[\u4e00-\u9fff]/u);
+
+      await englishPage.click("#nav-settings");
+      await englishPage.waitFor(`Boolean(document.querySelector("#external-tools-body .external-tool-row"))`);
+      const englishSettings = await englishPage.evaluate(
+        `String(document.querySelector("#page-settings")?.innerText || "")`,
+      ).then((text) => text.replace(/中文 \(zh\)/g, ""));
+      assert.doesNotMatch(englishSettings, /[\u4e00-\u9fff]/u);
+      assert.match(englishSettings, /Bundled CLI/);
+
+      await englishPage.click("#nav-mcp");
+      await englishPage.waitFor(`Boolean(document.querySelector("#mcp-endpoints-card"))`);
+      const englishMcp = await englishPage.evaluate(
+        `String(document.querySelector("#page-mcp")?.innerText || "")`,
+      );
+      assert.doesNotMatch(englishMcp, /[\u4e00-\u9fff]/u);
+      assert.match(englishMcp, /Active endpoint/);
+
+      await englishPage.click("#nav-data");
+      await englishPage.waitFor(`Boolean(document.querySelector("#backup-source-matrix .backup-source-row"))`);
+      const englishData = await englishPage.evaluate(
+        `String(document.querySelector("#page-data")?.innerText || "")`,
+      );
+      assert.doesNotMatch(englishData, /[\u4e00-\u9fff]/u);
+      assert.match(englishData, /Skill upgrade backups/);
     } finally {
       await englishPage.close();
     }

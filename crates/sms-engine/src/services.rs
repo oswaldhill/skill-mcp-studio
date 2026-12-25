@@ -54,7 +54,7 @@ use crate::ai_host::AiHost;
 use crate::background::{BackgroundPatrol, PatrolRunner};
 use crate::cleanup::CleanupService;
 use crate::diagnostics::{
-    collect_external_tool_status, discover_external_tool_inputs, ExternalToolInputs,
+    collect_external_tool_status_for_language, discover_external_tool_inputs, ExternalToolInputs,
     ServiceDiagnosticProbe,
 };
 use crate::jobs::{JobId, JobRegistry, JobStatus};
@@ -1273,6 +1273,12 @@ impl ServiceCore {
         let config = self.load_config()?;
         let view = config_view_from_value(&self.paths, &config)?;
         let scan = scan_skills_for(&self.paths, &config, &view)?;
+        let discovered_entries = sms_config::load_discovered(&self.paths)?;
+        let discovered_candidates =
+            sms_audit::scan_for_new_tools(&config, &discovered_entries, self.paths.user_home())
+                .into_iter()
+                .map(|value| client_candidate_from_value(&value))
+                .collect();
         let unified = view.unified_skills_dir.clone().unwrap_or_default();
         let dsh = scan_profiles(self.dsh_paths.profiles_dir());
         let mcp = sms_mcp::build_mcp_workspace(&self.paths, &config)?;
@@ -1282,6 +1288,7 @@ impl ServiceCore {
             .with_unified_dir(unified)
             .with_home_root(self.paths.user_home().to_path_buf())
             .with_install_detections(install_detections)
+            .with_discovered_candidates(discovered_candidates)
             .with_app(crate::version::current())
             .with_dsh(dsh)
             .with_mcp_workspace(mcp)
@@ -1527,7 +1534,12 @@ impl ServiceCore {
             .external_tools
             .clone()
             .unwrap_or_else(|| discover_external_tool_inputs(&self.paths));
-        collect_external_tool_status(self.process.as_ref(), &inputs, cancel).await
+        let language = self
+            .get_settings()
+            .map(|settings| settings.language)
+            .unwrap_or_else(|_| "zh".to_string());
+        collect_external_tool_status_for_language(self.process.as_ref(), &inputs, cancel, &language)
+            .await
     }
 }
 

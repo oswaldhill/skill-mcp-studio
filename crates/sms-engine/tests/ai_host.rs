@@ -1124,7 +1124,27 @@ async fn network_tool_job_can_be_cancelled() {
 async fn advisor_sources_use_real_inventory_and_fake_market_process() {
     let env = TestEnvironment::new().unwrap();
     let unified = env.home_dir().join(".skills-manager").join("skills");
-    write_config(&env, &unified, CURSOR_TOOLS_YAML);
+    write_config(
+        &env,
+        &unified,
+        "tools:
+  - name: Cursor
+    type: AI IDE
+    skills_paths:
+      - \"~/.cursor/skills\"
+    config_path: \"~/.cursor/mcp.json\"
+    format: json
+    fix_supported: true
+  - name: Ghost
+    type: AI Agent
+    skills_paths:
+      - \"~/.ghost/skills\"
+    config_path: \"~/.ghost/mcp.json\"
+    format: json
+    fix_supported: true
+",
+    );
+    fs::create_dir_all(env.home_dir().join(".cursor").join("skills")).unwrap();
     write_skill(&unified, "demo", "synthetic demo skill");
     let services = AppServices::from_test_environment(&env).unwrap();
 
@@ -1136,6 +1156,23 @@ async fn advisor_sources_use_real_inventory_and_fake_market_process() {
         .clients
         .iter()
         .any(|client| client.name == "Cursor"));
+    let snapshot = services
+        .get_snapshot(&GetSnapshotRequest {
+            only: Vec::new(),
+            profile: None,
+        })
+        .unwrap();
+    assert_eq!(snapshot.skills.clients_states.len(), 1);
+    assert_eq!(
+        collected
+            .skills
+            .iter()
+            .find(|skill| skill.name == "demo")
+            .unwrap()
+            .total_clients,
+        snapshot.skills.clients_states.len(),
+        "AI inventory must use the same skill-capable client denominator as Skills"
+    );
 
     env.process.push_script(ScriptedProcessSpec {
         stdout_chunks: vec![b"example/skills@demo 1.2K installs\n\xe2\x94\x94 https://skills.example.invalid/example/demo\n".to_vec()],
