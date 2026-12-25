@@ -65,7 +65,7 @@ impl ConfigStore {
             fs::read_to_string(&path)
                 .map_err(|error| config_error(format!("cannot read config: {error}")))?
         } else {
-            String::new()
+            initial_config_text(&self.paths)?
         };
         let updated = set_setting_in_text(&raw, key, value)?;
         if dry_run {
@@ -172,11 +172,32 @@ pub fn load_config(config_path: &Path, home_root: &Path) -> Result<serde_json::V
 /// invocation (`--config`, `--profile`). Programmatic callers that only have
 /// raw paths continue to use [`load_config`].
 pub fn load_config_for_paths(paths: &AppPaths) -> Result<serde_json::Value, AppError> {
-    load_config_with_profile_override(
-        &paths.config_path(),
-        paths.user_home(),
-        paths.profile_override(),
-    )
+    let config_path = paths.config_path();
+    let home_root = paths.user_home();
+    let profile_override = paths
+        .profile_override()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    if config_path.is_file() {
+        return load_config_with_profile_override(&config_path, home_root, profile_override);
+    }
+    let mut config = missing_config_value(profile_override);
+    apply_local_overrides_to_missing_config(
+        &mut config,
+        &config_path,
+        home_root,
+        &paths.local_overrides_path(),
+    )?;
+    if let Some(profile) = profile_override {
+        if let Some(object) = config.as_object_mut() {
+            object.insert(
+                "active_profile".to_string(),
+                serde_json::Value::String(profile.to_string()),
+            );
+        }
+    }
+    apply_primary_git_source_from_ledger(&mut config, &config_path, home_root);
+    Ok(config)
 }
 
 pub fn load_config_with_profile_override(
@@ -188,15 +209,7 @@ pub fn load_config_with_profile_override(
         .map(str::trim)
         .filter(|value| !value.is_empty());
     if !config_path.is_file() {
-        let mut config = serde_json::json!({
-            "unified_skills_dir": "~/.skills",
-            "auto_discover": {"enabled": false, "scan_paths": []},
-            "tools": []
-        });
-        if let Some(profile) = profile_override {
-            config["active_profile"] = serde_json::Value::String(profile.to_string());
-        }
-        return Ok(config);
+        return Ok(missing_config_value(profile_override));
     }
     let mut config = read_config(config_path)?;
     if let Some(profile) = profile_override {
@@ -218,6 +231,66 @@ pub fn load_config_with_profile_override(
     }
     apply_primary_git_source_from_ledger(&mut config, config_path, home_root);
     Ok(config)
+}
+
+fn missing_config_value(profile_override: Option<&str>) -> serde_json::Value {
+    let mut config = serde_json::json!({
+        "unified_skills_dir": "~/.skills",
+        "auto_discover": {"enabled": false, "scan_paths": []},
+        "tools": []
+    });
+    if let Some(profile) = profile_override {
+        config["active_profile"] = serde_json::Value::String(profile.to_string());
+    }
+    config
+}
+
+fn initial_config_text(paths: &AppPaths) -> Result<String, AppError> {
+    let config_path = paths.config_path();
+    let base_dir = config_path.parent().unwrap_or_else(|| Path::new("."));
+    let overlay = paths.local_overrides_path();
+    let overlay_relative = relative_path(base_dir, &overlay)
+        .to_string_lossy()
+        .replace('\\', "/");
+    let baseline = serde_json::json!({
+        "schema_version": 1,
+        "unified_skills_dir": "~/.skills",
+        "auto_discover": {"enabled": false, "scan_paths": []},
+        "profile_sources": [overlay_relative],
+        "tools": []
+    });
+    emit_yaml_deterministic(&baseline)
+}
+
+fn apply_local_overrides_to_missing_config(
+    config: &mut serde_json::Value,
+    config_path: &Path,
+    home_root: &Path,
+    local_overrides: &Path,
+) -> Result<(), AppError> {
+    if !local_overrides.is_file() {
+        return Ok(());
+    }
+    let existing = overlays::resolve_profile_sources(config_path, config, home_root)?;
+    if existing.iter().any(|path| path == local_overrides) {
+        return Ok(());
+    }
+    let original_sources = config.get("profile_sources").cloned();
+    let mut staged = config.clone();
+    staged["profile_sources"] = serde_json::Value::Array(vec![serde_json::Value::String(
+        local_overrides.to_string_lossy().into_owned(),
+    )]);
+    overlays::apply_profile_sources(&mut staged, config_path, home_root)?;
+    match original_sources {
+        Some(sources) => staged["profile_sources"] = sources,
+        None => {
+            if let Some(object) = staged.as_object_mut() {
+                object.remove("profile_sources");
+            }
+        }
+    }
+    *config = staged;
+    Ok(())
 }
 
 pub fn validate_config_text(format: &str, text: &str) -> Result<(), AppError> {

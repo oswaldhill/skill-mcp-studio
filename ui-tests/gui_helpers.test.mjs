@@ -574,6 +574,56 @@ test("英文窗口标题与客户端分母口径有明确本地化文案", () =>
   assert.match(script, /t\("cleanup\.countNote"\)/);
 });
 
+test("客户端页已登记客户端不会再次被当作新客户端提示", () => {
+  const { unregisteredDiscoveredCandidates } = loadDashboardDeclarations([
+    "unregisteredDiscoveredCandidates",
+  ]);
+  const snapshot = {
+    agents: [{ name: "Codex" }, { name: "Cursor" }],
+    discovered_candidates: [
+      { name: "codex" },
+      { name: "Cursor", registered: true },
+      { name: "Fresh Client" },
+    ],
+  };
+  assert.deepEqual(
+    Array.from(unregisteredDiscoveredCandidates(snapshot), (item) => item.name),
+    ["Fresh Client"],
+  );
+});
+
+test("英文客户端、技能与外部工具文案不含中文回退", () => {
+  const en = JSON.parse(readFileSync(path.join(ROOT, "locale", "en.json"), "utf8"));
+  for (const [key, value] of Object.entries(en)) {
+    if (!/^(agent|skill|extTools|aria)\./.test(key)) continue;
+    assert.equal(typeof value, "string", key);
+    assert.doesNotMatch(value, /[\u4e00-\u9fff]/, `${key} still contains Chinese`);
+  }
+  for (const key of [
+    "auto.0cfa7d08",
+    "auto.2aadd3e0",
+    "auto.30554db4",
+    "auto.4e5f90ff",
+    "auto.5d581564",
+    "auto.6654580f",
+    "auto.696a053c",
+    "auto.6f0b5353",
+    "auto.857716d4",
+    "auto.89694108",
+    "auto.8bdc444e",
+    "auto.8ddc1207",
+    "auto.a5fcdb5c",
+    "auto.adc7ed8e",
+    "auto.b0b64f58",
+    "auto.b8036203",
+    "auto.becd75cc",
+    "auto.c31dcd2a",
+    "auto.f027c1d7",
+  ]) {
+    assert.doesNotMatch(en[key], /[\u4e00-\u9fff]/, `${key} still contains Chinese`);
+  }
+});
+
 function walkFiles(dir) {
   const results = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

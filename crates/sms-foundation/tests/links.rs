@@ -4,6 +4,8 @@ use std::path::Path;
 use sms_foundation::links::{
     create_dir_link, read_link_target, remove_link, remove_tree_no_follow, resolve_link_target,
 };
+#[cfg(windows)]
+use sms_foundation::paths::is_link_like;
 use sms_foundation::test_env::scoped_tempdir as tempdir;
 
 #[test]
@@ -56,4 +58,48 @@ fn relative_link_targets_are_resolved_from_the_link_parent() {
     fs::create_dir_all(link.parent().unwrap()).unwrap();
     let resolved = resolve_link_target(&link, Path::new("../unified/alpha")).unwrap();
     assert_eq!(resolved, fs::canonicalize(&target).unwrap_or(target));
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_junction_is_a_reparse_directory_and_keeps_target_intact() {
+    let temp = tempdir().unwrap();
+    let target = temp.path().join("target");
+    fs::create_dir_all(&target).unwrap();
+    fs::write(target.join("SKILL.md"), "# skill\n").unwrap();
+    let link = temp.path().join("client").join("alpha");
+
+    create_dir_link(&link, &target).unwrap();
+
+    assert!(is_link_like(&fs::symlink_metadata(&link).unwrap()));
+    assert!(fs::metadata(&link).unwrap().is_dir());
+    assert_eq!(
+        fs::canonicalize(read_link_target(&link).unwrap()).unwrap(),
+        fs::canonicalize(&target).unwrap()
+    );
+    assert_eq!(
+        fs::read_to_string(link.join("SKILL.md")).unwrap(),
+        "# skill\n"
+    );
+
+    remove_link(&link).unwrap();
+    assert!(!link.exists());
+    assert_eq!(
+        fs::read_to_string(target.join("SKILL.md")).unwrap(),
+        "# skill\n"
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_junction_requires_an_existing_directory_target() {
+    let temp = tempdir().unwrap();
+    let target = temp.path().join("target.txt");
+    fs::write(&target, "file").unwrap();
+    let link = temp.path().join("client").join("alpha");
+
+    let error = create_dir_link(&link, &target).unwrap_err();
+
+    assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+    assert!(!link.exists());
 }

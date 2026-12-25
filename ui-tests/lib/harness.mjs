@@ -422,8 +422,8 @@ export function defaultExternalTools() {
     tools: [
       {
         id: "internal_cli",
-        label: "内置 CLI",
-        feature: "核心扫描与写入",
+        label: "internal_cli",
+        feature: "core.cli",
         state: "available",
         path: "~/synthetic/bin/skill-mcp-studio-cli",
         version: "1.0.0",
@@ -434,7 +434,7 @@ export function defaultExternalTools() {
       {
         id: "git",
         label: "Git",
-        feature: "Git 技能源",
+        feature: "skills.git",
         state: "available",
         path: "/usr/bin/git",
         version: "2.39.0",
@@ -445,7 +445,7 @@ export function defaultExternalTools() {
       {
         id: "node",
         label: "Node",
-        feature: "技能市场工具",
+        feature: "skills.market",
         state: "available",
         path: "/usr/bin/node",
         version: "20.20.2",
@@ -456,7 +456,7 @@ export function defaultExternalTools() {
       {
         id: "skills",
         label: "npx skills@1.12.1",
-        feature: "技能安装与更新",
+        feature: "skills.market",
         state: "available",
         path: "/usr/bin/npx",
         version: "1.12.1",
@@ -467,7 +467,7 @@ export function defaultExternalTools() {
       {
         id: "pnpm",
         label: "pnpm",
-        feature: "DSH 插件管理",
+        feature: "dsh.plugins",
         state: "too_old",
         path: "/usr/bin/pnpm",
         version: "7.0.0",

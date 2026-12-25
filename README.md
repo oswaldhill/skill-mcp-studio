@@ -21,7 +21,7 @@ Python 运行时、旧打包器或旧扫描脚本。
 - Rust 源码模块：<!--stats:rust-modules-->128<!--/stats--> 个（兼容标记
   <!--stats:core-modules-->128<!--/stats-->）
 - Rust 测试文件：<!--stats:test-files-->109<!--/stats--> 个，测试函数
-  <!--stats:rust-tests-->793<!--/stats--> 项
+  <!--stats:rust-tests-->800<!--/stats--> 项
 - CLI 参数：<!--stats:cli-options-->235<!--/stats--> 个（230 个兼容参数 + 5 个清理参数）
 - 管理台：<!--stats:gui-pages-sidebar-->8<!--/stats--> 个侧栏页面，
   <!--stats:gui-pages-total-->8<!--/stats--> 个页面容器

@@ -38,6 +38,39 @@ async function clickPaletteItem(page, label) {
   await page.clickContaining("#pop-root .pal-item", label);
 }
 
+async function visibleChinese(page, selector) {
+  return page.evaluate(`(() => {
+    const root = document.querySelector(${JSON.stringify(selector)});
+    if (!root) return [{ missing: ${JSON.stringify(selector)} }];
+    const out = [];
+    const visible = (el) => {
+      const rect = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return rect.width > 0 && rect.height > 0
+        && style.display !== "none" && style.visibility !== "hidden";
+    };
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      const text = String(node.nodeValue || "").replace(/\\s+/g, " ").trim();
+      if (!text || !/[\\u4e00-\\u9fff]/.test(text)) continue;
+      const el = node.parentElement;
+      if (!el || !visible(el)) continue;
+      out.push({ kind: "text", tag: el.tagName, text: text.slice(0, 160) });
+    }
+    for (const el of root.querySelectorAll("*")) {
+      if (!visible(el)) continue;
+      for (const attr of ["title", "aria-label", "placeholder", "data-tip"]) {
+        const value = el.getAttribute(attr);
+        if (value && /[\\u4e00-\\u9fff]/.test(value)) {
+          out.push({ kind: attr, tag: el.tagName, text: value.slice(0, 200) });
+        }
+      }
+    }
+    return out;
+  })()`);
+}
+
 main(async (browser) => {
   const server = await startStaticServer();
   const page = await openApp(browser, server.url);
@@ -202,6 +235,12 @@ main(async (browser) => {
 
     const englishSnapshot = defaultSnapshot();
     englishSnapshot.settings.language = "en";
+    englishSnapshot.discovered_candidates = [{
+      name: "Codex",
+      type: "AI Agent",
+      config_path: "~/synthetic/codex/config.toml",
+      skills_paths: ["~/synthetic/codex/skills"],
+    }];
     const englishPage = await openApp(browser, server.url, { snapshot: englishSnapshot });
     try {
       await englishPage.waitFor(`document.title === "Skill MCP Studio · Dashboard"`);
@@ -217,6 +256,74 @@ main(async (browser) => {
       );
       const legend = await englishPage.text("#skill-legend");
       assert.match(legend, /skill-capable clients/);
+
+      await englishPage.click("#nav-agents");
+      await englishPage.waitFor(
+        `!document.querySelector("#page-agents").classList.contains("hidden")`,
+      );
+      assert.equal(
+        await englishPage.evaluate(
+          `Boolean(document.querySelector("#page-agents .agent-notice"))`,
+        ),
+        false,
+        "registered/installed clients must not show the new-client notice",
+      );
+      assert.deepEqual(
+        await visibleChinese(englishPage, "#page-agents"),
+        [],
+        "English clients page must not show Chinese copy",
+      );
+
+      await englishPage.click('[data-hview="list"]');
+      await englishPage.waitFor(`Boolean(document.querySelector("#page-agents tr[data-row-open]"))`);
+      assert.deepEqual(
+        await visibleChinese(englishPage, "#page-agents"),
+        [],
+        "English clients list must not show Chinese copy",
+      );
+      await englishPage.evaluate(
+        `document.querySelector("#page-agents tr[data-row-open]")?.click()`,
+      );
+      await englishPage.waitFor(`Boolean(document.querySelector("#modal-root .ad-modal"))`);
+      assert.deepEqual(
+        await visibleChinese(englishPage, "#modal-root"),
+        [],
+        "English client detail must not show Chinese copy",
+      );
+      await englishPage.evaluate(`document.querySelector("#ad-close")?.click()`);
+
+      await englishPage.click("#nav-skills");
+      await englishPage.waitFor(
+        `!document.querySelector("#page-skills").classList.contains("hidden")`,
+      );
+      assert.deepEqual(
+        await visibleChinese(englishPage, "#page-skills"),
+        [],
+        "English skills page must not show Chinese copy",
+      );
+      await englishPage.evaluate(
+        `document.querySelector("#page-skills .skill-row, #page-skills .skill-card")?.click()`,
+      );
+      await englishPage.waitFor(`Boolean(document.querySelector("#modal-root .sheet"))`);
+      assert.deepEqual(
+        await visibleChinese(englishPage, "#modal-root"),
+        [],
+        "English skill detail must not show Chinese copy",
+      );
+      await englishPage.evaluate(`document.querySelector("#sk-close")?.click()`);
+
+      await englishPage.click("#nav-settings");
+      await englishPage.waitFor(
+        `!document.querySelector("#page-settings").classList.contains("hidden")`,
+      );
+      await englishPage.waitFor(
+        `Boolean(document.querySelector("#external-tools-body .external-tool-row"))`,
+      );
+      assert.deepEqual(
+        await visibleChinese(englishPage, "#external-tools-card"),
+        [],
+        "English external tools card must not show Chinese copy",
+      );
     } finally {
       await englishPage.close();
     }

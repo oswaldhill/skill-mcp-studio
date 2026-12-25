@@ -54,7 +54,7 @@ use crate::ai_host::AiHost;
 use crate::background::{BackgroundPatrol, PatrolRunner};
 use crate::cleanup::CleanupService;
 use crate::diagnostics::{
-    collect_external_tool_status, discover_external_tool_inputs, ExternalToolInputs,
+    collect_external_tool_status_with_language, discover_external_tool_inputs, ExternalToolInputs,
     ServiceDiagnosticProbe,
 };
 use crate::jobs::{JobId, JobRegistry, JobStatus};
@@ -1273,6 +1273,20 @@ impl ServiceCore {
         let config = self.load_config()?;
         let view = config_view_from_value(&self.paths, &config)?;
         let scan = scan_skills_for(&self.paths, &config, &view)?;
+        let registered_clients: BTreeSet<String> = view
+            .clients
+            .iter()
+            .map(|client| sms_config::registry::normalized_name(&client.name))
+            .collect();
+        let discovered_candidates = scan
+            .clients
+            .iter()
+            .filter(|candidate| {
+                !registered_clients
+                    .contains(&sms_config::registry::normalized_name(&candidate.name))
+            })
+            .cloned()
+            .collect();
         let unified = view.unified_skills_dir.clone().unwrap_or_default();
         let dsh = scan_profiles(self.dsh_paths.profiles_dir());
         let mcp = sms_mcp::build_mcp_workspace(&self.paths, &config)?;
@@ -1285,6 +1299,7 @@ impl ServiceCore {
             .with_app(crate::version::current())
             .with_dsh(dsh)
             .with_mcp_workspace(mcp)
+            .with_discovered_candidates(discovered_candidates)
             .with_generated_at(self.clock.now());
         if let Some(profile) = profile.map(str::trim).filter(|value| !value.is_empty()) {
             builder = builder.with_active_profile(profile);
@@ -1527,7 +1542,13 @@ impl ServiceCore {
             .external_tools
             .clone()
             .unwrap_or_else(|| discover_external_tool_inputs(&self.paths));
-        collect_external_tool_status(self.process.as_ref(), &inputs, cancel).await
+        let english = self
+            .load_config()
+            .ok()
+            .map(|config| sms_config::is_english(sms_config::locale::read_setting(&config)))
+            .unwrap_or(false);
+        collect_external_tool_status_with_language(self.process.as_ref(), &inputs, cancel, english)
+            .await
     }
 }
 

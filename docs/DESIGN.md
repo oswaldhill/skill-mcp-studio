@@ -1074,9 +1074,10 @@ HTML 里写死的 `0` 上 —— 其余三项启动即有数字，唯独它显�
 | 客户端页 | `skills_enabled_count / skills_total` | 该客户端已接入的统一技能数 / 统一仓库技能总数（单客户端的覆盖率） |
 | 技能页 | `enabled / clients_states.length` | 已挂载该技能的客户端数 / 参与技能统计的已安装或仅配置客户端数 |
 | 清理面板 | `enabled_count / total_clients` | 与技能页同分母：只统计有技能目录且本机可识别的客户端 |
+| AI 顾问 inventory | `enabled_clients / total_clients` | `total_clients` 与技能页/清理面板同源（`snapshot.skills.clients_states.length`），不是全部注册客户端数 |
 
 客户端页的 `1/10` 与技能页/清理面板的 `1/3` 可以是不同轴；技能页和清理面板
-必须给出相同的客户端分母。UI 标签与 `title` 明确写出分母，清理面板另有口径
+必须给出相同的客户端分母，AI inventory 也沿用这一分母。UI 标签与 `title` 明确写出分母，清理面板另有口径
 说明；`crates/sms-skills/tests/cleanup.rs` 与 `ui-tests/gui_helpers.test.mjs`
 守住分母过滤与文案。
 

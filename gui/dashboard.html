@@ -4452,7 +4452,7 @@
       </button>
       <button class="nav-item" data-page="dsh" id="nav-dsh">
         <svg class="nv-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4M15 3h4a2 2 0 0 1 2 2v4M9 21H5a2 2 0 0 1-2-2v-4M15 21h4a2 2 0 0 0 2-2v-4"/><circle cx="12" cy="12" r="2.5"/></svg>
-        <span data-i18n="nav.dsh">DSH 插件</span><span class="count" id="count-dsh" title="DSH 插件总数（进页后读取）">0</span>
+        <span data-i18n="nav.dsh">DSH 插件</span><span class="count" id="count-dsh" title="DSH 插件总数（进页后读取）" data-i18n-title="nav.dshCountTitle">0</span>
       </button>
       <button class="nav-item" data-page="advisor" id="nav-advisor">
         <svg class="nv-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M18 15l.8 2L21 17.8l-2.2.8L18 21l-.8-2.4L15 17.8l2.2-.8z"/></svg>
@@ -4555,10 +4555,10 @@
                两种输入，弹窗里一个输入框同时接受关键词与仓库地址，自动分流。
                保留 action 名 `open-market`（既有测试与探测依赖它），
                只改用户看到的文案。 -->
-          <button class="ghost" data-action="open-market" title="搜技能名，或粘贴 GitHub 仓库地址后勾选安装" data-i18n="btn.installSkill">安装技能</button>
-          <button class="ghost" data-action="refresh-skills" title="重新拉取技能清单" data-i18n="btn.refreshSkills">刷新技能</button>
+          <button class="ghost" data-action="open-market" title="搜技能名，或粘贴 GitHub 仓库地址后勾选安装" data-i18n-title="skills.marketOpenTitle" data-i18n="btn.installSkill">安装技能</button>
+          <button class="ghost" data-action="refresh-skills" title="重新拉取技能清单" data-i18n-title="skills.refreshTitle" data-i18n="btn.refreshSkills">刷新技能</button>
           <button class="btn-soft hidden" data-action="skill-upgrade-all" id="skill-upgrade-all-btn" title="按顺序逐个升级全部「有更新」的技能（每个先备份）" data-i18n="btn.upgradeAll">一键升级</button>
-          <button class="primary" data-action="skill-check-updates" title="只读检查：本地版本 vs 远端最新版（不修改任何技能）" data-i18n="btn.checkUpdates">检查更新</button>
+          <button class="primary" data-action="skill-check-updates" title="只读检查：本地版本 vs 远端最新版（不修改任何技能）" data-i18n-title="skills.checkUpdatesTitle" data-i18n="btn.checkUpdates">检查更新</button>
           <button class="btn-soft page-more" data-action="skills-more" aria-haspopup="menu" aria-expanded="false" aria-label="更多技能操作" data-i18n-aria="aria.moreSkillOps" data-i18n="btn.more">更多</button>
         </div>
       </div>
@@ -4683,7 +4683,7 @@
           <button class="btn-soft" data-action="market-close" data-i18n="btn.close">关闭</button>
         </div>
         <div class="market-toolbar">
-          <input type="text" id="market-query" placeholder="搜技能名，或粘贴 GitHub 仓库地址（https://github.com/owner/repo）" aria-label="搜索技能市场或粘贴 GitHub 地址" data-i18n-aria="aria.searchMarket" />
+          <input type="text" id="market-query" placeholder="搜技能名，或粘贴 GitHub 仓库地址（https://github.com/owner/repo）" data-i18n-placeholder="ph.marketQuery" aria-label="搜索技能市场或粘贴 GitHub 地址" data-i18n-aria="aria.searchMarket" />
           <input type="text" id="market-owner" class="market-owner-input" placeholder="限定作者（可选）" data-i18n-placeholder="ph.limitAuthor" aria-label="限定作者/组织" data-i18n-aria="aria.limitAuthor" />
           <button class="btn-soft" data-action="market-search" data-i18n="btn.search">搜索</button>
           <button class="btn-soft" data-action="market-check" data-i18n="btn.checkUpdates">检查更新</button>
@@ -5281,7 +5281,7 @@
   </main>
 </div>
 
-<dialog id="modal-root" class="modal-layer" aria-label="对话框"></dialog>
+<dialog id="modal-root" class="modal-layer" aria-label="对话框" data-i18n-aria="aria.dialog"></dialog>
 <dialog id="busy-root" class="busy-backdrop hidden" aria-label="任务进行中">
   <div class="modal cfm-card task-card">
     <div class="task-spinner"></div>
@@ -5521,7 +5521,9 @@ const SMS = (() => {
     }
 
     function linkFormText(f) {
-      return f === "root" ? "整目录链接" : (f === "per_skill" ? "逐技能链接" : (f === "mixed" ? "未链接（独立目录）" : "无数据"));
+      return f === "root" ? t("agent.linkFormRoot")
+        : (f === "per_skill" ? t("agent.linkFormPerSkill")
+          : (f === "mixed" ? t("agent.linkFormMixed") : t("agent.linkFormNa")));
     }
 
     // `t` 一并导出：IIFE 外（如 DSH_KIND_LABEL 的 getter）需要它取翻译。
@@ -6684,15 +6686,21 @@ const SMS = (() => {
       const fmt = (iso) => new Date(iso).toLocaleString("zh-CN", {
         year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
       });
-      const localText = localVer || (localTime ? fmt(localTime) : "未知");
+      const localText = localVer || (localTime ? fmt(localTime) : t("common.unknown"));
       if (!upd) {
-        return `<span class="tag" title="还没有执行过更新检查：点工具栏「检查更新」后这里会显示版本或提交日期" data-i18n="state.unchecked">${t("state.unchecked")}</span>`;
+        return `<span class="tag" title="${escapeHtml(t("skill.syncUncheckedTip"))}" data-i18n="state.unchecked">${t("state.unchecked")}</span>`;
       }
-      const remoteText = upd.remote || (upd.remoteTime ? fmt(upd.remoteTime) : "未知");
-      const what = upd.sourceForm === "repo" ? "上游仓库基准" : "上游该技能路径";
+      const remoteText = upd.remote || (upd.remoteTime ? fmt(upd.remoteTime) : t("common.unknown"));
+      const what = upd.sourceForm === "repo" ? t("skill.syncRemoteRepo") : t("skill.syncRemotePath");
       // 后端标记 stale = 本轮没拉到真实远端，结论基于可能过期的本地基准
-      const staleNote = upd.stale ? "\n注意：本轮未拉到真实远端，基准可能过期" : "";
-      const tip = `本地：${localText}\n${what}：${remoteText}${staleNote}${upd.note ? "\n" + upd.note : ""}`;
+      const staleNote = upd.stale ? `\n${t("skill.syncStaleNote")}` : "";
+      const tip = t("skill.syncTip", {
+        local: localText,
+        source: what,
+        remote: remoteText,
+        stale: staleNote,
+        note: upd.note ? `\n${upd.note}` : "",
+      });
       // 框内文字：优先版本号，其次提交日期。
       //
       // 日期**不能**用 MM/DD（2026-11-28 评审 U1）：该格式与「启用」列的 `N/M`
@@ -6708,12 +6716,12 @@ const SMS = (() => {
       // "11月17日" 本身就与「启用」列的 `5/5` 形态完全不同，无需再加前缀词。
       // 早先加过「提交 」两字，实测使标签超出 10% 的列宽约 12px，把「用途」列的开头
       // 文字压住（2026-11-29 用户截图报障）—— 语义足够时不该用长度换。
-      const label = upd.remote || shortDate || "未知";
+      const label = upd.remote || shortDate || t("common.unknown");
       if (upd.state === "outdated") {
-        return `<span class="tag warn tag-upgradable" data-skill-upgrade="${escapeHtml((meta && meta.name) || "")}" role="button" tabindex="0" title="${escapeHtml(tip + "\n远端有新提交，点击升级")}">${escapeHtml(label)}</span>`;
+        return `<span class="tag warn tag-upgradable" data-skill-upgrade="${escapeHtml((meta && meta.name) || "")}" role="button" tabindex="0" title="${escapeHtml(tip + "\n" + t("skill.syncOutdatedTip"))}">${escapeHtml(label)}</span>`;
       }
       if (upd.state === "repo_outdated") {
-        return `<span class="tag warn" title="${escapeHtml(tip + "\n上游有新提交，请在仓库里同步（不走市场升级）")}">${escapeHtml(label)}</span>`;
+        return `<span class="tag warn" title="${escapeHtml(tip + "\n" + t("skill.syncRepoOutdatedTip"))}">${escapeHtml(label)}</span>`;
       }
       if (upd.state === "current") {
         return `<span class="tag ok" title="${escapeHtml(tip)}">${escapeHtml(label)}</span>`;
@@ -6760,7 +6768,7 @@ const SMS = (() => {
 
       const shown = list.filter((s) => (!q || String(s).toLowerCase().includes(q)) && matchSeg(s) && matchCat(s));
       const fcount = $("skill-filter-count");
-      if (fcount) fcount.textContent = q ? `匹配 ${shown.length} / ${list.length}` : `${shown.length} / ${list.length}`;
+      if (fcount) fcount.textContent = q ? t("skill.filterCount", { shown: shown.length, total: list.length }) : `${shown.length} / ${list.length}`;
 
       // 渲染分类筛选 chips（数据变化时刷新计数）
       renderSkillCatChips(list);
@@ -6903,10 +6911,10 @@ const SMS = (() => {
             : "";
           const nameLine = `<span class="sk-name-text" title="${escapeHtml(s)}">${escapeHtml(skillDisplayName(s))}</span>` + (r.isContainer ? nestCountBadge(r.children.length) : "");
           return `<div class="skill-card" data-skill="${escapeHtml(s)}" role="button" tabindex="0" title="${escapeHtml(t("skill.viewDetail"))}">
-            <div class="sk-top"><span class="sk-cat">${escapeHtml(t(r.cat))}</span><span class="sk-top-right"><span class="sk-count ${r.countCls}" title="${r.enabled} / ${r.total} 个客户端已启用">${r.enabled}/${r.total} 启用</span>${skillKebab(s)}</span></div>
+            <div class="sk-top"><span class="sk-cat">${escapeHtml(t(r.cat))}</span><span class="sk-top-right"><span class="sk-count ${r.countCls}" title="${escapeHtml(t("skill.enabledOf", { e: r.enabled, t: r.total }))}">${r.enabled}/${r.total} ${escapeHtml(t("skill.enabledShort"))}</span>${skillKebab(s)}</span></div>
             <div class="sk-name">${nameLine}</div>
             ${homeBtn}
-            <div class="sk-usage">${escapeHtml(r.usage) || "（无描述）"}</div>
+            <div class="sk-usage">${escapeHtml(r.usage) || escapeHtml(t("skill.noDescription"))}</div>
           </div>`;
         }).join("");
       }
@@ -7268,9 +7276,9 @@ const SMS = (() => {
       const meta = skills.skill_meta || {};
       const nesting = skills.skill_nesting || {};
       const d = meta[skill] || {};
-      const desc = d.description || "（无描述）";
+      const desc = d.description || t("skill.noDescription");
       const dispName = (d.name || "").trim() || skill;
-      const srcPath = (skills.unified_dir || "无") + "/" + skill;
+      const srcPath = (skills.unified_dir || t("state.none")) + "/" + skill;
       const triggers = skillTriggers(d.description || "");
       const triggerChips = triggers.length
         ? `<div class="sh-triggers">${triggers.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join("")}</div>`
@@ -7280,7 +7288,7 @@ const SMS = (() => {
         : "";
       const children = nesting[skill] || [];
       const nestHtml = children.length
-        ? `<h4 class="sheet-section-title">子技能（${children.length}）</h4>
+        ? `<h4 class="sheet-section-title">${escapeHtml(t("skill.nChildren", { n: children.length }))}</h4>
            <div class="sheet-nest">` + children.map((rel) => {
              const nm = nestedSkillName(rel);
              return `<div class="sheet-nest-item" title="${escapeHtml(rel)}"><span class="sn-name">${escapeHtml(nm)}</span><span class="sn-path">${escapeHtml(rel)}</span></div>`;
@@ -7290,21 +7298,21 @@ const SMS = (() => {
         ? cs.map((c) => {
             const st = (c.states || {})[skill];
             const isOn = st === "enabled";
-            const label = st === "enabled" ? "已启用" : (st === "disabled" ? "已禁用" : "未挂载");
+            const label = st === "enabled" ? t("skill.stateEnabled") : (st === "disabled" ? t("skill.stateDisabled") : t("skill.stateNotMounted"));
             const labelCls = st === "enabled" ? "ok-true" : (st === "disabled" ? "ok-false" : "ok-na");
             return `<div class="client-state-row" data-skill="${escapeHtml(skill)}" data-client="${escapeHtml(c.name)}">
               <span class="cr-name" title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</span>
               <span class="cr-state" style="${st === "disabled" ? "color:var(--warn)" : ""}">${escapeHtml(label)}</span>
-              <button type="button" class="switch" role="switch" aria-checked="${isOn ? "true" : "false"}" aria-label="切换 ${escapeHtml(skill)} 在 ${escapeHtml(c.name)} 的启用状态">
+              <button type="button" class="switch" role="switch" aria-checked="${isOn ? "true" : "false"}" aria-label="${escapeHtml(t("aria.toggleSkill", { skill, client: c.name }))}">
                 <span class="sw-track"></span><span class="sw-knob"></span>
               </button>
             </div>`;
           }).join("")
         : '<div class="empty" style="margin:0">' + t("auto.a5fcdb5c") + '</div>';
-      mountModal(`<div class="sheet-backdrop"><div class="sheet" role="dialog" aria-modal="true" aria-label="技能详情 ${escapeHtml(skill)}">
+      mountModal(`<div class="sheet-backdrop"><div class="sheet" role="dialog" aria-modal="true" aria-label="${escapeHtml(t("aria.skillDetail", { skill }))}">
         <div class="sheet-head">
           <div class="sh-wrap"><h3>${escapeHtml(dispName)}</h3><div class="sh-mono mono">${escapeHtml(skill)}</div><div class="sh-desc">${escapeHtml(desc)}</div>${triggerChips}${homeLink}</div>
-          <button class="sheet-close" id="sk-close" aria-label="关闭">${ICONS.cross}</button>
+          <button class="sheet-close" id="sk-close" aria-label="${escapeHtml(t("btn.close"))}">${ICONS.cross}</button>
         </div>
         <div class="sheet-body">
           <div class="sheet-actions">
@@ -7734,7 +7742,7 @@ const SMS = (() => {
           ".form-title, .cfm-title, .ad-name, .sheet-head h3, .prog-title, h3, h4"
         );
         const label = String((t && t.textContent) || "").trim().slice(0, 60);
-        card.setAttribute("aria-label", label || "对话框");
+        card.setAttribute("aria-label", label || t("aria.dialog"));
       }
       if (!card.hasAttribute("tabindex")) card.setAttribute("tabindex", "-1");
     }
@@ -10544,25 +10552,41 @@ const SMS = (() => {
      注：列表视图 `renderHomeListView` 尚依赖 `showAgentDetail`（它又依赖
      4 个写操作），待后续批次一起迁。 */
   const agents = (() => {
+    function unregisteredDiscoveredCandidates(snapshot) {
+      const candidates = (snapshot && Array.isArray(snapshot.discovered_candidates))
+        ? snapshot.discovered_candidates
+        : [];
+      const registered = new Set(
+        ((snapshot && Array.isArray(snapshot.agents)) ? snapshot.agents : [])
+          .map((agent) => String((agent && agent.name) || "").trim().toLowerCase())
+          .filter(Boolean),
+      );
+      return candidates.filter((candidate) => {
+        const name = String((candidate && candidate.name) || "").trim();
+        if (!name || candidate.registered === true) return false;
+        return !registered.has(name.toLowerCase());
+      });
+    }
+
     function renderAgents() {
       const agents = _agentsForPanel();
       const visible = agents.filter((a) => a.install_state !== "none");
       $("count-agents").textContent = visible.length;
       const el = $("agents-list");
 
-      const discovered = (SNAP && SNAP.discovered_candidates) || [];
+      const discovered = unregisteredDiscoveredCandidates(SNAP);
       let discHtml = "";
       if (discovered.length) {
         discHtml = `<div class="agent-notice" role="status">
-          <div class="an-body">自动发现 ${discovered.length} 个新客户端（尚未纳入注册表）：${discovered.map((d) => `<span class="tag">${escapeHtml(d.name)}</span>`).join(" ")}
-            <div class="an-note">${t("auto.discoverHint")}<code>--add-client &lt;name&gt;</code>。</div>
+          <div class="an-body">${t("agent.discoveredNotice", { n: discovered.length })}${discovered.map((d) => `<span class="tag">${escapeHtml(d.name)}</span>`).join(" ")}
+            <div class="an-note">${t("auto.discoverHint")}<code>--add-client &lt;name&gt;</code></div>
           </div></div>`;
       }
       if (!visible.length) { el.innerHTML = discHtml + '<div class="empty">' + t("auto.c31dcd2a") + '</div>'; return; }
 
       // 顶部工具栏：搜索 + 分类筛选 chips（与设置页同名同序）+ 卡片/列表切换
       const typeCount = {};
-      visible.forEach((a) => { const k = a.type || "其他"; typeCount[k] = (typeCount[k] || 0) + 1; });
+      visible.forEach((a) => { const k = a.type || t("agent.typeOther"); typeCount[k] = (typeCount[k] || 0) + 1; });
       const typeOrder = ["AI Agent", "AI IDE", "IDE Plugin"];
       const chips = [`<button type="button" class="agent-chip ${homeType()==="all"?"active":""}" data-htype="all"><span data-i18n="filter.all">${t("filter.all")}</span><span class="chip-count">${visible.length}</span></button>`]
         .concat(typeOrder
@@ -10570,7 +10594,7 @@ const SMS = (() => {
           .map((k) => `<button type="button" class="agent-chip ${homeType()===k?"active":""}" data-htype="${escapeHtml(k)}">${escapeHtml(k)}<span class="chip-count">${typeCount[k]}</span></button>`))
         .join("");
       el.innerHTML = discHtml + `<div class="agent-toolbar">
-          <input type="text" class="agent-search" id="agent-home-search" placeholder="搜索名称或路径…" data-i18n-placeholder="ph.searchNamePath" aria-label="搜索 IDE / Agent" />
+          <input type="text" class="agent-search" id="agent-home-search" placeholder="${t("ph.searchNamePath")}" data-i18n-placeholder="ph.searchNamePath" aria-label="${t("agent.searchAria")}" />
           <span class="view-toggle" role="group" aria-label="视图切换" data-i18n-aria="aria.viewToggle">
             <button type="button" class="seg-btn" data-hview="cards" data-i18n="view.cards">${t("view.cards")}</button>
             <button type="button" class="seg-btn" data-hview="list" data-i18n="view.list">${t("view.list")}</button>
@@ -10618,10 +10642,14 @@ const SMS = (() => {
         });
       });
 
-      if (homeView() === "list") { renderHomeListView(""); return; }
+      if (homeView() === "list") {
+        renderHomeListView("");
+        try { applyI18n(el); } catch (e) { /* 语言未就绪时忽略 */ }
+        return;
+      }
       renderHomeCardsView("");
     
-        try { applyI18n(); } catch (e) { /* 语言未就绪时忽略 */ }}
+        try { applyI18n(el); } catch (e) { /* 语言未就绪时忽略 */ }}
 
     function bindHomeCardEvents() {
       const body = $("agent-home-body");
@@ -10639,10 +10667,11 @@ const SMS = (() => {
     function renderHomeCardsView(q) {
       const agents = _agentsForPanel();
       let list = agents.filter((a) => a.install_state !== "none");
-      const _hOrder = ["AI Agent", "AI IDE", "IDE Plugin", "其他"];
+      const otherType = t("agent.typeOther");
+      const _hOrder = ["AI Agent", "AI IDE", "IDE Plugin", otherType];
       list.sort((a, b) => {
-        const ka = a.type && _hOrder.indexOf(a.type) !== -1 ? a.type : "其他";
-        const kb = b.type && _hOrder.indexOf(b.type) !== -1 ? b.type : "其他";
+        const ka = a.type && _hOrder.indexOf(a.type) !== -1 ? a.type : otherType;
+        const kb = b.type && _hOrder.indexOf(b.type) !== -1 ? b.type : otherType;
         const d = _hOrder.indexOf(ka) - _hOrder.indexOf(kb);
         if (d !== 0) return d;
         return (a.name || "").localeCompare(b.name || "");
@@ -10650,7 +10679,7 @@ const SMS = (() => {
       if (q) list = list.filter((a) =>
         [a.name, a.type, ...(a.app_paths||[]), ...(a.cli_paths||[]), ...(a.config_paths||[])]
           .join(" ").toLowerCase().includes(q));
-      if (homeType() !== "all") list = list.filter((a) => (a.type || "其他") === homeType());
+      if (homeType() !== "all") list = list.filter((a) => (a.type || otherType) === homeType());
       const body = $("agent-home-body");
 
       const evRow = (kind, arr, versions) => {
@@ -10665,9 +10694,9 @@ const SMS = (() => {
         } else {
           const all = paths.join(", ");
           const multi = paths.length > 1;
-          const verBadge = (i) => (vers[i] ? `<span class="ac-path-ver" title="版本">${escapeHtml(vers[i])}</span>` : "");
-          const pathVal = (p) => `<span class="ac-path-val" title="${escapeHtml(all)}（点击复制）">${escapeHtml(p)}</span>`;
-          const collapsed = `<div class="ac-path-collapsed"><div class="ac-path-item">${pathVal(paths[0])}<span class="ac-path-badges">${verBadge(0)}${multi ? `<button type="button" class="ac-path-more" data-toggle aria-label="展开全部路径">+${paths.length - 1}</button>` : ""}</span></div></div>`;
+          const verBadge = (i) => (vers[i] ? `<span class="ac-path-ver" title="${t("agent.pathVersion")}">${escapeHtml(vers[i])}</span>` : "");
+          const pathVal = (p) => `<span class="ac-path-val" title="${escapeHtml(t("agent.pathCopyTip", { path: all }))}">${escapeHtml(p)}</span>`;
+          const collapsed = `<div class="ac-path-collapsed"><div class="ac-path-item">${pathVal(paths[0])}<span class="ac-path-badges">${verBadge(0)}${multi ? `<button type="button" class="ac-path-more" data-toggle aria-label="${t("agent.expandAllPaths")}">+${paths.length - 1}</button>` : ""}</span></div></div>`;
           const expanded = multi
             ? `<div class="ac-path-expanded">${paths.map((p, i) => `<div class="ac-path-item">${pathVal(p)}<span class="ac-path-badges">${verBadge(i)}</span></div>`).join("")}<button type="button" class="ac-path-collapse" data-toggle>${t("auto.5d581564")}</button></div>`
             : "";
@@ -10697,9 +10726,9 @@ const SMS = (() => {
             sp.push(`<span class="tag ok" title="${escapeHtml(ratioTitle)}">${escapeHtml(ratioLabel)}</span>`);
           } else if (linked > 0) {
             sp.push(`<span class="tag warn" title="${escapeHtml(ratioTitle)}">${escapeHtml(ratioLabel)}</span>`);
-            sp.push(`<span class="tag" title="未链接到统一仓库的独立技能">${total - linked} 独立</span>`);
+            sp.push(`<span class="tag" title="${t("agent.standaloneTip")}">${escapeHtml(t("agent.standaloneCount", { n: total - linked }))}</span>`);
           } else {
-            sp.push('<span class="tag err" title="技能目录未链接到统一仓库，为独立目录">' + t("state.notUnified") + '</span>');
+            sp.push(`<span class="tag err" title="${t("agent.standaloneDirTip")}">${escapeHtml(t("state.notUnified"))}</span>`);
           }
           skillsHtml = sp.join("");
         }
@@ -10725,14 +10754,14 @@ const SMS = (() => {
           if (items.length <= DETAIL_MAX) return items.join("");
           const rest = items.length - DETAIL_MAX;
           return items.slice(0, DETAIL_MAX).join("")
-            + `<span class="mcp-more" title="另有 ${rest} 枚明细，点击该行查看">+${rest}</span>`;
+            + `<span class="mcp-more" title="${escapeHtml(t("agent.moreDetailsTip", { n: rest }))}">+${rest}</span>`;
         };
         if (!a.mcp_config_path) {
           // 没有配置文件不等于不支持：可能是「支持但在应用内手动接入」（如 ima.copilot）。
           // 只有显式判定为无能力时，才说「不支持」。
           mcpHtml = _supportsMcp(a)
             ? `<span class="tag" title="${escapeHtml(t("agent.manualTip"))}">${escapeHtml(t("agent.needsManual"))}</span>`
-            : '<span class="tag" title="该客户端不支持 MCP（非故障）">不支持</span>';
+            : `<span class="tag" title="${escapeHtml(t("agent.mcpUnsupportedTip"))}">${escapeHtml(t("agent.mcpUnsupported"))}</span>`;
         } else if (!scope.denominators.length) {
           mcpHtml = '<span class="tag">' + t("auto.8ddc1207") + '</span>';
         } else {
@@ -10749,16 +10778,16 @@ const SMS = (() => {
           const undeclared = states.filter((s) => s.configured && !scope.declared.includes(s.key)).map((s) => s.key);
           const modeTitle = a.has_explicit_attach
             ? (undeclared.length
-              ? `手动指定端点；其中 ${undeclared.join('、')} 已挂载但未申报，建议在「设置」中纳管`
-              : "手动指定端点")
-            : "自动挂载全部可用端点";
+              ? t("agent.mcpModeManualUndeclared", { keys: undeclared.join(t("agent.listSeparator")) })
+              : t("agent.mcpModeManual"))
+            : t("agent.mcpModeAuto");
           let countTag;
           if (configuredCount === total) {
-            countTag = `<span class="tag ok" title="${modeTitle}，${escapeHtml(t("tip.allEndpointsConfigured"))}">${escapeHtml(t("state.endpointsConfigured", { configured: configuredCount, total }))}</span>`;
+            countTag = `<span class="tag ok" title="${escapeHtml(modeTitle)}${t("agent.listSeparator")}${escapeHtml(t("tip.allEndpointsConfigured"))}">${escapeHtml(t("state.endpointsConfigured", { configured: configuredCount, total }))}</span>`;
           } else if (configuredCount > 0) {
-            countTag = `<span class="tag warn" title="${modeTitle}${escapeHtml(t("mcp.partConfiguredSuffix"))}">${escapeHtml(t("state.endpointsConfigured", { configured: configuredCount, total }))}</span>`;
+            countTag = `<span class="tag warn" title="${escapeHtml(modeTitle)}${escapeHtml(t("mcp.partConfiguredSuffix"))}">${escapeHtml(t("state.endpointsConfigured", { configured: configuredCount, total }))}</span>`;
           } else {
-            countTag = `<span class="tag err" title="${modeTitle}${escapeHtml(t("mcp.notConfiguredSuffix"))}">${escapeHtml(t("state.endpointsConfigured", { configured: configuredCount, total }))}</span>`;
+            countTag = `<span class="tag err" title="${escapeHtml(modeTitle)}${escapeHtml(t("mcp.notConfiguredSuffix"))}">${escapeHtml(t("state.endpointsConfigured", { configured: configuredCount, total }))}</span>`;
           }
           const probeStates = (SNAP && SNAP.mcp && SNAP.mcp.endpoint_status) || {};
           const keyTags = states.map(({ key, configured, rec }) => {
@@ -10768,14 +10797,14 @@ const SMS = (() => {
               const st = probeStates[key] || null;
               const probe = (st && st.probe) || null;
               const verdict = probe ? probeVerdict(probe) : probeVerdictFromRecord(rec);
-              const probeTxt = verdict === "ok" ? "端点探活通过"
-                : (verdict === "unknown" ? "端点尚未探活" : "端点探活未通过");
-              const probeErr = probe && probe.error ? `：${probe.error}` : "";
+              const probeTxt = verdict === "ok" ? t("agent.probeOk")
+                : (verdict === "unknown" ? t("agent.probeUnknown") : t("agent.probeFailed"));
+              const probeDetail = probe && probe.error ? `${probeTxt}: ${probe.error}` : probeTxt;
               const probeCls = verdict === "ok" ? "ok" : (verdict === "unknown" ? "" : "warn");
-              return `<span class="tag ${probeCls}" title="${escapeHtml(t("agent.keyConfiguredTip", { probe: probeTxt }))}${escapeHtml(probeErr)}">${escapeHtml(t("agent.keyConfigured", { key }))}</span>`;
+              return `<span class="tag ${probeCls}" title="${escapeHtml(t("agent.keyConfiguredTip", { probe: probeDetail }))}">${escapeHtml(t("agent.keyConfigured", { key }))}</span>`;
             }
-            const reason = rec ? "该端点未在设置中正确配置" : "该端点无此客户端审计记录";
-            return `<span class="tag err" title="${reason}">${escapeHtml(key)} 未设置</span>`;
+            const reason = rec ? t("agent.keyNotConfiguredTip") : t("agent.keyNoRecordTip");
+            return `<span class="tag err" title="${escapeHtml(reason)}">${escapeHtml(t("agent.keyNotConfigured", { key }))}</span>`;
           });
           mcpHtml = countTag + foldDetails(keyTags);
         }
@@ -10786,7 +10815,7 @@ const SMS = (() => {
         const unmN = inv.filter((e) => (e.classification || "unmanaged") === "unmanaged").length;
         // 旧通道 / 未纳管：只用以计数收敛，不再逐枚铺满（它们本来就是「明细」）。
         const extraTags = [];
-        if (legN > 0) extraTags.push(`<button type="button" class="tag warn tag-btn" data-action="show-mcp-class" data-name="${escapeHtml(a.name)}" data-class="legacy" title="点击查看旧通道详情">${legN} 旧通道</button>`);
+        if (legN > 0) extraTags.push(`<button type="button" class="tag warn tag-btn" data-action="show-mcp-class" data-name="${escapeHtml(a.name)}" data-class="legacy" title="${escapeHtml(t("agent.legacyTip"))}">${escapeHtml(t("agent.legacyCount", { n: legN }))}</button>`);
         /* 重复端点提示（2026-12-04）。
            同一 URL 被两个键名写入配置时，用户在「已挂载」列（端点名）
            与「MCP 条目」列（配置键名）各看到一次，以为「删了又出现」。
@@ -10834,9 +10863,9 @@ const SMS = (() => {
           style="animation-delay:${Math.min(i * 40, 240)}ms">
           <div class="ac-head">
             <span class="ac-name">${escapeHtml(a.name)}</span>
-            <span class="ac-type">${escapeHtml(a.type || "未标注")}</span>
+            <span class="ac-type">${escapeHtml(a.type || t("agent.typeUnmarked"))}</span>
             ${statusChip}
-            <button class="kebab" type="button" data-name="${escapeHtml(a.name)}" aria-label="更多操作" aria-haspopup="menu">${ICONS.kebab}</button>
+            <button class="kebab" type="button" data-name="${escapeHtml(a.name)}" aria-label="${t("agent.moreActions")}" aria-haspopup="menu">${ICONS.kebab}</button>
           </div>
           <div class="ac-paths">
             ${evRow("app", a.app_paths, a.app_versions)}${evRow("cli", a.cli_paths, a.cli_versions)}${evRow("config", a.config_paths)}
@@ -10849,9 +10878,9 @@ const SMS = (() => {
         </article>`;
       };
 
-      const grouped = _groupBy(list, (a) => a.type || "其他");
+      const grouped = _groupBy(list, (a) => a.type || otherType);
       grouped.sort((a, b) => {
-        const o = ["AI Agent", "AI IDE", "IDE Plugin", "其他"];
+        const o = ["AI Agent", "AI IDE", "IDE Plugin", otherType];
         return o.indexOf(a[0]) - o.indexOf(b[0]);
       });
       const sections = grouped.map(([type, items]) => {
@@ -10870,7 +10899,7 @@ const SMS = (() => {
       }).join("");
 
       body.innerHTML = `<div class="agent-grid">${sections}</div>
-        <div class="note" style="margin-top:var(--sp-5)" ><span data-i18n="note.byInstallState">${t("note.byInstallState")}</span><span class="hint-q" role="img" tabindex="0" aria-label="关于主页展示规则" data-tip="分组与设置页注册表分类一致；APP / CLI / CONFIG 各自显示「有 / 无」。点击组标题可折叠，点击路径可复制，点「⋯」或「详情」查看操作。" title="分组与设置页注册表分类一致；APP / CLI / CONFIG 各自显示「有 / 无」。点击组标题可折叠，点击路径可复制，点「⋯」或「详情」查看操作。">?</span></div>`;
+        <div class="note" style="margin-top:var(--sp-5)" ><span data-i18n="note.byInstallState">${t("note.byInstallState")}</span><span class="hint-q" role="img" tabindex="0" aria-label="${escapeHtml(t("agent.viewHintAria"))}" data-tip="${escapeHtml(t("agent.viewHint"))}" title="${escapeHtml(t("agent.viewHint"))}">?</span></div>`;
       body.querySelectorAll(".agent-group-title").forEach((g) => {
         g.addEventListener("click", () => g.closest(".agent-group").classList.toggle("collapsed"));
       });
@@ -10882,19 +10911,19 @@ const SMS = (() => {
        修复 Skills」三个写操作（都走 runTaskModal + refreshBlocks）；
        showAgentDetail 渲染详情弹框；renderHomeListView 渲染列表视图。 */
     async function cleanupConfigFor(name) {
-      const ok = await confirmModal("删除客户端", `将在本机停用 ${name}（不删共享注册表）：删除残留配置与 skills 链接（统一仓库内容不受影响，配置会先备份）。仅适用于「仅配置」状态、无 app/cli 的客户端。继续？`, true, "删除");
+      const ok = await confirmModal(t("agent.removeClientTitle"), t("agent.removeClientConfirm", { name }), true, t("agent.removeClientAction"));
       if (!ok) return;
-      await runTaskModal(`删除 ${name}`, async () => {
+      await runTaskModal(t("agent.removeClientTask", { name }), async () => {
         try {
           const receipt = await invokeCommand("cleanup_config", { client: name, dry_run: false });
           const good = !!(receipt && receipt.status !== "failed" && receipt.status !== "blocked" && receipt.status !== "partial");
           return {
             ok: good,
-            message: good ? `${name} 删除完成` : `${name} 删除未完成`,
-            detail: receipt && receipt.id ? `回执 ${receipt.id}` : "",
+            message: good ? t("agent.removeClientDone", { name }) : t("agent.removeClientIncomplete", { name }),
+            detail: receipt && receipt.id ? t("agent.receipt", { id: receipt.id }) : "",
           };
         } catch (err) {
-          return { ok: false, message: "删除失败", detail: v1ErrorMessage(err) };
+          return { ok: false, message: t("agent.removeClientFailed"), detail: v1ErrorMessage(err) };
         }
       }, () => Promise.all([loadManagement(), loadAgentPolicyDataV1()]));
     }
@@ -10902,57 +10931,57 @@ const SMS = (() => {
     async function fixMcpFor(name) {
       const adapter = /^(workbuddy|codebuddy)$/i.test(name) ? "workbuddy" : /^(deepseek harness|dsh)$/i.test(name) ? "deepseek-harness" : null;
       console.info("[ops] fix-mcp target=", name, "from:", new Error().stack?.split("\n")[2]?.trim() || "unknown");
-      const ok = await confirmModal("修复 MCP 配置", `将对 ${name} 写入统一 Hermes MCP 配置（带备份）。继续？`, false);
+      const ok = await confirmModal(t("agent.fixMcpTitle"), t("agent.fixMcpConfirm", { name }), false);
       if (!ok) return;
-      await runTaskModal(`修复 ${name} 的 MCP`, async () => {
+      await runTaskModal(t("agent.fixMcpTask", { name }), async () => {
         try {
           const receipt = await invokeCommand("fix_mcp", { client: name, dry_run: false });
           const good = !!(receipt && receipt.status !== "failed" && receipt.status !== "partial" && receipt.status !== "blocked");
           return {
             ok: good,
-            message: good ? `${name} 的 MCP 配置已修复` : `${name} 的 MCP 配置未修复`,
-            detail: receipt && receipt.id ? `回执 ${receipt.id}` : "",
+            message: good ? t("agent.fixMcpDone", { name }) : t("agent.fixMcpIncomplete", { name }),
+            detail: receipt && receipt.id ? t("agent.receipt", { id: receipt.id }) : "",
           };
         } catch (err) {
-          return { ok: false, message: "MCP 配置修复失败", detail: v1ErrorMessage(err) };
+          return { ok: false, message: t("agent.fixMcpFailed"), detail: v1ErrorMessage(err) };
         }
       }, () => Promise.all([loadManagement(), loadMcpWorkspaceV1()]));
     }
 
     async function fixSkillsFor(name) {
       console.info("[ops] fix-skills target=", name, "from:", new Error().stack?.split("\n")[2]?.trim() || "unknown");
-      const ok = await confirmModal("修复 Skills 链接", `将对 ${name} 的 Skills 目录执行修复：把错误/缺失目录重建为指向统一仓库的链接（原目录会备份）。继续？`, false);
+      const ok = await confirmModal(t("agent.fixSkillsTitle"), t("agent.fixSkillsConfirm", { name }), false);
       if (!ok) return;
-      await runTaskModal(`修复 ${name} 的 Skills`, async () => {
+      await runTaskModal(t("agent.fixSkillsTask", { name }), async () => {
         try {
           const receipt = await invokeCommand("fix_skill_links", { client: name, dry_run: false });
           const good = !!(receipt && receipt.status !== "failed" && receipt.status !== "partial" && receipt.status !== "blocked");
           return {
             ok: good,
-            message: good ? `${name} 的 Skills 链接已修复` : `${name} 的 Skills 链接未修复`,
-            detail: receipt && receipt.id ? `回执 ${receipt.id}` : "",
+            message: good ? t("agent.fixSkillsDone", { name }) : t("agent.fixSkillsIncomplete", { name }),
+            detail: receipt && receipt.id ? t("agent.receipt", { id: receipt.id }) : "",
           };
         } catch (err) {
-          return { ok: false, message: "Skills 修复失败", detail: v1ErrorMessage(err) };
+          return { ok: false, message: t("agent.fixSkillsFailed"), detail: v1ErrorMessage(err) };
         }
       }, () => Promise.all([loadManagement(), loadSkillsSourceDataV1()]));
     }
 
     function showAgentDetail(name) {
       const a = (SNAP && SNAP.agents || []).find((x) => x.name === name);
-      if (!a) { showBanner("err", "未找到客户端 " + name); return; }
-      const type = a.type || "未分类";
+      if (!a) { showBanner("err", t("agent.notFound", { name })); return; }
+      const type = a.type || t("agent.unclassified");
       const isConfigOnly = a.install_state === "config_only";
       const stateChip = a.installed
-        ? '<span class="tag ok" data-i18n="filter.installed">已安装</span>'
-        : (isConfigOnly ? '<span class="tag warn">仅配置</span>' : '<span class="tag" data-i18n="filter.notInstalled">' + t("filter.notInstalled") + '</span>');
+        ? `<span class="tag ok" data-i18n="filter.installed">${escapeHtml(t("filter.installed"))}</span>`
+        : (isConfigOnly ? `<span class="tag warn">${escapeHtml(t("state.configOnly"))}</span>` : `<span class="tag" data-i18n="filter.notInstalled">${escapeHtml(t("filter.notInstalled"))}</span>`);
       const skillChip = !a.installed
-        ? '<span class="tag" data-i18n="filter.notInstalled">未安装</span>'
+        ? `<span class="tag" data-i18n="filter.notInstalled">${escapeHtml(t("filter.notInstalled"))}</span>`
         : (a.skills_compliant
-          ? `<span class="tag ok" title="已通过软链接/快捷方式链接到统一技能目录">${t("auto.0cfa7d08")}</span>`
+          ? `<span class="tag ok" title="${escapeHtml(t("agent.skillsLinkedTip"))}">${escapeHtml(t("auto.0cfa7d08"))}</span>`
           : (a.skills_dir_found
-            ? '<span class="tag warn" title="使用客户端各自的独立 Skill 目录，未链接到统一技能目录">独立目录</span>'
-            : '<span class="tag err" title="未找到 skills 目录">无目录</span>'));
+            ? `<span class="tag warn" title="${escapeHtml(t("agent.skillsSeparateTip"))}">${escapeHtml(t("agent.skillsSeparate"))}</span>`
+            : `<span class="tag err" title="${escapeHtml(t("tip.noSkillsDir"))}">${escapeHtml(t("state.noDir"))}</span>`));
       const aliases = Array.isArray(a.aliases) ? a.aliases : (a.aliases ? [a.aliases] : []);
       const aliasChips = aliases.length ? aliases.map((x) => `<span class="tag">${escapeHtml(x)}</span>`).join("") : "";
 
@@ -10960,7 +10989,7 @@ const SMS = (() => {
         const arr = (paths && paths.length) ? paths : [];
         const v = vers || [];
         if (!arr.length) return '<span class="ad-none">' + t("state.none") + '</span>';
-        return `<div class="ad-pills">${arr.map((p, i) => `<span class="ad-pill" title="${escapeHtml(p)}"><span class="ad-pill-path">${escapeHtml(p)}</span>${v[i] ? `<span class="ad-pill-ver" title="版本">${escapeHtml(v[i])}</span>` : ""}</span>`).join("")}</div>`;
+        return `<div class="ad-pills">${arr.map((p, i) => `<span class="ad-pill" title="${escapeHtml(p)}"><span class="ad-pill-path">${escapeHtml(p)}</span>${v[i] ? `<span class="ad-pill-ver" title="${escapeHtml(t("agent.pathVersion"))}">${escapeHtml(v[i])}</span>` : ""}</span>`).join("")}</div>`;
       };
       const textVal = (v) => (v == null || v === "" || (Array.isArray(v) && !v.length))
         ? '<span class="ad-none">' + t("state.none") + '</span>'
@@ -10985,7 +11014,7 @@ const SMS = (() => {
                data-reason="${escapeHtml(e.risk_reason || "")}" data-i18n="btn.delete">${t("btn.delete")}</button>`
           : "";
         return `<div class="ad-entry"><span class="ad-e-key">${escapeHtml(e.key)}</span><span class="tag ${color}">${escapeHtml(label)}</span>${e.high_risk ? `<span class="tag warn" title="${escapeHtml(e.risk_reason || "")}">${t("auto.857716d4")}</span>` : ""}<span class="ad-e-loc" title="${escapeHtml(loc)}">${escapeHtml(loc)}</span>${delBtn}</div>`;
-      }).join("") || '<div class="ad-none">无 MCP 条目</div>';
+      }).join("") || `<div class="ad-none">${escapeHtml(t("agent.noEntries"))}</div>`;
 
       mountModal(`<div class="modal-backdrop"><div class="modal ad-modal">
         <div class="ad-head">
@@ -10997,24 +11026,24 @@ const SMS = (() => {
           <div class="ad-section">
             <div class="ad-sec-label">${t("auto.7e156197")}</div>
             ${kv("App Bundle", pill(a.app_paths, a.app_versions))}
-            ${kv("CLI 命令", pill(a.cli_paths, a.cli_versions))}
+            ${kv(t("agent.cliCommand"), pill(a.cli_paths, a.cli_versions))}
             ${kv("Config", pill(a.config_paths))}
           </div>
           <div class="ad-section">
             <div class="ad-sec-label" data-i18n="nav.skills">Skills</div>
-            ${kv("链接形态", textVal(a.skill_link_form === "n/a" ? "无" : linkFormText(a.skill_link_form)))}
-            ${kv("目录", pill(a.skills_paths))}
-            ${kv("展开路径", pill(a.expanded_paths))}
+            ${kv(t("agent.linkForm"), textVal(a.skill_link_form === "n/a" ? t("agent.linkFormNa") : linkFormText(a.skill_link_form)))}
+            ${kv(t("agent.dir"), pill(a.skills_paths))}
+            ${kv(t("agent.expandedPaths"), pill(a.expanded_paths))}
           </div>
           <div class="ad-section">
             <div class="ad-sec-label">${t("auto.6f0b5353")}</div>
-            ${kv("配置路径", textVal(a.mcp_config_path))}
-            ${kv("挂载端点", textVal(a.mcp_attach))}
+            ${kv(t("agent.configPath"), textVal(a.mcp_config_path))}
+            ${kv(t("agent.mountEndpoints"), textVal(a.mcp_attach))}
             <div class="ad-kv"><span class="ad-k">${t("auto.4e5f90ff")}</span><div class="ad-entries">${invRows}</div></div>
-            ${a.fix_supported ? `<div class="ad-cleanbar">${legacyCount > 0 || unmanagedCount > 0 ? `<span class="ad-clean-note">${legacyCount > 0 ? `${legacyCount} 个旧通道` : ""}${legacyCount > 0 && unmanagedCount > 0 ? "，" : ""}${unmanagedCount > 0 ? escapeHtml(t("mcp.nUnmanaged", { n: unmanagedCount })) : ""}</span>` : ""}${legacyCount > 0 ? `<button class="ad-clean-btn" type="button" data-action="clean-legacy" data-name="${escapeHtml(name)}">${t("auto.6654580f")}</button>` : ""}${unmanagedCount > 0 ? `<button class="ad-clean-btn" type="button" data-action="remove-mcp-class" data-name="${escapeHtml(name)}" data-class="unmanaged">${t("auto.becd75cc")}</button>` : ""}<button class="ad-clean-btn" type="button" data-action="show-config-backups" data-name="${escapeHtml(name)}">${t("auto.89694108")}</button></div>` : ""}
+            ${a.fix_supported ? `<div class="ad-cleanbar">${legacyCount > 0 || unmanagedCount > 0 ? `<span class="ad-clean-note">${legacyCount > 0 ? escapeHtml(t("agent.legacyCount", { n: legacyCount })) : ""}${legacyCount > 0 && unmanagedCount > 0 ? escapeHtml(t("agent.listSeparator")) : ""}${unmanagedCount > 0 ? escapeHtml(t("mcp.nUnmanaged", { n: unmanagedCount })) : ""}</span>` : ""}${legacyCount > 0 ? `<button class="ad-clean-btn" type="button" data-action="clean-legacy" data-name="${escapeHtml(name)}">${t("auto.6654580f")}</button>` : ""}${unmanagedCount > 0 ? `<button class="ad-clean-btn" type="button" data-action="remove-mcp-class" data-name="${escapeHtml(name)}" data-class="unmanaged">${t("auto.becd75cc")}</button>` : ""}<button class="ad-clean-btn" type="button" data-action="show-config-backups" data-name="${escapeHtml(name)}">${t("auto.89694108")}</button></div>` : ""}
           </div>
         </div>
-        <div class="ad-foot"><button class="btn-soft" id="ad-edit-paths" title="本机路径与默认值不同时，在这里修正">${t("auto.8bdc444e")}</button>${isConfigOnly
+        <div class="ad-foot"><button class="btn-soft" id="ad-edit-paths" title="${escapeHtml(t("agent.editPathsTip"))}">${t("auto.8bdc444e")}</button>${isConfigOnly
           ? `<button class="btn-soft danger" id="ad-cleanup-config">${t("auto.adc7ed8e")}</button>`
           : (a.fix_supported
             ? `<button class="btn-soft" id="ad-fix-skills">${t("auto.30554db4")}</button>${canFixMcp ? `<button class="btn-soft" id="ad-fix-mcp">${t("auto.b0b64f58")}</button>` : ""}`
@@ -11033,10 +11062,11 @@ const SMS = (() => {
     function renderHomeListView(q) {
       const agents = _agentsForPanel();
       let list = agents.filter((a) => a.install_state !== "none");
-      const _hOrder = ["AI Agent", "AI IDE", "IDE Plugin", "其他"];
+      const otherType = t("agent.typeOther");
+      const _hOrder = ["AI Agent", "AI IDE", "IDE Plugin", otherType];
       list.sort((a, b) => {
-        const ka = a.type && _hOrder.indexOf(a.type) !== -1 ? a.type : "其他";
-        const kb = b.type && _hOrder.indexOf(b.type) !== -1 ? b.type : "其他";
+        const ka = a.type && _hOrder.indexOf(a.type) !== -1 ? a.type : otherType;
+        const kb = b.type && _hOrder.indexOf(b.type) !== -1 ? b.type : otherType;
         const d = _hOrder.indexOf(ka) - _hOrder.indexOf(kb);
         if (d !== 0) return d;
         return (a.name || "").localeCompare(b.name || "");
@@ -11044,7 +11074,7 @@ const SMS = (() => {
       if (q) list = list.filter((a) =>
         [a.name, a.type, ...(a.app_paths||[]), ...(a.cli_paths||[]), ...(a.config_paths||[])]
           .join(" ").toLowerCase().includes(q));
-      if (homeType() !== "all") list = list.filter((a) => (a.type || "其他") === homeType());
+      if (homeType() !== "all") list = list.filter((a) => (a.type || otherType) === homeType());
       const body = $("agent-home-body");
 
       const cell = (kind, arr, name) => {
@@ -11062,23 +11092,23 @@ const SMS = (() => {
     //   ② 同行其它列都是紧凑徽标（数字 / 短标签 "2/2"），长文字让这两列成了整行最重的元素。
     //   ③ 图标能一眼扫完，文字需要逐行读。
     // 语义不丢：每个徽标都有 title，并配 .sr-only 文本（WCAG 1.4.1 不以图形单独传达信息）。
-    const statusText = a.installed ? "已安装" : (isConfigOnly ? "仅配置" : "未安装");
+    const statusText = a.installed ? t("filter.installed") : (isConfigOnly ? t("state.configOnly") : t("filter.notInstalled"));
     const statusCls = a.installed ? "ok" : (isConfigOnly ? "warn" : "err");
     const statusIco = a.installed ? ICONS.check : (isConfigOnly ? ICONS.warn : ICONS.cross);
-    const statusCell = `<button type="button" class="al-ico ${statusCls}" data-popkind="install" data-name="${escapeHtml(a.name)}" title="${t('tip.clickInstallEvidence')}" aria-label="${statusText}，点击查看安装证据">${statusIco}</button>`;
+    const statusCell = `<button type="button" class="al-ico ${statusCls}" data-popkind="install" data-name="${escapeHtml(a.name)}" title="${t('tip.clickInstallEvidence')}" aria-label="${escapeHtml(t("agent.installEvidenceAria", { status: statusText }))}">${statusIco}</button>`;
     // 技能目录：链接统一目录=link(ok) / 独立目录=folder(warn) / 无目录=cross(err) / 不适用=minus(中性)
     // 用三元 + 数组解构，**刻意不写 if/else 链**：本仓库测试用「换行 + 单个右花括号 + 换行」
     // 定位函数结尾（tests/test_dashboard_agents_panel.py::_fn），而 if/else 的收尾右花括号
     // 恰好会顶格出现在行首，被误判成函数结束 → 抽取出的脚本被截断、node 报
     // "Unexpected end of input"（实测踩过）。此处注释也刻意不含裸花括号字符。
     const [skillsText, skillsCls, skillsIco] = !a.installed
-      ? ["技能目录不适用（客户端未安装）", "", ICONS.minus]
+      ? [t("tip.notInstalled"), "", ICONS.minus]
       : (!a.skills_dir_found
-        ? ["未找到该客户端的 skills 目录", "err", ICONS.cross]
+        ? [t("tip.noSkillsDir"), "err", ICONS.cross]
         : (a.skills_compliant
-          ? [`已通过软链接/快捷方式链接到统一技能目录（${linkFormText(a.skill_link_form)}）`, "ok", ICONS.link]
-          : ["使用客户端各自的独立 Skill 目录，未链接到统一技能目录", "warn", ICONS.folder]));
-    const skillsCell = `<button type="button" class="al-ico ${skillsCls}" data-popkind="skills" data-name="${escapeHtml(a.name)}" title="${t('tip.clickSkillsDir')}" aria-label="${escapeHtml(skillsText)}，点击查看技能目录">${skillsIco}</button>`;
+          ? [t("agent.skillsDirLinked", { form: linkFormText(a.skill_link_form) }), "ok", ICONS.link]
+          : [t("agent.skillsSeparateTip"), "warn", ICONS.folder]));
+    const skillsCell = `<button type="button" class="al-ico ${skillsCls}" data-popkind="skills" data-name="${escapeHtml(a.name)}" title="${t('tip.clickSkillsDir')}" aria-label="${escapeHtml(t("agent.skillsDirAria", { text: skillsText }))}">${skillsIco}</button>`;
         // MCP 列与卡片页同口径（见 _mcpEndpointScope）：分母 = 端点库全集。
         // 旧实现用 mcp_attach 申报数当分母，Codex 申报 1 个而实际挂了 2 个时
         // 会显示绿色 1/1，把「漏申报」伪装成「全配好了」（2026-11-22 用户实测）。
@@ -11094,10 +11124,10 @@ const SMS = (() => {
         if (!a.mcp_config_path) {
           // 同卡片口径：无配置文件 ≠ 不支持，先按能力判定再决定文案。
           mcpCell = _supportsMcp(a)
-            ? '<span class="tag" title="该客户端支持 MCP，但没有可被本工具写入的配置文件，需在应用内手动添加">手动</span>'
-            : '<span class="tag tag-none" title="该客户端不支持 MCP（非故障）">·</span>';
+            ? `<span class="tag" title="${escapeHtml(t("agent.manualTip"))}">${escapeHtml(t("agent.needsManual"))}</span>`
+            : `<span class="tag tag-none" title="${escapeHtml(t("agent.mcpUnsupportedTip"))}">·</span>`;
         } else if (!mcpTotal) {
-          mcpCell = '<span class="tag" title="端点库中没有可用端点">0</span>';
+          mcpCell = `<span class="tag" title="${escapeHtml(t("agent.mcpNoEndpointsTip"))}">0</span>`;
         } else if (mcpConfigured === mcpTotal) {
           mcpCell = `<button type="button" class="tag tag-btn ok" data-popkind="mcp" data-name="${escapeHtml(a.name)}" title="${t('tip.clickEndpointDetail')}">${mcpConfigured}/${mcpTotal}</button>`;
         } else if (mcpConfigured > 0) {
@@ -11115,13 +11145,13 @@ const SMS = (() => {
         if (!rulesPaths.length) {
           // 无约定用中点占位（v0.39.7）：此前「无约定 / 未配置 / 1/1」三种形态并列，
           // 横向扫视没有节奏。统一成「N/M」后可一眼对齐，无约定与不支持共用同一种占位符。
-          rulesCell = '<span class="tag tag-none" title="该客户端没有官方约定的用户级约束文件">·</span>';
+          rulesCell = `<span class="tag tag-none" title="${escapeHtml(t("agent.noRulesFileTip"))}">·</span>`;
         } else {
           const hit = rulesPaths.filter((x) => x.exists).length;
           const total = rulesPaths.length;
           // 至少有一个可新建的路径（文件缺失但可写）→ 可修复。
           const pathsCreatable = rulesPaths.some((x) => x.creatable || (!x.exists && x.kind !== "dir"));
-          const tip = rulesPaths.map((x) => `${x.path}${x.exists ? "" : "（未配置）"}`).join("；");
+          const tip = rulesPaths.map((x) => `${x.path}${x.exists ? "" : t("state.notConfigured")}`).join(t("agent.listSeparator"));
           // 颜色语义（v0.40.5 用户要求）：
           //   无色（中性）= 没有约束文件
           //   黄（warn）  = 有文件，但里面没有设置好的共享约束内容
@@ -11168,23 +11198,23 @@ const SMS = (() => {
           // 文字徽标纯属重复，还把约束列撑宽。
           // 具体差在哪仍可读到：并进数字标签的 title（悬停可见）。
           const SHARED_HINT = {
-            current: "共享约束已写入",
-            covered: "文件里已有同义内容（语义一致）",
-            stale: "共享内容改过，这个文件还是旧版；点「⋯」→ 写入共享约束",
-            absent: "文件里没有共享块；点「⋯」→ 写入共享约束",
-            missing: "约束文件还不存在；点「⋯」→ 写入共享约束 会新建该文件并写入",
+            current: t("agent.shared.current"),
+            covered: t("agent.shared.covered"),
+            stale: t("agent.shared.stale"),
+            absent: t("agent.shared.absent"),
+            missing: t("agent.shared.missing"),
           };
           const sharedHint = (sharedL && sharedL.enabled !== false && hasShared)
             ? (SHARED_HINT[sharedL.state] || "") : "";
-          const fullTip = sharedHint ? `${tip}｜${sharedHint}` : tip;
+          const fullTip = sharedHint ? `${tip}${t("agent.listSeparator")}${sharedHint}` : tip;
           rulesCell = `<button type="button" class="tag tag-btn ${ruleCls}"${ruleAttrs} title="${escapeHtml(fullTip)}" aria-label="${t("aria.rulesFile", { ratio: ruleText })}">${ruleText}</button>`;
         }
         // 整行可点（v0.39.7）：行本身成为「看详情」的主入口，不再要求瞄准右上角按钮。
         // 行内按钮（计数徽标 / 约束 / MCP）自己 stopPropagation，互不抢事件。
         return `<tr data-row-open="${escapeHtml(a.name)}" tabindex="0" role="button"
-            aria-label="${escapeHtml(a.name)} 详情">
+            aria-label="${escapeHtml(t("aria.viewDetail", { name: a.name }))}">
           <td><span class="dot ${dot}" aria-hidden="true"></span> <span class="sr-only">${escapeHtml(statusText)}</span> <span class="al-name">${escapeHtml(a.name)}</span></td>
-          <td class="al-type-cell"><span class="al-type">${escapeHtml(a.type || "其他")}</span></td>
+          <td class="al-type-cell"><span class="al-type">${escapeHtml(a.type || otherType)}</span></td>
           <td>${statusCell}</td>
           <td>${cell("app", a.app_paths, a.name)}</td>
           <td>${cell("cli", a.cli_paths, a.name)}</td>
@@ -11192,7 +11222,7 @@ const SMS = (() => {
           <td>${skillsCell}</td>
           <td>${rulesCell}</td>
           <td>${mcpCell}</td>
-          <td class="al-ops al-op-cell"><button class="kebab" type="button" data-name="${escapeHtml(a.name)}" aria-label="操作菜单（${escapeHtml(a.name)}）" aria-haspopup="menu" title="操作">${ICONS.kebab}</button></td>
+          <td class="al-ops al-op-cell"><button class="kebab" type="button" data-name="${escapeHtml(a.name)}" aria-label="${escapeHtml(t("agent.actionsMenuAria", { name: a.name }))}" aria-haspopup="menu" title="${escapeHtml(t("agent.colOps"))}">${ICONS.kebab}</button></td>
         </tr>`;
       }).join("");
 
@@ -17489,6 +17519,109 @@ let LOADING = false;
     "state.auditing": "审计中…",
     "verification.planned": "已计划",
     "verification.verified": "已校验",
+    "agent.discoveredNotice": "自动发现 {n} 个新客户端（尚未纳入注册表）：",
+    "agent.typeOther": "其他",
+    "agent.typeUnmarked": "未标注",
+    "agent.unclassified": "未分类",
+    "agent.searchAria": "搜索 IDE / Agent",
+    "agent.pathVersion": "版本",
+    "agent.pathCopyTip": "{path}（点击复制）",
+    "agent.expandAllPaths": "展开全部路径",
+    "agent.standaloneCount": "{n} 独立",
+    "agent.standaloneTip": "未链接到统一仓库的独立技能",
+    "agent.standaloneDirTip": "技能目录未链接到统一仓库，为独立目录",
+    "agent.moreDetailsTip": "另有 {n} 枚明细，点击该行查看",
+    "agent.mcpUnsupportedTip": "该客户端不支持 MCP（非故障）",
+    "agent.mcpUnsupported": "不支持",
+    "agent.mcpModeManual": "手动指定端点",
+    "agent.mcpModeManualUndeclared": "手动指定端点；其中 {keys} 已挂载但未申报，建议在「设置」中纳管",
+    "agent.mcpModeAuto": "自动挂载全部可用端点",
+    "agent.probeOk": "端点探活通过",
+    "agent.probeUnknown": "端点尚未探活",
+    "agent.probeFailed": "端点探活未通过",
+    "agent.keyNotConfiguredTip": "该端点未在设置中正确配置",
+    "agent.keyNoRecordTip": "该端点无此客户端审计记录",
+    "agent.keyNotConfigured": "{key} 未设置",
+    "agent.legacyCount": "{n} 旧通道",
+    "agent.legacyTip": "点击查看旧通道详情",
+    "agent.moreActions": "更多操作",
+    "agent.viewHintAria": "关于主页展示规则",
+    "agent.viewHint": "分组与设置页注册表分类一致；APP / CLI / CONFIG 各自显示「有 / 无」。点击组标题可折叠，点击路径可复制，点「⋯」或「详情」查看操作。",
+    "agent.installEvidenceAria": "{status}，点击查看安装证据",
+    "agent.skillsDirLinked": "已通过软链接/快捷方式链接到统一技能目录（{form}）",
+    "agent.skillsDirAria": "{text}，点击查看技能目录",
+    "agent.mcpNoEndpointsTip": "端点库中没有可用端点",
+    "agent.noRulesFileTip": "该客户端没有官方约定的用户级约束文件",
+    "agent.shared.current": "共享约束已写入",
+    "agent.shared.covered": "文件里已有同义内容（语义一致）",
+    "agent.shared.stale": "共享内容改过，这个文件还是旧版；点「⋯」→ 写入共享约束",
+    "agent.shared.absent": "文件里没有共享块；点「⋯」→ 写入共享约束",
+    "agent.shared.missing": "约束文件还不存在；点「⋯」→ 写入共享约束 会新建该文件并写入",
+    "agent.actionsMenuAria": "操作菜单（{name}）",
+    "agent.notFound": "未找到客户端 {name}",
+    "agent.skillsLinkedTip": "已通过软链接/快捷方式链接到统一技能目录",
+    "agent.skillsSeparate": "独立目录",
+    "agent.skillsSeparateTip": "使用客户端各自的独立 Skill 目录，未链接到统一技能目录",
+    "agent.cliCommand": "CLI 命令",
+    "agent.linkForm": "链接形态",
+    "agent.linkFormRoot": "整目录链接",
+    "agent.linkFormPerSkill": "逐技能链接",
+    "agent.linkFormMixed": "未链接（独立目录）",
+    "agent.linkFormNa": "无数据",
+    "agent.dir": "目录",
+    "agent.expandedPaths": "展开路径",
+    "agent.configPath": "配置路径",
+    "agent.mountEndpoints": "挂载端点",
+    "agent.noEntries": "无 MCP 条目",
+    "agent.editPathsTip": "本机路径与默认值不同时，在这里修正",
+    "agent.listSeparator": "，",
+    "skill.filterCount": "匹配 {shown} / {total}",
+    "skill.stateEnabled": "已启用",
+    "skill.stateDisabled": "已禁用",
+    "skill.stateNotMounted": "未挂载",
+    "aria.skillDetail": "技能详情 {skill}",
+    "aria.toggleSkill": "切换 {skill} 在 {client} 的启用状态",
+    "skill.syncUncheckedTip": "还没有执行过更新检查：点工具栏「检查更新」后这里会显示版本或提交日期",
+    "skill.syncRemoteRepo": "上游仓库基准",
+    "skill.syncRemotePath": "上游该技能路径",
+    "skill.syncStaleNote": "注意：本轮未拉到真实远端，基准可能过期",
+    "skill.syncTip": "本地：{local}\n{source}：{remote}{stale}{note}",
+    "skill.syncOutdatedTip": "远端有新提交，点击升级",
+    "skill.syncRepoOutdatedTip": "上游有新提交，请在仓库里同步（不走市场升级）",
+    "extTools.label.internalCli": "内置 CLI",
+    "extTools.feature.coreCli": "核心扫描与写入",
+    "extTools.feature.skillsGit": "Git 技能源",
+    "extTools.feature.skillsMarket": "技能市场工具",
+    "extTools.feature.dshPlugins": "DSH 插件管理",
+    "extTools.message.missing": "未找到可执行文件",
+    "extTools.message.tooOld": "需要 {tool} {minimum} 或更高版本（当前 {actual}）",
+    "extTools.message.unverified": "无法验证工具版本",
+    "nav.dshCountTitle": "DSH 插件总数（进页后读取）",
+    "skills.marketOpenTitle": "搜技能名，或粘贴 GitHub 仓库地址后勾选安装",
+    "skills.refreshTitle": "重新拉取技能清单",
+    "skills.checkUpdatesTitle": "只读检查：本地版本 vs 远端最新版（不修改任何技能）",
+    "ph.marketQuery": "搜技能名，或粘贴 GitHub 仓库地址（https://github.com/owner/repo）",
+    "aria.dialog": "对话框",
+    "agent.removeClientTitle": "删除客户端",
+    "agent.removeClientConfirm": "将在本机停用 {name}（不删共享注册表）：删除残留配置与 skills 链接（统一仓库内容不受影响，配置会先备份）。仅适用于「仅配置」状态、无 app/cli 的客户端。继续？",
+    "agent.removeClientAction": "删除",
+    "agent.removeClientTask": "删除 {name}",
+    "agent.removeClientDone": "{name} 删除完成",
+    "agent.removeClientIncomplete": "{name} 删除未完成",
+    "agent.receipt": "回执 {id}",
+    "agent.removeClientFailed": "删除失败",
+    "agent.fixMcpTitle": "修复 MCP 配置",
+    "agent.fixMcpConfirm": "将对 {name} 写入统一 Hermes MCP 配置（带备份）。继续？",
+    "agent.fixMcpTask": "修复 {name} 的 MCP",
+    "agent.fixMcpDone": "{name} 的 MCP 配置已修复",
+    "agent.fixMcpIncomplete": "{name} 的 MCP 配置未修复",
+    "agent.fixMcpFailed": "MCP 配置修复失败",
+    "agent.fixSkillsTitle": "修复 Skills 链接",
+    "agent.fixSkillsConfirm": "将对 {name} 的 Skills 目录执行修复：把错误/缺失目录重建为指向统一仓库的链接（原目录会备份）。继续？",
+    "agent.fixSkillsTask": "修复 {name} 的 Skills",
+    "agent.fixSkillsDone": "{name} 的 Skills 链接已修复",
+    "agent.fixSkillsIncomplete": "{name} 的 Skills 链接未修复",
+    "agent.fixSkillsFailed": "Skills 修复失败"
   };
 
   function t(key, params) {
@@ -21121,6 +21254,47 @@ function v1AutoDiscoverPaths() {
 }
 
 /* ── 设置页：外观、语言、巡检、外部工具环境、诊断、关于 ── */
+function externalToolLabel(tool) {
+  const id = String((tool && tool.id) || "");
+  if (id === "internal_cli") return t("extTools.label.internalCli");
+  return String((tool && (tool.label || tool.id)) || "");
+}
+
+function externalToolFeature(tool) {
+  const feature = String((tool && tool.feature) || "");
+  const byCode = {
+    "core.cli": "extTools.feature.coreCli",
+    "skills.git": "extTools.feature.skillsGit",
+    "skills.market": "extTools.feature.skillsMarket",
+    "dsh.plugins": "extTools.feature.dshPlugins",
+  };
+  const byLegacyText = {
+    "核心扫描与写入": "extTools.feature.coreCli",
+    "Git 技能源": "extTools.feature.skillsGit",
+    "技能市场工具": "extTools.feature.skillsMarket",
+    "技能安装与更新": "extTools.feature.skillsMarket",
+    "DSH 插件管理": "extTools.feature.dshPlugins",
+  };
+  const key = byCode[feature] || byLegacyText[feature];
+  return key ? t(key) : feature;
+}
+
+function externalToolMessage(tool) {
+  const state = String((tool && tool.state) || "");
+  if (state === "available") return "";
+  if (state === "missing") return t("extTools.message.missing");
+  if (state === "too_old" && tool.version && tool.minimum_version) {
+    return t("extTools.message.tooOld", {
+      tool: externalToolLabel(tool),
+      actual: tool.version,
+      minimum: tool.minimum_version,
+    });
+  }
+  const raw = String((tool && tool.message) || "");
+  if (raw && !/[\u4e00-\u9fff]/.test(raw)) return raw;
+  return t("extTools.message.unverified");
+}
+
 function renderExternalToolsBodyV1() {
   const el = $("external-tools-body");
   if (!el) return;
@@ -21143,8 +21317,8 @@ function renderExternalToolsBodyV1() {
   const stateCls = (state) => state === "available" ? "ok" : (state === "too_old" ? "warn" : (state === "missing" ? "err" : ""));
   el.innerHTML = tools.map((tool) => `<div class="v1-row external-tool-row" data-tool-id="${v1Escape(tool.id)}" data-tool-state="${v1Escape(tool.state)}">
     <div>
-      <div class="v1-row-title">${v1Escape(tool.label || tool.id)}</div>
-      <div class="v1-row-meta"><span>${v1Escape(tool.feature || "")}</span></div>
+      <div class="v1-row-title">${v1Escape(externalToolLabel(tool))}</div>
+      <div class="v1-row-meta"><span>${v1Escape(externalToolFeature(tool))}</span></div>
     </div>
     <div>
       <div class="v1-mono">${v1Escape(tool.path || t("extTools.pathMissing"))}</div>
@@ -21153,7 +21327,7 @@ function renderExternalToolsBodyV1() {
         <span>${v1Escape(t("extTools.minimumVersion"))}: ${v1Escape(tool.minimum_version || "-")}</span>
         ${tool.expected_package ? `<span>${v1Escape(t("extTools.expectedPackage"))}: ${v1Escape(tool.expected_package)}</span>` : ""}
       </div>
-      ${tool.message ? `<div class="v1-row-meta">${v1Escape(tool.message)}</div>` : ""}
+      ${externalToolMessage(tool) ? `<div class="v1-row-meta">${v1Escape(externalToolMessage(tool))}</div>` : ""}
     </div>
     <div><span class="tag ${stateCls(tool.state)}">${v1Escape(stateLabel(tool.state))}</span></div>
   </div>`).join("");

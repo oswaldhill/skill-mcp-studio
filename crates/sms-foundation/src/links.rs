@@ -17,6 +17,8 @@ const IO_REPARSE_TAG_MOUNT_POINT: u32 = 0xA000_0003;
 const REPARSE_HEADER_LEN: usize = 8;
 #[cfg(any(windows, test))]
 const MOUNT_POINT_HEADER_LEN: usize = 8;
+#[cfg(any(windows, test))]
+const MAX_REPARSE_DATA_BUFFER_SIZE: usize = 16 * 1024;
 
 /// Resolve a link target relative to the link's parent rather than the
 /// process working directory.
@@ -126,33 +128,79 @@ pub fn remove_tree_no_follow(path: &Path) -> io::Result<()> {
 
 #[cfg(any(windows, test))]
 fn build_mount_point_buffer_from_units(substitute: &[u16], print: &[u16]) -> io::Result<Vec<u8>> {
-    let path_bytes = substitute
+    if substitute.is_empty() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "junction substitute name is empty",
+        ));
+    }
+    if substitute.contains(&0) || print.contains(&0) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "junction path contains NUL",
+        ));
+    }
+    let path_units = substitute
         .len()
-        .checked_add(print.len())
-        .and_then(|units| units.checked_mul(2))
+        .checked_add(1)
+        .and_then(|units| units.checked_add(print.len()))
+        .and_then(|units| units.checked_add(1))
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "junction path is too long"))?;
+    let path_bytes = path_units
+        .checked_mul(2)
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "junction path is too long"))?;
     let data_len = MOUNT_POINT_HEADER_LEN
         .checked_add(path_bytes)
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "junction path is too long"))?;
-    if data_len > u16::MAX as usize {
+    let total_len = REPARSE_HEADER_LEN
+        .checked_add(data_len)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "junction path is too long"))?;
+    if data_len > u16::MAX as usize || total_len > MAX_REPARSE_DATA_BUFFER_SIZE {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "junction reparse data is too long",
         ));
     }
-    let mut buffer = vec![0u8; REPARSE_HEADER_LEN + data_len];
+    let substitute_bytes = substitute
+        .len()
+        .checked_mul(2)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "junction path is too long"))?;
+    let print_bytes = print
+        .len()
+        .checked_mul(2)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "junction path is too long"))?;
+    let print_offset = substitute_bytes
+        .checked_add(2)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "junction path is too long"))?;
+    if substitute_bytes > u16::MAX as usize
+        || print_bytes > u16::MAX as usize
+        || print_offset > u16::MAX as usize
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "junction path is too long",
+        ));
+    }
+    let mut buffer = vec![0u8; total_len];
     buffer[0..4].copy_from_slice(&IO_REPARSE_TAG_MOUNT_POINT.to_le_bytes());
     buffer[4..6].copy_from_slice(&(data_len as u16).to_le_bytes());
     buffer[6..8].copy_from_slice(&0u16.to_le_bytes());
     buffer[8..10].copy_from_slice(&0u16.to_le_bytes());
-    buffer[10..12].copy_from_slice(&((substitute.len() * 2) as u16).to_le_bytes());
-    buffer[12..14].copy_from_slice(&((substitute.len() * 2) as u16).to_le_bytes());
-    buffer[14..16].copy_from_slice(&((print.len() * 2) as u16).to_le_bytes());
+    buffer[10..12].copy_from_slice(&(substitute_bytes as u16).to_le_bytes());
+    buffer[12..14].copy_from_slice(&(print_offset as u16).to_le_bytes());
+    buffer[14..16].copy_from_slice(&(print_bytes as u16).to_le_bytes());
     let mut offset = REPARSE_HEADER_LEN + MOUNT_POINT_HEADER_LEN;
-    for unit in substitute.iter().chain(print.iter()) {
+    for unit in substitute {
         buffer[offset..offset + 2].copy_from_slice(&unit.to_le_bytes());
         offset += 2;
     }
+    offset += 2;
+    for unit in print {
+        buffer[offset..offset + 2].copy_from_slice(&unit.to_le_bytes());
+        offset += 2;
+    }
+    offset += 2;
+    debug_assert_eq!(offset, buffer.len());
     Ok(buffer)
 }
 
@@ -255,54 +303,40 @@ fn normalize_nt_target(target: &str) -> String {
 #[cfg(windows)]
 mod windows_junction {
     use std::ffi::c_void;
+    use std::fs::{self, File, OpenOptions};
+    use std::io;
     use std::os::windows::ffi::OsStrExt;
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
     use std::ptr::{null, null_mut};
 
-    use windows_sys::Win32::Foundation::{
-        CloseHandle, GENERIC_READ, GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE,
-    };
+    use windows_sys::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE};
     use windows_sys::Win32::Storage::FileSystem::{
-        CreateDirectoryW, CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
-        FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, MAXIMUM_REPARSE_DATA_BUFFER_SIZE,
-        OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE,
+        FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_WRITE_ATTRIBUTES, FILE_WRITE_DATA,
+        MAXIMUM_REPARSE_DATA_BUFFER_SIZE,
     };
     use windows_sys::Win32::System::Ioctl::{FSCTL_GET_REPARSE_POINT, FSCTL_SET_REPARSE_POINT};
     use windows_sys::Win32::System::IO::DeviceIoControl;
 
     use super::{build_mount_point_buffer_from_units, parse_mount_point_buffer, Path, PathBuf};
 
-    struct OwnedHandle(HANDLE);
-
-    impl Drop for OwnedHandle {
-        fn drop(&mut self) {
-            unsafe {
-                let _ = CloseHandle(self.0);
-            }
-        }
-    }
-
-    pub(super) fn create(target: &Path, link: &Path) -> std::io::Result<()> {
-        let link_absolute = std::path::absolute(link)?;
-        let link_wide = to_extended_wide(&link_absolute);
-        let created = unsafe { CreateDirectoryW(link_wide.as_ptr(), null()) };
-        if created == 0 {
-            return Err(std::io::Error::last_os_error());
-        }
-        let result = set_mount_point(&link_absolute, target);
+    pub(super) fn create(target: &Path, link: &Path) -> io::Result<()> {
+        fs::create_dir(link)?;
+        let result = set_mount_point(link, target);
         if result.is_err() {
-            let _ = std::fs::remove_dir(&link_absolute);
+            let _ = fs::remove_dir(link);
         }
         result
     }
 
-    pub(super) fn read_target(link: &Path) -> std::io::Result<PathBuf> {
-        let link_absolute = std::path::absolute(link)?;
-        let handle = open_reparse_handle(&link_absolute, GENERIC_READ)?;
+    pub(super) fn read_target(link: &Path) -> io::Result<PathBuf> {
+        let file = open_reparse_handle(link, GENERIC_READ)?;
         let mut buffer = vec![0u8; MAXIMUM_REPARSE_DATA_BUFFER_SIZE as usize];
         let mut returned = 0u32;
         let ok = unsafe {
             DeviceIoControl(
-                handle.0,
+                file.as_raw_handle(),
                 FSCTL_GET_REPARSE_POINT,
                 null(),
                 0,
@@ -325,14 +359,14 @@ mod windows_junction {
         parse_mount_point_buffer(&buffer[..returned])
     }
 
-    fn set_mount_point(link: &Path, target: &Path) -> std::io::Result<()> {
-        let (substitute, print) = windows_path_units(target);
+    fn set_mount_point(link: &Path, target: &Path) -> io::Result<()> {
+        let (substitute, print) = windows_path_units(target)?;
         let buffer = build_mount_point_buffer_from_units(&substitute, &print)?;
-        let handle = open_reparse_handle(link, GENERIC_WRITE)?;
+        let file = open_reparse_write_handle(link)?;
         let mut returned = 0u32;
         let ok = unsafe {
             DeviceIoControl(
-                handle.0,
+                file.as_raw_handle(),
                 FSCTL_SET_REPARSE_POINT,
                 buffer.as_ptr().cast::<c_void>(),
                 buffer.len() as u32,
@@ -349,28 +383,39 @@ mod windows_junction {
         }
     }
 
-    fn open_reparse_handle(path: &Path, access: u32) -> std::io::Result<OwnedHandle> {
-        let wide = to_extended_wide(path);
-        let handle = unsafe {
-            CreateFileW(
-                wide.as_ptr(),
-                access,
-                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                null(),
-                OPEN_EXISTING,
-                FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
-                null_mut(),
-            )
-        };
-        if handle == INVALID_HANDLE_VALUE {
-            Err(std::io::Error::last_os_error())
-        } else {
-            Ok(OwnedHandle(handle))
+    fn open_reparse_write_handle(path: &Path) -> io::Result<File> {
+        match open_reparse_handle(path, GENERIC_WRITE) {
+            Ok(file) => Ok(file),
+            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+                open_reparse_handle(path, FILE_WRITE_DATA | FILE_WRITE_ATTRIBUTES)
+            }
+            Err(error) => Err(error),
         }
     }
 
-    fn windows_path_units(path: &Path) -> (Vec<u16>, Vec<u16>) {
+    fn open_reparse_handle(path: &Path, access: u32) -> io::Result<File> {
+        let mut options = OpenOptions::new();
+        options
+            .access_mode(access)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT);
+        options.open(path)
+    }
+
+    fn windows_path_units(path: &Path) -> io::Result<(Vec<u16>, Vec<u16>)> {
+        if !path.is_absolute() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Windows junction target must be an absolute path",
+            ));
+        }
         let mut units: Vec<u16> = path.as_os_str().encode_wide().collect();
+        if units.contains(&0) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Windows junction path contains NUL",
+            ));
+        }
         let verbatim = [b'\\' as u16, b'\\' as u16, b'?' as u16, b'\\' as u16];
         if units.starts_with(&verbatim) {
             units.drain(..4);
@@ -380,6 +425,12 @@ mod windows_junction {
                 restored.extend_from_slice(&units[4..]);
                 units = restored;
             }
+        }
+        if units.is_empty() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Windows junction path is empty",
+            ));
         }
         let print = units;
         let mut substitute = if print.starts_with(&[b'\\' as u16, b'\\' as u16]) {
@@ -392,24 +443,7 @@ mod windows_junction {
             prefix
         };
         substitute.shrink_to_fit();
-        (substitute, print)
-    }
-
-    fn to_extended_wide(path: &Path) -> Vec<u16> {
-        let units: Vec<u16> = path.as_os_str().encode_wide().collect();
-        let verbatim = [b'\\' as u16, b'\\' as u16, b'?' as u16, b'\\' as u16];
-        let mut wide = Vec::with_capacity(units.len() + 8);
-        if units.starts_with(&verbatim) {
-            wide.extend_from_slice(&units);
-        } else if units.starts_with(&[b'\\' as u16, b'\\' as u16]) {
-            wide.extend(r"\\?\UNC\".encode_utf16());
-            wide.extend_from_slice(&units[2..]);
-        } else {
-            wide.extend(r"\\?\".encode_utf16());
-            wide.extend_from_slice(&units);
-        }
-        wide.push(0);
-        wide
+        Ok((substitute, print))
     }
 }
 
@@ -422,6 +456,25 @@ mod tests {
         let substitute: Vec<u16> = r"\??\C:\Users\demo\skills\alpha".encode_utf16().collect();
         let print: Vec<u16> = r"C:\Users\demo\skills\alpha".encode_utf16().collect();
         let buffer = build_mount_point_buffer_from_units(&substitute, &print).unwrap();
+        assert_eq!(
+            u16::from_le_bytes(buffer[4..6].try_into().unwrap()) as usize,
+            MOUNT_POINT_HEADER_LEN + (substitute.len() + 1 + print.len() + 1) * 2
+        );
+        assert_eq!(
+            u16::from_le_bytes(buffer[12..14].try_into().unwrap()) as usize,
+            (substitute.len() + 1) * 2
+        );
+        assert_eq!(
+            buffer.len(),
+            8 + u16::from_le_bytes(buffer[4..6].try_into().unwrap()) as usize
+        );
+        assert_eq!(&buffer[buffer.len() - 2..], &[0, 0]);
+        let print_offset = u16::from_le_bytes(buffer[12..14].try_into().unwrap()) as usize;
+        assert_eq!(
+            &buffer[REPARSE_HEADER_LEN + MOUNT_POINT_HEADER_LEN + print_offset - 2
+                ..REPARSE_HEADER_LEN + MOUNT_POINT_HEADER_LEN + print_offset],
+            &[0, 0]
+        );
         assert_eq!(
             parse_mount_point_buffer(&buffer).unwrap(),
             PathBuf::from(r"C:\Users\demo\skills\alpha")
@@ -447,6 +500,17 @@ mod tests {
         let mut truncated = buffer;
         truncated[4..6].copy_from_slice(&u16::MAX.to_le_bytes());
         assert!(parse_mount_point_buffer(&truncated).is_err());
+    }
+
+    #[test]
+    fn mount_point_buffer_rejects_nul_and_oversized_paths() {
+        let substitute: Vec<u16> = r"\??\C:\skills".encode_utf16().collect();
+        let mut with_nul = substitute.clone();
+        with_nul.push(0);
+        assert!(build_mount_point_buffer_from_units(&with_nul, &[]).is_err());
+
+        let oversized = vec![b'a' as u16; MAX_REPARSE_DATA_BUFFER_SIZE / 2];
+        assert!(build_mount_point_buffer_from_units(&oversized, &[]).is_err());
     }
 
     #[test]

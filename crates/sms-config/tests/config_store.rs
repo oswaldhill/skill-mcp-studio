@@ -2,9 +2,9 @@ use std::fs;
 use std::path::PathBuf;
 
 use sms_config::config_store::{
-    default_market_sources, load_config, load_market_sources, merge_profiles, read_config,
-    save_market_sources, set_market_source, set_setting_in_text, validate_config_text, ConfigStore,
-    MarketSource,
+    default_market_sources, load_config, load_config_for_paths, load_market_sources,
+    merge_profiles, read_config, save_market_sources, set_market_source, set_setting_in_text,
+    validate_config_text, ConfigStore, MarketSource,
 };
 use sms_foundation::paths::{AppMode, AppPathInputs, AppPaths, PathPlatform};
 use tempfile::tempdir;
@@ -85,6 +85,63 @@ fn config_store_load_for_paths_honors_config_and_profile_overrides() {
         loaded["profiles"]["selected"]["url"],
         "https://example.invalid/selected"
     );
+}
+
+#[test]
+fn missing_config_setting_keeps_local_overrides_and_defaults() {
+    let temp = tempdir().unwrap();
+    let paths = installed_paths(temp.path());
+    fs::create_dir_all(paths.local_overrides_path().parent().unwrap()).unwrap();
+    let custom = temp.path().join("custom-skills");
+    fs::write(
+        paths.local_overrides_path(),
+        format!(
+            "unified_skills_dir: {}\n",
+            serde_json::to_string(&custom.to_string_lossy().into_owned()).unwrap()
+        ),
+    )
+    .unwrap();
+    assert!(!paths.config_path().exists());
+
+    let store = ConfigStore::new(paths.clone());
+    store
+        .set_setting("language", &serde_json::json!("en"), false)
+        .unwrap();
+
+    let raw = fs::read_to_string(paths.config_path()).unwrap();
+    assert!(raw.contains("profile_sources"));
+    assert!(raw.contains("local_overrides.yaml"));
+    assert!(raw.contains("unified_skills_dir: ~/.skills"));
+    let loaded = store.load_config().unwrap();
+    assert_eq!(
+        loaded["unified_skills_dir"],
+        serde_json::Value::String(custom.to_string_lossy().into_owned())
+    );
+    assert_eq!(loaded["settings"]["language"], "en");
+}
+
+#[test]
+fn missing_config_read_applies_local_overrides_without_creating_config() {
+    let temp = tempdir().unwrap();
+    let paths = installed_paths(temp.path());
+    fs::create_dir_all(paths.local_overrides_path().parent().unwrap()).unwrap();
+    let custom = temp.path().join("custom-skills");
+    fs::write(
+        paths.local_overrides_path(),
+        format!(
+            "unified_skills_dir: {}\n",
+            serde_json::to_string(&custom.to_string_lossy().into_owned()).unwrap()
+        ),
+    )
+    .unwrap();
+
+    let loaded = load_config_for_paths(&paths).unwrap();
+
+    assert_eq!(
+        loaded["unified_skills_dir"],
+        serde_json::Value::String(custom.to_string_lossy().into_owned())
+    );
+    assert!(!paths.config_path().exists());
 }
 
 #[test]

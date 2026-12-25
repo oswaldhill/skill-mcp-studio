@@ -561,6 +561,10 @@ fn auto_discovered_skill_directory_survives_management_snapshot() {
         .clients_states
         .iter()
         .any(|client| client.name == "new-agent"));
+    assert!(
+        snapshot.discovered_candidates.is_empty(),
+        "a client already saved in discovered_tools.yaml must not be reported as new"
+    );
 }
 
 #[test]
@@ -1682,6 +1686,45 @@ fn rules_and_locale_use_typed_sources_and_persist_through_config() {
         ErrorCode::InvalidArgument
     );
     env.assert_unchanged().unwrap();
+}
+
+#[test]
+fn set_language_without_config_keeps_local_overrides_and_skill_count() {
+    let env = TestEnvironment::new().unwrap();
+    let unified = env.unified_dir();
+    write_skill(&unified, "alpha", "Alpha skill");
+    write_skill(&unified, "beta", "Beta skill");
+    let local_overrides = env.paths.local_overrides_path();
+    fs::create_dir_all(local_overrides.parent().unwrap()).unwrap();
+    fs::write(
+        &local_overrides,
+        format!(
+            "unified_skills_dir: {}\n",
+            serde_json::to_string(&unified.to_string_lossy().into_owned()).unwrap()
+        ),
+    )
+    .unwrap();
+    assert!(!env.paths.config_path().exists());
+
+    let services = AppServices::from_test_environment(&env).unwrap();
+    let request = ListSkillsRequest {
+        client: None,
+        profile: None,
+    };
+    assert_eq!(services.list_skills(&request).unwrap().total, 2);
+
+    services
+        .set_language(&SetLanguageRequest {
+            code: "en".to_string(),
+            dry_run: false,
+        })
+        .unwrap();
+
+    assert_eq!(services.list_skills(&request).unwrap().total, 2);
+    assert_eq!(services.get_settings().unwrap().language, "en");
+    let config = fs::read_to_string(env.paths.config_path()).unwrap();
+    assert!(config.contains("profile_sources"));
+    assert!(config.contains("local_overrides.yaml"));
 }
 
 #[test]

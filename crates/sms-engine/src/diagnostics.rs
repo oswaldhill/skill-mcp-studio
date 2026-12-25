@@ -176,18 +176,40 @@ fn version_tuple(version: &str) -> Option<(u64, u64, u64)> {
     Some((major, minor, patch))
 }
 
+fn candidate_label(candidate: &ToolCandidate, english: bool) -> &'static str {
+    if english && candidate.id == "internal_cli" {
+        "Bundled CLI"
+    } else {
+        candidate.label
+    }
+}
+
+fn localized_message(english: bool, zh: &str, en: &str) -> String {
+    if english {
+        en.to_string()
+    } else {
+        zh.to_string()
+    }
+}
+
 async fn probe_candidate(
     runner: &dyn ProcessRunner,
     candidate: &ToolCandidate,
     cancel: CancellationToken,
+    english: bool,
 ) -> ExternalToolStatus {
+    let label = candidate_label(candidate, english).to_string();
     let Some(program) = candidate.program.clone() else {
         return ExternalToolStatus {
             expected_package: candidate.expected_package.map(str::to_string),
             feature: candidate.feature.to_string(),
             id: candidate.id.to_string(),
-            label: candidate.label.to_string(),
-            message: Some("未找到可执行文件".to_string()),
+            label,
+            message: Some(localized_message(
+                english,
+                "未找到可执行文件",
+                "Executable not found",
+            )),
             minimum_version: candidate.minimum_version.clone(),
             path: None,
             state: ExternalToolState::Missing,
@@ -211,8 +233,12 @@ async fn probe_candidate(
                     expected_package: candidate.expected_package.map(str::to_string),
                     feature: candidate.feature.to_string(),
                     id: candidate.id.to_string(),
-                    label: candidate.label.to_string(),
-                    message: Some("版本探测退出码非零".to_string()),
+                    label: label.clone(),
+                    message: Some(localized_message(
+                        english,
+                        "版本探测退出码非零",
+                        "Version probe exited with a non-zero status",
+                    )),
                     minimum_version: candidate.minimum_version.clone(),
                     path,
                     state: ExternalToolState::Unverified,
@@ -224,8 +250,12 @@ async fn probe_candidate(
                     expected_package: candidate.expected_package.map(str::to_string),
                     feature: candidate.feature.to_string(),
                     id: candidate.id.to_string(),
-                    label: candidate.label.to_string(),
-                    message: Some("无法解析工具版本".to_string()),
+                    label: label.clone(),
+                    message: Some(localized_message(
+                        english,
+                        "无法解析工具版本",
+                        "Could not parse the tool version",
+                    )),
                     minimum_version: candidate.minimum_version.clone(),
                     path,
                     state: ExternalToolState::Unverified,
@@ -241,21 +271,27 @@ async fn probe_candidate(
             ) {
                 (Some(actual), Some((minimum_text, minimum))) if actual < minimum => (
                     ExternalToolState::TooOld,
-                    Some(format!(
-                        "当前 {actual_text} 低于最低兼容版本 {minimum_text}"
-                    )),
+                    Some(if english {
+                        format!("Requires {label} {minimum_text} or newer (current {actual_text})")
+                    } else {
+                        format!("需要 {label} {minimum_text} 或更高版本（当前 {actual_text}）")
+                    }),
                 ),
                 (Some(_), _) => (ExternalToolState::Available, None),
                 (None, _) => (
                     ExternalToolState::Unverified,
-                    Some(format!("无法比较版本 {actual_text}")),
+                    Some(if english {
+                        format!("Could not compare version {actual_text}")
+                    } else {
+                        format!("无法比较版本 {actual_text}")
+                    }),
                 ),
             };
             ExternalToolStatus {
                 expected_package: candidate.expected_package.map(str::to_string),
                 feature: candidate.feature.to_string(),
                 id: candidate.id.to_string(),
-                label: candidate.label.to_string(),
+                label,
                 message,
                 minimum_version: candidate.minimum_version.clone(),
                 path,
@@ -267,7 +303,7 @@ async fn probe_candidate(
             expected_package: candidate.expected_package.map(str::to_string),
             feature: candidate.feature.to_string(),
             id: candidate.id.to_string(),
-            label: candidate.label.to_string(),
+            label,
             message: Some(error.message),
             minimum_version: candidate.minimum_version.clone(),
             path: candidate
@@ -281,7 +317,7 @@ async fn probe_candidate(
             expected_package: candidate.expected_package.map(str::to_string),
             feature: candidate.feature.to_string(),
             id: candidate.id.to_string(),
-            label: candidate.label.to_string(),
+            label,
             message: Some(error.message),
             minimum_version: candidate.minimum_version.clone(),
             path: candidate
@@ -302,6 +338,15 @@ pub async fn collect_external_tool_status(
     inputs: &ExternalToolInputs,
     cancel: CancellationToken,
 ) -> ExternalToolsStatus {
+    collect_external_tool_status_with_language(runner, inputs, cancel, false).await
+}
+
+pub async fn collect_external_tool_status_with_language(
+    runner: &dyn ProcessRunner,
+    inputs: &ExternalToolInputs,
+    cancel: CancellationToken,
+    english: bool,
+) -> ExternalToolsStatus {
     let mut tools = Vec::new();
     for candidate in candidates(inputs) {
         if cancel.is_cancelled() {
@@ -309,8 +354,8 @@ pub async fn collect_external_tool_status(
                 expected_package: candidate.expected_package.map(str::to_string),
                 feature: candidate.feature.to_string(),
                 id: candidate.id.to_string(),
-                label: candidate.label.to_string(),
-                message: Some("已取消".to_string()),
+                label: candidate_label(&candidate, english).to_string(),
+                message: Some(localized_message(english, "已取消", "Cancelled")),
                 minimum_version: candidate.minimum_version.clone(),
                 path: candidate
                     .path
@@ -321,7 +366,7 @@ pub async fn collect_external_tool_status(
             });
             continue;
         }
-        tools.push(probe_candidate(runner, &candidate, cancel.clone()).await);
+        tools.push(probe_candidate(runner, &candidate, cancel.clone(), english).await);
     }
     ExternalToolsStatus {
         generated_at: Utc::now(),

@@ -1124,14 +1124,46 @@ async fn network_tool_job_can_be_cancelled() {
 async fn advisor_sources_use_real_inventory_and_fake_market_process() {
     let env = TestEnvironment::new().unwrap();
     let unified = env.home_dir().join(".skills-manager").join("skills");
-    write_config(&env, &unified, CURSOR_TOOLS_YAML);
+    write_config(
+        &env,
+        &unified,
+        &format!(
+            "{CURSOR_TOOLS_YAML}mcp_tools:\n  - name: MCP Only\n    type: AI Agent\n    config_path: \"~/.mcp-only/mcp.json\"\n    format: json\n"
+        ),
+    );
     write_skill(&unified, "demo", "synthetic demo skill");
+    fs::create_dir_all(env.home_dir().join(".cursor").join("skills")).unwrap();
     let services = AppServices::from_test_environment(&env).unwrap();
+
+    let snapshot = services
+        .get_snapshot(&GetSnapshotRequest {
+            only: Vec::new(),
+            profile: None,
+        })
+        .unwrap();
+    let skill_capable_clients = snapshot.skills.clients_states.len();
+    assert_eq!(skill_capable_clients, 1);
+    assert_eq!(
+        services
+            .list_skills(&ListSkillsRequest {
+                client: None,
+                profile: None,
+            })
+            .unwrap()
+            .clients
+            .len(),
+        2
+    );
 
     let inventory: &dyn AdvisorContextSource = services.ai_host().as_ref();
     let collected = inventory.collect_inventory().await.unwrap();
     assert_eq!(collected.generated_at, env.clock.now());
-    assert!(collected.skills.iter().any(|skill| skill.name == "demo"));
+    let demo = collected
+        .skills
+        .iter()
+        .find(|skill| skill.name == "demo")
+        .expect("demo skill");
+    assert_eq!(demo.total_clients, skill_capable_clients);
     assert!(collected
         .clients
         .iter()
